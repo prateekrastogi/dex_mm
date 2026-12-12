@@ -3149,6 +3149,24 @@ class PeriodicKernel:
         boundary = AdditiveKernel(n, i, j, transition[i,j], np.zeros(len(i)),
                                   np.zeros(len(i)), block_seconds=duration, inventory=self.inventory)
         accessible, sub = boundary._reachable_kernel(np.flatnonzero(start))
+        # A path can vanish below floating-point range even when all row
+        # sums round to one. Check both endpoint and intracycle support.
+        observed = cycle[accessible, :2*n] > 0.
+        if not observed.all():
+            unit = np.eye(n, dtype=bool)
+
+            def support(k):
+                return k.matrix() > 0., unit
+
+            def compose(left, right):
+                end, seen = left
+                return end @ right[0], seen | (end @ right[1])
+
+            endpoints, visits = self._ordered(self.period, (unit, np.zeros_like(unit)),
+                                              support, compose, None, 2*unit.nbytes)
+            if (not np.array_equal(endpoints[accessible], observed[:, :n])
+                    or not np.array_equal(visits[accessible], observed[:, n:])):
+                raise FloatingPointError("cycle lost a reachable transition or inventory state")
         recurrent, closed = sub.long_run_class()
         ids = accessible[recurrent]
         pi = closed.stationary()
@@ -3173,6 +3191,14 @@ class PeriodicKernel:
         identity = [np.eye(n)] + [np.zeros((n,n)) for _ in range(4)]
         jet = self._ordered(self.period, identity, jets, jet_product, None, 5*n*n*8)
         restricted = [matrix[np.ix_(ids,ids)] for matrix in jet]
+        # The eigenpair recurrence assumes a unit zero-tilt row sum. A
+        # long product can accumulate rounding errors that dominate a
+        # small fourth cumulant. Normalize all coefficients together.
+        mass = restricted[0].sum(axis=1, keepdims=True)
+        if not np.allclose(mass, 1., rtol=0., atol=1.e-10):
+            raise FloatingPointError("zero-tilt cycle moment product lost transition mass")
+        for coefficient in restricted:
+            coefficient /= mass
         cumulants = _eigen_cumulants(restricted, pi, duration)
         if abs(cumulants[0]) > 1.e-10*max(absolute_rate, np.finfo(float).tiny):
             raise ArithmeticError("periodic centered edge disagrees with its cash channels")
@@ -3228,7 +3254,7 @@ class PeriodicKernel:
                 relaxation = -duration/log_radius if log_radius < -32*n*np.finfo(float).eps else np.inf
         # Include intermediate states in any accessible cycle, even if the
         # strategy always returns flat at the observation boundary.
-        visited = np.any(cycle[accessible, n:2*n] > 0., axis=0)
+        visited = observed[:, n:].any(axis=0)
         inventory = dict(rms=np.sqrt(_checked_product(occupation, self.inventory**2)),
                          bound=np.max(abs(self.inventory[visited]),axis=0),
                          stationary=occupation, state_ids=np.arange(n), relaxation_seconds=relaxation)
@@ -9831,6 +9857,46 @@ def worked_markdown():
     return "\n".join([*lines, "<!-- worked:end -->"])
 
 
+def verify_periodic_cumulants():
+    """A small fourth cumulant must survive a full repeated cycle."""
+    # Splitting the zero outcome exercises rounding when many marks are pooled.
+    states = np.zeros(88, dtype=int)
+    for p in (.333334, .333335, .333336):
+        step = AdditiveKernel(1, states, states, [p/2, p/2] + [(1-p)/86]*86,
+                              [1., -1.] + [0.]*86, inventory=(0.,), block_seconds=1.)
+        law = PeriodicKernel({"payment": step}, [("payment", 900)])
+        expected = [0., p, 0., p*(1-3*p)]
+        np.testing.assert_allclose(law.operating_statistics(0)["cumulants"], expected,
+                                   rtol=1.e-6, atol=0.)
+
+
+def verify_periodic_support():
+    """A rare route can change the closed class or the maximum position."""
+    def step(src, dst, probabilities):
+        return AdditiveKernel(3, src, dst, probabilities, np.zeros(len(src)),
+                              inventory=(0., 1., 2.), block_seconds=1.)
+    opening = step([0, 1, 2], [1, 1, 2], [1., 1., 1.])
+    hold = step([0, 1, 1, 2], [0, 0, 1, 2], [1., .5, .5, 1.])
+    move = step([0, 1, 2], [0, 2, 2], [1., 1., 1.])
+    reset = step([0, 1, 2], [0, 0, 0], [1., 1., 1.])
+    for steps in (900, 1100):
+        laws = dict(opening=opening, hold=hold, move=move)
+        runs = [("opening", 1), ("hold", steps), ("move", 1)]
+        law = PeriodicKernel(laws, runs)
+        log_mass = law.finite(steps+2, terminal=(0., 0., 1.), log=True)
+        np.testing.assert_allclose(log_mass, -steps*math.log(2.), rtol=1.e-12, atol=0.)
+        flat = PeriodicKernel(dict(laws, reset=reset), runs + [("reset", 1)])
+        if steps == 900:
+            with np.testing.assert_raises_regex(ValueError, "cyclic transient"):
+                law.operating_statistics(0)
+            np.testing.assert_equal(flat.operating_statistics(0)["inventory"]["bound"], 2.)
+        else:
+            for case in (law, flat):
+                with np.testing.assert_raises_regex(FloatingPointError, "lost a reachable"):
+                    case.operating_statistics(0)
+            # From state 2 the disappearing path is inaccessible.
+            np.testing.assert_equal(law.operating_statistics(2)["inventory"]["bound"], 2.)
+
 
 def verify_periodic_cash():
     """Check phase-specific conditional cash on real four-book synthetic paths."""
@@ -9936,6 +10002,8 @@ def calculator_main():
     values, derivatives, acceptance_sim = verify_acceptance()
     worked_sim = validate_worked()
     verify_policy_execution()
+    verify_periodic_cumulants()
+    verify_periodic_support()
     class_results = verify_class_examples()
     settings = sum(len(rows) for rows in class_results.values())
     print(f"Class examples: {len(class_results)} classes, {settings} closed-form checks passed.")

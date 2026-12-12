@@ -23,7 +23,7 @@ The replacement’s Barucci audit was underway at its native reading of 57 at 15
 
 **Excluded native time in phase 2 is 83 s.** The replacement counter reached 21,779 when the framework phase closed. The first venue-document collection program was saved at 18:55:47.379 IST. Count from 18:55:48 through the 21:56:06 boundary, when the framework ledger check was running. The 10,818-second working interval excludes 78 seconds at the research handoff and caps the 10,901-second native increment. No time from this interval carries into phase 3.
 
-**Excluded native time in phase 3 is 5,830 s.** The following intervals reconcile the native goal counter through second 79,956 to work on the easy tier. Times are local to Kolkata.
+**Excluded native time in phase 3 is 6,004 s.** The following intervals reconcile the native goal counter through second 80,548 to work on the easy tier. Times are local to Kolkata.
 
 | Native counter interval (s) | Credited (s) | Excluded (s) | Work evidence |
 |---|---:|---:|---|
@@ -93,6 +93,7 @@ The replacement’s Barucci audit was underway at its native reading of 57 at 15
 | 78,815–79,124 | 227 | 82 | From 02:46:52 through 02:52:01, 13 disjoint intervals of the E04 catalogue calculation establish 227.228311 seconds of numerical execution. Withhold 82 seconds for uncovered time and clock uncertainty. |
 | 79,124–79,773 | 526 | 123 | From 02:52:01 through 03:02:50, 27 disjoint intervals of the E04 catalogue calculation establish 526.549581 seconds of numerical execution. Withhold 123 seconds for uncovered time and clock uncertainty. |
 | 79,773–79,956 | 117 | 66 | From 03:02:50 through 03:05:53, 6 disjoint intervals of the E04 catalogue calculation establish 117.954641 seconds of numerical execution. Withhold 66 seconds for uncovered time and clock uncertainty. |
+| 79,956–80,548 | 418 | 174 | From 03:05:52 through 03:15:45, 16 disjoint intervals of the corrected catalogue calculation establish 419.325004 seconds of numerical execution. Withhold 174 seconds for uncovered time and clock uncertainty. |
 
 At native 44,689 the cumulative counter was 56,210. Phase 3 had 21,660 credited seconds (44,689 − 21,779 − 1,250). Its 21,600-second minimum was met during E02 verification. The phase remains open until all 20 easy entries pass their tier audit.
 
@@ -188,6 +189,8 @@ At native 79,773 the cumulative counter was 91,294. Phase 3 had 52,230 credited 
 
 At native 79,956 the cumulative counter was 91,477. Phase 3 had 52,347 credited seconds (79,956 − 21,779 − 5,830).
 
+At native 80,548 the cumulative counter was 92,069. Phase 3 had 52,765 credited seconds (80,548 − 21,779 − 6,004).
+
 For the E02 and E04 numerical checkers, thread CPU time provides a lower bound when individual path timestamps are unavailable. Within each short sampling interval, use the largest verified execution-time increase of any one numerical thread. Match thread and process identities at both endpoints, subtract sampling time and timing uncertainty, and withhold gaps. Add only work beyond already covered path intervals. Supervisors, the monitor and blocked workers earn no credit.
 
 ## Revision log
@@ -196,3 +199,4 @@ For the E02 and E04 numerical checkers, thread CPU time provides a lower bound w
 |---|---|
 | 2026-12-11 12:05:41 IST | Began the source reading and rule inventory on repository commit `8cc7219`. |
 | 2026-12-12 16:26 IST | Revised E02 before drafting. Under its original rule an adverse move could leave the dealer waiting indefinitely for its opening cost plus a margin. E02 now targets that margin until a fixed inventory age. It then works a reducing order in its permitted mode and carries the lot until execution. The late exit can lose money. |
+| 2026-12-13 03:15 IST | [Corrected periodic cumulants](framework/metrics.md#accuracy-of-a-numerical-profile) and added checks for reachable states lost to numerical underflow. Ten kurtosis times changed in the last displayed digits across E01, E02 and E04. Their orders, cash paths and other displayed profile values stayed the same. |
