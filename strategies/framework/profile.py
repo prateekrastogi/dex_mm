@@ -194,6 +194,33 @@ class MidpointCustomer:
         if abs(sum(p for x,p in self.value_increments)-1.)>1e-12:
             raise ValueError("value law must have unit mass")
 
+    def side(self, grid, touch, mark, move, tie_side):
+        value = _decimal(mark) + _decimal(move)
+        midpoint = (_decimal(grid.price(touch.ask)) + _decimal(grid.price(touch.bid))) / 2
+        if value == midpoint:
+            return _side(tie_side)
+        return 1 if value > midpoint else -1
+
+
+@dataclass(frozen=True)
+class RenewedMidpointCustomer(MidpointCustomer):
+    """After each expiry rivals publish a fresh funded FIFO pair for the next round."""
+    rival_quotes: tuple   # (bid offset, ask offset in ticks from floor(mark), probability)
+
+    def __post_init__(self):
+        super().__post_init__()
+        quotes = tuple(tuple(row) for row in self.rival_quotes)
+        if (not quotes or any(type(bid) is not int or type(ask) is not int or bid >= ask
+                              or not 0 < prob <= 1 for bid,ask,prob in quotes)
+                or abs(math.fsum(p for _,_,p in quotes)-1) > 1.e-12):
+            raise ValueError("expected ordered rival ticks with a probability law")
+        object.__setattr__(self, "rival_quotes", quotes)
+
+    def touch(self,grid,mark,quote_index,depth):
+        anchor = grid.price_index(mark,"floor")
+        bid,ask,_ = self.rival_quotes[quote_index]
+        return Touch(anchor+bid,anchor+ask,depth,depth)
+
 
 @dataclass(frozen=True)
 class WholeOrderCustomer:
@@ -602,7 +629,8 @@ class Market:
             use_perpetual_forced_flow=catalogue_common, use_touch_queue=catalogue_common,
             use_venue1_rewards=catalogue_common, use_venue1_tiers=catalogue_common,
             dislocation_flip=self.reversion/2, dislocation_ou_vol=self.dislocation*sqrt(2*self.reversion),
-            basis_amplitude=self.half_spread, basis_flip=self.reversion/2,
+            basis_amplitude=0. if isinstance(self.customer_demand, RenewedMidpointCustomer) else self.half_spread,
+            basis_flip=self.reversion/2,
             depth_flip=self.signal_rate, volatility_flip=self.signal_rate, activity_flip=self.signal_rate,
             volatility_scales=(.75,1.25), activity_scales=(.5,1.5),
             add_rate=2*self.touch_rate, cancel_rate=self.touch_rate, remove_rate=self.touch_rate,
@@ -5510,6 +5538,21 @@ class _PathQueueBook:
             self.store(side,tick,new)
         return lots
 
+    def renew_rival_quotes(self, bid, ask, execute, reducible):
+        """Replace external levels at the default depth, preserving older firm orders."""
+        incumbents = {(side, tick): [(oid, n) for oid, n in row if oid]
+                      for (side, tick), row in self.levels.items() if any(oid for oid, _ in row)}
+        if not incumbents:
+            self.anchors = {1: bid, -1: ask}
+            self.levels.clear()
+            return
+        # Outside the union of the old firm orders and the new inside prices,
+        # the default deep ladder cannot execute against an incumbent.
+        limits = [tick for _, tick in incumbents] + [bid, ask]
+        self.anchors = {1: min(limits) - 1, -1: max(limits) + 1}
+        self.levels = incumbents
+        self.reanchor(bid, ask, execute, reducible)
+
     def reanchor(self, bid, ask, execute, reducible, new_depth=None):
         """Incoming new levels cross the old queue in price/time order, with one volume each.
 
@@ -5666,6 +5709,12 @@ class _MarketDriver:
         self.customer_window=None
         self.customer_trial=None
         self.customer_rng=None
+        self.rival_law = env.customer_demand if (
+            product == "perpetual" and isinstance(env.customer_demand, RenewedMidpointCustomer)
+        ) else None
+        self.rival_index = 0
+        self.rival_rng = (np.random.default_rng(np.random.SeedSequence(seed, spawn_key=(14,)))
+                          if self.rival_law is not None else None)
         self.depth_debt=None
         self.recovery_rng=None
         if product=="spot" and env.hedge_depth_recovery is not None:
@@ -5753,6 +5802,8 @@ class _MarketDriver:
         return self.sign["basis"]*self.law["basis_amplitude"] if self.product=="perpetual" else 0.
 
     def project(self):
+        if self.rival_law is not None:
+            return self.rival_law.touch(self.env.grid, self.mark(), self.rival_index, self.env.size_at_depth)
         displacement = self.sign["dislocation"]*self.env.dislocation
         if self.timed_flow is not None:
             displacement+=self.timed_flow.local_shift
@@ -6128,10 +6179,7 @@ class _MarketDriver:
                 if u<cdf:
                     change=delta
                     break
-            displayed=self.book.displayed()
-            midpoint=(_decimal(self.env.grid.price(displayed.ask))+_decimal(self.env.grid.price(displayed.bid)))/2
-            value=_decimal(self.mark())+_decimal(change)
-            side=(1 if (value>midpoint or value==midpoint and tie<.5) else -1)
+            side = terms.side(self.env.grid, self.book.displayed(), self.mark(), change, 1 if tie < .5 else -1)
             before=self.account.quantity
             outside_mid=self.book.outside().midpoint(self.env.grid)
             self.book.sweep(side,1,None,False,self.outer_execution(side,outside_mid),self.reducible)
@@ -6158,7 +6206,7 @@ class _MarketDriver:
 
     def sweep_mark_move(self, prior_position, change):
         previous_spot=self.spot
-        self.spot += change
+        self.spot = _add_units(self.spot, change) if self.rival_law is not None else self.spot + change
         actual_move=self.spot-previous_spot
         self.add_flow("inventory_mark", prior_position*actual_move)
         self.add_flow("fill_mark", (self.account.quantity-prior_position)*actual_move)
@@ -6379,6 +6427,17 @@ class _MarketDriver:
             self.depth_debt={k:n for k,n in self.depth_debt.items()
                              if k[0]*(k[1]-self.book.anchors[k[0]])<=0}
 
+    def renew_rivals(self):
+        weights = [p for _, _, p in self.rival_law.rival_quotes]
+        self.rival_index = int(self.rival_rng.choice(len(weights), p=weights))
+        touch = self.project()
+        def execute(owner, tick, lots):
+            # Only a surviving older dealer limit can cross the fresh rival pair.
+            side = -self.resting[owner].side
+            self.outer_execution(side, touch.midpoint(self.env.grid))(owner, tick, lots)
+        self.book.renew_rival_quotes(touch.bid, touch.ask, execute, self.reducible)
+        self.record("rival_renewal", touch.bid, touch.ask)
+
     def process(self, keys, mode, policy, horizon, *, publish_mesh=True):
         e=self.env
         if self.product == "perpetual" and ("mesh" in keys or "funding" in keys):
@@ -6398,7 +6457,7 @@ class _MarketDriver:
                 self.stochastic(k)
         block="block" in keys
         refresh=block if e.batch_interval else "mesh" in keys
-        if refresh:
+        if refresh and self.rival_law is None:
             self.refresh_book()
         if "depth_recovery" in keys:
             self.restore_swept_depth()
@@ -6422,6 +6481,8 @@ class _MarketDriver:
             self.customer_phase()
         self.settle_liquidation()
         self.expire_to(self.now,True)
+        if self.rival_law is not None and "customer_phase" in keys and self.clock_n["customer_phase"] % 2 == 0:
+            self.renew_rivals()
         if publish_mesh and "mesh" in keys:
             self.publish_image()
         if policy is not None and "decision" in keys and self.now<horizon:
@@ -6920,8 +6981,6 @@ class _PortfolioDriver:
         self.env=env
         if book_law not in ("fifo","reduced","preset"):
             raise ValueError("choose FIFO, reduced or preset book_law")
-        use_reduced=book_law=="reduced" or book_law=="preset" and env.name!="Common"
-        driver_type=_ReducedMarketDriver if use_reduced else _MarketDriver
         ordered=tuple(k for k in PORTFOLIO_BOOKS if k in universe)
         if not ordered or len(ordered)!=len(universe):
             raise ValueError("book universe must contain distinct names from PORTFOLIO_BOOKS")
@@ -6951,6 +7010,9 @@ class _PortfolioDriver:
                        new_cost=env.message_cost("new",2),cancel_cost=env.message_cost("cancel",2))
             if k!="A1" and local.hedge_depth_recovery is not None:
                 local=replace(local,hedge_depth_recovery=None)
+            use_reduced = (book_law == "reduced" or
+                           book_law == "preset" and preset_engine(local, product) is reduced_path)
+            driver_type = _ReducedMarketDriver if use_reduced else _MarketDriver
             child_seed=seed if k==self.primary else int(streams[idx].generate_state(1)[0])
             d=driver_type(local,product,child_seed,wallet,path_cap,level_cap,trace,depth_levels)
             d.account.asset=asset
@@ -7015,7 +7077,7 @@ class _PortfolioDriver:
         for k,d in self.books.items():
             if k!=origin and self.assets[k]==self.assets[origin]:
                 previous_spot=d.spot
-                d.spot+=delta
+                d.spot = _add_units(d.spot, delta) if self.books[origin].rival_law is not None else d.spot + delta
                 actual_move=d.spot-previous_spot
                 d.add_flow("inventory_mark", d.account.quantity*actual_move)
         self.transit_move(self.assets[origin],delta)
@@ -7316,9 +7378,10 @@ def portfolio_path(env, mode, policy, horizon, seed, *, books=("A1","A2","B1","P
     finite increments, a one-slot lag, stationary independent prehistory and
     the preset reference volatilities (no intra-slot diffusive interpolation).
     Scheduled funding remains a cash settlement using the left-limit position.
-    book_law="fifo" uses the queue comparison at each preset. book_law="preset"
-    uses FIFO on Common and the reduced snapshot model on the other rows;
-    book_law="reduced" explicitly requests the reduced model even for Common.
+    book_law="fifo" uses FIFO queues on all books. book_law="preset" applies
+    the single-book preset law to each local product, using FIFO on Common
+    and for mechanisms requiring queue execution. book_law="reduced" requests
+    the reduced model on every book and requires compatible mechanisms.
 
     The policy receives PortfolioObservation. Each book maps to its own
     delayed PathObservation or None when there is no accessible image.
@@ -8717,6 +8780,248 @@ def paired_depth_preset(*, tick=1., lot=1., price=100., maker_ratio=.03, taker_r
                    funding_base=0.,funding_slope=0.,funding_cap=0.,sigma=0.,
                    informed_move=0.,drift_amplitude=0.,news_rate=0.,liquidation_rate=0.,
                    observation_delay=decision/4,effect_delay=decision/4,snapshot_interval=decision/4)
+
+
+def rival_quote_preset(*, decision=60., tick=1., lot=1., mark=100.25,
+                       quotes=((3,7,.15),(-6,2,.40),(0,4,.10),(-5,0,.35)),
+                       increments=((-2,.25),(0,.5),(2,.25)), maker=.03,taker=.07,message=.05):
+    """One independent rival-quote renewal and one compulsory customer per decision.
+
+    Offsets and innovations are in ticks; fees in ticks/share, tickets in tick-lots.
+    The outside quotes displayed at each decision are firm through the next event.
+    """
+    tick_price = _decimal(tick)
+    cash_unit = tick_price * _decimal(lot)
+    terms = RenewedMidpointCustomer(decision/2,
+        tuple((float(_decimal(d)*tick_price),p) for d,p in increments), quotes)
+    return replace(market_preset("Calm small-tick"),name="Rival quote renewal",decision=decision,
+                   grid=Grid(tick,lot,minimum_size=lot),capital_mark=mark,size_benchmark=lot,
+                   half_spread=2*tick,hit_intercept=0.,kappa=0.,sigma=0.,informed_move=0.,
+                   news_rate=0.,news_move=0.,dislocation=0.,reversion=0.,signal_rate=0.,drift_amplitude=0.,
+                   funding_base=0.,funding_slope=0.,funding_cap=0.,liquidation_rate=0.,
+                   reward_period=60*decision,tier_period=60*decision,
+                   maker_fee=float(_decimal(maker)*tick_price),taker_fee=float(_decimal(taker)*tick_price),
+                   new_cost=float(_decimal(message)*cash_unit),cancel_cost=0.,observation_delay=0.,effect_delay=decision/2,
+                   snapshot_interval=decision/2,message_window=decision,size_at_depth=4,
+                   depth_imbalance=0,customer_demand=terms)
+
+
+@dataclass(frozen=True)
+class RivalQuoteRound:
+    """One exact renewed book cycle. An absent customer admits the zero-exposure reduction.
+
+    All submitted tickets arrive at the odd slot, before the customer. Every surviving
+    owner ticket expires immediately after that customer. The next independent rival
+    draw changes only displayed liquidity. The signed holding, wealth and marked
+    price travel into the next round. No cash is earned on a mere displayed update.
+    """
+    block_seconds: float
+    channels = ("spread","fees","fair_value_basis","fill_mark","inventory_mark","messages")
+
+    def states(self,env):
+        if env.customer_demand is None:
+            return ((0,0),)
+        terms = env.customer_demand
+        if not isinstance(terms,RenewedMidpointCustomer):
+            raise ValueError("finite quote renewal requires the specified rival and customer laws")
+        if (2*terms.slot != self.block_seconds or env.decision != self.block_seconds
+                or env.effect_delay != terms.slot or env.observation_delay or env.batch_interval
+                or env.grid.minimum_notional or env.size_benchmark != env.grid.lot or env.size_at_depth < 2):
+            raise ValueError("incompatible quote renewal grid, clock or collateral limit")
+        if (env.sigma or env.hit_intercept or env.news_rate * env.news_move
+                or env.funding_base * env.funding_cap or env.passive_priority is not None
+                or env.displayed_supply is not None or env.trade_sign_response is not None):
+            raise ValueError("use the FIFO path for additional price, flow, fee or funding dynamics")
+        if (not 0 < env.message_window <= self.block_seconds or env.snapshot_interval <= 0
+                or _decimal(self.block_seconds) % _decimal(env.snapshot_interval)):
+            raise ValueError("renewal decisions need a fresh delivered book and replenished message window")
+        if any(_decimal(d) % _decimal(env.grid.tick) for d,_ in terms.value_increments):
+            raise ValueError("the fixed grid-phase reduction requires whole-tick mark innovations")
+        return tuple((q,i) for q in (0,-1,1) for i in range(len(terms.rival_quotes)))
+
+    def observe(self,state,env,*,mark=None):
+        q, index = state
+        mark = env.capital_mark if mark is None else mark
+        if env.customer_demand is None:
+            touch = env.outside_book(mark,0,1)
+        else:
+            touch = env.customer_demand.touch(env.grid,mark,index,env.size_at_depth)
+        image = MarketImage(0.,touch,None,None,mark,mark,((touch.bid,touch.bid_lots),),
+                            ((touch.ask,touch.ask_lots),),())
+        return PathObservation(0.,image,q*env.grid.lot,(),(),(),())
+
+    def holding(self,state,env,decision):
+        return (0.,)*len(self.channels),0.,np.zeros((2,2)),state[0]*env.grid.lot
+
+    def branches(self,state,env,mode,decision):
+        if env.customer_demand is None:
+            if state != (0,0) or decision:
+                raise ValueError("inactive reduction requires a flat account sending no tickets")
+            yield MarketBranch(state,1.,(0.,)*len(self.channels),0.)
+            return
+        terms = env.customer_demand
+        for move,p in terms.value_increments:
+            if not p:
+                continue
+            for tie in (-1,1):
+                q,cash = self.settle(state,env,mode,decision,move,tie)
+                for j,(_,_,chance) in enumerate(terms.rival_quotes):
+                    yield MarketBranch((q,j),.5*p*chance,cash,move)
+
+    def settle(self,state,env,mode,decision,move,tie,*,mark=None):
+        """Match actual FIFO slices at effect and mark the surviving position at revelation."""
+        view = self.observe(state,env,mark=mark)
+        mark,grid,touch = view.image.perp_mark,env.grid,view.image.touch
+        book = _PathQueueBook(touch,env.size_at_depth,256)
+        account = preset_account(env,"A","perpetual",check_wallet=False)
+        account.quantity = view.inventory
+        initial = account.equity(mark)
+        cash = dict.fromkeys(self.channels,0.)
+        fees = {role:env.trading_fee(role) for role in ("maker","taker")}
+        admission = env.effect_at(0.)
+        def fill(owner,tick,lots,role):
+            if owner:
+                midpoint = touch.midpoint(grid)
+                amounts = account.fill(owner,tick,lots,fees[role],midpoint,mark)
+                for key,value in amounts.items():
+                    cash[key] += value
+        def reducible(owner,lots):
+            if owner and account.holds[owner].order.reduce_only:
+                side = account.holds[owner].order.side
+                return min(lots,grid.lot_count(max(0.,-side*account.quantity)))
+            return lots
+        for owner,intent in enumerate(decision or (),1):
+            if not isinstance(intent,QuoteIntent):
+                raise TypeError("the renewed book receives dated one-lot quote intents")
+            order = mode_order(mode,intent.side,intent.reservation,intent.size,touch,grid,
+                               fees["maker"],fees["taker"],intent.reduce_only,intent.good_through)
+            if order is None or owner > env.max_messages:
+                continue
+            if order.kind == "post_only" and (order.good_through is None or order.good_through > admission):
+                raise ValueError("extend the cycle state for passive orders surviving the customer")
+            cash["messages"] -= env.new_cost
+            account.add_cash(-env.new_cost)
+            role = "maker" if order.kind=="post_only" else "taker"
+            if order.expired(time=admission) or not account.reserve(owner,order,fees[role],env.capital_mark):
+                continue
+            if role=="maker":
+                if order.side*(order.limit-book.best(-order.side))<0:
+                    book.join(order.side,order.limit,owner,order.lots)
+                else:
+                    account.release(owner)
+            else:
+                book.sweep(order.side,order.lots,order.limit,True,
+                           lambda _,px,n:fill(owner,px,n,"taker"),reducible)
+                account.release(owner)
+        before = account.quantity
+        side = env.customer_demand.side(grid, book.displayed(), mark, move, tie)
+        book.sweep(side,1,None,False,lambda owner,px,n:fill(owner,px,n,"maker"),reducible)
+        cash["inventory_mark"] += before*move
+        cash["fill_mark"] += (account.quantity-before)*move
+        for oid in tuple(account.holds):
+            account.release(oid)
+        if not math.isclose(account.equity(mark+move)-initial,math.fsum(cash.values()),
+                            rel_tol=1.e-11,abs_tol=1.e-11):
+            raise ArithmeticError("renewal cash channels disagree with the physical wealth change")
+        return round(account.quantity/grid.lot),tuple(cash.values())
+
+
+def rival_quote_shortfalls(policy, hurdle, *, sweep_outcomes=False):
+    """First-opportunity missing cash on a common four-book FIFO market, in tick-lots.
+
+    With sweep_outcomes=True, return the mixed policy's paid outcomes on the
+    alternative two-lot customer branch, keyed by (resting side, mark change).
+    """
+    from functools import lru_cache
+    from itertools import product
+
+    books = tuple(product((-6,-3),(3,7)))
+    env = rival_quote_preset(decision=1., quotes=tuple((b,a,.25) for b,a in books))
+    env = replace(env, size_benchmark=2*env.grid.lot, max_orders=4, max_messages=4)
+    if sweep_outcomes:
+        terms = replace(env.customer_demand, slot=1., rival_quotes=((-6,7,1.),))
+        market = replace(env, decision=.1, effect_delay=.05, observation_delay=.01,
+                         snapshot_interval=.1, customer_demand=terms)
+        capital = 500*market.grid.tick*market.grid.lot
+        outcomes = {}
+        for side, (move, mass) in product((1,-1), terms.value_increments):
+            path = _MarketDriver(market, "perpetual", 0, True, 256, 64, False)
+            path.account.add_cash(capital-path.account.equity(path.mark()))
+            path.now = .8
+            path.publish_image()
+            path.now = .9
+            path.deliver(policy, "mixed")
+            path.now = market.effect_at(path.now)
+            path.process([], "mixed", None, terms.slot)
+
+            path.now = .98
+            target = path.book.outside_best(side)+side
+            refill = side*(path.book.best(side)-target) < 0
+            if refill:
+                path.book.join(side, target, 0, 1)
+            before = path.maker_lots
+            path.external_sweep(-side, 2, False)
+            swept = path.maker_lots-before
+            # Condition the customer on this atom only after all dealer choices.
+            # Stop at the first revelation, before any renewal of the outside book.
+            path.env = replace(market, customer_demand=replace(terms, value_increments=((move,1.),)))
+            path.now = terms.slot
+            path.clock_n["customer_phase"] = 2
+            path.customer_phase()
+            gain = path.account.equity(path.mark())-capital
+            if not math.isclose(gain, math.fsum(path.flows.values()), rel_tol=1.e-11, abs_tol=1.e-11):
+                raise ArithmeticError("sweep and customer fills disagree with the marked account")
+            outcomes[side,move] = dict(probability=mass/2, refill=refill, sweep_lots=swept,
+                                       maker_lots=path.maker_lots, gain=gain,
+                                       shortfall=max(0.,hurdle-gain))
+        return outcomes
+
+    model = RivalQuoteRound(env.decision)
+    mark_tick = math.floor(env.capital_mark/env.grid.tick)
+    actions = ((False,False),(True,False),(False,True),(True,True))
+
+    def missing(i, orders, mode, free=False):
+        total = 0.
+        for move, mass in env.customer_demand.value_increments:
+            # Here quarter-tick values cannot tie any half-tick midpoint.
+            _,channels = model.settle((0,i),env,mode,orders,move,1)
+            gain = math.fsum(channels)
+            if free:
+                gain -= channels[model.channels.index("messages")]
+            total += mass*max(0.,hurdle-gain)
+        return total
+
+    @lru_cache(None)
+    def passive(i, bid, ask, free=False):
+        intents = []
+        for side, offset in ((1,bid),(-1,ask)):
+            if offset is None:
+                continue
+            price = env.grid.price(mark_tick+offset)
+            intent = QuoteIntent(side,price+side*env.maker_fee,env.grid.lot,
+                                 good_through=env.effect_at(0.))
+            intents.append(intent)
+        return missing(i,intents,"maker",free)
+
+    candidate, unilateral, side_gates = [],[],[]
+    for i,(bid,ask) in enumerate(books):
+        view = model.observe((0,i),env)
+        candidate.append(missing(i,policy(view,env,"mixed"),"mixed"))
+        ticks = range(bid+1,ask)
+        unilateral.append(min([hurdle]+[passive(i,t,None,True) for t in ticks]
+                              +[passive(i,None,t,True) for t in ticks]))
+        side_gates.append([passive(i,bid+1 if buy else None,ask-1 if sell else None)
+                           for buy,sell in actions])
+    # Independent old-price backstops admit or suppress either side. From flat
+    # the two opposite commitments fit at once and every one-tick pair is legal.
+    backstop = min(sum(min(hurdle,side_gates[2*i+j][g[i]+2*g[2+j]])
+                       for i,j in product(range(2),repeat=2))/4
+                   for g in product((0,1),repeat=4))
+    # Free, independently chosen inner ticks relax the two-tranche dealer.
+    # Further tranches cannot displace its first lot at this one-lot visit.
+    ladder = min(sum(passive(i,b,a,True) for i in range(4))/4
+                 for b in (None,*range(-5,1)) for a in (None,*range(1,7)))
+    return dict(E03=sum(candidate)/4, E10=backstop, M18=sum(unilateral)/4, E01=ladder)
 
 
 def paired_depth_service(env, mode, policy, large_probability, active_probability, batches=2):

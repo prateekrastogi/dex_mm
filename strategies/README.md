@@ -23,7 +23,7 @@ The replacement’s Barucci audit was underway at its native reading of 57 at 15
 
 **Excluded native time in phase 2 is 83 s.** The replacement counter reached 21,779 when the framework phase closed. The first venue-document collection program was saved at 18:55:47.379 IST. Count from 18:55:48 through the 21:56:06 boundary, when the framework ledger check was running. The 10,818-second working interval excludes 78 seconds at the research handoff and caps the 10,901-second native increment. No time from this interval carries into phase 3.
 
-**Excluded native time in phase 3 is 3,296 s.** The following intervals reconcile the native goal counter through second 60,392 to work on the easy tier. Times are local to Kolkata.
+**Excluded native time in phase 3 is 4,217 s.** The following intervals reconcile the native goal counter through second 63,156 to work on the easy tier. Times are local to Kolkata.
 
 | Native counter interval (s) | Credited (s) | Excluded (s) | Work evidence |
 |---|---:|---:|---|
@@ -54,6 +54,12 @@ The replacement’s Barucci audit was underway at its native reading of 57 at 15
 | 55,595–57,787 | 1,276 | 916 | The recovery counter was stamped at 20:54:38. Using 20:18:40 as the conservative starting time, 261 disjoint samples established 1,276.185899 s of numerical worker CPU between 20:29:21.707 and 20:51:09.365. Each sample credits at most one worker. No physical path receipt added time. Withhold the fractional remainder and all other native time in this interval. |
 | 57,787–59,226 | 1,221 | 218 | From 20:54:38 to 21:18:37, 250 disjoint numerical worker samples established 1,221.035169 s of execution. The 24 independent E02 cases finished and the full profile reproduction began. Count one worker per interval and withhold the remainder. |
 | 59,226–60,392 | 934 | 232 | From 21:18:37 to 21:38:03, 190 disjoint samples recorded 934.617671 s of numerical E02 worker execution. Its normal profile command reproduced the independently checked tables and the unit passed at 21:34:33. Credit whole verified seconds only. |
+| 60,392–60,714 | 0 | 322 | From the E02 check cutoff at 21:38:03 to the recovered reading at 21:43:25, publication and recovery records do not measure the active portions. Withhold the entire increase. |
+| 60,714–61,084 | 149 | 221 | At 21:47:16.751 the E03 worker saved the first FIFO frontier calculation. Work on the four-context comparison, quote policy and source checks continued through the 21:49:47 native reading. Credit 21:47:17 through 21:49:46. Withhold the earlier interval, including the log push. |
+| 61,084–62,235 | 1,151 | 0 | From 21:49:47 to 22:09:05 work continued on the selection proofs, shared renewal model, public FIFO implementation, replay, profile derivation and strategy text. The live-policy and frontier checks, 1,296 two-round replays, public path checks and decimal-tick correction ran during this work. Count the smaller native increment once across all workers. |
+| 62,235–62,597 | 0 | 362 | Across the context handoff the unit verified E03 and catalogue regeneration began. Withhold the full increment because the records do not measure all intervening work and interruption boundaries. |
+| 62,597–62,763 | 166 | 0 | At the first recovered counter reading the ongoing catalogue calculation was already executing. The dated reset-file review at 22:15:09 and the 22:18:03 goal check bound continuous work verifying E03, correcting the joint portfolio entry point and checking the neighbour comparison. Count the smaller native increase once. |
+| 62,763–63,156 | 377 | 16 | Continuous E03 work ran from the 22:18:03 checkpoint through the 22:24:22 check. It covered seven physical clock pairs, the two-lot sweep comparison, the revised preference bound and the final 27-case reproduction. Credit 22:18:04 through 22:24:21 once and withhold the native excess. |
 
 At native 44,689 the cumulative counter was 56,210. Phase 3 had 21,660 credited seconds (44,689 − 21,779 − 1,250). Its 21,600-second minimum was met during E02 verification. The phase remains open until all 20 easy entries pass their tier audit.
 
@@ -82,6 +88,12 @@ At native 57,787 the cumulative counter was 69,308. Phase 3 had 33,162 credited 
 At native 59,226 the cumulative counter was 70,747. Phase 3 had 34,383 credited seconds (59,226 − 21,779 − 3,064).
 
 At native 60,392 the cumulative counter was 71,913. Phase 3 had 35,317 credited seconds (60,392 − 21,779 − 3,296).
+
+At native 62,235 the cumulative counter was 73,756. Phase 3 had 36,617 credited seconds (62,235 − 21,779 − 3,839).
+
+At native 62,763 the cumulative counter was 74,284. Phase 3 had 36,783 credited seconds (62,763 − 21,779 − 4,201).
+
+At native 63,156 the cumulative counter was 74,677. Phase 3 had 37,160 credited seconds (63,156 − 21,779 − 4,217).
 
 For the E02 numerical checker, thread CPU time provides a lower bound when individual path timestamps are unavailable. Within each short sampling interval, use the largest verified execution-time increase of any one numerical thread. Match thread and process identities at both endpoints, subtract sampling time and timing uncertainty, and withhold gaps. Add only work beyond already covered path intervals. Supervisors, the monitor and blocked workers earn no credit.
 
