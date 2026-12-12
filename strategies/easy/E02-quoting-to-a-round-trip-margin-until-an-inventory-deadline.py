@@ -983,21 +983,7 @@ INTERVENTION_SEED = 17081000
 
 
 def perturb(base, axis, scale):
-    if axis=="base":
-        return base
-    if axis=="volatility":
-        return replace(base, sigma=base.sigma*scale)
-    if axis=="toxicity":
-        return replace(base, informed_move=base.informed_move*scale)
-    if axis=="flow":
-        return replace(base, hit_intercept=base.hit_intercept*scale)
-    if axis=="fee":
-        # f_T(s)=s f_T(1); shift both signed fees by the same cash/share.
-        shift=(scale-1)*base.taker_fee
-        return replace(base, maker_fee=base.maker_fee+shift, taker_fee=base.taker_fee*scale)
-    if axis=="interval":
-        return replace(base, decision=base.decision*scale)
-    raise ValueError(axis)
+    return fw.perturb_perpetual_market(base,axis,scale)
 
 
 def intervention_scales(env, axis):
@@ -1118,21 +1104,7 @@ def three_se_estimate(series):
 
 
 def ratio_of_means(a,b):
-    # Fieller interval from |mean(a)-r*mean(b)| <= 3 SE[a-r*b].
-    a=np.asarray(a,dtype=float)
-    b=np.asarray(b,dtype=float)
-    if a.shape!=b.shape or a.ndim!=1:
-        raise ValueError("pair independent-seed numerators and denominators")
-    bbar,bse=mean_se(b)
-    A=bbar*bbar-9*bse*bse
-    if A<=0:
-        return None
-    r=a.mean()/bbar
-    residual=a-r*b
-    cov=np.cov(residual,b,ddof=1)[0,1]/len(b)
-    d=-9*cov/A
-    rad=sqrt(d*d+9*residual.var(ddof=1)/len(b)/A)
-    return (float(r),float(r+d-rad),float(r+d+rad))
+    return fw.paired_edge_ratio(a,b)
 
 
 def cohorts_differ(original, longer):

@@ -23,7 +23,7 @@ The replacement’s Barucci audit was underway at its native reading of 57 at 15
 
 **Excluded native time in phase 2 is 83 s.** The replacement counter reached 21,779 when the framework phase closed. The first venue-document collection program was saved at 18:55:47.379 IST. Count from 18:55:48 through the 21:56:06 boundary, when the framework ledger check was running. The 10,818-second working interval excludes 78 seconds at the research handoff and caps the 10,901-second native increment. No time from this interval carries into phase 3.
 
-**Excluded native time in phase 3 is 4,217 s.** The following intervals reconcile the native goal counter through second 63,156 to work on the easy tier. Times are local to Kolkata.
+**Excluded native time in phase 3 is 5,830 s.** The following intervals reconcile the native goal counter through second 79,956 to work on the easy tier. Times are local to Kolkata.
 
 | Native counter interval (s) | Credited (s) | Excluded (s) | Work evidence |
 |---|---:|---:|---|
@@ -60,6 +60,39 @@ The replacement’s Barucci audit was underway at its native reading of 57 at 15
 | 62,235–62,597 | 0 | 362 | Across the context handoff the unit verified E03 and catalogue regeneration began. Withhold the full increment because the records do not measure all intervening work and interruption boundaries. |
 | 62,597–62,763 | 166 | 0 | At the first recovered counter reading the ongoing catalogue calculation was already executing. The dated reset-file review at 22:15:09 and the 22:18:03 goal check bound continuous work verifying E03, correcting the joint portfolio entry point and checking the neighbour comparison. Count the smaller native increase once. |
 | 62,763–63,156 | 377 | 16 | Continuous E03 work ran from the 22:18:03 checkpoint through the 22:24:22 check. It covered seven physical clock pairs, the two-lot sweep comparison, the revised preference bound and the final 27-case reproduction. Credit 22:18:04 through 22:24:21 once and withhold the native excess. |
+| 63,156–63,605 | 444 | 5 | Between the 22:24:22 E03 check and 22:31:48, E03 was published, E04's source pages and whole-lot policy were checked, and independent physical profile and parameter experiments began. Credit 22:24:23 through 22:31:47 once across the overlapping work. |
+| 63,605–64,306 | 699 | 2 | From the 22:31:48 check to 22:43:29, E04 work produced 1,110 physical intervention points, funded order and execution checks, comparisons for all three modes, and the exact persistent-order calculation. The longer intervention cohort and projection holdouts overlapped this work. Credit 22:31:49 through 22:43:28 once. |
+| 64,306–64,634 | 0 | 328 | The first recovered reading followed the 22:43:29 E04 checkpoint. Withhold the entire increase across the handoff. |
+| 64,634–65,243 | 607 | 2 | The recovered reading and the 22:59:09 check lie inside the interval from 22:48:45 to 22:59:10. Dated E04 physical runs cover 623 of those 625 seconds after trimming the endpoints and counting parallel runs once. Withhold both uncovered seconds from the 609-second native increase. |
+| 65,243–65,916 | 671 | 2 | Through the 23:10:26 check, E04 intervention, full-day and independent holdout runs have dated start and finish receipts. Their union covers 691 of the 693 seconds from 22:58:54 to 23:10:27 after trimming the endpoints. Withhold both uncovered seconds from the separate 673-second native increment. |
+| 65,916–66,790 | 872 | 2 | Common day paths and the fresh E04 holdouts ran through the 23:25:13 check. Completed path intervals cover 905 of the 907 seconds between 23:10:07 and 23:25:14 after merging overlaps and trimming endpoints. Withhold two seconds from the 874-second native increase. |
+| 66,790–67,019 | 0 | 229 | The last checkpoint preceded the model change. Withhold the full interval through the pause because the end of continuous work is uncertain. |
+| 67,019–67,019 | 0 | 0 | The paused and resumed readings were identical. |
+| 67,019–67,329 | 182 | 128 | From the recovered inspection at 23:30:34 to the 23:35:33 reading, 73 completed E04 path records cover 182.1477 seconds after merging overlaps and trimming endpoints. Credit whole seconds once. |
+| 67,329–67,824 | 493 | 2 | From 23:35:33 to 23:43:51, completed E04 simulations cover 496 of 498 seconds after merging overlaps and trimming endpoints. Withhold the two uncovered seconds from the smaller native increment. |
+| 67,824–68,097 | 260 | 13 | Through the recovered reading at 23:48:13, E04 validation and day simulations cover 260 of 262 wall seconds. Credit these once, withholding the two endpoints and the additional 11 seconds on the native clock. |
+| 68,097–68,501 | 402 | 2 | Between 23:48:13 and 23:54:58 the recorded Common days and independent holdouts cover 403 of 405 wall seconds after merging overlaps. Withhold two uncovered seconds from the 404 native seconds. |
+| 68,501–69,106 | 601 | 4 | From December 12 at 23:54:58 through December 13 at 00:00:16 (68,819), the union of recorded E04 path intervals covers 316 of 318 seconds. Through 00:05:03 the paths cover another 285 of 287 seconds. Withhold both endpoints of each interval. |
+| 69,106–70,012 | 902 | 4 | From 00:05:03 to 00:17:11 (69,834), 556 E04 path records cover 726 of 728 seconds. Through 00:20:09, 136 records cover another 176 of 178 seconds. Merge overlaps and exclude both endpoints of each interval. |
+| 70,012–70,550 | 536 | 2 | Through 00:29:07 the 426 completed E04 path records cover 536 of 538 seconds after merging overlaps and trimming endpoints. |
+| 70,550–71,086 | 534 | 2 | Through 00:38:03 the 454 E04 path records cover 534 of 536 seconds. The last part includes fresh Calm checks running alongside the original verification. Count the union once and exclude both endpoints. |
+| 71,086–71,757 | 667 | 4 | From 00:38:03 through the 00:49:13–14 reading, the completed physical paths cover 667.313716 seconds after merging overlaps and trimming the endpoints. Credit whole seconds only. |
+| 71,757–72,210 | 450 | 3 | From the 00:49:13–14 reading through 00:56:47, 213 physical path records cover 451.992897 seconds in a 454-second window. Withhold three seconds for uncovered time from the 453-second counter increase. |
+| 72,210–72,705 | 493 | 2 | Through the 01:05:01–02 reading, 260 Calm validation and training paths cover 493 of 495 seconds after merging overlaps and trimming both endpoints. |
+| 72,705–73,027 | 316 | 6 | Through the 01:10:23–24 reading, 155 completed Calm training and holdout paths covered 317.105052 seconds of a 323-second window. Withhold six seconds from the smaller counter increase. |
+| 73,027–73,326 | 219 | 80 | From the 01:10:23–24 reading through 01:15:22–23, eight disjoint intervals of the fresh E04 unit give 220.445184 seconds of verified numerical CPU. Withhold 80 seconds for uncovered portions of the 300-second window, including the transition from the Calm study. |
+| 73,326–73,680 | 329 | 25 | From the 01:15:22–23 reading through 01:21:17, 15 disjoint E04 worker intervals establish 330.948199 seconds of numerical execution. Withhold 25 seconds for uncovered time from the 354-second counter increase. |
+| 73,680–74,336 | 628 | 28 | From 01:21:17 through the 01:32:12–13 reading, 18 disjoint worker intervals establish 628.638726 seconds of E04 verification. Credit whole seconds once, excluding gaps and endpoint uncertainty across recovery. |
+| 74,336–74,896 | 530 | 30 | From 01:32:12 through 01:41:33, 22 disjoint E04 worker intervals establish 531.781569 seconds of numerical execution. Withhold 30 seconds for uncovered time and clock uncertainty. |
+| 74,896–75,715 | 757 | 62 | From 01:41:32 through 01:55:12, 32 disjoint E04 worker intervals establish 758.783425 seconds of numerical execution. Withhold 62 seconds for uncovered time and clock uncertainty. |
+| 75,715–76,295 | 523 | 57 | From 01:55:12 through 02:04:52, 23 disjoint E04 worker intervals establish 523.753580 seconds of numerical execution. Withhold 57 seconds for uncovered time and clock uncertainty. |
+| 76,295–77,168 | 758 | 115 | From 02:04:52 through 02:19:25, 40 disjoint E04 worker intervals establish 758.353788 seconds of numerical execution. Withhold 115 seconds for uncovered time and clock uncertainty. |
+| 77,168–77,696 | 465 | 63 | From 02:19:25 through 02:28:13, 20 disjoint E04 worker intervals establish 465.745318 seconds of numerical execution. Withhold 63 seconds for uncovered time and clock uncertainty. |
+| 77,696–78,444 | 705 | 43 | From 02:28:13 through 02:40:41, 32 disjoint E04 worker intervals establish 705.753341 seconds of numerical execution. Withhold 43 seconds for uncovered time and clock uncertainty. |
+| 78,444–78,815 | 274 | 97 | From 02:40:41 through 02:46:52, 18 disjoint E04 worker intervals establish 274.211579 seconds of numerical execution. Withhold 97 seconds for uncovered time and clock uncertainty. |
+| 78,815–79,124 | 227 | 82 | From 02:46:52 through 02:52:01, 13 disjoint intervals of the E04 catalogue calculation establish 227.228311 seconds of numerical execution. Withhold 82 seconds for uncovered time and clock uncertainty. |
+| 79,124–79,773 | 526 | 123 | From 02:52:01 through 03:02:50, 27 disjoint intervals of the E04 catalogue calculation establish 526.549581 seconds of numerical execution. Withhold 123 seconds for uncovered time and clock uncertainty. |
+| 79,773–79,956 | 117 | 66 | From 03:02:50 through 03:05:53, 6 disjoint intervals of the E04 catalogue calculation establish 117.954641 seconds of numerical execution. Withhold 66 seconds for uncovered time and clock uncertainty. |
 
 At native 44,689 the cumulative counter was 56,210. Phase 3 had 21,660 credited seconds (44,689 − 21,779 − 1,250). Its 21,600-second minimum was met during E02 verification. The phase remains open until all 20 easy entries pass their tier audit.
 
@@ -95,7 +128,67 @@ At native 62,763 the cumulative counter was 74,284. Phase 3 had 36,783 credited 
 
 At native 63,156 the cumulative counter was 74,677. Phase 3 had 37,160 credited seconds (63,156 − 21,779 − 4,217).
 
-For the E02 numerical checker, thread CPU time provides a lower bound when individual path timestamps are unavailable. Within each short sampling interval, use the largest verified execution-time increase of any one numerical thread. Match thread and process identities at both endpoints, subtract sampling time and timing uncertainty, and withhold gaps. Add only work beyond already covered path intervals. Supervisors, the monitor and blocked workers earn no credit.
+At native 63,605 the cumulative counter was 75,126. Phase 3 had 37,604 credited seconds (63,605 − 21,779 − 4,222).
+
+At native 64,306 the cumulative counter was 75,827. Phase 3 had 38,303 credited seconds (64,306 − 21,779 − 4,224).
+
+At native 64,634 the cumulative counter was 76,155. Phase 3 had 38,303 credited seconds (64,634 − 21,779 − 4,552).
+
+At native 65,243 the cumulative counter was 76,764. Phase 3 had 38,910 credited seconds (65,243 − 21,779 − 4,554).
+
+At native 65,916 the cumulative counter was 77,437. Phase 3 had 39,581 credited seconds (65,916 − 21,779 − 4,556).
+
+At native 66,790 the cumulative counter was 78,311. Phase 3 had 40,453 credited seconds (66,790 − 21,779 − 4,558).
+
+At native 67,329 the cumulative counter was 78,850. Phase 3 had 40,635 credited seconds (67,329 − 21,779 − 4,915).
+
+At native 68,097 the cumulative counter was 79,618. Phase 3 had 41,388 credited seconds (68,097 − 21,779 − 4,930).
+
+At native 68,501 the cumulative counter was 80,022. Phase 3 had 41,790 credited seconds (68,501 − 21,779 − 4,932).
+
+At native 69,106 the cumulative counter was 80,627. Phase 3 had 42,391 credited seconds (69,106 − 21,779 − 4,936).
+
+At native 70,012 the cumulative counter was 81,533. Phase 3 had 43,293 credited seconds (70,012 − 21,779 − 4,940).
+
+At native 70,550 the cumulative counter was 82,071. Phase 3 had 43,829 credited seconds (70,550 − 21,779 − 4,942).
+
+At native 71,086 the cumulative counter was 82,607. Phase 3 had 44,363 credited seconds (71,086 − 21,779 − 4,944).
+
+At native 71,757 the cumulative counter was 83,278. Phase 3 had 45,030 credited seconds (71,757 − 21,779 − 4,948).
+
+At native 72,210 the cumulative counter was 83,731. Phase 3 had 45,480 credited seconds (72,210 − 21,779 − 4,951).
+
+At native 72,705 the cumulative counter was 84,226. Phase 3 had 45,973 credited seconds (72,705 − 21,779 − 4,953).
+
+At native 73,027 the cumulative counter was 84,548. Phase 3 had 46,289 credited seconds (73,027 − 21,779 − 4,959).
+
+At native 73,326 the cumulative counter was 84,847. Phase 3 had 46,508 credited seconds (73,326 − 21,779 − 5,039).
+
+At native 73,680 the cumulative counter was 85,201. Phase 3 had 46,837 credited seconds (73,680 − 21,779 − 5,064).
+
+At native 74,336 the cumulative counter was 85,857. Phase 3 had 47,465 credited seconds (74,336 − 21,779 − 5,092).
+
+At native 74,896 the cumulative counter was 86,417. Phase 3 had 47,995 credited seconds (74,896 − 21,779 − 5,122).
+
+At native 75,715 the cumulative counter was 87,236. Phase 3 had 48,752 credited seconds (75,715 − 21,779 − 5,184).
+
+At native 76,295 the cumulative counter was 87,816. Phase 3 had 49,275 credited seconds (76,295 − 21,779 − 5,241).
+
+At native 77,168 the cumulative counter was 88,689. Phase 3 had 50,033 credited seconds (77,168 − 21,779 − 5,356).
+
+At native 77,696 the cumulative counter was 89,217. Phase 3 had 50,498 credited seconds (77,696 − 21,779 − 5,419).
+
+At native 78,444 the cumulative counter was 89,965. Phase 3 had 51,203 credited seconds (78,444 − 21,779 − 5,462).
+
+At native 78,815 the cumulative counter was 90,336. Phase 3 had 51,477 credited seconds (78,815 − 21,779 − 5,559).
+
+At native 79,124 the cumulative counter was 90,645. Phase 3 had 51,704 credited seconds (79,124 − 21,779 − 5,641).
+
+At native 79,773 the cumulative counter was 91,294. Phase 3 had 52,230 credited seconds (79,773 − 21,779 − 5,764).
+
+At native 79,956 the cumulative counter was 91,477. Phase 3 had 52,347 credited seconds (79,956 − 21,779 − 5,830).
+
+For the E02 and E04 numerical checkers, thread CPU time provides a lower bound when individual path timestamps are unavailable. Within each short sampling interval, use the largest verified execution-time increase of any one numerical thread. Match thread and process identities at both endpoints, subtract sampling time and timing uncertainty, and withhold gaps. Add only work beyond already covered path intervals. Supervisors, the monitor and blocked workers earn no credit.
 
 ## Revision log
 

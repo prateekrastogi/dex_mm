@@ -7462,7 +7462,45 @@ def _perpetual_edge_schedule(env,minwindow):
     return float(period),float(alias),float(window)
 
 
-def perpetual_edge_windows(env,mode,policy,seed,minwindow,options):
+def perturb_perpetual_market(base, axis, scale):
+    """Change one physical input at fixed market clocks; fee shifts are in price units."""
+    if axis=="base":
+        return base
+    if axis=="volatility":
+        return replace(base, sigma=base.sigma*scale)
+    if axis=="toxicity":
+        return replace(base, informed_move=base.informed_move*scale)
+    if axis=="flow":
+        return replace(base, hit_intercept=base.hit_intercept*scale)
+    if axis=="fee":
+        # f_T(s)=s f_T(1); shift both signed fees by the same cash/share.
+        shift=(scale-1)*base.taker_fee
+        return replace(base, maker_fee=base.maker_fee+shift, taker_fee=base.taker_fee*scale)
+    if axis=="interval":
+        return replace(base, decision=base.decision*scale)
+    raise ValueError(axis)
+
+
+def paired_edge_ratio(a,b):
+    """Mean ratio and approximate three-standard-error Fieller limits on paired paths."""
+    # Fieller interval from |mean(a)-r*mean(b)| <= 3 SE[a-r*b].
+    a=np.asarray(a,dtype=float)
+    b=np.asarray(b,dtype=float)
+    if a.shape!=b.shape or a.ndim!=1 or len(a)<2 or not np.isfinite([a,b]).all():
+        raise ValueError("pair independent-seed numerators and denominators")
+    bbar,bse=float(b.mean()),float(b.std(ddof=1)/sqrt(len(b)))
+    A=bbar*bbar-9*bse*bse
+    if A<=0:
+        return None
+    r=a.mean()/bbar
+    residual=a-r*b
+    cov=np.cov(residual,b,ddof=1)[0,1]/len(b)
+    d=-9*cov/A
+    rad=sqrt(d*d+9*residual.var(ddof=1)/len(b)/A)
+    return (float(r),float(r+d-rad),float(r+d+rad))
+
+
+def perpetual_edge_windows(env,mode,policy,seed,minwindow,options,*,subtract_spot_noise=False):
     """Estimate physical gain per second in three complete market-clock windows.
 
     The alias average is for expected funding of a single additive, cash-blind
@@ -7470,6 +7508,9 @@ def perpetual_edge_windows(env,mode,policy,seed,minwindow,options):
     statistic other than the mean. The caller must establish this invariance.
     Paths use genuine pre-settlement exposure at each observed alias date.
     For a full terminal distribution run the original payments on their dates.
+    On an isolated continuous reduced book, subtract_spot_noise removes the
+    zero-mean spot revaluation of predictable holdings from the mean estimator.
+    Basis changes and the simultaneous mark on newly filled shares remain paid.
     """
     if (options.get("wallet",True) or tuple(options.get("funded_books",()))!=("P1",)
             or tuple(options.get("observed_books",()))!=("P1",)
@@ -7478,6 +7519,12 @@ def perpetual_edge_windows(env,mode,policy,seed,minwindow,options):
         raise ValueError("funding-orbit mean requires a single cash-blind ordinary perpetual account")
     if minwindow<=0 or not math.isfinite(minwindow):
         raise ValueError("edge window must be positive and finite")
+    sample_fields=("gain","channels","funding_eligibility")
+    if subtract_spot_noise:
+        if options.get("book_law") != "preset" or tuple(options.get("books",())) != ("P1",):
+            raise ValueError("spot adjustment requires the isolated preset P1 book")
+        isolated_spot_moments(env)
+        sample_fields+=("books",)
     period,alias,T=_perpetual_edge_schedule(env,minwindow)
     starts=[0.,0.,0.,0.]
     synthetic=[0.,0.,0.]
@@ -7494,10 +7541,13 @@ def perpetual_edge_windows(env,mode,policy,seed,minwindow,options):
         dates[i]+=1
         if t in (T,2*T,3*T):
             starts[int(t/T)]=view["gain"]-view["channels"]["funding"]
+            if subtract_spot_noise:
+                basis_gain=view["books"]["P1"]["inventory_basis_mark"]
+                starts[int(t/T)]-=view["channels"]["inventory_mark"]-basis_gain
         last=t
     out=portfolio_path(env,mode,policy,3*T,seed,**options,
                           evaluator=capture,sample_interval=alias,
-                          sample_fields=("gain","channels","funding_eligibility"))
+                          sample_fields=sample_fields)
     if last!=3*T or any(n!=round(T/alias) for n in dates):
         raise ArithmeticError("partial settlement orbit")
     # Replacing actual payments by an average per settlement changes only this
@@ -8807,6 +8857,33 @@ def rival_quote_preset(*, decision=60., tick=1., lot=1., mark=100.25,
 
 
 @dataclass(frozen=True)
+class InactivePerpetualAccount:
+    """Cash marginal of a flat P1 account whose policy provably never sends a ticket.
+
+    The caller establishes inactivity over the full reachable market and supplies
+    the real price support for any fixed-horizon regression. This kernel records
+    only wealth and inventory; the zero price increment is not a market forecast.
+    """
+    block_seconds: float
+    channels = ("spread","fees","fair_value_basis","fill_mark","inventory_mark","funding","rewards","messages")
+
+    def holding(self, state, env, decision):
+        return (0.,)*len(self.channels),0.,np.zeros((2,2)),0.
+
+    def observe(self, state, env):
+        mark = env.capital_mark
+        touch = env.outside_book(mark,-env.dislocation,1)
+        image = MarketImage(0.,touch,None,None,mark,mark,((touch.bid,touch.bid_lots),),
+                            ((touch.ask,touch.ask_lots),),())
+        return PathObservation(env.observation_delay,image,0.,(),(),(),())
+
+    def branches(self, state, env, mode, decision):
+        if state != 0 or decision:
+            raise ValueError("the flat-account reduction requires zero signed holdings and zero order submissions")
+        yield MarketBranch(0,1.,(0.,)*len(self.channels),0.)
+
+
+@dataclass(frozen=True)
 class RivalQuoteRound:
     """One exact renewed book cycle. An absent customer admits the zero-exposure reduction.
 
@@ -9022,6 +9099,192 @@ def rival_quote_shortfalls(policy, hurdle, *, sweep_outcomes=False):
     ladder = min(sum(passive(i,b,a,True) for i in range(4))/4
                  for b in (None,*range(-5,1)) for a in (None,*range(1,7)))
     return dict(E03=sum(candidate)/4, E10=backstop, M18=sum(unilateral)/4, E01=ladder)
+
+
+def _inventory_service_market(*, maker=.03,taker=.07,message=.001,decision=1.):
+    base=paired_depth_preset(tick=1.,lot=1.,price=100.,maker_ratio=maker,taker_ratio=taker,
+                message_ratio=message,half_spread_ratio=2.,decision=decision)
+    return replace(base,name='Inventory size service',size_benchmark=3.,size_at_depth=6,kappa=0.,hit_intercept=0.,
+                   depth_imbalance=0, message_window=decision, max_orders=4, max_messages=4)
+
+def _inventory_service_path(env, mode, policy, visits, terminal_mark, *, credit=False, initial_lots=0):
+    """Replay one sequence of (mark, touch, incoming side, incoming lots, limit tick).
+
+    Start with 500 tick-lots of marked equity. Each session disseminates its book at the start,
+    decides and admits on quarter ticks of its clock, matches its price-bounded
+    outside customer at 9/16, and purges all residual orders at 11/16. Carried
+    inventory and cash persist across every session. Report physical receipts.
+    """
+    if (env.batch_interval or env.effect_delay!=env.decision/4
+            or env.observation_delay!=env.decision/4):
+        raise ValueError('cohort experiment requires continuous FIFO with quarter-session delays')
+    path=_MarketDriver(env,'perpetual',41,not credit,2048,128,True)
+    path.spot=env.capital_mark-path.basis()
+    if not isinstance(initial_lots,int) or abs(initial_lots)>env.grid.lot_count(env.size_benchmark):
+        raise ValueError("initial lots must fit the funded service position limit")
+    path.account.quantity=initial_lots*env.grid.lot
+    path.confirmed_q=path.account.quantity
+    capital=500*env.grid.lot*env.grid.tick
+    path.account.add_cash(capital-path.account.equity(path.mark()))
+    path.initial_nav=capital
+    snapshots=[]
+    for k,(mark,touch,sign,lots,limit) in enumerate(visits):
+        start=k*env.decision
+        path.now=start
+        path.sweep_mark_move(path.account.quantity,mark-path.mark())
+        if path.resting or path.account.holds or path.messages:
+            raise ValueError('previous cohort has outstanding commitments')
+        path.book=_PathQueueBook(touch,env.size_at_depth,128)
+        path.publish_image()
+        path.now=start+env.observation_delay
+        view=path.observation()
+        if view is None or view.inventory!=path.account.quantity or view.orders:
+            raise ArithmeticError('incomplete preceding delivery')
+        orders=tuple(policy(view,env,mode) or ())
+        path.dispatch(orders,mode)
+        path.now=env.effect_at(path.now)
+        path.process([],mode,None,start+env.decision)
+        if lots:
+            path.now=start+9*env.decision/16
+            outside_mid=path.book.outside().midpoint(env.grid)
+            path.book.sweep(sign,lots,limit,False,path.outer_execution(sign,outside_mid),path.reducible)
+        snapshots.append((mark,view.inventory,len(orders),path.account.quantity))
+        path.now=start+11*env.decision/16
+        for identifier in tuple(path.resting):
+            path.end_order(identifier,'expired')
+        path.settle_liquidation()
+    path.now=len(visits)*env.decision
+    path.sweep_mark_move(path.account.quantity,terminal_mark-path.mark())
+    gain=path.account.equity(path.mark())-capital
+    if not math.isclose(gain,math.fsum(path.flows.values()),rel_tol=1e-11,abs_tol=1e-10):
+        raise ArithmeticError('cohort paid channels do not reconcile')
+    return dict(gain=gain,capital=capital,position=path.account.quantity,snapshots=snapshots,
+                channels=dict(path.flows),fills=tuple(x for x in path.trace if x[1] in ('taker_fill','maker_fill')))
+
+
+def inventory_full_sweep(policy, persistence, half_spread, jump, fee, message):
+    """Stationary receipt moments on a persistent-sign, three-lot full FIFO sweep."""
+    if not 0 < persistence < 1:
+        raise ValueError("both customer signs must remain reachable")
+    env = replace(_inventory_service_market(maker=fee,message=message), half_spread=half_spread)
+    mark, lot = env.capital_mark, env.grid.lot
+    touch = env.outside_book(mark, 0., 1)
+    # A full sweep leaves the position opposite the latest customer, or flat.
+    states = [(size*(-side),side) for size in range(4) for side in (-1,1)]
+    n = len(states)
+    transition = np.zeros((n,n))
+    moments = np.zeros((n,4))
+    for i,(q,previous) in enumerate(states):
+        for side in (-1,1):
+            probability = persistence if side==previous else 1-persistence
+            out = _inventory_service_path(env,"maker",policy,[(mark,touch,side,3,None)],
+                                          mark+side*jump,initial_lots=q)
+            next_q = round(out["position"]/lot)
+            transition[i,states.index((next_q,side))] += probability
+            _,_,sent,_ = out["snapshots"][0]
+            moments[i] += probability*np.array([out["gain"],abs(next_q-q),sent,next_q**2])
+    balance = transition.T - np.eye(n)
+    balance[-1] = 1.
+    rhs = np.zeros(n)
+    rhs[-1] = 1.
+    return np.linalg.solve(balance,rhs) @ moments
+
+
+def inventory_mode_service(policy, mode, dislocation, followup):
+    """Marked two-session FIFO kernel of the E04 execution-mode comparison."""
+    from itertools import product
+    if not (0 <= dislocation <= 1 and 0 <= followup <= 1):
+        raise ValueError("invalid service probabilities")
+    env = _inventory_service_market(message=.03)
+    probabilities, gains = [], []
+    branches = ((False,True,1-dislocation), (True,True,dislocation*followup),
+                (True,False,dislocation*(1-followup)))
+    for displaced, sweep, mass in branches:
+        if not mass:
+            continue
+        for size, first in product((1,2),(-1,1)):
+            visits = []
+            for i,side in enumerate((first,-first)):
+                mark = 100-2*first*i if displaced else 100
+                bid,ask = ((-7,-2) if side==1 else (2,7)) if displaced else (-6,6)
+                touch = Touch(mark+bid,mark+ask,size,size)
+                visits.append((mark,touch,-side,size if sweep else 0,None))
+            outcome = _inventory_service_path(env,mode,policy,visits,100.,credit=True)
+            if outcome["position"]:
+                raise ValueError("the two-visit policy does not return to flat")
+            probabilities.append(mass/4)
+            gains.append(outcome["gain"])
+    return AdditiveKernel(1,[0]*len(gains),[0]*len(gains),probabilities,np.asarray(gains)[:,None],
+                          labels=("net",),block_seconds=2*env.decision,inventory=(0.,))
+
+
+def inventory_selection_risk(policy, gamma, first_small, noise):
+    """Funded exponential risk on two protected customer visits and the conservative rival bound.
+
+    Normalize by one fully executed lot's first-visit capture. In the rare branch
+    return an upper bound on the candidate's exponential loss after giving away
+    every favourable marked execution. See E04 section 11 for the rival menus.
+    """
+    from functools import lru_cache
+    from itertools import product
+    if gamma <= 0 or noise < 0 or not 0 <= first_small <= 1:
+        raise ValueError("invalid selection-risk parameters")
+    env = _inventory_service_market()
+    free = replace(env,new_cost=0.)
+    unit = (2-env.maker_fee)*env.grid.lot
+    sizes = ((1,.5,0.),(2,.25,.3),(5,.25,.9))
+    first_sizes = ((1,first_small),(2,1-first_small))
+    sides = (-1,1)
+
+    def visit(side, lots, mark=100, improvement=False):
+        return (mark,Touch(mark-40,mark+40,6,6),-side,lots,mark-side*(1 if improvement else 2))
+
+    def conditional(market, algorithm, initial, initial_size, side):
+        total = 0.
+        for (lots,mass,adverse), sign in product(sizes,sides):
+            terminal = 100+unit/env.grid.lot*(sign*noise-side*adverse)
+            visits = (visit(initial,initial_size),visit(side,lots))
+            outcome = _inventory_service_path(market,"mixed",algorithm,visits,terminal)
+            total += mass/2*math.exp(-gamma*outcome["gain"]/unit)
+        return total
+
+    candidate = sum(p/4*conditional(env,policy,first,k,side)
+                    for k,p in first_sizes for first,side in product(sides,repeat=2))
+
+    @lru_cache(None)
+    def contribution(q, side, lots):
+        # Reach the first position by an actual FIFO fill. Opposite orientations
+        # have the same wealth by symmetry of quotes, customers and marked news.
+        def quote(view, market, mode):
+            e,z = (1,q) if view.time < 1. else (side,lots)
+            return (QuoteIntent(e,100-e,market.grid.units(z)),) if z else ()
+        return conditional(free,quote,1,q,side)
+
+    def relaxed(opening_clip, base_clip, risk_cap):
+        risk = 0.
+        for k,p in first_sizes:
+            q = min(k,opening_clip)
+            for side in sides:
+                size = min(base_clip,max(0,risk_cap-side*q))
+                risk += p/2*min(contribution(q,side,0),contribution(q,side,size))
+        return risk
+    rival = min(relaxed(h,b,c) for h,b,c in product(range(3),range(1,7),range(4)))
+
+    # Real customer and mark histories on which the three neighbours' controls
+    # matter. The dealer is funded throughout and sees only past receipts.
+    max_debit = 0.
+    for prefix,jitter,hard,orientation,final in product(
+            ((1,1,-1),(1,-1,1),(1,1,0)),(0,1),(False,True),sides,sides):
+        history = (*prefix,1,final)
+        marks = (100,100,100+orientation*jitter,100,100)
+        visits = [visit((e or 1)*orientation,int(bool(e)),m,i==3 and hard)
+                  for i,(e,m) in enumerate(zip(history,marks))]
+        out = _inventory_service_path(env,"mixed",policy,visits,100.)
+        debit = -out["channels"]["messages"]
+        if out["gain"] < -debit-1.e-10:
+            raise ArithmeticError("a rare-branch execution lost marked cash")
+        max_debit = max(max_debit,debit)
+    return dict(candidate=candidate,rival=rival,rare_upper=math.exp(gamma*max_debit/unit))
 
 
 def paired_depth_service(env, mode, policy, large_probability, active_probability, batches=2):

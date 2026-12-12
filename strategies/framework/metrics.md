@@ -112,6 +112,49 @@ Define a reproducible experiment for each policy parameter and each market input
 
 For a smooth root, a sign-changing bracket plus bisection supplies an error interval; check residual in edge units. Local elasticities computed numerically must be stable when the perturbation is halved. At steps give left/right finite changes and the event that changes eligibility. A grid with no sign change gives evidence only on that grid. Proving a global break requires monotonicity, a bound covering the rest or a search of all finite admissible cells. Risk-neutral zero-edge inactivity has zero risk and undefined Sharpe. Treat abstention separately when comparing a mode frontier. [T §13.6] [T §14.5] [T §17.5]
 
+### Comparing paid edge on matched paths
+
+Use one independent market seed per path. Within a path vary the input, keeping the seed and initial condition fixed. Retain the policy’s actual effect on fills, commitments and later cash for every variant. Three successive measurement windows allow the first to warm up the account and the last two to estimate a rate and check for drift. For a prescribed minimum length $T_0$, let $P$ be the least common period of the decision, snapshot, message, batch and active fee and reward clocks, omitting inactive clocks. Use $T=P\lceil T_0/P\rceil$ seconds per window. An input change may alter $P$. The windows can therefore compare rates over different durations. Dependence within a seed belongs in the error calculation. [T §20.3] [T §20.5]
+
+**Funding dates.** On a perpetual with operating credit, suppose the policy and physical evolution ignore accumulated gains. A hypothetical funding debit then leaves all holdings, orders and future eligibility unchanged. Express clocks in whole mesh units, set $g=\gcd(P,H_F)$, and let $U(t)$ denote the funding cash computed on the actual eligible balance at $t$. At each settlement the phase advances by $H_F/g$ modulo $P/g$. These integers are coprime, so each phase $0,g,\ldots,P-g$ occurs once per orbit. In a periodic operating law the mean funding rate is therefore
+$$
+\frac{g}{P H_F}\sum_{j=1}^{P/g} E[U(jg)].
+$$
+In each window subtract actual funding from gain before dividing by $T$. Add the sample average of $U(t)$ over all these phase occurrences divided by $H_F$. Check that every observation is a true pre-settlement snapshot. Starting transients can bias a short window. The substitution applies only to the mean. Retain the contractual dates for all terminal cash laws and for policies affected by wallet balances. In E04, enumerating payment residues verified 383 baseline and interval schedules, including 48 with seven distinct phases. [T §14.4] [Perpetual law](environment.md) · [Shared calculator](profile.py)
+
+**A paired ratio.** Let $a_i$ be a scaled finite difference of edge and $b_i$ the baseline rate on the same path. A proposed elasticity $r$ satisfies the three-standard-error comparison exactly when
+$$
+(\bar a-r\bar b)^2\le9\,\widehat{\mathrm{Var}}(a-rb)/n.
+$$
+Here the variance uses divisor $n-1$ across independent paths. When $A=\bar b^2-9\widehat{\mathrm{Var}}(b)/n\le0$, the denominator is unresolved. Otherwise put $r_0=\bar a/\bar b$, $u=a-r_0b$ and $d=-9\widehat{\mathrm{Cov}}(u,b)/(nA)$. Expanding in $r-r_0$ gives the finite interval
+$$
+r_0+d\ \pm\ \sqrt{d^2+9\widehat{\mathrm{Var}}(u)/(nA)} .
+$$
+The interval is a sampling diagnostic. It leaves uncertainty about steps at ticks, model error and the choice of difference width. E04’s 120 narrow differences and 48 adjacent-clip comparisons produced 147 bounded ratios and 21 unresolved denominators. Substitution into the original inequality verified every finite endpoint. [T §20.5] [T §20.6]
+
+For a nonlinear statistic such as the difference of two sample Sharpe rates, delete one complete seed at a time from both modes and recompute the difference $D_{(-i)}$. With independent seeds and a regular first-order expansion in the sample moments, a deletion changes a linearized sample mean by $(\bar x-x_i)/(n-1)$. Squaring and summing gives the following standard error, exact for a sample mean and first order for a smooth statistic.
+$$
+\widehat{\mathrm{SE}}(D)=\sqrt{\frac{n-1}{n}\sum_i (D_{(-i)}-\overline{D_{(-\cdot)}})^2}.
+$$
+Keep all dates of a path together, including when refitting sample weights. A zero or nearly zero estimated variance makes a Sharpe comparison unreliable. Use the same elapsed horizon for both rates. The resulting uncertainty is for that finite comparison. [T §20.5]
+
+**Sensitivity to the choice of time step.** E04 compares a short-step projection with a second fit that treats the first hour separately and resamples each later hour independently. Write $z=y-EY$, $v=E[z^2]$ and $m_j=E[z^j]$ for a given hour’s cash law. Mixing a point mass at $y$ into this law with weight $t$ changes its mean at rate $z$. Differentiating the centered powers at $t=0$ gives $z^j-m_j-jm_{j-1}z$. Subtract $6v$ times the variance derivative for the fourth cumulant. Up to additive constants, the four derivatives are therefore
+$$
+I(y)=(z,\ z^2,\ z^3-3vz,\ z^4-4m_3z-6vz^2).
+$$
+For $n$ independent training paths the first-order uncertainty is the componentwise sample SD of $I$ divided by $\sqrt n$. The unweighted comparison adds a finite-sample allowance $(0,v,3v^{3/2},9v^2)/n$ on the corresponding cash scales. For $N$ hours add the first-hour uncertainty and $N-1$ times the continuing-hour uncertainty, allowing perfect correlation of the two estimates. Divide each order $j$ by $C^j$. For calibrated hours instead delete whole paths and refit as above. [T §11.2] [T §20.5]
+
+Six times this estimate is E04’s numerical refinement threshold. It is a diagnostic for the two fitted clocks and has no claimed coverage probability. The fixed-start simulation checks separately require three standard errors. Differentiating the raw moment recurrence from $M'=(\log M)'M$ and independently solving the calibrated two-moment equations reproduced all 184 day and month thresholds to relative error below $2.2\times10^{-9}$.
+
+**Diagnosing an hourly variance discrepancy.** A separate whole-path deletion check on the original fits put the Calm small-tick variance gap at 3.36 estimated standard errors. Let $s_j^2$ and $v_j$ be the variance of hour $j$ on the same $n$ training paths using divisors $n-1$ and $n$. Write $b_j$ for the fitted variance after averaging cash within bins. On independent two-hour paths use sample variances $u_j$ and covariance $c$. The hourly fit resamples independently. Expanding the variance of the two-hour sum gives the discrepancy
+$$
+u_1+u_2+2c-b_1-b_2
+=\sum_{j=1}^2\left[(u_j-s_j^2)+v_j/(n-1)+(v_j-b_j)\right]+2c .
+$$
+This follows by inserting $s_j^2=nv_j/(n-1)$ and adding and subtracting $v_j$. The terms separate variation between samples, the choice of divisor, grouping within bins and omitted dependence across the hourly boundary. [T §11.2] [T §20.5]
+
+On the 256-path Calm retry against the original 16 training pairs, the gap was $.00018621$ in squared settlement currency. The four contributions in order were $.00017401$, $.00000994$, less than $10^{-18}$ in magnitude and $.00000227$. The short-step fit was within one standard error at both horizons. This localized the repair to the pair of hourly cash distributions. See [E04’s physical checks](../easy/E04-recycling-inventory-through-size-at-fixed-ticks.md#8-derivations).
+
 ## Expression, scaling, value and later estimation
 
 A table row has a mathematical expression, a sign and scaling regime, a calculator value at each admissible illustrative preset, and a status. **Exact** means exact for the declared model, with any evaluated number rounded; **leading order** names the limit, neglected term and validity range; **numeric** gives a converged grid or simulation estimate with its accuracy. Exactness of a discrete state equation does not carry over automatically to a continuous reference process it approximates. Use “unidentified”, “infinite” or “inapplicable” with a derivation when mathematically required. One input or state limit can make a metric singular. Never convert missing moments or failed tail tests to zeros. [T §11.2] [arXiv:2301.00224 pp. 9–17]
@@ -196,6 +239,17 @@ The seven-state fixed-start simulation uses 500,000 paths, seed 20261211. Sample
 
 The worked model's six-block simulation from positive inventory used 350,000 paths, seed 74251. The mean and four negative/four positive transform comparisons all came within 1.07 standard errors of the finite kernel. The independent bid/ask ledger run came within 0.61 standard errors on the mean and four transform points. Both tests used their first prescribed seed. For a general policy use independent paths with a finite second moment of the sampled exponential (so $2\theta$ is admissible), at least four distinct nonzero tilts spanning both signs, and a fixed starting phase. Report the sample mean, sample standard deviation divided by $\sqrt N$, and discrepancy. Retain any first miss; recheck once with a new seed and four times as many paths. Investigate the model or computation after a second miss. A Monte Carlo success at a few arguments checks those arguments. It does not certify a far-tail probability by extrapolation.
 
+**A test can miss a concentrated transform.** For $X=e^{\theta Y}$, write $M=EX$. The relative standard error of the mean of $n$ independent draws is $\sqrt{(E[X^2]/M^2-1)/n}$. The sample itself can severely underestimate this error when the largest contributions are missing. To quantify this, fix a cutoff with $q=\Pr(X\le x)>0$ and conditional mean $m<M$ and standard deviation $s>0$ below or at the cutoff. Conditional on all $n$ draws satisfying the cutoff, they remain independent. Let $I$ indicate $\bar X+3S/\sqrt n\ge M$ with $S^2$ the unbiased sample variance, and $p=E[I]$ on that conditional law. Multiplying the inequality by $I$ and taking expectations gives
+$$
+p(M-m)\le E[I(\bar X-m)]+3E[IS]/\sqrt n
+\le (s/\sqrt n)\big[\sqrt{p(1-p)}+3\sqrt p\big].
+$$
+The two bounds use the covariance inequality and $E[S^2]=s^2$. For $D=(M-m)\sqrt n/s>3$, solve $D\sqrt p\le\sqrt{1-p}+3$ for $\sqrt p$. A one-sided miss thus has unconditional probability at least
+$$
+q^n\left[1-\left(\frac{3D+\sqrt{D^2-8}}{D^2+1}\right)^2\right].
+$$
+When $s=0$ the conditional miss is certain. Exhaustive checks on three finite laws with 4, 6 and 8 draws gave lower bounds .0081, .88445 and .72138 versus probabilities .2025, .88584 and .90174. On E04’s fitted Toxic mixed first-hour law, at the outer negative tilt, the bounds exceed 25.65%, 13.32% and 5.63% for 16, 64 and 256 paths respectively. These are bounds under that fitted law. Record the original result, follow the fixed retry rule and diagnose any second miss. [T §11.2] [T §20.5]
+
 ### Accuracy of a numerical profile
 
 A finite grid can contain states the declared start can never reach. Restrict both the cash kernel and its inventory coordinates to the accessible support. If a block chain has an acyclic transient prefix, it spends at most one block per transient vertex before entering a closed class. Each such step has finite exponential moments in the finite-mark/Gaussian model. For a single irreducible closed class the finite sum of prefix transforms changes the log moment by a bounded term at fixed tilt as time grows. Its long-run cumulants therefore come from that class, while the fixed-start ROI calculation still includes every prefix gain. The position bound includes the prefix. A one-time loss followed by zero recurrent gains can persist at every terminal horizon. In such a case the recurrent class alone cannot establish an infinite strict loss exponent. A transient cycle can also support unusually long survival under a tilt. The calculator reports this case for separate analysis. [arXiv:1501.00676 pp. 6–9, 19–22] [arXiv:2301.00224 pp. 5–6, 19–24]
@@ -208,11 +262,39 @@ For longer incommensurate atomic sums the calculator bounds the effect of quadra
 
 For a larger law, the ordered characteristic matrices supply the coefficients in the bounded-jitter inversion above. Retain its finite-grid, wrap and transport bounds in the strict loss, quantile and signed ES rows. An extreme terminal tail also admits a finite-transform interval in log probability. Orient the gain as $Z=Y$ for loss or $Z=-Y$ for nonloss and put $g(t)=\log E e^{-tZ}$. For $t\ge0$, $\log\Pr(Z\le0)\le g(t)$. Under the finite-horizon tilt with density $e^{-tZ-g(t)}$, Markov’s inequality gives $\Pr_t(Z\ge0)\le e^{g(t-h)-g(t)}$ and $\Pr_t(Z<-L)\le e^{g(t+h)-g(t)-hL}$ for $h>0$. If the sum of the bounds is less than one, subtract it from one to obtain $v>0$. On $-L\le Z<0$ the inverse likelihood is at least $e^{g(t)-tL}$. Hence $g(t)-tL+\log v$ bounds the log probability from below. This lower bound uses a strictly negative subevent for either orientation and retains validity when nonloss includes an atom at zero. Minimize evaluated upper bounds and maximize evaluated lower bounds over candidate tilts. The procedure gives an interval even when exponentiating both endpoints would underflow. For a signed binomial verification the exact one-day log-loss was −373.394 in [−473.599, −367.794], and the exact thirty-day value was −11,041.129 in [−11,591.854, −11,033.833]. The interval concerns the finite fitted law. Check its physical projection separately. [T §20.5] [arXiv:1501.00676 pp. 3–8] [arXiv:2301.00224 pp. 5–6, 19–21]
 
+**A second check on a rare terminal loss.** Set $X=-Z$ in the preceding calculation, so $g(r)=\log E e^{rX}$ is available from the same fixed-start transform. Use $r>0$ and $h>0$ with finite transforms at all three arguments $r-h,r,r+h$. Under the tilt with density $e^{rX-g(r)}$ the mean is $g'(r)$. By convexity and $2(\cosh u-1)\ge u^2$,
+$$
+a=\frac{g(r)-g(r-h)}{h}\le E_r X,\qquad
+b=\frac{e^{g(r+h)-g(r)}+e^{g(r-h)-g(r)}-2}{h^2}\ge E_r X^2 .
+$$
+Suppose $a>0$. Give the tilted law the further weight $X_+/m$ where $X_+=\max(X,0)$ and $m=E_r X_+\ge a$. Its new mean is $E_r X_+^2/m\le b/a$. On the positive half-line $f(x)=e^{-rx}/x$ is decreasing and convex since $f''(x)=e^{-rx}[(rx)^2+2rx+2]/x^3$. Integrate its tangent at $b/a$ under the new law. Undoing both weights gives
+$$
+\Pr(X>0)=e^{g(r)}m E_{\rm new} f(X)
+\ \ge\ e^{g(r)-rb/a}\,a^2/b .
+$$
+This also lower-bounds inclusive nonloss in the reversed orientation. An atom at zero contributes nothing to the lower bound. For an upper bound use $e^{g(t)}$ at any admissible $t\ge0$. As with the preceding interval method, the choice of tilt affects tightness. The calculation concerns only the fitted finite law. [Terminal strict loss](#edge-risk-and-tails) · [T §11.2] [T §20.5]
+
+To check [E04](../easy/E04-recycling-inventory-through-size-at-fixed-ticks.md), take $r_0$ giving the smallest real transform evaluated by the calculator’s periodic tail search. With $d=.25/\mathrm{SD}(X)$ use $u=d/\sqrt{g(r_0+d)-2g(r_0)+g(r_0-d)}$, $r=r_0+u$ and $h=.02u,.01u,.005u$. Keep the largest lower bound with $a>0$. Intersect it with the reported interval, including any tighter upper bound from Fourier inversion. Compute in logs, using the sum of the two exponential differences from one in the numerator of $b$.
+
+Across 38 rare-loss and five rare-nonloss cases the resulting log intervals had 52.69% to 58.59% of the original widths. For Common maker at one day the lower log bound rose from $-1490.253$ to $-1410.684$ with upper bound $-1300.899$, rounding outwards. The original intervals remain the common table convention. The same inequalities enclosed the exact tails of three normal laws and three enumerated sums with atoms at zero. For a tilted law with mass $p$ at $x>0$ and the rest at zero, the exact moments $a=px,b=px^2$ attain the lower bound. Three direct checks agreed within relative error $10^{-13}$.
+
 For the physical event-book simulator the evaluation clock records a pre-decision snapshot at each chosen boundary. It includes earlier orders effective at that boundary, just-posted funding and due external events. The new decision and its payment belong to the following interval. Take the difference of the same account ledger at the two boundaries. The evaluator may retain actual inventory, latent shocks and pending instructions for verification. The order policy receives only its delayed observation. Supply the same reference move for the joint convexity regression. [T §2.6] [T §11.3] [T §20.3]
 
 A large conditional state can be projected onto a declared phase grid. For each pair of phases, count observed equal-duration transitions in independent synthetic runs, keeping cash components and the simultaneous price move together. Group nearby gain/price marks only at the named resolution. Row frequencies estimate transition probabilities, and conditional channel averages inside each group preserve sampled channel means. A new law fitted on these samples is a numerical approximation. Include the actual starting state as its own row if its tick boundary, live-order history or clock phase gives it a different transition law. Pooling that start with interior states can bias the finite transform even as mark bins shrink. Retain all phases that affect the requested metrics, then refine and verify out of sample. [T §6.7] [T §7.7] [arXiv:1312.0563 pp. 4–8, 15–18]
 
 For a given visited sequence of transition groups, sum each group's smallest and largest observed cash to obtain paths $Y^-\le Y\le Y^+$. Consequently $P(Y^+<0)\le P(Y<0)\le P(Y^-<0)$ on the fitted phase law, with corresponding monotone bounds for quantiles and signed ES. This accounts for averaging observed cash *within* a group. It leaves sampling error, unobserved rare shocks and bias in the phase projection to be checked separately. A sampled path with only nonnegative increments cannot establish that true losses are impossible. A sampled endpoint grid also has no law for a partial block. For a relaxation horizon between grid points use an actual reference/wealth path recorded at that horizon or provide a justified subinterval law. [T §11.2] [T §20.5]
+
+**Error from replacing cash by a bin mean.** Fix the histories, positive weights, states, destinations and step duration $B$. Let $G$ be cash within a group of width $h$ and $\bar G$ its weighted mean. The conditional log transform of $G-\bar G$ and its first derivative vanish at zero. Its second derivative at any real tilt is the tilted variance. This lies in $[0,h^2/4]$ since the mean minimizes squared error and every point is within $h/2$ of the midpoint. Integrating twice bounds the log transform between zero and $\theta^2h^2/8$. This remains true if $G$ consists of means on nested finer cells. [T §11.2] [T §20.5]
+
+Thus the finer tilted matrix lies entrywise between the grouped matrix and $e^{\theta^2h^2/8}$ times that matrix. Nonnegative chronological products preserve both bounds, accumulating the factor once per step. Take log growth per second, with subscripts $f$ for the finer law and $b$ for the grouped one. Then
+$$
+0\le\Lambda_f(\theta)-\Lambda_b(\theta)\le D\theta^2,\qquad D=h^2/(8B).
+$$
+At a regular origin the edge is unchanged and $0\le c_{2,f}-c_{2,b}\le2D$. Conditioning on the whole sequence of groups also gives the exact variance difference. The independent within-group residuals have zero conditional mean, so their expected conditional variances add. Divide this sum by elapsed time for its rate.
+
+For positive drift and regular downside exponents let $R_b$ denote the grouped buffer root, $-m$ its minimizing tilt and $d=DR_b^2/\iota_b<1$. The finer loss and buffer exponents can only decrease. Evaluating at $-m$ gives $\iota_f\ge(1-d)\iota_b$. By convexity the grouped log rate at $-[(1-d)R_b+dm]$ is at most $-d\iota_b$. The finer rate there is at most zero, so $R_f\ge(1-d)R_b$. These bounds also cover the ungrouped empirical marks on the same transitions. They require the same state and clock throughout. [Long-run growth and exponents](#edge-risk-and-tails)
+
+As a numerical check, pool the 9,600 twelve-decision gains of each E04 Common mode into a separate one-state test law. At cash and price widths $(wz_0/4,w/4)$ and half those widths, direct exponential sums and independent bisection matched the calculator’s edge, variance and two exponents to relative error below $10^{-7}$. All six comparisons with the ungrouped gains satisfied the bounds. The strategy’s actual profile retains its state and calendar.
 
 **Calibrating a sampled row to a known exposure.** Suppose the spot reference has independent centered increments of constant variance rate $v$. Across one observation interval let $G=\int q_{s-}\,dS_s$ be revaluation of the shares held just before each spot move. For predictable step holdings, conditioning on each step gives zero expected gain and conditional variance $v q_{s-}^2 ds$. Earlier increments are uncorrelated with the next gain by the same conditioning. Approximation in mean square extends the argument to bounded predictable holdings. Thus both $G$ and $G^2-v\int q_{s-}^2ds$ have zero conditional mean given the starting phase. A simultaneous fill's mark on newly acquired shares remains a separate cash flow. For a perpetual, subtract the actual dated revaluations $q_{s-}\Delta b_s$ due to basis moves from the old-position mark channel to recover $G$. [T §5.2] [T §11.2] [T §11.3] [T §14.1]
 
