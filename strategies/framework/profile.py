@@ -15,7 +15,7 @@ from math import comb, erfc, exp, expm1, isfinite, log, pi, sqrt, ulp
 from pathlib import Path
 from statistics import NormalDist
 from types import MappingProxyType
-from typing import NamedTuple, Optional, Union
+from typing import Callable, NamedTuple, Optional, Union
 
 
 # Venue configuration, order matching and settlement
@@ -333,6 +333,21 @@ class ContinuingCustomer:
     def buy_probability(self, signed_lots):
         total = self.first_lots + self.second_lots
         return .5 * (1 + self.continuation * signed_lots / total)
+
+
+@dataclass(frozen=True)
+class ContinuationSession(ContinuingCustomer):
+    """Two service windows around the follow-on. The second admits reductions only."""
+    arrival: float
+    exit_admission: float
+
+    def __post_init__(self):
+        super().__post_init__()
+        if not (0 <= self.arrival <= 1 and 0 < self.exit_admission <= 1):
+            raise ValueError("invalid customer probability or exit admission")
+
+    def at(self, slot):
+        return float(_decimal(self.slot)*_decimal(slot))
 
 
 class ScheduledSweep(NamedTuple):
@@ -714,7 +729,7 @@ class Market:
             use_perpetual_forced_flow=catalogue_common, use_touch_queue=catalogue_common,
             use_venue1_rewards=catalogue_common, use_venue1_tiers=catalogue_common,
             dislocation_flip=self.reversion/2, dislocation_ou_vol=self.dislocation*sqrt(2*self.reversion),
-            basis_amplitude=0. if isinstance(self.customer_demand, RenewedMidpointCustomer) else self.half_spread,
+            basis_amplitude=0. if isinstance(self.customer_demand, (RenewedMidpointCustomer, ContinuationSession)) else self.half_spread,
             basis_flip=self.reversion/2,
             depth_flip=self.signal_rate, volatility_flip=self.signal_rate, activity_flip=self.signal_rate,
             volatility_scales=(.75,1.25), activity_scales=(.5,1.5),
@@ -733,6 +748,15 @@ class Market:
         expected_news = self.news_rate*h
         displacement = self.dislocation
         adverse = self.adverse_move_per_fill()
+        if product=="perpetual" and isinstance(self.customer_demand,ContinuationSession):
+            law = self.customer_demand
+            if h != law.at(law.slots):
+                raise ValueError("continuation numbers use a full service cycle")
+            # A fresh front order on one specified side in the opening window.
+            nu = probability = law.arrival*(1-self.informed_probability/2)
+            gross = 2*nu*z*w/h
+            expected_news = .5
+            displacement = law.displacement/sqrt(3)
         if product=="perpetual" and self.anchor_session is not None:
             law = self.anchor_session
             if h != law.period:
@@ -7050,6 +7074,8 @@ class _EvaluationTap:
 
 
 def _validate_path(env,product,mode,horizon):
+    if isinstance(env.customer_demand,ContinuationSession):
+        raise ValueError("use ContinuationRound for the two-window customer law")
     if env.anchor_session is not None:
         raise ValueError("use AnchorRound for the scheduled anchor market")
     if env.vacancy_session is not None:
@@ -10565,6 +10591,147 @@ class AnchorRound:
 
     def timing(self, env, mode, policy):
         return _quarter_effect_timing(self,env,mode,policy,inclusion=env.anchor_session.inclusion)
+
+
+def continuation_preset(name, *, arrival, informed=.125, exit_admission=.875,
+                        first_lots=9, second_lots=1, continuation=.875, displacement=8.,
+                        slot=20., maker=.125, taker=.25, message=.125, news=2.):
+    """Fully renewed outside levels before the entry image and at local repricing."""
+    law = ContinuationSession(slot,first_lots,second_lots,continuation,displacement,
+                              arrival,exit_admission)
+    period = law.at(law.slots)
+    base = _inventory_service_market(maker=maker,taker=taker,message=message,decision=period)
+    return replace(base,name=name,customer_demand=law,half_spread=1.,kappa=.25,
+                   size_benchmark=1.,size_at_depth=max(12,first_lots+second_lots+1),
+                   size_law=((1,1.),),initial_margin=.2,maintenance_margin=.1,
+                   informed_probability=informed,news_move=news,dislocation=0.,
+                   signal_rate=0.,reversion=0.,observation_delay=law.at(.25),effect_delay=law.at(.25),
+                   snapshot_interval=slot,max_orders=1,max_messages=1,message_window=law.at(2))
+
+
+class VisitOrders(NamedTuple):
+    """An entry decision and a policy to call on the later delivered book."""
+    entry: tuple
+    offset: Callable[[PathObservation, Market, str], tuple]
+
+
+@dataclass(frozen=True)
+class ContinuationRound:
+    """Condition on the first two completed trades. Carry only settled inventory at renewal."""
+    block_seconds: float
+    channels = InactivePerpetualAccount.channels
+
+    def states(self, env):
+        law = env.customer_demand
+        if not isinstance(law,ContinuationSession) or not (
+                self.block_seconds == env.decision == law.at(law.slots) and
+                env.snapshot_interval == law.slot and env.message_window == law.at(2) and
+                env.effect_delay == env.observation_delay == law.at(.25)):
+            raise ValueError("use the six-slot continuation clock")
+        if (env.batch_interval or env.matching!="continuous" or env.max_orders!=1 or env.max_messages!=1
+                or env.size_at_depth<=max(3, law.first_lots+law.second_lots) or env.depth_imbalance
+                or env.size_benchmark!=env.grid.lot or env.grid.minimum_size>env.grid.lot
+                or env.grid.minimum_notional or env.grid.price_origin or env.half_spread!=env.grid.tick
+                or any(not isfinite(x) or x<0 or _decimal(x)%_decimal(env.grid.tick)
+                       for x in (law.displacement,env.capital_mark,env.news_move))):
+            raise ValueError("use a deep, two-tick FIFO book and whole-tick moves")
+        if any((env.sigma,env.informed_move,env.informed_by_size,env.hit_intercept,env.news_rate,
+                env.liquidation_rate,env.funding_cap,env.drift_amplitude,env.reversion,
+                env.dislocation,env.displayed_supply,env.passive_priority,env.hedge_depth_recovery)):
+            raise ValueError("unmodelled extra dynamics for a continuation visit")
+        return tuple((q,s,t) for q in (0,1,-1) for s in (1,-1) for t in (1,-1))
+
+    @staticmethod
+    def _deliver(path):
+        # Both old external ladders withdraw, then fresh outside depth stands on both sides.
+        if path.messages or path.resting or path.account.holds:
+            raise ValueError("a ticket survived the service cutoff")
+        target = path.project()
+        path.book.renew_rival_quotes(target.bid,target.ask,None,path.reducible)
+        path.publish_image()
+        path.now = float(_decimal(path.now)+_decimal(path.env.observation_delay))
+        return path.observation()
+
+    def _opening(self, state, env):
+        q,s,t = state
+        law = env.customer_demand
+        path = _MarketDriver(env,"perpetual",0,False,128,64,False)
+        path.account.quantity = path.confirmed_q = q*env.grid.lot
+        path.account.add_cash(-path.account.quantity*path.mark())
+        path.now = law.slot
+        path.timed_flow.sweep(path,s,law.first_lots)
+        path.now = law.at(2)
+        path.timed_flow.sweep(path,t,law.second_lots)
+        return path, self._deliver(path)
+
+    def observe(self, state, env):
+        return self._opening(state,env)[1]
+
+    def holding(self, state, env, decision):
+        return (0.,)*len(self.channels),0.,np.zeros((2,2)),state[0]*env.grid.lot
+
+    @staticmethod
+    def _window(path, mode, orders, admitted, cutoff, customers):
+        if len(orders)>1:
+            raise ValueError("only one ticket per service window")
+        path.dispatch(orders,mode)
+        path.now = path.env.effect_at(path.now)
+        path.expire_to(path.now,False)
+        if admitted:
+            path.execute_due()
+        else:
+            for _,_,identifier in path.messages.pop(path.now,()):
+                path.end_order(identifier,"rejected")
+        path.now = cutoff
+        path.expire_to(path.now,False)
+        for side in customers:
+            path.timed_flow.sweep(path,side,1)
+        path.expire_to(path.now,True)
+
+    def settle(self, state, env, mode, decision, child, customers, move, admitted, *, lag=0.):
+        """One physical cycle. The later callable sees only its dated snapshot and receipts."""
+        if not isinstance(decision,VisitOrders) or not callable(decision.offset):
+            raise ValueError("a visit needs both entry orders and an offset policy")
+        path, _ = self._opening(state,env)
+        law = env.customer_demand
+        if not 0 <= lag <= law.slot/2:
+            raise ValueError("both calls must arrive in time for service")
+        start = path.account.equity(path.mark())
+        path.now = float(_decimal(path.now)+_decimal(lag))
+        self._window(path,mode,decision.entry,True,law.at(3),customers)
+        path.now = law.at(4)
+        path.timed_flow.sweep(path,child,1)
+        path.sweep_mark_move(path.account.quantity,move)
+        path.timed_flow.local_shift = child*law.displacement
+        close_view = self._deliver(path)
+        path.now = float(_decimal(path.now)+_decimal(lag))
+        close = decision.offset(close_view._replace(time=path.now),env,mode)
+        if any(not order.reduce_only for order in close):
+            raise ValueError("only reductions are permitted after repricing")
+        self._window(path,mode,close,admitted,law.at(5),(1,-1))
+        if path.messages or path.resting or path.account.holds:
+            raise ValueError("carry only settled lots across cycles")
+        cash = tuple(path.flows[k] for k in self.channels)
+        if not math.isclose(path.account.equity(path.mark())-start,math.fsum(cash),
+                            rel_tol=1.e-11,abs_tol=1.e-11):
+            raise ArithmeticError("continuation wealth does not reconcile")
+        return round(path.account.quantity/env.grid.lot),cash
+
+    def branches(self, state, env, mode, decision):
+        law = env.customer_demand
+        _,s,t = state
+        buy = law.buy_probability(s*law.first_lots+t*law.second_lots)
+        a,xi,j = law.arrival,env.informed_probability,law.exit_admission
+        for child,p in ((1,buy),(-1,1-buy)):
+            for customers,f in (((),1-a),((1,-1),a*(1-xi)),((child,),a*xi)):
+                for move,r in ((0.,.5),(env.news_move,.25),(-env.news_move,.25)):
+                    for accepted,b in ((True,j),(False,1-j)):
+                        if not p*f*r*b:
+                            continue
+                        q,cash = self.settle(state,env,mode,decision,child,customers,move,accepted)
+                        for first in (1,-1):
+                            for second in (1,-1):
+                                yield MarketBranch((q,first,second),p*f*r*b/4,cash,move)
 
 
 def _inventory_service_path(env, mode, policy, visits, terminal_mark, *, credit=False,

@@ -25,7 +25,7 @@ The replacement’s Barucci audit was underway at its native reading of 57 at 15
 
 **Excluded native time in phase 2 is 83 s.** The replacement counter reached 21,779 when the framework phase closed. The first venue-document collection program was saved at 18:55:47.379 IST. Count from 18:55:48 through the 21:56:06 boundary, when the framework ledger check was running. The 10,818-second working interval excludes 78 seconds at the research handoff and caps the 10,901-second native increment. No time from this interval carries into phase 3.
 
-**Excluded native time in phase 3 is 19,224 s.** The following intervals reconcile the native goal counter through second 137,598 to work on the easy tier. Times are local to Kolkata.
+**Excluded native time in phase 3 is 20,632 s.** The following intervals reconcile the native goal counter through second 140,180 to work on the easy tier. Times are local to Kolkata.
 
 <details>
 <summary>Phase 3 work intervals, interruptions and cumulative totals</summary>
@@ -265,6 +265,13 @@ The replacement’s Barucci audit was underway at its native reading of 57 at 15
 | 135,591–136,890 | 595 | 704 | Read E13 sources, implemented the anchored mark, compared executions, corrected timing boundaries and verified risk identities, distributions and timer effects. Exclude windows longer than 120 s or differing from local elapsed time by more than 12 s. Count each window once, trimming both endpoints and withholding all gaps. 22:45:24–22:46:16 (135,646, 50 s), 22:50:58–22:52:35 (136,022, 95 s), 22:56:50–22:58:33 (136,377, 101 s), 22:58:33–23:00:16 (136,474, 97 s), 23:00:16–23:01:07 (136,528, 49 s), 23:03:36–23:05:17 (136,775, 94 s), 23:05:17–23:06:12 (136,824, 49 s), 23:06:12–23:07:14 (136,890, 60 s) |
 | 136,890–137,304 | 0 | 414 | Exclude the full increase across the handoff through the first paired checkpoint at 23:13:48. The work records leave the interruption boundaries uncertain. |
 | 137,304–137,598 | 236 | 58 | Rechecked E13 on reset, tested absolute expiry, wrote the strategy and reproduced all profiles and the Common comparison. Exclude windows longer than 120 s or differing from local elapsed time by more than 12 s. Count each window once, trimming both endpoints and withholding all gaps. 23:13:48–23:14:37 (137,346, 42 s), 23:14:37–23:15:19 (137,394, 40 s), 23:16:07–23:16:51 (137,478, 42 s), 23:16:51–23:17:29 (137,516, 36 s), 23:17:29–23:18:04 (137,553, 33 s), 23:18:04–23:18:33 (137,581, 27 s), 23:18:33–23:18:51 (137,598, 16 s) |
+| 137,598–138,518 | 322 | 598 | Pushed E13, read E14 sources, built the shared FIFO service, implemented the policy and started verification. Exclude windows longer than 120 s or differing from local elapsed time by more than 12 s. Count each window once, trimming both endpoints and withholding all gaps. 23:18:51–23:20:10 (137,678, 77 s), 23:20:10–23:21:20 (137,755, 68 s), 23:28:50–23:30:28 (138,291, 96 s), 23:30:28–23:31:51 (138,386, 81 s) |
+| 138,518–138,597 | 0 | 79 | Exclude the full increase across the handoff through the first paired checkpoint at 23:35:46. The work records leave the interruption boundaries uncertain. |
+| 138,597–138,720 | 50 | 73 | Checked E14 trial completion and reconciled the continuation law with the calculator. Exclude windows longer than 120 s or differing from local elapsed time by more than 12 s. Count each window once, trimming both endpoints and withholding all gaps. 23:36:59–23:37:59 (138,720, 50 s) |
+| 138,720–138,820 | 0 | 100 | Exclude the full increase across the handoff through the first paired checkpoint at 23:39:29. The work records leave the interruption boundaries uncertain. |
+| 138,820–139,337 | 429 | 88 | Verified the E14 recovery, FIFO service, cash and risk identities, price cells, paired timers, release timing, private receipt guards and return distributions. Wrote the service definition and regenerated the profiles. Exclude windows longer than 120 s or differing from local elapsed time by more than 12 s. Count each window once, trimming both endpoints and withholding all gaps. 23:39:29–23:40:19 (138,870, 48 s), 23:40:19–23:40:52 (138,903, 31 s), 23:40:52–23:42:17 (138,979, 76 s), 23:42:17–23:42:46 (139,010, 27 s), 23:42:46–23:43:39 (139,051, 41 s), 23:43:39–23:44:21 (139,103, 40 s), 23:44:21–23:45:33 (139,171, 68 s), 23:46:26–23:48:06 (139,337, 98 s) |
+| 139,337–140,136 | 329 | 470 | Completed E14 policy and profile, verified the repeated preference bounds, checked all eight cash channels and tested eligibility, decision times and fee thresholds. The final windows cross midnight into December 14. Exclude windows longer than 120 s or differing from local elapsed time by more than 12 s. Count each window once, trimming both endpoints and withholding all gaps. 23:50:13–23:51:04 (139,510, 46 s), 23:51:04–23:52:10 (139,575, 64 s), 23:57:47–23:58:45 (139,965, 56 s), 23:58:45–23:59:30 (140,006, 41 s), 23:59:30–00:00:11 (140,053, 39 s), 00:00:11–00:00:52 (140,092, 39 s), 00:00:52–00:01:40 (140,136, 44 s) |
+| 140,136–140,180 | 44 | 0 | Verified the staged catalogue diff, the independent rankings and Common headlines. Exclude windows longer than 120 s or differing from local elapsed time by more than 12 s. Count each window once, trimming both endpoints and withholding all gaps. 00:01:40–00:02:26 (140,180, 44 s) |
 
 At native 44,689 the cumulative counter was 56,210. Phase 3 had 21,660 credited seconds (44,689 − 21,779 − 1,250). Its 21,600-second minimum was met during E02 verification. The phase remains open until all 20 easy entries pass their tier audit.
 
@@ -575,6 +582,16 @@ At native 135,360 the cumulative counter was 146,881. Phase 3 had 95,764 credite
 At native 136,890 the cumulative counter was 148,411. Phase 3 had 96,359 credited seconds (136,890 − 21,779 − 18,752).
 
 At native 137,598 the cumulative counter was 149,119. Phase 3 had 96,595 credited seconds (137,598 − 21,779 − 19,224).
+
+At native 138,518 the cumulative counter was 150,039. Phase 3 had 96,917 credited seconds (138,518 − 21,779 − 19,822).
+
+At native 138,720 the cumulative counter was 150,241. Phase 3 had 96,967 credited seconds (138,720 − 21,779 − 19,974).
+
+At native 139,337 the cumulative counter was 150,858. Phase 3 had 97,396 credited seconds (139,337 − 21,779 − 20,162).
+
+At native 140,136 the cumulative counter was 151,657. Phase 3 had 97,725 credited seconds (140,136 − 21,779 − 20,632).
+
+At native 140,180 the cumulative counter was 151,701. Phase 3 had 97,769 credited seconds (140,180 − 21,779 − 20,632).
 
 For the E02, E04, E05, E06 and E07 numerical checkers, thread CPU time provides a lower bound when individual path timestamps are unavailable. Within each sampling interval, use the largest verified execution-time increase of any one numerical thread. Match thread and process identities at both endpoints, subtract sampling time and timing uncertainty, and withhold gaps. Add only work beyond already covered path intervals. Supervisors, the monitor and blocked workers earn no credit.
 
