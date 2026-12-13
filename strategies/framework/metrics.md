@@ -2055,6 +2055,175 @@ Finite transition counts alone can produce this difference. Hold the twelve-seco
 
 On Darwin arm64 with Python 3.9.6 the independent check timed 5,280 decisions per mode. Maximum maker, taker and mixed times were 2.794, 4.915 and 2.808 ms respectively, rounded up. Preparation took .640 s including verification inputs. Process high-water memory was 100,286,464 bytes. Those are observed costs on this machine. The live rule needs no fitted transition data.
 
+### Restoring the last canceled lot
+
+[E11](../easy/E11-restoring-a-canceled-inside-quote.md#4-policy) distinguishes removal of the entire best by cancellation from removal by a trade. The [renewal market](environment.md#when-the-last-outside-lot-disappears) specifies the next customer and the subsequent price changes. Classifying the removal alone supplies no estimate of either. [B14 pp. 277–278] [B3 p. 50]
+
+Count prices in ticks, positions $q$ in lots and gains in tick-lots $U$. A visit lasts $L$ seconds. The removed side $e$ is a fair sign, positive for a bid. Cancellation has probability $h$. Conditional on cancellation the opposite side comes near with probability $x$. Before the inventory check let $b,t$ be the probabilities of posting and taking. At the illustrative fees they are $(h,0)$ for maker, $(0,hx)$ for taker and $(h(1-x),hx)$ for mixed. A customer comes with probability $a$. Write $B$ for the event indicator of an adverse move. Given a customer, its probability is $p$ after a cancellation and one after a trade. For adverse size $j$ and independent news size $J$, the total mark change is
+$$
+Z=-ejB+J\xi,\qquad \omega=E B=a(1-h+hp),\qquad v=E Z^2=j^2\omega+J^2,
+$$
+with an independent fair closing sign $\xi$ even on silence.
+
+#### Which fills pay?
+
+Suppress the order at $q=e$. Let $N$ indicate submission and $\ell_b,\ell_t$ indicate the passive and immediate fills respectively. A passive fill requires a customer. An IOC executes before any customer. With fees per share $f_M,f_T$ in ticks and ticket cost $c$ in tick-lots, define
+$$
+P=2-f_M,\quad I=1-f_T,\quad D=P\ell_b+I\ell_t-cN,\quad
+q'=q+e(\ell_b+\ell_t),\qquad Y=D+q'Z .
+$$
+The post-execution position earns the full price change, including on a visit with no dealer fill. The outside midpoint is displaced by $-e$ ticks on a far report and $-5e/2$ on a near one. The pairs (spread, mark minus midpoint), signed per executed lot, are $(1,1)$ on a far post, $(-1/2,5/2)$ on a near post and $(-3/2,5/2)$ on an IOC. [Cash identity](#from-executions-to-a-law-of-wealth)
+
+Put $f=ab+t$, $K=ap(b+t)$ and $k=b(aP-c)+t(I-c)-jK$. Averaging over $e$ gives $E[Y\mid q]=k(1-q^2/2)$ since $E[qZ\mid q]=0$. For $f>0$ the transition in order $-1,0,1$ is
+$$
+\begin{pmatrix}1-f/2&f/2&0\\ f/2&1-f&f/2\\0&f/2&1-f/2\end{pmatrix}.
+$$
+It preserves the uniform law. Replacing $f$ by $t$ gives the same conclusion immediately after IOC matching. Thus calendar RMS is $\sqrt{2/3}$ lots and the bound is one. The mean per visit is $m=2k/3$. The passive joint mark costs $2japb/3$ and revaluation after the IOC costs $2japt/3$. Expected ticket cost is $2c(b+t)/3$.
+
+The 18-state transition first draws the new inventory given the current report, then draws a fresh report. Interchanging those two rectangular factors gives the displayed matrix and preserves every nonzero eigenvalue by mapping eigenvectors through the second factor. Each inventory has mass $1/3$, split over each sign by $h(1-x)/2,hx/2,(1-h)/2$ for far cancellation, near cancellation and trade. The functions $q,q^2-2/3$ have eigenvalues $1-f/2,1-3f/2$. The former has modulus at least as large as the latter. Thus $\tau=-L/\log(1-f/2)\sim2L/f$ as $f\downarrow0$. At $f=0$ from flat, gain is just $-cN$ with mean $-bc$ and variance $b(1-b)c^2$ per visit.
+
+**Variance.** For $f>0$ put $A=q'^2-q^2$, $d=-k/(3f)$. Since $E[A\mid q]=f(1-3q^2/2)$, $Y+dA$ has constant conditional mean $m$ before the new report. The centered corrected gains are uncorrelated and their sum differs from centered total gain by a bounded endpoint term. This preserves the variance rate. Define
+$$
+D_2=b[a(P-c)^2+(1-a)c^2]+t(I-c)^2,\qquad H=ap[b(P-c)+t(I-c)] .
+$$
+For each feasible fill direction the three equally weighted starts are flat, inward and blocked. The first two pay identical tickets and have $A=1,-1$ on a fill. Of these two, only the flat start then has $q'\ne0$. Hence
+$$
+E D^2=2D_2/3,\quad E[DA]=0,\quad E A^2=2f/3,\quad
+E[Dq'Z]=-jH/3,\quad E[Aq'Z]=-jK/3.
+$$
+For fixed outside draws exactly two starts finish holding, so $E[q'^2Z^2]=2v/3$. Expanding gives
+$$
+V=E[(Y+dA)^2]-m^2=\tfrac23(D_2-jH+v+d^2f-jdK)-m^2.
+$$
+The rates are $\mu=mU/L$ and $c_2=VU^2/L$. Independent news contributes $2J^2/3$ to $V$ and keeps variance positive at the ticket break. With $c_*=[abP+tI-jK]/(b+t)$, $m=2(b+t)(c_*-c)/3$. This gives the signed edge and Sharpe orders at fixed positive near share within each active price cell.
+
+#### When to take instead of restoring
+
+For positive means compare modes $i,r$ by the sign of $m_i^2V_r-m_r^2V_i$ at equal capital. Nonpositive means lose to positive ones. Abstain if none earns positive edge. Hold all illustrative inputs except $a$ fixed. Maker, mixed and taker have means $(13a-1)/16,(37a+2)/64,(5-2a)/64$ for $a>0$. For each pair clear the positive denominator of the comparison and put $a=(a_0+u)/(1+u)$. Multiplying the numerator by $(1+u)^5$ gives these signs in ascending powers.
+
+| Pair | $a_0$ | Signs | Tie in $a$, rounded |
+|---|---:|---|---:|
+| Mixed against taker | 0 | $--++++$ | .083619144794 |
+| Maker against taker | $1/13$ | $--++++$ | .176008828019 |
+| Maker against mixed | $1/13$ | $----++$ | .448176692133 |
+
+Dividing by the first power with a positive coefficient gives a strictly increasing function from negative to positive on $u>0$. Below the first tie taker wins. Mixed then wins until the last tie, above which maker wins. Only adjacent leaders tie at the two switches. Across 27 FIFO calculations at the three unrounded crossings and offsets $\pm10^{-7}$, the mean and variance agreed within $1.25\times10^{-14}$ relatively. Every comparison changed sign as predicted and the absolute Sharpe gaps at equality were below $7\times10^{-18}$ per square-root second.
+
+#### Higher cumulants and downside
+
+Reflection of $q,e,\xi$ preserves $Y$. Before drawing the report, form the two-by-two matrix $F_{rs}(z)=E[e^{zY}\mathbf1_{\{|q'|=s\}}\mid |q|=r]$. Averaging over the independent report interchanges the same factors as above, now weighted by the gain transform. Reflection preserves the positive eigenvector by uniqueness, so the largest eigenvalue $\rho$ of $F$ gives $\Lambda(\theta)=\log\rho(U\theta)/L$. Retain the actual first report for fixed-start calculations.
+
+For an independent check, expand $\rho^2-\operatorname{tr}(F)\rho+\det F=0$ about $\rho(0)=1$. At each positive degree the new coefficient has multiplier $2-\operatorname{tr}F(0)=3f/2$. Use $Y^r/r!$ for each degree $r$ in the entries, then expand the logarithm. On the nine active cases exact rational arithmetic gave $-3.205<Lc_3/U^3<-.006$ and $2.91<Lc_4/U^4<21.53$. Thus signed skew and kurtosis times are respectively $-\Theta(L)$ and $+\Theta(L)$ locally by continuity and positive variance. The four rates agreed with the 18-state calculator within $3.34\times10^{-15}$ relatively.
+
+On the three active markets a held lot can see repeated trade removals with no follow-up and either sign of news. This permits repeated gains or losses of $J$ and gives both fixed-horizon support endpoints order $nU$ in magnitude over $n$ visits. A negative loop forces $\rho(z)$ to grow as $z\to-\infty$. For $m>0$ the [strict loss and stationary current drawdown](#edge-risk-and-tails) exponents therefore use the interior minimum and negative zero of $\log\rho$. Monitoring within visits shifts each endpoint by at most $U(c+\max(|P|,|I|)+j+J)$, preserving the logarithmic rate. Near the ticket break at fixed $f,J>0$,
+$$
+\log\rho(z)=mz+Vz^2/2+O(z^3),\quad
+\iota\sim m^2/(2LV),\qquad R^*\sim2m/(UV).
+$$
+Indeed the derivative zero is $-m/V+O(m^2)$ and dividing by $z$ gives the second zero $-2m/V+O(m^2)$. Bisection of the exact two-state eigenvalue formula and its derivative at 56-digit precision checked both exponents within $1.22\times10^{-9}$ relatively on all nine cases.
+
+#### Curvature between decisions
+
+Start just before submission in stationarity. Write $X,W$ for cumulative price change and gain in ticks and tick-lots. Reflection negates $X$ and preserves $W$, so $\beta=0$. To evaluate $\Gamma$ keep
+$$
+u=E[qX],\qquad z=E[(q^2-2/3)X^2],\qquad C_2=\operatorname{Cov}(W,X^2),
+$$
+initially zero. Define
+$$
+r=v+(jH-fJ^2-j^2K)/2,\quad
+A_0=\tfrac23[J^2(k+jK)+j^2 H-j(j^2+3J^2)K-vk].
+$$
+Averaging the same three starts gives $E[q'Z]=-2jK/3$ and $E[(q'^2-2/3)Z^2]=0$. From a bound only the inward direction can change the holding. Substitution gives $E[q'^2Z\mid q]=-jKq/2$ and $E[YZ\mid q]=rq$. Expanding $E[DZ^2]+E[q'Z^3]-mv$ gives $A_0=\operatorname{Cov}(Y,Z^2)$. Since $Z$ is independent of prior visits, expanding $(X+Z)^2$ yields the simultaneous updates
+$$
+u'=(1-f/2)u-2jK/3,\qquad
+z'=(1-3f/2)z-jKu,\qquad
+C_2'=C_2+A_0+2ru-kz/2 .
+$$
+
+Use one visit for the decision horizon. For relaxation write $\tau/L=n+s$, $0\le s<1$. After $n$ updates count another close if $s\ge1/2$, including news. For $0<s<1/2$ only the submission and possibly the IOC have occurred. Their conditional mean is $k_s(1-q^2/2)$ with $k_s=-(b+t)c+tI\mathbf1_{s\ge1/4}$. Subtract $k_sz/2$ from $C_2$. At $s=0$ include no new ticket. With $n$ now the number of closes and $v_4=J^4+\omega(j^4+6J^2j^2)$, independence of the centered moves gives
+$$
+\Gamma=\frac{\text{lot}}{\text{tick}}\,
+\frac{2C_2}{n(v_4-v^2)+2n(n-1)v^2}.
+$$
+The denominator is $\operatorname{Var}(X^2)>0$ on these cases. Here $A_0<0$, $k>0$ and $2r>(b+t)cjK/2$. The sequence $u_i$ decreases from zero. Consequently $0\le z_n\le jK\sum_{i<n}|u_i|$, pairing successive decreasing terms in the alternating sum if $1-3f/2<0$. Even the largest positive prefix correction leaves $C_2\le nA_0$. Both recursions for $u,z$ are bounded, giving $C_2=-\Theta(n)$ and negative curvature of order $\text{lot}/(n\,\text{tick})$ at fixed inputs.
+
+A separate integer calculation tracked probability and cumulative gain mass by holding and total price move. The recurrence matched exactly for 1–35 visits at four residual phases on all nine cases, 1,260 checks. For the two profile horizons and seven extra timing checks per case, the shared joint-moment regression agreed within $3.61\times10^{-16}$ absolutely in both coefficients. Phase probabilities and relaxation times agreed within $1.81\times10^{-16}$ and $4.69\times10^{-11}$ seconds respectively.
+
+#### From the first removal to the last mark
+
+A decision starts the profile clock. The first report is a **far bid cancellation**. In the first row replace the random report in $F$ by this fixed one, obtaining a row vector $v_0(z)$ from flat. Then the transform of cash in tick-lots over $n$ visits is $v_0(z)F(z)^{n-1}\mathbf1$. Equivalently take the first row sum of the $n$th power of the full tilted matrix $M$. Use $n=720$ and $21600$ for the two ROI horizons. The log derivatives of the initial factor contribute bounded terms because the positive simple root dominates locally. Thus, at fixed active inputs, mean and variance are $nm+O(1)$ and $nV+O(1)$ before cash conversion. Standardization gives the displayed large-$n$ skew and excess orders. The [finite-return normal limit](#risk-of-the-signed-inventory) gives the quantile and shortfall orders with the same bounded endpoint correction. For Rare follow-up maker, skew is still positive at a day although its asymptotic sign is negative.
+
+All increments are whole eighths of a tick-lot at the three illustrative settings. The calculator inverts the exact lattice characteristic function with a bound on omitted mass. Of 18 inversions, ten use an additional endpoint tilt toward the last strictly negative lattice point. There were at most 65,536 bins per inversion, outside probability below $2.01\times10^{-15}$, outside absolute cash moment below $7.66\times10^{-12}$ on the original grids and outside mass below $6.63\times10^{-16}$ on the tilted grids. Negative roundoff mass removed was below $1.41\times10^{-12}$. A much wider grid can make shortfall *less* accurate by accumulating small positive errors on remote losses after clipping negative residues. [Numerical accuracy](#accuracy-of-a-numerical-profile)
+
+**Independent inversion.** With $P_b,T_i$ indicating accepted post and IOC instructions, $A$ indicating customer arrival, use integer gain
+$$
+D_8=15AP_b+6T_i-P_b-T_i+8q'(\xi-2eB).
+$$
+Fold the two signs only after pricing the first report. For cumulative integer gain $X$ define $G(z)=v_0(8z)F(8z)^{n-1}\mathbf1$. Compute cumulants by multiplying series through degree four. For loss or shortfall use a negative tilt $z$ and width $W$ equal to 16,384 or 65,536 respectively for day and month. For $u_j=z+2\pi i j/W$ sum
+$$
+\frac1W\sum_{j=0}^{W-1}G(u_j)e^{-u_j q_*}
+\sum_{k=1}^{W/2} k^r e^{u_j k}.
+$$
+The roots of unity select $X=q_*-k$ modulo $W$. Use $r=0,q_*=0$ for strict loss. At the integer fifth percentile $q_*$ take $r=1$ to recover $E[(q_*-X)_+]$ and subtract it divided by $8$ from $q_*/160$ for signed ROI shortfall. This includes the exact fraction of the cutoff atom. Check both sides of each quantile by summing cumulative probabilities at zero tilt about the mean.
+
+For the independent check, bound the tilted mass outside the window about $q_*$ using the two transform ratios $G(z\pm7/\mathrm{SD}(X))/G(z)$ with their exponential endpoint factors. Diagonalization of the two-by-two transform or repeated squaring gives each frequency. Bounding absolute matrix products entrywise permits omitting normalized frequencies below $10^{-32}$. At 55 decimal places the resulting quantile brackets had margins above $2.41\times10^{-7}$. All 198 reported moment, loss, quantile and shortfall fields agreed at display precision. Repeating the two underflowing log losses and both Intermittent taker shortfalls at 80 decimal places with 3% larger tilt magnitude changed the reference values by less than $4.4\times10^{-37}$ in absolute terms. These are numerical checks. The two-state reduction does not preserve the odd inventory relaxation mode.
+
+#### Cost, capacity and the opportunity clock
+
+**Charges.** Add $\delta=(s-1)f_T\ge0$ ticks to both fees. On the initial price cell the visit mean becomes $m-2f\delta/3$. The slope counts actual executions. The IOC remains eligible through $\delta=1/2-f_T$ and the passive order through $\delta=3/2-f_M$. Above its cutoff taker stops. Mixed switches to the maker rule, with all cancellation reports eligible until the passive cutoff. Intersect each cell with the strict positive-mean inequality, assigning ties in price to the lower cell. On the all-passive cell that inequality is $\delta<2-f_M-jp-c/a$ for $a>0$. Above both cutoffs gain is zero. This explains how a discontinuous withdrawal can occur with no break-even trade.
+
+**Arrival and price shocks.** With the price decisions frozen, $\partial_a k=bP-jp(b+t)$. In taker more follow-up flow can only add adverse exposure. Test the affine zero in the probability interval. If $a=t=0$, a flat maker can still pay random placement charges and never leaves flat. The active limit as $a$ decreases to zero need not equal this boundary value. Multiplying the adverse size by $y\ge0$ changes $m$ by $-2jK(y-1)/3$. To preserve the grid, independently mix adjacent whole tick sizes around $yj$ in proportions giving that mean. The separate centered news size $J$ affects variance and leaves the admission and mean unchanged. These interventions revalue old lots as well as fresh fills.
+
+**Doubling a ticket.** From flat the hard limit remains one lot. From either bound, one inward resting order can meet only one customer lot. An inward IOC can reverse the whole holding and pays the ticket cost only once. Flat becomes held with probability $f$ while held becomes flat only with probability $ab/2$. The stationary held mass and mean are
+$$
+H_2=\frac{2f}{2f+ab},\qquad
+m_2=(1-H_2/2)k+H_2t(I-jap)/2 .
+$$
+The second term is the gain on the extra immediate lot in the permitted direction. In taker the first eligible IOC occurs almost surely, so the initial wait disappears from the mean rate and $H_2=1$. For $f=0$ both sizes have the same gain. No larger clip can add volume. Hence the marginal edge $(m_2-m)U/L$ vanishes for maker and is positive for the other two modes at all three examples. Its order holds locally by continuity.
+
+**Attending fewer reports.** Start a rational timer at the first delivery, with spacing $\Delta/L=r/s$ in lowest terms. The first call after each delivery, including equality, has residual delay $kL/s$ for $k=0,\ldots,r-1$, once each per $r$ visits. The residues permute because $r,s$ are coprime. With effect delay $d_e$ the remaining allowance is $L/2-d_e$. For $0\le d_e\le L/2$ the fraction served is
+$$
+A_\Delta=\min\{1,(1+\lfloor s(1/2-d_e/L)\rfloor)/r\}.
+$$
+Later effect gives zero. Above one period of spacing, only the latest report at a call can be timely. No other customer can precede a qualifying effect. At a skip the position stays fixed and old holdings earn zero in expectation by reflection. The attended chain therefore retains its stationary law and earns $A_\Delta mU/L$ per second. With $d_e=L/4$ the two rational limits at $\Delta=L$ both serve one quarter because the reduced denominators diverge. Equality serves every visit. Thus interval elasticity there is undefined. Aligned rational timers through the 300-second comparison ceiling all serve a positive fraction. These results depend on the assumed clock origin and exact tie order.
+
+A check of 324 combinations covered 44,388 dated policy calls and 24,732 FIFO settlements. On 126 combinations an effect landed exactly at the customer time. Maximum relative edge error was below $3.11\times10^{-16}$ for nonzero rates and zero rates matched exactly. For a 90-second timer increasing the delay from 30 to 30.001 seconds cuts attendance from two thirds to one third. On the aligned 120-second timer, 60 seconds of delay still serves every customer window and 60.001 misses every window.
+
+#### Which dealers can earn the canceled tick?
+
+Start flat with $20U$ and operating credit. Draw **every** opening independently, including the first. Carry marked wealth and inventory for $N$ visits of $L=120$ seconds. Minimize $R_N=E\exp(-gY_{NL}/U)$ with $g=.1$ and tick-lot $U$. Fix $j=2,J=1$, maker and taker fees $1/8,1/4$ ticks and ticket cost $c=1/8$ in units of $U$. [arXiv:1106.5040 p. 16] [T §13.2] [Carried inventory comparison](#does-the-price-advantage-survive-a-carried-position)
+
+**Who can reach the customer?** After a cancellation the surviving best is two ticks behind the old price. From flat E10 improves by one tick, M04 posts behind the best and E18 enters only after a trade. Enlarge their joint menu. From flat after cancellation, exclude only passive orders on the removed side at the old tick or better for the customer. Allow any IOC, any order after trade, any legal reversal from either bound and switching based on history. This covers E10 and enlarges the planned E18 and M04 controls. Recheck those entry restrictions on implementation.
+
+Write $e$ for the removed side and $d=0$ or $j$ for the adverse move magnitude. Before independent news the opening lot earns $-qed$. A fill on side $e$ adds at most $2-d-1/8$ passively or $r-d-1/4$ immediately, with $r=1$ on a near cancellation and $-2$ otherwise. Opposite orders can only fill immediately, adding $d-4-1/4$. Each ticket also costs $c$. Six outside lots prevent walking the book.
+
+For a lower bound on rival risk grant advance knowledge of the customer but keep the final news hidden. Within this comparison only, put $m=1.75$, $u=.625$ and $w=1.375$ for a clean passive receipt and one or two clean near IOC lots on one ticket. From flat at most $u$ is available on a near cancellation with $d=0$, zero elsewhere. For $qe=1$ the ceiling is $-d$. For $qe=-1$ abstaining earns the maximum $j$ on adverse moves. On a clean arrival the best is one passive fill for $m$ plus a prior IOC for $u$ if near. In silence only a near IOC can pay, up to $w$. Averaging over news multiplies exponential loss by at least one. With $Q=a(1-h+hp)$ and $z=e^{gj}$, conditional risk before each opening is therefore at least
+$$
+\begin{aligned}
+F&=1-hx(1-ap)(1-e^{-gu}) &&\text{from flat},\\
+H&=\big[1-Q+Qz+Q/z+ha(1-p)e^{-gm}(1-x+xe^{-gu})\\
+&\qquad +(1-a)(1-hx+hxe^{-gw})\big]/2 &&\text{from either bound}.
+\end{aligned}
+$$
+Successive conditioning against the positive accumulated factor gives $R_N^{\rm rival}\ge\ell^N$ for $\ell=\min(F,H)$.
+
+**E11 maker.** Pay on each eligible cancellation. An inward hit closes the old position, leaving $m$ even on an informed arrival. Using local matrix symbols $C=\cosh(gJ)$ and $t=e^{gc}$, the flat and held rows of the tilted matrix are
+$$
+K=\begin{pmatrix}
+1-h+h(1-a)t & haCe^{-gm}(1-p+pz)\\
+hae^{-gm}/2 & C[1-Q+Qz+h(1-a)t+(1-h)(1-a+a/z)]/2
+\end{pmatrix}.
+$$
+For $v=1.06$ let $s=\max(K_{00}+vK_{01},K_{11}+K_{10}/v)$. Since $(1,v)^\top$ dominates ones and its image under $K$ is bounded by $s$ times itself, $R_N^{\rm maker}\le s^N$. Subtract either candidate for $s$ from either $F$ or $H$. All four differences are affine separately in $h,x,a,p$. Evaluating all 16 corners with 45-digit interval arithmetic gives $\ell-s>.00140545$ and $s<.957354$ throughout
+$$
+.70\le h\le.80,\qquad .15\le x\le.35,\qquad .85\le a\le.90,\qquad .10\le p\le.15 .
+$$
+Thus E11 wins at every positive integer horizon. Even the rival taking one near lot whenever permitted earns positive stationary gain $2hx(u-jap)/3$ per visit in tick-lots. E11 earns $2h[a(m+c-jp)-c]/3$.
+
+**FIFO check.** At $(h,x,a,p)=(.75,.25,.875,.125)$ the two stationary gains are .05078125 and .6484375 respectively. E11 maker earns .97265625 from flat with risk .91390213. With expiry shortened from 180 to 90 seconds to meet the service cutoff, E10 maker and mixed pay for misses and have risk 1.02292700. Its taker abstains. The best enlarged one-visit menu takes only on near cancellations, with risk .99380812.
+
+To reproduce, submit at 30 seconds, apply at 60 and match before expiry at 90. Enumerate both orderings, zero to two tickets, each admissible size, the IOC and every passive tick from one behind the best through the last passive price. Deeper quotes miss. For each delivered opening and signed position minimize the customer and news average of the loss factor times the remaining risk at the resulting position. Start at terminal ones and average over openings **after** minimization. At 120 visits E11 gives .00176487 against .05694056 for the enlarged menu. The checks covered 53,608 dated histories including early expiry, reduce-only and translated prices. At the example and corners, 8,160 comparisons covered horizons 1–120 for the joint menu and three narrower menus. From flat these require respectively one-tick improvements on passive orders, behind-best passive orders or entry only after trade. The 18-state and signed-position transforms agreed within $8.40\times10^{-14}$ relatively across 2,880 checks.
+
 ### Conventions that affect comparisons
 
 The skew time carries its sign. The reported gamma is twice the fitted quadratic coefficient. The block relaxation time is its exponential e-fold time. Finite distributions use the fixed-horizon transform or paths from the declared start. ES averages exactly the worst 5%, including fractional mass at its cutoff. Loss is strict and uses negative tilts for a downside event. The adjustment root applies to a fixed buffer and, under the reversal conditions, stationary current drawdown. Every table uses the same event meanings, capital units and clock.

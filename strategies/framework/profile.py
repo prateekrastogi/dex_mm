@@ -516,6 +516,29 @@ class SignSession(TradeSignResponse):
 
 
 @dataclass(frozen=True)
+class VacancySession:
+    """Renewal clock, cause of inside removal and subsequent protected demand."""
+    period: float
+    cancellation: float
+    near: float
+    arrival: float
+
+    def __post_init__(self):
+        if not isfinite(self.period) or self.period < .001:
+            raise ValueError("a vacancy visit needs a legal decision interval")
+        if not all(0 <= p <= 1 for p in (self.cancellation, self.near, self.arrival)):
+            raise ValueError("vacancy probabilities must lie in [0,1]")
+
+    def openings(self):
+        h, x = self.cancellation, self.near
+        for cause, near, p in (("cancel",False,h*(1-x)), ("cancel",True,h*x),
+                               ("trade",False,1-h)):
+            if p:
+                for side in (1,-1):
+                    yield (side,cause,near), p/2
+
+
+@dataclass(frozen=True)
 class DisplayedSupplyResponse:
     """Acceptance of an outside placement as a function of visible same-side lots."""
     depth_scale_lots: int
@@ -589,8 +612,14 @@ class Market:
     trade_sign_response: Optional[TradeSignResponse] = None
     hedge_depth_recovery: Optional[HedgeDepthRecovery] = None
     displayed_supply: Optional[DisplayedSupplyResponse] = None
+    vacancy_session: Optional[VacancySession] = None
 
     def __post_init__(self):
+        if self.vacancy_session is not None:
+            if not isinstance(self.vacancy_session,VacancySession) or any((
+                    self.customer_demand, self.trade_sign_response, self.passive_priority,
+                    self.hedge_depth_recovery, self.displayed_supply)):
+                raise ValueError("use the vacancy session as a separate FIFO market")
         if self.customer_demand is not None and not isinstance(self.customer_demand,(MidpointCustomer,WholeOrderCustomer,ResponsiveCustomer,PairedCustomer,SweepRecoveryCustomer,ContinuingCustomer)):
             raise ValueError("unsupported scheduled customer law")
         if self.hedge_depth_recovery is not None and not isinstance(self.hedge_depth_recovery,HedgeDepthRecovery):
@@ -675,6 +704,14 @@ class Market:
         expected_news = self.news_rate*h
         displacement = self.dislocation
         adverse = self.adverse_move_per_fill()
+        if product=="perpetual" and self.vacancy_session is not None:
+            law = self.vacancy_session
+            if h != law.period:
+                raise ValueError("vacancy regime numbers use a complete visit")
+            nu = probability = law.arrival/2
+            gross = 2*nu*z*w/h
+            expected_news = 1.
+            displacement = self.grid.tick*sqrt(1+5.25*law.cancellation*law.near)
         if product=="perpetual" and self.trade_sign_response is not None:
             law = self.trade_sign_response
             adverse = law.impact*(1-law.persistence**2)
@@ -5453,6 +5490,15 @@ class PrivateAccountImage(NamedTuple):
     stopped: bool = False
 
 
+class InsideRemoval(NamedTuple):
+    """Verified final outside lot at the best, with its immediately preceding contra."""
+    source: float
+    cause: str
+    side: int
+    tick: int
+    contra: int
+
+
 class MarketImage(NamedTuple):
     source: float
     touch: object
@@ -5467,6 +5513,7 @@ class MarketImage(NamedTuple):
     account: Optional[PrivateAccountImage] = None
     customer_window: Optional[CustomerWindow] = None
     last_signed_sweep: Optional[tuple] = None
+    removal: Optional[InsideRemoval] = None
 
 
 def visible_disposal_score(image, side, clip_lots, cap_ticks):
@@ -6690,8 +6737,8 @@ class _MarketDriver:
             self.refresh_book()
         if "depth_recovery" in keys:
             self.restore_swept_depth()
-        incoming=self.messages.pop(self.now,[])
         if block:
+            incoming=self.messages.pop(self.now,[])
             # Cancels and new passive outside quantity are part of their
             # respective groups, with FIFO by the ingress sequence.
             groups={"cancel":0,"cancel_outside":0,"post_only":1,"add":1,"outside_aggressive":2,"ioc":3}
@@ -6704,8 +6751,7 @@ class _MarketDriver:
                 else:
                     self.execute(kind,data)
         else:
-            for kind,_,identifier in incoming:
-                self.execute(kind,identifier)
+            self.execute_due()
         if "customer_phase" in keys:
             self.customer_phase()
         self.settle_liquidation()
@@ -6739,7 +6785,7 @@ class _MarketDriver:
                 c.fee("maker"),c.fee("taker"),fee_until,self.window.allowance-spent,reset,
                 self.account.stopped)
 
-    def publish_image(self):
+    def publish_image(self, removal=None):
         if not self.publish_enabled:
             return
         perpetual=self.product=="perpetual"
@@ -6753,12 +6799,17 @@ class _MarketDriver:
                                  self.book.displayed_levels(1,self.depth_levels),
                                  self.book.displayed_levels(-1,self.depth_levels),own,
                                  self.account.priority_stake.statement(self.now) if self.has_account and self.account.priority_stake else None,
-                                 self.private_account_image(),self.customer_window,self.last_signed_sweep))
+                                 self.private_account_image(),self.customer_window,self.last_signed_sweep,
+                                 removal))
 
-    def immediate(self, block):
+    def execute_due(self, block=False):
+        """Apply due messages, leaving inclusive expiry to the last event at this time."""
         fresh=self.messages.pop(self.now,[])
         for kind,_,data in (sequential_batch(fresh) if block else fresh):
             self.execute(kind,data)
+
+    def immediate(self, block):
+        self.execute_due(block)
         self.expire_to(self.now,True)
         self.settle_liquidation()
 
@@ -6953,6 +7004,8 @@ class _EvaluationTap:
 
 
 def _validate_path(env,product,mode,horizon):
+    if env.vacancy_session is not None:
+        raise ValueError("use VacancyRound for the scheduled inside-removal market")
     if isinstance(env.trade_sign_response, SignSession):
         raise ValueError("use SignRound for the scheduled sign market, not continuous arrivals")
     if mode not in ("maker","taker","mixed") or product not in ("spot","perpetual"):
@@ -9931,38 +9984,42 @@ class SignRound:
                     if mass:
                         yield MarketBranch((q,e or state[1],d),p*mass/2,tuple(amounts),move+news)
 
-    def timing(self, env, mode, policy):
-        """Exact time-weighted holdings and a joint regression at any positive physical horizon."""
-        states = self.states(env)
-        k = compile_policy(self,states,env,mode,policy)
-        pi = k.stationary()
-        calendar = {}
-        prefixes = []
-        for w,state in zip(pi,states):
-            orders = policy(self.observe(state,env),env,mode)
-            sent,effect,_ = self.settle(state,env,mode,orders,0)
-            prefixes.append((sent[1],effect[1]))
-            # Changes at one quarter (IOC) and one half (passive).
-            # Stationarity makes closing and initial holdings equal in law.
-            for lots,fraction in ((state[0],.75),(effect[0],.25)):
-                qty = env.grid.lot*lots
-                calendar[qty] = calendar.get(qty,0.) + fraction*w
+    def timing(self,env,mode,policy):
+        return _quarter_effect_timing(self,env,mode,policy)
 
-        def regression(horizon):
-            n,r = divmod(horizon,self.block_seconds)
-            n = int(n)
-            if r == 0 or r >= self.block_seconds/2:
-                return joint_convexity(k,(n+int(r>0))*self.block_seconds,pi)
-            if not n:
-                return {"status":"unavailable","reason":"reference constant before first sweep"}
-            amounts = np.asarray(prefixes)[:,int(r >= env.effect_delay),:]
-            ids = np.arange(k.n)
-            partial = AdditiveKernel(k.n,ids,ids,np.ones(k.n),amounts,labels=k.labels,
-                                     block_seconds=self.block_seconds,inventory=k.inventory)
-            law = PeriodicKernel({"full":k,"partial":partial},[("full",n),("partial",1)])
-            return joint_convexity(law,(n+1)*self.block_seconds,pi)
 
-        return dict(calendar_inventory=calendar,convexity_at=regression)
+def _quarter_effect_timing(model, env, mode, policy):
+    """Exact time-weighted holdings and a joint regression at any positive physical horizon."""
+    states = model.states(env)
+    k = compile_policy(model,states,env,mode,policy)
+    pi = k.stationary()
+    calendar = {}
+    prefixes = []
+    for w,state in zip(pi,states):
+        orders = policy(model.observe(state,env),env,mode)
+        sent,effect,_ = model.settle(state,env,mode,orders,0)
+        prefixes.append((sent[1],effect[1]))
+        # Changes at one quarter (IOC) and one half (passive).
+        # Stationarity makes closing and initial holdings equal in law.
+        for lots,fraction in ((state[0],.75),(effect[0],.25)):
+            qty = env.grid.lot*lots
+            calendar[qty] = calendar.get(qty,0.) + fraction*w
+
+    def regression(horizon):
+        n,r = divmod(horizon,model.block_seconds)
+        n = int(n)
+        if r == 0 or r >= model.block_seconds/2:
+            return joint_convexity(k,(n+int(r>0))*model.block_seconds,pi)
+        if not n:
+            return {"status":"unavailable","reason":"reference constant before first sweep"}
+        amounts = np.asarray(prefixes)[:,int(r >= env.effect_delay),:]
+        ids = np.arange(k.n)
+        partial = AdditiveKernel(k.n,ids,ids,np.ones(k.n),amounts,labels=k.labels,
+                                 block_seconds=model.block_seconds,inventory=k.inventory)
+        law = PeriodicKernel({"full":k,"partial":partial},[("full",n),("partial",1)])
+        return joint_convexity(law,(n+1)*model.block_seconds,pi)
+
+    return dict(calendar_inventory=calendar,convexity_at=regression)
 
 
 @dataclass(frozen=True)
@@ -10189,6 +10246,151 @@ def _inventory_service_market(*, maker=.03,taker=.07,message=.001,decision=1.):
     return replace(base,name='Inventory size service',size_benchmark=3.,size_at_depth=6,kappa=0.,hit_intercept=0.,
                    depth_imbalance=0, message_window=decision, max_orders=4, max_messages=4)
 
+def _remove_inside(path, side, cause):
+    """Remove all displayed outside lots on one side before any replenishment."""
+    book = path.book
+    side = _side(side)
+    before = book.outside()
+    tick, contra = book.outside_best(side), book.outside_best(-side)
+    n = book.external(side, tick)
+    if path.resting or cause not in ("cancel","trade"):
+        raise ValueError("renew the book before generating the outside event")
+    if cause == "cancel":
+        book.cancel_outside(side,tick,n,path.rank_rng)
+        path.publish(PublicBookEvent(path.now,"cancel",side,tick,n))
+    else:
+        execute = path.outer_execution(-side,before.midpoint(path.env.grid))
+        book.sweep(-side,n,tick,False,execute,path.reducible)
+        path.report_depletion(-side,before)
+    if book.external(side,tick) or side*(tick-book.outside_best(side)) <= 0:
+        raise ArithmeticError("the outside price did not disappear")
+    book.anchors[side] = book.outside_best(side)
+    return InsideRemoval(path.now,cause,side,tick,contra)
+
+
+def vacancy_preset(name, *, cancellation, near, arrival, message, news, period=120.,
+                   informed=.125, move=2., maker=.125, taker=.25):
+    """A four-tick opening spread. One outside level disappears before delivery."""
+    law = VacancySession(period,cancellation,near,arrival)
+    return replace(_inventory_service_market(maker=maker,taker=taker,message=message,decision=period),
+                   name=name, vacancy_session=law, half_spread=2., size_benchmark=1.,
+                   size_law=((1,1.),), initial_margin=.2, maintenance_margin=.1,
+                   informed_probability=informed, informed_move=move, news_move=news,
+                   dislocation=0., reversion=0., signal_rate=0., snapshot_interval=period,
+                   max_messages=2, max_orders=2)
+
+
+@dataclass(frozen=True)
+class VacancyRound:
+    """Renew the outside book, deliver one marked removal and match one protected customer."""
+    block_seconds: float
+    channels = InactivePerpetualAccount.channels
+
+    def states(self, env):
+        law = env.vacancy_session
+        if not isinstance(law,VacancySession) or not (law.period == self.block_seconds ==
+                env.decision == env.message_window == env.snapshot_interval):
+            raise ValueError("one renewal, one decision and one message window required")
+        if (env.batch_interval or env.matching!="continuous" or env.observation_delay!=law.period/4
+                or env.effect_delay!=law.period/4 or env.size_at_depth<3 or env.depth_imbalance
+                or env.size_benchmark!=env.grid.lot or env.size_law!=((1,1.),)
+                or env.informed_by_size or env.grid.minimum_notional
+                or env.half_spread!=2*env.grid.tick or env.grid.minimum_size>env.grid.lot
+                or min(env.max_messages,env.max_orders)<1):
+            raise ValueError("incompatible vacancy grid, FIFO depth or message clocks")
+        if (any((env.sigma,env.hit_intercept,env.drift_amplitude,env.liquidation_rate,
+                 env.funding_cap,env.news_rate,env.reversion,env.dislocation))
+                or any(not isfinite(x) or x<0 or _decimal(x) % _decimal(env.grid.tick)
+                       for x in (env.informed_move,env.news_move))):
+            raise ValueError("only whole-tick customer shocks and closing news are supported")
+        return tuple((q,*event) for q in (0,-1,1) for event,_ in law.openings())
+
+    def _opening(self, state, env, mark):
+        q,e,cause,near = state
+        mark = env.capital_mark if mark is None else mark
+        b = env.grid.price_index(mark,"nearest")
+        if env.grid.price(b)!=mark or abs(q)>1 or (near and cause!="cancel"):
+            raise ValueError("use a reachable opening and a tick-aligned mark")
+        path = _MarketDriver(env,"perpetual",0,False,128,64,False)
+        path.law["basis_amplitude"] = 0.
+        path.spot = mark
+        path.account.quantity = path.confirmed_q = q*env.grid.lot
+        path.account.add_cash(-path.account.quantity*mark)
+        depth = env.size_at_depth
+        touch = Touch(b-2,b+2,1 if e==1 else depth,1 if e==-1 else depth)
+        path.book = _PathQueueBook(touch,depth,64)
+        path.book.store(e,b-3*e,[])
+        removal = _remove_inside(path,e,cause)
+        if near:
+            # The contra improves three ticks only after the deletion.
+            path.move_anchors(*((b-4,b-1) if e==1 else (b+1,b+4)))
+            path.publish(PublicBookEvent(path.now,"add",-e,b-e,depth))
+        path.publish_image(removal)
+        path.now = env.observation_delay
+        return path
+
+    def observe(self,state,env,*,mark=None):
+        return self._opening(state,env,mark).observation()
+
+    def holding(self,state,env,decision):
+        return (0.,)*len(self.channels),0.,np.zeros((2,2)),state[0]*env.grid.lot
+
+    def settle(self,state,env,mode,decision,arrival,*,informed=False,mark=None):
+        """Snapshots at submission, effect and the customer, before independent news."""
+        path = self._opening(state,env,mark)
+        view = path.observation()
+        opening = path.mark()
+        equity = path.account.equity(opening)
+        def snapshot():
+            cash = tuple(path.flows[k] for k in self.channels)
+            gain = path.account.equity(path.mark())-equity
+            if not math.isclose(gain,math.fsum(cash),rel_tol=1.e-11,abs_tol=1.e-11):
+                raise ArithmeticError("vacancy service cash disagrees with marked equity")
+            return round(path.account.quantity/env.grid.lot),cash,path.mark()-opening
+
+        path.dispatch(decision,mode)
+        sent = snapshot()
+        path.now = env.effect_at(view.time)
+        deadline = float(3*_decimal(self.block_seconds)/4)
+        if path.now > deadline:
+            if decision:
+                raise ValueError("the order would reach a later customer window")
+            path.now = deadline
+        path.expire_to(path.now,False)
+        path.execute_due()
+        effect = snapshot()
+        path.now = deadline
+        path.expire_to(path.now,False)
+        if arrival:
+            event = view.image.removal
+            prior = path.account.quantity
+            mid = path.book.outside().midpoint(env.grid)
+            execute = path.outer_execution(-event.side,mid)
+            path.book.sweep(-event.side,1,event.tick,False,execute,path.reducible)
+            if informed:
+                path.sweep_mark_move(prior,-event.side*env.informed_move)
+        path.expire_to(path.now,True)
+        if path.messages or path.resting or path.account.holds:
+            raise ValueError("extend the state for commitments surviving renewal")
+        return sent,effect,snapshot()
+
+    def branches(self,state,env,mode,decision):
+        law = env.vacancy_session
+        a = law.arrival
+        p = env.informed_probability if state[2]=="cancel" else 1.
+        for arrival,informed,mass in ((False,False,1-a),(True,False,a*(1-p)),(True,True,a*p)):
+            if mass:
+                q,cash,move = self.settle(state,env,mode,decision,arrival,informed=informed)[-1]
+                for jump in (-env.news_move,env.news_move):
+                    amounts = list(cash)
+                    amounts[self.channels.index("inventory_mark")] += q*env.grid.lot*jump
+                    for event,prob in law.openings():
+                        yield MarketBranch((q,*event),mass*prob/2,tuple(amounts),move+jump)
+
+    def timing(self,env,mode,policy):
+        return _quarter_effect_timing(self,env,mode,policy)
+
+
 def _inventory_service_path(env, mode, policy, visits, terminal_mark, *, credit=False,
                             initial_lots=0, zero_basis=False, second_lots=None,
                             opening_sweep=None, customer_move=0., vacated_side=0, withdrawal_lots=0):
@@ -10235,6 +10437,7 @@ def _inventory_service_path(env, mode, policy, visits, terminal_mark, *, credit=
                 raise ValueError("the second occupied level needs positive size")
             for side, tick in ((1, touch.bid-1), (-1, touch.ask+1)):
                 path.book.store(side, tick, [(0, second_lots)])
+        removal = None
         if vacated_side:
             # The last inside lot has just been cancelled. Also leave a
             # one-tick gap behind each surviving outside best.
@@ -10244,10 +10447,8 @@ def _inventory_service_path(env, mode, policy, visits, terminal_mark, *, credit=
             inside = touch.bid+1 if e == 1 else touch.ask-1
             path.book.anchors[e] = inside
             path.book.store(e, inside, [(0, 1)])
-            path.book.cancel_outside(e, inside, 1, path.rank_rng)
-            path.publish(PublicBookEvent(start, "cancel", e, inside, 1))
-            path.book.anchors[e] = inside-e
-        path.publish_image()
+            removal = _remove_inside(path,e,"cancel")
+        path.publish_image(removal)
         path.now=start+env.observation_delay
         view=path.observation()
         if view is None or view.inventory!=path.account.quantity or view.orders:
