@@ -4630,6 +4630,59 @@ def _periodic_atom_law(kernel, p, steps, residual, end, max_ops):
     return logs, used
 
 
+def _periodic_underflow(kernel, steps, frequencies):
+    """Fourier modes below half the smallest positive double by row contraction."""
+    omit = np.zeros(len(frequencies), dtype=bool)
+    phase_steps = dict.fromkeys(kernel.kernels, 0)
+    for key, length in kernel.runs:
+        phase_steps[key] += length
+    label = max(phase_steps, key=phase_steps.get)
+    count = (steps // kernel.period) * phase_steps[label] - 1
+    k = kernel.kernels[label]
+    # On short runs or large arguments use the full batched calculation.
+    if (len(frequencies) <= 1025 or len(frequencies) > 65537 or count < 1800
+            or steps > 10**8 or len(k.weight) > 300000 or np.any(k.cov)
+            or np.any(k.wealth_drift) or not np.isfinite(frequencies).all()
+            or not np.max(abs(frequencies)) * np.max(abs(k.gain)) <= 5.e5):
+        return omit
+    # After the first step only destination states can be reached.
+    states = set()
+    for a in kernel.kernels.values():
+        if np.max(np.bincount(a.source, weights=a.weight)) > 1 + 1.e-12:
+            return omit
+        states.update(np.unique(a.destination))
+    threshold = -math.expm1(-760. / count) + 1.e-7
+    omit[:] = True
+    for src in states:
+        # Pair large masses within each destination. The absolute row sum
+        # loses at least the sum of these disjoint triangle deficits.
+        idx = np.flatnonzero(k.source == src)
+        idx = idx[np.lexsort((-k.weight[idx], k.destination[idx]))]
+        groups = np.split(idx, np.flatnonzero(np.diff(k.destination[idx])) + 1)
+        pairs = np.concatenate([g[:len(g) // 2 * 2] for g in groups]).reshape(-1, 2)
+        p, q = k.weight[pairs].T
+        if 2 * np.minimum(p, q).sum() < threshold:
+            return np.zeros_like(omit)
+        order = np.argsort(-np.minimum(p, q))
+        p, q = p[order], q[order]
+        x, y = k.gain[pairs[order]].T
+        candidates = np.flatnonzero(omit)
+        deficit = np.zeros(len(candidates))
+        for j in range(0, len(order), 64):
+            if not len(candidates):
+                break
+            b = slice(j, j + 64)
+            phase = frequencies[candidates, None] * (.5*x[b] - .5*y[b])
+            magnitude = np.sqrt((p[b]-q[b])**2 + 4*p[b]*q[b]*np.cos(phase)**2)
+            deficit += np.sum(p[b]+q[b]-magnitude, axis=1)
+            check = ~(deficit >= threshold)
+            candidates, deficit = candidates[check], deficit[check]
+        omit[candidates] = False
+        if not np.any(omit):
+            break
+    return omit
+
+
 def _periodic_characteristics(kernel, p, steps, residual, end, frequencies, batch_size):
     """Evaluate ordinary fixed-start characteristic values in bounded frequency batches."""
     B, n = kernel.block_seconds, kernel.n
@@ -4820,7 +4873,9 @@ def periodic_roi(kernel, horizon, capital, *, initial=0, max_enumeration_ops=500
     radius *= 1.25
     n = 1 << (max_fourier_bins.bit_length()-1)
     u = np.arange(n//2+1)*np.pi/(radius*sd)
-    phi = _periodic_characteristics(kernel,p,steps,residual,end,u,frequency_batch)
+    omit = _periodic_underflow(kernel, steps, u)
+    phi = np.zeros(len(u), dtype=complex)
+    phi[~omit] = _periodic_characteristics(kernel,p,steps,residual,end,u[~omit],frequency_batch)
     phi[0] = 1.
     cache = dict(enumerate(phi*np.exp(-1j*u*mean)))
     table,diag = _bounded_histogram(None,mean,sd,radius,n,cache)
@@ -10136,7 +10191,7 @@ def _inventory_service_market(*, maker=.03,taker=.07,message=.001,decision=1.):
 
 def _inventory_service_path(env, mode, policy, visits, terminal_mark, *, credit=False,
                             initial_lots=0, zero_basis=False, second_lots=None,
-                            opening_sweep=None, customer_move=0.):
+                            opening_sweep=None, customer_move=0., vacated_side=0, withdrawal_lots=0):
     """Replay one sequence of (mark, touch, incoming side, incoming lots, limit tick).
 
     Start with 500 tick-lots of marked equity. Each session disseminates its book at the start,
@@ -10180,6 +10235,18 @@ def _inventory_service_path(env, mode, policy, visits, terminal_mark, *, credit=
                 raise ValueError("the second occupied level needs positive size")
             for side, tick in ((1, touch.bid-1), (-1, touch.ask+1)):
                 path.book.store(side, tick, [(0, second_lots)])
+        if vacated_side:
+            # The last inside lot has just been cancelled. Also leave a
+            # one-tick gap behind each surviving outside best.
+            e = _side(vacated_side)
+            for side, tick in ((1, touch.bid-1), (-1, touch.ask+1)):
+                path.book.cancel_outside(side, tick, env.size_at_depth, path.rank_rng)
+            inside = touch.bid+1 if e == 1 else touch.ask-1
+            path.book.anchors[e] = inside
+            path.book.store(e, inside, [(0, 1)])
+            path.book.cancel_outside(e, inside, 1, path.rank_rng)
+            path.publish(PublicBookEvent(start, "cancel", e, inside, 1))
+            path.book.anchors[e] = inside-e
         path.publish_image()
         path.now=start+env.observation_delay
         view=path.observation()
@@ -10191,13 +10258,19 @@ def _inventory_service_path(env, mode, policy, visits, terminal_mark, *, credit=
         path.process([],mode,None,start+env.decision)
         if lots:
             path.now=start+9*env.decision/16
+            path.expire_to(path.now, False)
             old_position=path.account.quantity
             outside_mid=path.book.outside().midpoint(env.grid)
             path.book.sweep(sign,lots,limit,False,path.outer_execution(sign,outside_mid),path.reducible)
+            if withdrawal_lots:
+                old = touch.bid if sign == -1 else touch.ask
+                path.book.cancel_outside(-sign, old, _count(withdrawal_lots), path.rank_rng)
             if customer_move:
                 path.sweep_mark_move(old_position, customer_move)
+            path.expire_to(path.now, True)
         snapshots.append((mark,view.inventory,len(orders),path.account.quantity))
         path.now=start+11*env.decision/16
+        path.expire_to(path.now, True)
         for identifier in tuple(path.resting):
             path.end_order(identifier,'expired')
         path.settle_liquidation()
@@ -10210,6 +10283,59 @@ def _inventory_service_path(env, mode, policy, visits, terminal_mark, *, credit=
         raise ArithmeticError('cohort paid channels do not reconcile')
     return dict(gain=gain,capital=capital,position=path.account.quantity,snapshots=snapshots,
                 channels=dict(path.flows),fills=tuple(x for x in path.trace if x[1] in ('taker_fill','maker_fill')))
+
+
+def backstop_service(policy, mode, strong, displaced, followup, *, noise=2, cost=1/256,
+                     vacancy=0.):
+    """One-second FIFO service at an occupied best, with a post-trade withdrawal.
+
+    A separate cancellation experiment replaces a fraction vacancy of visits.
+    Remaining visits draw a displaced book or an ordinary book independently.
+    Mark moves on the ordinary book depend on the original displayed quantity,
+    including on a miss. No automatic exit or backstop payment is made.
+    """
+    if (mode not in MODE_NAMES or not all(0 <= p <= 1 for p in
+            (strong, displaced, followup, vacancy)) or type(noise) is not int or noise < 0
+            or not isfinite(cost) or cost < 0):
+        raise ValueError("invalid backstop service law")
+    env = replace(_inventory_service_market(maker=1/32, taker=1/16, message=cost),
+                  half_spread=3., size_benchmark=1., size_law=((1, 1.),),
+                  max_orders=2, max_messages=2)
+    positions = (-1, 0, 1)
+    rows = []
+
+    def visit(touch, side, size, limit, move, mass, **events):
+        if not mass:
+            return
+        session = (100., touch, -side, size, limit)
+        for i in positions:
+            out = _inventory_service_path(env, mode, policy, (session,), 100.+move,
+                                          initial_lots=i, zero_basis=True, credit=True,
+                                          customer_move=move, **events)
+            q = out["position"]
+            shocks = (noise, -noise) if noise else (0,)
+            for jump in shocks:
+                cash = out["channels"].copy()
+                cash["inventory_mark"] += q*jump
+                rows.append((i+1, positions.index(q), mass/len(shocks),
+                             tuple(cash.values()), move+jump, tuple(cash)))
+
+    depths = ((7, strong), (4, 1-strong))
+    for e in (1, -1):
+        for bid, pb in depths:
+            for ask, pa in depths:
+                weak = (bid if e == 1 else ask) == 4
+                visit(Touch(97, 103, bid, ask), e, 1, 100-3*e, -3*e if weak else 0,
+                      (1-vacancy)*(1-displaced)*pb*pa/2, withdrawal_lots=4)
+        book = Touch(96, 98, 7, 7) if e == 1 else Touch(102, 104, 7, 7)
+        p = (1-vacancy)*displaced/2
+        visit(book, e, 1, 100-4*e, 0, p*followup)
+        visit(book, e, 0, None, 0, p*(1-followup))
+        visit(Touch(97, 103, 4, 4), e, 5, 100-4*e, 0, vacancy/2, vacated_side=e)
+    source, target, weights, rewards, moves, names = zip(*rows)
+    return AdditiveKernel(len(positions), source, target, weights, rewards, moves,
+                          labels=names[0], block_seconds=env.decision,
+                          endpoint_only=True, inventory=positions)
 
 
 def marginal_lot_service(policy, mode, low, dislocation, followup, *, noise=2, cost=.001, forced=.1):

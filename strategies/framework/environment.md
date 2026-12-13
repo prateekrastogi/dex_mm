@@ -371,6 +371,47 @@ Choose $B=L=-e$. Positive width is achievable precisely for $s<s_i=(D+u_g-.5)/u_
 
 Splitting at projected bid and protective price changes verified 960 fractions across 60 market and fee combinations, including equality and offsets of $10^{-6}$ in $s u_{fT}$. All 1,632 open pieces gave the same decisions with floating-point tariff perturbations. Forming the fee and displacement by binary products suppressed the isolated buy tie on Calm and Toxic flow. The calculated ceilings agreed within $2.23\times10^{-16}$ relatively. In all 188 positive-width cases the FIFO calculator filled two lots at $1.25\Delta$ on the quiet histories. The largest cash discrepancy was below $2.21\times10^{-16}$.
 
+#### When can the one-tick dealer cross?
+
+For [E10](../easy/E10-improving-one-tick-against-a-same-side-backstop.md#6-modes), write $d=\operatorname{round}(2w/\tau)$ in ticks. Let $B_0,A_0$ be the outside anchors and $b,a$ the best occupied **outside** ticks. In every completed image the anchors satisfy $A_0-B_0=d$ and $b\le B_0<A_0\le a$. The initial ladder has this property. A refresh first matches crossing quantities. It then removes all outside interest better than its new anchors, keeping every unfilled tagged dealer slice. Unstored rows have outside depth only on the anchored half-lines. Depletion can leave empty rows. Normalization shifts both anchors by the same integer, and an outside addition on Common joins the outside best. A dealer placement adds only tagged quantity. No other book can insert P1 depth. These operations preserve the inequalities at publication. Common can be wider than four ticks. [T §2.5] [T §2.6]
+
+**Exact outside width on the seven reduced books.** Let $H,L$ be the highest dealer bid and lowest dealer ask, with defaults $b-1,a+1$. Matching before resting implies $H<a$, $b<L$ and $H<L$. Therefore
+$$
+\max(b,H+1-d)\le\min(a-d,L-1).
+$$
+Indeed $H+1\le a$ and $H+1-d\le H$. When the outside spread widens, clip the projected bid to this interval at $k$. The pair $k,k+d$ crosses no resting order. At an empty outside target the driver adds positive depth behind any remaining dealer interest. This restores outside width $d$ even when the absolute ticks must shift. There are no independent outside add or cancellation clocks between repairs. Removing a dealer order leaves outside volume unchanged.
+
+**Which touch enters the decision?** A published image includes the dealer's tagged slices in displayed depth and records them separately. A post joins this list at admission. Fills, withdrawals and expiry remove only the corresponding quantity before the next image. Reanchoring preserves unfilled tagged orders. E10 withholds while either a private order remains unresolved or the image shows any own interest. This covers a new order missing from a delayed image and an old one still displayed after its terminal report arrived. Thus an eligible image has precisely the outside width. It need not be current at effect.
+
+In preset order $d=4,20,1,4,5,2,2,4$. Above two ticks E10 rules out an IOC. Each passive limit stays inside its own touch by one tick, and $f_M\le f_T$ prevents the associated reservation from admitting an immediate execution. Maker and mixed send identical orders even when one later rejects. Taker stays flat with constant wealth. At one tick only the protected immediate reservation survives, so mixed and taker coincide on Large-tick. In either pairing, start with the same book, account and external draws. Equal observations imply equal next messages and hence equal fills, reports, balances, rewards and subsequent observations by induction. The identities persist under the stated price, flow, fee, interval and size experiments. At two ticks the two prospective passive prices coincide. Only one side can be retained.
+
+At seed 63421000 over 240 decisions per mode and market the simulator checked 23,064 P1 images. Of 5,736 decision images, 621 were withheld by the order or display checks. Across the five wider markets 36 decision images had displayed width at most two ticks. Every one contained dealer interest. All six paired histories agreed in orders and cash, and all five idle takers sent zero orders.
+
+**Fee ceiling before the first order.** On the six continuous isolated books at the original clock use the [oracle tick calculation](#fee-ceiling-for-the-marginal-lot-taker) with $u=u_g$, $f=u_{fT}>0$, $a_M=u_{fM}$, and shift both fees by $(s-1)f$ in half-spread units, $s\ge0$. At width at least two, improving one tick gives passive surplus
+$$
+-e(B+LD+\xi)+1-2u-a_M-(s-1)f.
+$$
+The term $2u$ pays for priority. A crossing gives $-e(B+LD+\xi)-1-sf$. Require at least $1/4$. The most favourable signs are $B=L=-e$ with twelve lots on the proposed side. As the oracle runs through a tick, the fraction permitting the order is
+$$
+\min(1,\max(0,(s_*-s)f/(2u))),\qquad
+s_*=\begin{cases}
+(D+u-1/4)/f & d=1\text{ or }d=2\text{ in taker},\\
+(D+2-u-1/4-a_M+f)/f & d\ge2\text{ in maker or mixed}.
+\end{cases}
+$$
+At two ticks every qualifying crossing also passes the passive floor. The equality point has zero length. The oracle has continuous density at each positive source time. Above two ticks taker is always idle. These are admission thresholds. Whether a trade pays still depends on the fills, messages and subsequent inventory.
+
+| Illustrative market | Maker and mixed $s_*$ | Taker $s_*$ |
+|---|---:|---:|
+| Calm small-tick | 20.75 | idle |
+| Large-tick | $275/18$ | $275/18$ |
+| Toxic flow | $85/6$ | idle |
+| Jump-prone | 18.45 | idle |
+| Rebate venue | 9.575 | 5.625 |
+| Funding carry | 18.30 | idle |
+
+For both signs split the rounding interval at each change of order type or eligibility. Test scales $0,1,s_*/2,s_*,s_*\pm.001,s_*\pm10^{-6}$. All 338 open cells agreed. Hold the source spot through effect and send an uninformed customer to each resting price on the reduced law. The 156 active cells filled one lot with cash discrepancy below $1.04\times10^{-16}$. [T §14.1]
+
 #### Which exit price disappears?
 
 Let $a,b$ be the quantities at the better and worse exit ticks, and $I_1\ge I_2$ their eligibility indicators. If either price can disappear, the guaranteed quantity in this snapshot before the position cap is $\min(aI_1,bI_2)$. E06 instead removes the larger queue with the better price lost on a tie. If $a\ge b$, the two tests agree at $bI_2$. When $a<b$ they agree unless $I_1=1,I_2=0$. In that case E06 counts $a$ and an arbitrary withdrawal could leave zero. [T §2.3] [T §16.3]
@@ -1130,6 +1171,22 @@ An informed order moves the mark three ticks in its direction after matching eve
 **Displaced visit, probability $x$.** Draw a fair desired dealer side $e$, independent of the public stress sign. Use the low law as the dealer’s ordinary-order input. The outside offsets are $(-7,-2)$ for a buy and $(2,7)$ for a sale. Both touches have $k$ lots, equally likely one or two. After any immediate execution, with probability $y$ a separate customer of sign $-e$ requests $k$ lots with a three-tick limit from the mark and no mark change. Otherwise no customer arrives. There is no second decision.
 
 At the end of either visit add an independent fair signed $J$-tick move to the mark and oracle. Repeat with fresh draws, carrying cash and signed position. Translating prices by whole ticks leaves the next gain unchanged for policies using these relative offsets, fixed per-share fees and operating credit. The calculator therefore replays each conditional visit at 100. Take $h,x,r,y\in[0,1]$, $c\ge0$ and integral $J\ge0$. The default has $r=.1,c=.001,J=2$. Use $J=0$ for the one-visit risk comparison. The eight physical presets retain their own clocks, prices and information laws.
+
+#### Price priority against an occupied best
+
+The [one-tick dealer](../easy/E10-improving-one-tick-against-a-same-side-backstop.md#4-policy) spends a tick to execute before an existing order. The liquidity behind it can disappear. Model this with the one-second FIFO inventory service. Use a unit tick and lot, $w=3$ ticks, an opening mark and oracle of 100, zero basis, one lot of signed capacity and 500 tick-lots of equity on operating credit. Allow two messages and two orders per visit. Charge $f_M=1/32$ tick a share, $f_T=1/16$ and $c$ tick-lots per placement. No rewards or funding accrue here. Publish at zero, decide at $1/4$, match submitted orders at $1/2$, process the customer at $9/16$ and purge residuals at $11/16$ seconds. Other occupied prices have six outside lots. These are constructed verification inputs. [H11 pp. 248–250] [T §2.5] [arXiv:1106.5040 pp. 3–6]
+
+Draw a fair dealer side $e$ independently each visit. A customer of side $-e$ trades against it. With probability $\zeta$ use the cancellation visit. Otherwise use displacement with conditional probability $x$ and an ordinary book with conditional probability $1-x$.
+
+| Visit | Opening book | Outside action and change in mark |
+|---|---|---|
+| Ordinary | Bid 97 and ask 103. Each independently has seven lots with probability $h$, otherwise four. | One lot sweeps to the original best on side $e$. Withdraw up to four remaining outside lots there. If that side originally had four lots, move the mark by $-3e$ even on a dealer miss. Otherwise the mark is unchanged. |
+| Displaced | Bid 96 and ask 98 when $e=1$, bid 102 and ask 104 otherwise. Both have seven lots. | With probability $y$ a one-lot customer sweeps through $100-4e$. Otherwise no customer arrives. The mark stays fixed. |
+| Cancellation | Bid 97 and ask 103, four lots each, next prices 95 and 105. The last lot at $100-2e$ has just been canceled. Publish that event. | A five-lot customer sweeps through $100-4e$. The mark stays fixed. |
+
+On the ordinary book a one-lot customer and a single dealer IOC from flat can remove at most two old lots before the withdrawal. Thus the seven-lot price survives and the four-lot price disappears on the requested side. The mark responds to the original size even if the dealer changes the allocation. No cash is paid for a surviving quote. On a cancellation visit a limit one tick behind the best can meet the fifth lot. A fresh join at the best queues behind the four outside lots.
+
+At the end add an independent fair signed $J$-tick move, also on a cancellation. The new position receives it. Keep actual cash and inventory. Recenter the next book on the new common mark using whole ticks. This translation preserves the gains of the stated relative-price rules with fixed charges and operating credit. All orders clear before the next visit and all reports reach its decision. The calculator uses the three signed holdings, initially flat. Take $h,x,y,\zeta\in[0,1]$, nonnegative integral $J$ and $c\ge0$. The defaults are $J=2,c=1/256,\zeta=0$. The mode illustration sets $J=1$. The preference comparison sets $x=J=0$ and varies $\zeta$. These laws leave the eight physical presets unchanged. [T §14.1] [T §18.3]
 
 **One-lot round-trip service.** A funded linear perpetual has price tick $\tau$, unit size $z_0$, signed position bound one lot and reference spread scale $w=4\tau$. Set $U=\tau z_0$. The tick-aligned anchor $F>24\tau$ sets the price origin for this table. Each entry is a signed number of ticks added to $F$. Independently reflect the entire schedule about $F$ with probability one half, reversing customer sides. Every window lasts $\Delta$. Choose service type P (two passive opportunities), B (random acquisition price and a later customer) or T (two marketable opportunities) at the declared probabilities. Independently draw the opening ask offset $i\in\{-2,0\}$, buyer’s maximum price offset $j\in\{3,5\}$ and an adverse deadline mark. Their lower-price, lower-limit and adverse probabilities are $\alpha,\beta,\epsilon$. These draws are physical outcomes. The trader sees the delivered book, oracle, own confirmed orders and public trades. [T §2.2] [T §10.1] [H13 pp. 278–281] [arXiv:1806.05849 pp. 5–9]
 
