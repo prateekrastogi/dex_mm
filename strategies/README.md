@@ -23,7 +23,7 @@ The replacement’s Barucci audit was underway at its native reading of 57 at 15
 
 **Excluded native time in phase 2 is 83 s.** The replacement counter reached 21,779 when the framework phase closed. The first venue-document collection program was saved at 18:55:47.379 IST. Count from 18:55:48 through the 21:56:06 boundary, when the framework ledger check was running. The 10,818-second working interval excludes 78 seconds at the research handoff and caps the 10,901-second native increment. No time from this interval carries into phase 3.
 
-**Excluded native time in phase 3 is 11,778 s.** The following intervals reconcile the native goal counter through second 116,840 to work on the easy tier. Times are local to Kolkata.
+**Excluded native time in phase 3 is 12,626 s.** The following intervals reconcile the native goal counter through second 120,116 to work on the easy tier. Times are local to Kolkata.
 
 | Native counter interval (s) | Credited (s) | Excluded (s) | Work evidence |
 |---|---:|---:|---|
@@ -183,6 +183,21 @@ The replacement’s Barucci audit was underway at its native reading of 57 at 15
 | 115,896–116,408 | 0 | 512 | Exclude the full increase through the first recovered counter reading. The saved E08 work establishes the results without resolving the length of the interruption. |
 | 116,408–116,684 | 232 | 44 | The reset review, E08 profile reconciliation and verification of the fee argument ran from the inspection at 17:26:06 to the counter timestamp at 17:28:10 (116,565), then from the inspection at 17:28:17 to the timestamp at 17:30:09. Count 122 and 110 seconds after trimming endpoints. Concurrent runs receive no additional credit. |
 | 116,684–116,840 | 130 | 26 | Work on the E08 fee continuity proof and phase ledger ran from 17:30:21 to the counter timestamp at 17:31:23 (116,758). The final calculation, publication check and link review ran from 17:31:33 through 17:32:45. Trim both ends and count 60 and 70 seconds once. |
+| 116,840–117,145 | 0 | 305 | Withhold the whole increase across the handoff through the first recovered reading at 17:37:50. E08 publication and E09 source work earn no credit here because the interruption boundaries are uncertain. |
+| 117,145–117,244 | 92 | 7 | The dated inspection at 17:37:55 and the 17:39:29 counter reading bound the review of the specification, phase ledger, format, metric definitions and catalogue for E09. Trim both endpoints and count concurrent calculations once. |
+| 117,244–117,617 | 345 | 28 | E09 review and implementation of signed price moves, matching and exposure continued over 17:39:29–17:42:07, 17:42:27–17:44:00 and 17:44:01–17:45:41, ending at readings 117,403, 117,516 and 117,617. Count 156, 91 and 98 seconds once after endpoint trims. Withhold gaps and excess native time. |
+| 117,617–117,817 | 122 | 78 | The E09 live policy, signed inventory tests and distribution checks ran during 17:45:56–17:47:30, 17:47:30–17:47:52 and 17:48:50–17:49:02. At readings 117,725, 117,748 and 117,817 credit 92, 20 and 10 seconds respectively. Trim both endpoints, remove the gap and count simultaneous work only once. |
+| 117,817–118,170 | 301 | 52 | The E09 contour calculations, tariff and arrival checks and profile definitions ran during 17:49:25–17:50:50, 17:51:10–17:52:33, 17:52:34–17:53:29 and 17:53:29–17:54:55. Readings 117,926, 118,029, 118,084 and 118,170 cap 83, 81, 53 and 84 seconds of work. Exclude gaps, both endpoints and overlapping work. |
+| 118,170–118,345 | 169 | 6 | E09 implementation and numerical verification continued over 17:54:55–17:56:30 and 17:56:31–17:57:49. At readings 118,266 and 118,345 count 93 and 76 seconds after trimming both endpoints, excluding the gap and counting simultaneous work once. |
+| 118,345–118,469 | 0 | 124 | Exclude the entire handoff through the first recovered counter reading (17:59:53) because the boundaries of the interruption are uncertain. |
+| 118,469–118,576 | 98 | 9 | From the recovered inspection at 18:00:01 to the counter timestamp at 18:01:41 the reset review covered the specification, ledger, format, metrics and catalogue. Withhold both endpoints and the native excess. |
+| 118,576–118,743 | 160 | 7 | E09 fee and risk checks, report validation and timing tests ran over 18:01:41–18:03:33, 18:03:33–18:03:59 and 18:03:59–18:04:27. At 118,688, 118,714 and 118,743 count 110, 24 and 26 seconds after trimming both endpoints. Overlap adds no time. |
+| 118,743–119,001 | 222 | 36 | The scheduled-market definition, inventory and execution proofs and independent risk checks ran from 18:04:28 to 18:05:18, 18:05:26 to 18:06:21, 18:06:31 to 18:07:35 and 18:07:45 to 18:08:46. The ending readings were 118,794, 118,856, 118,930 and 119,001. Trim both ends, withhold the intervening gaps and count 48, 53, 62 and 59 seconds once. |
+| 119,001–119,329 | 318 | 10 | E09 work covered the comparison proof, strategy text, framework checks and independent profile verification. Each interval gives the ending reading and whole seconds credited after trimming endpoints and excluding gaps. 18:08:46–18:10:41 (119,116, 113 s), 18:10:41–18:12:24 (119,220, 101 s), 18:12:25–18:13:26 (119,282, 59 s), 18:13:27–18:14:14 (119,329, 45 s). Count concurrent work once. |
+| 119,329–119,479 | 145 | 5 | The E09 tariff, portfolio timing and finite-precision checks ran during 18:14:14–18:15:12 and 18:15:13–18:16:44. At 119,388 and 119,479 count 56 and 89 seconds after trimming both endpoints, excluding the gap and counting overlapping calculations once. |
+| 119,479–119,572 | 0 | 93 | Withhold the entire increase across the handoff through the first recovered counter timestamp at 18:18:17. |
+| 119,572–119,876 | 257 | 47 | The reset review, E09 fee-boundary proof, order validation and comparison against actual FIFO outcomes continued during the recorded intervals. Each interval gives the ending reading and whole seconds credited after trimming endpoints and excluding gaps. 18:18:23–18:19:22 (119,637, 57 s), 18:19:31–18:20:49 (119,725, 76 s), 18:21:13–18:22:40 (119,835, 85 s), 18:22:40–18:23:21 (119,876, 39 s). Count concurrent work once. |
+| 119,876–120,116 | 199 | 41 | E09 verification covered the full profile regeneration, fee intervals, finite cumulants, tail limits, decision timing, order guards and catalogue update. Each interval gives the ending reading and whole seconds credited after trimming endpoints and excluding gaps. 18:23:21–18:23:52 (119,908, 29 s), 18:23:58–18:24:39 (119,955, 39 s), 18:24:40–18:25:37 (120,013, 55 s), 18:25:48–18:26:21 (120,056, 31 s), 18:26:22–18:26:47 (120,083, 23 s), 18:26:57–18:27:21 (120,116, 22 s). Count concurrent work once. |
 
 At native 44,689 the cumulative counter was 56,210. Phase 3 had 21,660 credited seconds (44,689 − 21,779 − 1,250). Its 21,600-second minimum was met during E02 verification. The phase remains open until all 20 easy entries pass their tier audit.
 
@@ -371,6 +386,36 @@ At native 116,408 the cumulative counter was 127,929. Phase 3 had 82,921 credite
 At native 116,684 the cumulative counter was 128,205. Phase 3 had 83,153 credited seconds (116,684 − 21,779 − 11,752).
 
 At native 116,840 the cumulative counter was 128,361. Phase 3 had 83,283 credited seconds (116,840 − 21,779 − 11,778).
+
+At native 117,145 the cumulative counter was 128,666. Phase 3 had 83,283 credited seconds (117,145 − 21,779 − 12,083).
+
+At native 117,244 the cumulative counter was 128,765. Phase 3 had 83,375 credited seconds (117,244 − 21,779 − 12,090).
+
+At native 117,617 the cumulative counter was 129,138. Phase 3 had 83,720 credited seconds (117,617 − 21,779 − 12,118).
+
+At native 117,817 the cumulative counter was 129,338. Phase 3 had 83,842 credited seconds (117,817 − 21,779 − 12,196).
+
+At native 118,170 the cumulative counter was 129,691. Phase 3 had 84,143 credited seconds (118,170 − 21,779 − 12,248).
+
+At native 118,345 the cumulative counter was 129,866. Phase 3 had 84,312 credited seconds (118,345 − 21,779 − 12,254).
+
+At native 118,469 the cumulative counter was 129,990. Phase 3 had 84,312 credited seconds (118,469 − 21,779 − 12,378).
+
+At native 118,576 the cumulative counter was 130,097. Phase 3 had 84,410 credited seconds (118,576 − 21,779 − 12,387).
+
+At native 118,743 the cumulative counter was 130,264. Phase 3 had 84,570 credited seconds (118,743 − 21,779 − 12,394).
+
+At native 119,001 the cumulative counter was 130,522. Phase 3 had 84,792 credited seconds (119,001 − 21,779 − 12,430).
+
+At native 119,329 the cumulative counter was 130,850. Phase 3 had 85,110 credited seconds (119,329 − 21,779 − 12,440).
+
+At native 119,479 the cumulative counter was 131,000. Phase 3 had 85,255 credited seconds (119,479 − 21,779 − 12,445).
+
+At native 119,572 the cumulative counter was 131,093. Phase 3 had 85,255 credited seconds (119,572 − 21,779 − 12,538).
+
+At native 119,876 the cumulative counter was 131,397. Phase 3 had 85,512 credited seconds (119,876 − 21,779 − 12,585).
+
+At native 120,116 the cumulative counter was 131,637. Phase 3 had 85,711 credited seconds (120,116 − 21,779 − 12,626).
 
 For the E02, E04, E05, E06 and E07 numerical checkers, thread CPU time provides a lower bound when individual path timestamps are unavailable. Within each sampling interval, use the largest verified execution-time increase of any one numerical thread. Match thread and process identities at both endpoints, subtract sampling time and timing uncertainty, and withhold gaps. Add only work beyond already covered path intervals. Supervisors, the monitor and blocked workers earn no credit.
 

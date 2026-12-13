@@ -494,6 +494,28 @@ class TradeSignResponse:
 
 
 @dataclass(frozen=True)
+class SignSession(TradeSignResponse):
+    """One possible external trade per period, with independent opening displacement."""
+    period: float
+    arrival: float
+    displaced: float
+    far_ticks: int
+
+    def __post_init__(self):
+        super().__post_init__()
+        if not isfinite(self.period) or self.period <= 0:
+            raise ValueError("positive visit period required")
+        if not (0 <= self.arrival <= 1 and 0 <= self.displaced <= 1):
+            raise ValueError("arrival and displacement masses must be probabilities")
+        if _count(self.far_ticks) <= 1:
+            raise ValueError("far displacement must exceed one tick")
+
+    def displacements(self):
+        x = self.displaced
+        return ((1,(1-x)/2),(-1,(1-x)/2),(self.far_ticks,x/2),(-self.far_ticks,x/2))
+
+
+@dataclass(frozen=True)
 class DisplayedSupplyResponse:
     """Acceptance of an outside placement as a function of visible same-side lots."""
     depth_scale_lots: int
@@ -649,18 +671,28 @@ class Market:
         w, h, p, z = self.half_spread, self.decision, self.capital_mark, self.grid.lot
         nu = self.touch_rate * h
         gross = 2 * self.touch_rate * z * w
+        probability = -expm1(-nu)
+        expected_news = self.news_rate*h
+        displacement = self.dislocation
         adverse = self.adverse_move_per_fill()
         if product=="perpetual" and self.trade_sign_response is not None:
             law = self.trade_sign_response
             adverse = law.impact*(1-law.persistence**2)
+            if isinstance(law,SignSession):
+                if h != law.period:
+                    raise ValueError("scheduled regime numbers use one complete visit")
+                nu = probability = law.arrival/2
+                gross = 2*nu*z*w/h
+                expected_news = 1.
+                displacement = self.grid.tick*sqrt(1-law.displaced+law.displaced*law.far_ticks**2)
         return dict(u_s=w/p, u_g=self.grid.tick/(2*w), nu=nu, u_k=self.kappa*w,
                     u_sigma=self.sigma*sqrt(h)/w, u_a=adverse/w,
                     u_fM=self.maker_fee/w, u_fT=self.taker_fee/w,
-                    u_c=(self.new_cost+self.cancel_cost)/(z*w*(-expm1(-nu))) if nu else None,
+                    u_c=(self.new_cost+self.cancel_cost)/(z*w*probability) if nu else None,
                     u_q=self.size_benchmark*self.sigma*sqrt(h)/(gross*h) if gross else None,
                     u_F=self.size_benchmark*p*self.funding_base/(self.funding_period*gross) if gross else None,
-                    dislocation_half_spreads=self.dislocation/w,
-                    news_events_per_decision=self.news_rate*h, news_half_spreads=self.news_move/w)
+                    dislocation_half_spreads=displacement/w,
+                    news_events_per_decision=expected_news, news_half_spreads=self.news_move/w)
 
     def trading_fee(self, kind, venue=1, previous_maker_volume=0, tier_enabled=False):
         if venue not in (1, 2) or kind not in ("maker", "taker"):
@@ -6353,7 +6385,7 @@ class _MarketDriver:
         if self.publish_enabled and not self.book.external(-side, tick):
             self.publish(TouchDepletion(self.now, side))
 
-    def external_sweep(self, side, lots, informed):
+    def external_sweep(self, side, lots, informed, *, impact_multiple=1):
         outside=self.book.outside()
         mid=outside.midpoint(self.env.grid)
         prev=self.account.quantity
@@ -6362,7 +6394,7 @@ class _MarketDriver:
         if self.trade_sign_response is not None:
             last_side = self.last_signed_sweep[1] if self.last_signed_sweep is not None else 0
             law = self.trade_sign_response
-            self.sweep_mark_move(prev, law.impact*(side-law.persistence*last_side))
+            self.sweep_mark_move(prev, impact_multiple*law.impact*(side-law.persistence*last_side))
             self.last_signed_sweep = (self.now,side,lots)
         elif informed:
             self.sweep_mark_move(prev, side*self.env.informed_move)
@@ -6866,6 +6898,8 @@ class _EvaluationTap:
 
 
 def _validate_path(env,product,mode,horizon):
+    if isinstance(env.trade_sign_response, SignSession):
+        raise ValueError("use SignRound for the scheduled sign market, not continuous arrivals")
     if mode not in ("maker","taker","mixed") or product not in ("spot","perpetual"):
         raise ValueError("unknown execution mode or instrument")
     if not isfinite(horizon) or horizon<=0 or env.decision<.001:
@@ -9732,6 +9766,148 @@ class InactivePerpetualAccount:
         if state != 0 or decision:
             raise ValueError("the flat-account reduction requires zero signed holdings and zero order submissions")
         yield MarketBranch(0,1.,(0.,)*len(self.channels),0.)
+
+
+def sign_session_preset(name, *, displaced, arrival, message, news, taker=1/16,
+                        maker=1/32, period=60., far_ticks=8):
+    """Illustrative P1 market in ticks and lots, with a fresh FIFO book per visit."""
+    law = SignSession(.5, 2., period, arrival, displaced, far_ticks)
+    return replace(market_preset("Calm small-tick"), name=name, decision=period,
+                   capital_mark=100., grid=Grid(1.), half_spread=3., size_benchmark=1.,
+                   size_law=((1,1.),), size_at_depth=6, depth_imbalance=0,
+                   hit_intercept=0., kappa=0., sigma=0., informed_probability=0.,
+                   informed_move=0., dislocation=0., reversion=0., signal_rate=0.,
+                   news_move=news, news_rate=0., drift_amplitude=0., liquidation_rate=0.,
+                   maker_fee=maker, taker_fee=taker, new_cost=message, cancel_cost=0.,
+                   funding_base=0., funding_slope=0., funding_cap=0., max_messages=2,
+                   max_orders=2, message_window=period, observation_delay=0.,
+                   effect_delay=period/4, snapshot_interval=period, trade_sign_response=law)
+
+
+@dataclass(frozen=True)
+class SignRound:
+    """A scheduled signed sweep, optional silence and independent closing news.
+
+    The sign from the last actual trade survives silence. Only displayed depth
+    renews. Operating credit and a whole-tick price translation remove wealth
+    and the absolute mark from the state. The simulator uses the same branches.
+    """
+    block_seconds: float
+    impact_multiple: int = 1
+    channels = InactivePerpetualAccount.channels
+
+    def states(self, env):
+        law = env.trade_sign_response
+        _count(self.impact_multiple)
+        if not isinstance(law, SignSession) or not (self.block_seconds == law.period ==
+                env.decision == env.snapshot_interval == env.message_window):
+            raise ValueError("one decision and one book per scheduled sign session required")
+        if (env.effect_delay != law.period/4 or env.observation_delay or env.batch_interval
+                or env.matching != "continuous" or env.size_benchmark != env.grid.lot
+                or env.grid.minimum_notional or env.size_at_depth < 3 or env.depth_imbalance
+                or env.size_law != ((1,1.),) or env.max_messages != 2 or env.max_orders != 2):
+            raise ValueError("sign sessions require the one-lot FIFO visit and its fixed clocks")
+        if (any((env.hit_intercept, env.sigma, env.news_rate, env.funding_cap,
+                 env.liquidation_rate, env.drift_amplitude, env.passive_priority, env.displayed_supply))
+                or not isfinite(env.news_move) or env.news_move < 0
+                or any(_decimal(x) % _decimal(env.grid.tick) for x in
+                       (law.impact*(1-law.persistence), law.impact*(1+law.persistence), env.news_move))):
+            raise ValueError("only whole-tick sign moves and independent closing news are supported")
+        return tuple((q,s,d) for q in (0,-1,1) for s in (1,-1) for d,p in law.displacements() if p)
+
+    def observe(self, state, env, *, mark=None):
+        q,s,d = state
+        law = env.trade_sign_response
+        mark = env.capital_mark if mark is None else mark
+        mid_offset = d*env.grid.tick - law.impact*law.persistence*s
+        touch = env.outside_book(mark,mid_offset,1)
+        image = MarketImage(0.,touch,None,None,mark,mark,((touch.bid,touch.bid_lots),),
+                            ((touch.ask,touch.ask_lots),),(),last_signed_sweep=(0.,s,1))
+        return PathObservation(0.,image,q*env.grid.lot,(),(),(),())
+
+    def holding(self, state, env, decision):
+        return (0.,)*len(self.channels),0.,np.zeros((2,2)),state[0]*env.grid.lot
+
+    def settle(self, state, env, mode, decision, aggressor, *, mark=None):
+        """Return position, cash and price at submission, effect and customer time, before news."""
+        view = self.observe(state,env,mark=mark)
+        mark, touch = view.image.perp_mark, view.image.touch
+        path = _MarketDriver(env,"perpetual",0,False,128,64,False)
+        path.law["basis_amplitude"] = 0.
+        path.spot = mark
+        path.last_signed_sweep = view.image.last_signed_sweep
+        path.book = _PathQueueBook(touch,env.size_at_depth,64)
+        path.account.quantity = path.confirmed_q = view.inventory
+        initial = path.account.equity(mark)
+        path.image = view.image
+
+        def snapshot():
+            cash = tuple(path.flows[k] for k in self.channels)
+            wealth = path.account.equity(path.mark()) - initial
+            if not math.isclose(wealth, math.fsum(cash), rel_tol=1.e-11, abs_tol=1.e-11):
+                raise ArithmeticError("signed sweep cash disagrees with marked wealth")
+            return round(path.account.quantity/env.grid.lot),cash,path.mark()-mark
+
+        path.dispatch(decision,mode)
+        sent = snapshot()
+        path.now = env.effect_at(0.)
+        path.process([],mode,None,self.block_seconds)
+        effect = snapshot()
+        path.now = self.block_seconds/2
+        path.expire_to(path.now,False)
+        if aggressor:
+            path.external_sweep(_side(aggressor),1,False,impact_multiple=self.impact_multiple)
+        path.expire_to(path.now,True)
+        if path.messages or path.resting or path.account.holds:
+            raise ValueError("commitments survive the scheduled sweep")
+        return sent,effect,snapshot()
+
+    def branches(self, state, env, mode, decision):
+        law = env.trade_sign_response
+        for e in (0,1,-1):
+            p = law.arrival*(1+e*law.persistence*state[1])/2 if e else 1-law.arrival
+            if not p:
+                continue
+            q,cash,move = self.settle(state,env,mode,decision,e)[-1]
+            for news in (-env.news_move,env.news_move):
+                amounts = list(cash)
+                amounts[self.channels.index("inventory_mark")] += q*env.grid.lot*news
+                for d,mass in law.displacements():
+                    if mass:
+                        yield MarketBranch((q,e or state[1],d),p*mass/2,tuple(amounts),move+news)
+
+    def timing(self, env, mode, policy):
+        """Exact time-weighted holdings and a joint regression at any positive physical horizon."""
+        states = self.states(env)
+        k = compile_policy(self,states,env,mode,policy)
+        pi = k.stationary()
+        calendar = {}
+        prefixes = []
+        for w,state in zip(pi,states):
+            orders = policy(self.observe(state,env),env,mode)
+            sent,effect,_ = self.settle(state,env,mode,orders,0)
+            prefixes.append((sent[1],effect[1]))
+            # Changes at one quarter (IOC) and one half (passive).
+            # Stationarity makes closing and initial holdings equal in law.
+            for lots,fraction in ((state[0],.75),(effect[0],.25)):
+                qty = env.grid.lot*lots
+                calendar[qty] = calendar.get(qty,0.) + fraction*w
+
+        def regression(horizon):
+            n,r = divmod(horizon,self.block_seconds)
+            n = int(n)
+            if r == 0 or r >= self.block_seconds/2:
+                return joint_convexity(k,(n+int(r>0))*self.block_seconds,pi)
+            if not n:
+                return {"status":"unavailable","reason":"reference constant before first sweep"}
+            amounts = np.asarray(prefixes)[:,int(r >= env.effect_delay),:]
+            ids = np.arange(k.n)
+            partial = AdditiveKernel(k.n,ids,ids,np.ones(k.n),amounts,labels=k.labels,
+                                     block_seconds=self.block_seconds,inventory=k.inventory)
+            law = PeriodicKernel({"full":k,"partial":partial},[("full",n),("partial",1)])
+            return joint_convexity(law,(n+1)*self.block_seconds,pi)
+
+        return dict(calendar_inventory=calendar,convexity_at=regression)
 
 
 @dataclass(frozen=True)
