@@ -5631,6 +5631,7 @@ class PathObservation(NamedTuple):
     scheduled_sweeps: tuple = ()
     last_fill: Optional[OrderNotice] = None
     last_depletion: Optional[TouchDepletion] = None
+    prior_marks: tuple = ()
 
 
 def _band_number(value):
@@ -6100,6 +6101,7 @@ class _MarketDriver:
         self.resting = {}
         self.tape = []
         self.image = None
+        self.prior_marks = ()
         self.known = {}
         self.confirmed_q = self.account.quantity
         self.last_fill = None
@@ -6178,6 +6180,17 @@ class _MarketDriver:
         while self.tape and self.tape[0][0]<=self.now:
             _,_,v = heappop(self.tape)
             if isinstance(v,MarketImage):
+                # Process every delivered publication, including unchanged marks
+                # between decisions. Repeating a source time adds no increment.
+                old = self.image
+                if old is not None and v.source != old.source:
+                    if (old.perp_mark is not None and v.perp_mark is not None
+                            and (v.source - old.source == self.env.snapshot_interval
+                                 or _decimal(v.source) - _decimal(old.source)
+                                 == _decimal(self.env.snapshot_interval))):
+                        self.prior_marks = (*self.prior_marks[-1:], old.perp_mark)
+                    else:
+                        self.prior_marks = ()
                 self.image=v
             elif isinstance(v,PublicTrade):
                 trades.append(v)
@@ -6201,7 +6214,7 @@ class _MarketDriver:
             return
         return PathObservation(self.now,self.image,self.confirmed_q,tuple(self.known.values()),
                                tuple(notices),tuple(trades),tuple(events),tuple(sweeps),self.last_fill,
-                               self.last_depletion)
+                               self.last_depletion,self.prior_marks)
 
     def deliver(self, policy, mode):
         observation = self.observation()
@@ -8744,13 +8757,13 @@ class InventoryProfile:
         self.diagnostics = {}
 
     def project(self, records, opening, policy, *, split, regression_seed, calibrate=False,
-                refine_loss=False, position_key=float):
+                refine_loss=False, position_key=float, contour_scale=.55):
         env, mode = self.env, self.mode
         fine, detail = periodic_inventory_law(env, records, opening, split=split, calibrate=calibrate,
                                                position_key=position_key)
         stats=fine.operating_statistics(0)
         rates=stats["cumulants"]
-        radius=.55/math.sqrt(rates[1]*env.funding_period)
+        radius=contour_scale/math.sqrt(rates[1]*env.funding_period)
         contour=check_cauchy_derivatives(fine,(radius,1.4*radius),nodes=32)
         detail["cauchy_error"]=float(np.max(abs((np.asarray(contour)-rates)/rates)))
         detail["edge"]=float(rates[0])
@@ -10737,7 +10750,7 @@ class ContinuationRound:
 def _inventory_service_path(env, mode, policy, visits, terminal_mark, *, credit=False,
                             initial_lots=0, zero_basis=False, second_lots=None,
                             opening_sweep=None, customer_move=0., vacated_side=0, withdrawal_lots=0,
-                            public_direction=None):
+                            public_direction=None, mark_excursion=None):
     """Replay one sequence of (mark, touch, incoming side, incoming lots, limit tick).
 
     A tuple of customer signs submits successive sweeps at the same time, each
@@ -10764,6 +10777,11 @@ def _inventory_service_path(env, mode, policy, visits, terminal_mark, *, credit=
     path.account.add_cash(capital-path.account.equity(path.mark()))
     path.initial_nav=capital
     offset = 0.
+    if mark_excursion is not None:
+        if (not isfinite(mark_excursion) or opening_sweep or vacated_side or second_lots
+                or env.snapshot_interval != env.decision/8):
+            raise ValueError("the mark excursion requires two pre-decision publications")
+        offset = 2*env.snapshot_interval
     if opening_sweep is not None:
         # A pre-session order consumes the outside queue before replenishment.
         # Its actual executions and completion reach the trader on the usual tape.
@@ -10775,6 +10793,13 @@ def _inventory_service_path(env, mode, policy, visits, terminal_mark, *, credit=
     snapshots=[]
     for k,(mark,touch,sign,lots,limit) in enumerate(visits):
         start=offset+k*env.decision
+        if mark_excursion is not None:
+            # Publish a return to the same mark before each decision. A
+            # carried position earns every intervening change of the mark.
+            for j,level in ((2,mark),(1,mark+mark_excursion)):
+                path.now=start-j*env.snapshot_interval
+                path.sweep_mark_move(path.account.quantity,level-path.mark())
+                path.publish_image()
         path.now=start
         path.sweep_mark_move(path.account.quantity,mark-path.mark())
         if path.resting or path.account.holds or path.messages:
@@ -10824,7 +10849,7 @@ def _inventory_service_path(env, mode, policy, visits, terminal_mark, *, credit=
         for identifier in tuple(path.resting):
             path.end_order(identifier,'expired')
         path.settle_liquidation()
-    # The leading quarter of a sweep visit belongs to its 16-second clock.
+    # A leading quarter with a sweep or mark history lies inside the visit.
     # With the offset the purge is still strictly before the visit boundary.
     path.now=len(visits)*env.decision
     path.sweep_mark_move(path.account.quantity,terminal_mark-path.mark())
@@ -10833,6 +10858,119 @@ def _inventory_service_path(env, mode, policy, visits, terminal_mark, *, credit=
         raise ArithmeticError('cohort paid channels do not reconcile')
     return dict(gain=gain,capital=capital,position=path.account.quantity,snapshots=snapshots,
                 channels=dict(path.flows),fills=tuple(x for x in path.trace if x[1] in ('taker_fill','maker_fill')))
+
+
+def variance_window_law(env, budget):
+    """Probabilities of zero, one and two allowed lots at a scheduled P1 observation.
+
+    The isolated continuous presets have independent squared mark increments.
+    Condition on jump counts and basis changes before integrating the Gaussian
+    pair. See metrics.md, “Which lot sizes can the mark history admit?”.
+    """
+    isolated_spot_moments(env)  # Require the same symmetric opportunity law.
+    h, w = env.snapshot_interval, env.half_spread
+    sd = env.sigma*sqrt(h)
+    if not (sd > 0 and 0 < budget*w <= 15*sd):
+        raise ValueError("outside the two-increment quadrature range")
+
+    def signed_counts(mean):
+        # A total of n jumps has a binomial allocation to the two signs.
+        if not 0 <= mean <= 1:
+            raise ValueError("too many expected jumps in one publication")
+        mass = {}
+        p = exp(-mean)
+        for n in range(21):
+            for j in range(n+1):
+                k = 2*j-n
+                mass[k] = mass.get(k, 0.) + p*comb(n, j)/2**n
+            p *= mean/(n+1)
+        return mass
+
+    incidence = math.fsum(p*env.informed_chance(k) for k,p in env.size_law)
+    hits = signed_counts(2*h*env.hit_intercept*exp(env.kappa*w)*incidence)
+    news = signed_counts(h*env.news_rate)
+    law = env.reference_laws()
+    flip = -.5*expm1(-2*law["basis_flip"]*h)
+    # Either direction of a basis flip gives the same squared-move law.
+    shifts = {}
+    for i, p in hits.items():
+        for j, q in news.items():
+            for delta, r in ((0., 1-flip), (2*law["basis_amplitude"], flip)):
+                x = abs(i*env.informed_move + j*env.news_move + delta)/sd
+                shifts[x] = shifts.get(x, 0.) + p*q*r
+    x, mass = np.array([(x, p) for x,p in shifts.items() if p > 1.e-23]).T
+    weights = np.outer(mass, mass)
+    shift = .5*np.add.outer(x*x, x*x)
+    keep = (weights >= 1.e-23) & (shift > 0)
+    log_x = np.log(shift[keep])
+    log_p = np.log(weights[keep])-shift[keep]
+    # Integrating in polar coordinates reduces a disk probability to
+    # Pr(Poisson(shift) < Poisson(radius²/2)) on independent counts.
+    mix = np.array([np.exp(log_p+n*log_x-math.lgamma(n+1)).sum() for n in range(501)])
+    mix[0] += weights[shift == 0].sum()
+
+    def tails(lots):
+        z = (float(budget)*w/(lots*sd))**2
+        pmf = [exp(-z)]
+        for n in range(1, len(mix)):
+            pmf.append(pmf[-1]*z/n)
+        return np.cumsum(pmf), np.r_[np.cumsum(pmf[:0:-1])[::-1], 0.]
+
+    lower, above = tails(2)
+    upper, beyond = tails(1)
+    # Accumulate the annulus directly. Subtracting two disk probabilities
+    # would lose relative accuracy on the rare one-lot Calm observation.
+    one = math.fsum(mix*np.where(upper < .5, lower-upper, beyond-above))
+    two = math.fsum(mix*above)
+    return 1.-(one+two), one, two
+
+
+def variance_service(policy, mode, displaced, followup, *, cost=.125):
+    """Two FIFO visits, each preceded by two delivered same-contract mark changes."""
+    from itertools import product
+    if not (mode in MODE_NAMES and 0 <= displaced <= 1 and 0 <= followup <= 1 and 0 <= cost < math.inf):
+        raise ValueError("invalid variance service")
+    env = replace(_inventory_service_market(maker=.125, taker=.375, message=cost),
+                  half_spread=4., size_benchmark=2., snapshot_interval=.125)
+    branches = ((False, True, 1-displaced), (True, True, displaced*followup),
+                (True, False, displaced*(1-followup)))
+    rows = []
+    for moved, active, mass in branches:
+        if not mass:
+            continue
+        for a, lots in ((1, 2), (3, 1)):
+            for first, sign in product((-1, 1), repeat=2):
+                visits = []
+                for j, side in enumerate((first, -first)):
+                    mark = 100 - 2*first*j if moved else 100
+                    if moved:
+                        tick = mark - 2*side
+                        depth = lots if j else 6
+                        book = Touch(tick-5, tick, 6, depth) if side == 1 else Touch(tick, tick+5, depth, 6)
+                    else:
+                        book = Touch(mark-10, mark+10, 6, 6)
+                    visits.append((mark, book, -side, lots if active else 0, None))
+                out = _inventory_service_path(env, mode, policy, visits, 100., credit=True,
+                                              zero_basis=True, mark_excursion=sign*a)
+                if out["position"]:
+                    raise ValueError("two visits must close through actual fills")
+                rows.append((mass/8, tuple(out["channels"].values())))
+    weights, paid = zip(*rows)
+    return AdditiveKernel(1, [0]*len(rows), [0]*len(rows), weights, paid,
+                          labels=tuple(out["channels"]), block_seconds=2., inventory=(0.,),
+                          endpoint_only=True)
+
+
+def variance_customer(policy, mode, excursion, customer, shock, *, cost=1/64, maker=.125):
+    """One two-lot customer followed by a signed mark change, with no forced disposal."""
+    if not all(isfinite(v) for v in (excursion, shock, maker, cost)) or cost < 0:
+        raise ValueError("invalid customer terms")
+    env = replace(_inventory_service_market(maker=maker, taker=.375, message=cost),
+                  half_spread=4., size_benchmark=2., snapshot_interval=.125)
+    side = _side(customer)
+    visit = (100., Touch(90, 110, 6, 6), side, 2, 100+2*side)
+    return _inventory_service_path(env, mode, policy, (visit,), 100.+shock, zero_basis=True,
+                                   mark_excursion=excursion)
 
 
 def concession_service(policy, mode, deep, at_mark, followup, *, jump=3, cost=.125):

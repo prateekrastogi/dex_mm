@@ -182,6 +182,14 @@ On Toxic mixed, seed 66306009, the dealer was short two lots at a mark of 1.0111
 
 Use seeds 66308000–66308015 for each preset and mode over 96 decisions. Enumerating 89,943 possible fill allocations at 21,269 admissions verified the requirement. Admission set every maximum even after including 933,534 maintenance checks. Every trace and gain reproduced at $C_{\rm path}+4\times10^{-8}$ and every trace changed at the same distance below its own threshold. These thresholds describe the tested histories under the specified order law. [T §14.4]
 
+#### Can a falling variance allowance force an exit?
+
+[E16](../easy/E16-sizing-exposure-from-realized-mark-variance.md#4-policy) can request only a reduction when the new allowance falls below the position. A reduce-only flag prevents reversal. It cannot guarantee admission. On the eight presets, start each mode flat and replay 96 decisions at seeds 66316000–66316015. The policy ignores equity until a rejection or stop changes its history, so the [path requirement](#can-the-dealer-afford-to-reduce-inventory) applies. All 384 operating histories traded. Across 20,641 admissions, enumerating 81,642 fill allocations confirmed the margin calculation. Admission set all maxima after including 551,355 maintenance checks. At $C_{\rm path}+4\times10^{-8}$ every venue trace, final holding and gain reproduced. At the same distance below the threshold every trace changed. [T §14.4]
+
+With only the two-lot opening margin of .4, 5,885 rejections changed 262 histories, including 32 of 48 on Common. None liquidated. In 113 histories the **first** rejection blocked an order that could only reduce exposure, including 51 with the reduce-only flag. Counting later attempts too gives 4,803 rejected reductions. In every case equity after the message charge fell short of initial margin on the existing position even assuming zero fills. Later attempts can depend on earlier rejections.
+
+The largest requirement was .48227669 on Toxic flow taker, seed 66316013. At second 25 the dealer was short two lots at a mark of 1.02048738. An immediate reduce-only buy might miss both lots. Supporting the short required .40819495 after a loss of .07408174. The two boundary replays first differed at that order. The .4 wallet had already diverged at its first submission. These retrospective requirements leave the operating-credit ROI denominator unchanged.
+
 #### Does a cheaper cancellation free enough collateral?
 
 For [E07](../easy/E07-pausing-the-exposed-side-after-a-sweep.md#10-limits-and-failure-modes), change only the cancellation price to $x c_{\rm cancel}$ for $x\ge0$. Before any trace divergence the same orders remain committed. Write $K_t$ for cancellations paid through a check, $R_t$ for the applicable admission or maintenance requirement and $Y_t$ for gain at the original price. Starting cash must cover $R_t-Y_t+(x-1)c_{\rm cancel}K_t$ at each check. Consequently
@@ -1325,6 +1333,81 @@ At baseline on Toxic flow, Jump-prone and Funding carry, even the least favorabl
 **Independent visits.** The calculator's `concession_service` is a local FIFO experiment. Set tick and lot to one, nominal half-spread to two ticks, basis and funding to zero. Give one second to each visit. At elapsed times $0,1/4,1/2,9/16,11/16$ publish, decide, apply, process an outside one-lot order and purge all residual quotes. Purge reports arrive before the next decision. Keep the signed position and paid cash across visits. Use the shared operating credit account, one ticket per visit, maker fee $1/8$, taker fee $3/8$ in ticks and message charge $c$ tick-lots. There are six outside lots at each best. [T §2.5] [arXiv:1806.05849 pp. 5–9]
 
 Draw a fair dealer side $e$. Independently draw gap $a$ of $4,1,0$ ticks with probabilities $x,1-x-y,y$, where $0<x<1$, $0\le y\le1-x$. Relative to the current integer mark $M$, set contra price $M-ea$ and same-side price $M-e(a+4)$. An outside order with sign $-e$ occurs with probability $p\in(0,1]$, otherwise its sign is $e$. The final mark move is an independent fair $\pm J$ in whole ticks. Translate the next visit to that new mark. Prices can be signed in this calculation. A carried lot still earns or loses the mark increment. The first snapshot may be translated to 100 for enumeration because every fee and order comparison is invariant under whole-tick translation. The directional order and final jump are fresh draws at each visit. The [two-window comparison](metrics.md#does-the-contract-mark-change-the-completed-trade) instead fixes two consecutive opportunities with a common initial reference sign.
+
+### Risk from the two latest mark changes
+
+[E16](../easy/E16-sizing-exposure-from-realized-mark-variance.md) sizes orders from three consecutive publications of the same contract mark. On the regular snapshot clock retain the last two delivered marks preceding the current image. The source time names the publication. Repeating that time cannot create a return. An unchanged mark at a *new* time contributes an actual zero. A missing mark or a break in the mesh starts the history again. Processing every delivery is necessary even when an old order prevents a decision. At a decision on the ordinary clock the latest three dates are $t-3\Delta/4,t-\Delta/2,t-\Delta/4$. If the dealer changes its decision frequency, keep the publication mesh and the delivery delay fixed. Withhold the order when another delivery is overdue. A delayed but valid image still exposes the dealer to price risk through execution. [T §2.6] [T §5.2] [B2 pp. 24–33] [arXiv:1806.05849 pp. 5–9]
+
+The following FIFO experiments isolate two separate questions. Both use a linear perpetual, unit tick and lot, $w=4$ ticks as the policy's spread scale, zero perpetual–spot basis, no funding, tier or reward, starting capital 500 tick-lots and room for two signed lots. Fees are per share. There are four order slots and four messages per one-second visit. Neither dealer gets a second decision within a visit. Prices and the excursion sign are observed only on delivery. The market tests specify their own outside orders. No empirical input enters them. [T §2.2] [T §2.5] [T §10.1]
+
+**Publication and matching.** In each visit publish the mark at offsets $0,1/8,1/4$ s as $M,M+\eta a,M$, where $\eta$ is a fair sign. At the third publication install the specified outside book. Observe the three dated reports by $1/2$ s. At that time decide, charge each submitted ticket and reserve its quantity. The instructions reach the matcher at $3/4$ s. Process the outside customer at $13/16$ s. Purge residual orders at $15/16$ s. Private notices take $1/4$ s. There are no tradable visits between these decisions. The next visit starts a new set of three publications. All mark changes, including any shift in $M$ while shares are held, enter wealth. Default outside best depth is six lots. Taker fee is $3/8$ tick, maker fee $1/8$ tick unless varied, and each submitted order costs $c$ tick-lots. [T §3.3] [H13 pp. 283–285]
+
+**When to take.** In `variance_service` draw independent pairs of one-second visits under operating credit. Draw $a=1$ or $3$ equally, giving customer quantity $k=2$ or $1$ respectively. Reuse the same excursion sign and amplitude in both visits. Choose the first dealer side $e$ uniformly, independently of $a,\eta$. The target sides in visits $j=0,1$ are $s=e,-e$. With probability $1-x$ use mark 100 and bid/ask 90/110 throughout, with a market order of sign $-s$ for $k$ in each visit. Otherwise set $M=100-2ej$, same-side price $M-7s$, contra price $M-2s$. In this displaced pair only the second contra best has depth $k$. The next level lies outside the immediate price protection. Conditional on displacement, with probability $p$ both customers arrive, otherwise neither arrives. A customer can consume outside liquidity after an IOC. Cash goes only to the parties that actually trade. End the pair at mark 100, checking that the dealer is flat before using the one-state cash kernel for the next pair. Default $c=1/8$. The timing and amounts let a dealer trade passively in both visits or cross in both, without crediting anything for an unfilled lot.
+
+**When to resize.** In `variance_customer` take just the first visit with mark 100 and outside prices 90/110. The probability of $a=1$ is now $\pi$, otherwise $a=3$. Regardless of history, a fair independent buyer or seller wants two lots up to 102 or down to 98, respectively. After purge, move the mark by an independent fair $\pm J_a$ and value the open holding at the one-second deadline. Defaults $J_a=a$ and $c=1/64$. In the [imperfect-signal comparison](metrics.md#when-the-last-move-misleads-the-dealer) the magnitude $J$ can differ from $a$. It is revealed only at the terminal mark. This experiment uses a funded account and one order per side for each compared menu. The four venue slots do not require a policy to offer multiple prices. Compare the named policies on the same customers, cash, delivery times and shock law. Only the [comparison bound](metrics.md#the-cost-of-a-fixed-clip) grants free submissions and extra information to the rivals.
+
+#### The first two-lot IOC under a variance limit
+
+The allowance alone does not determine order size. An E16 taker needs a qualifying price, and the first two lots may execute at different prices. Use the six isolated continuous markets at their original clocks, from a fresh flat account. Let $h=\Delta/4$. The first decision with a complete history occurs at $4h$, uses marks from $h,2h,3h$ and takes effect at $5h$. The following probabilities concern this decision only. [Execution of the first protected IOC](#execution-of-the-first-protected-ioc) · [T §2.5] [T §5.2]
+
+**Price test.** Express prices in half-spreads, write $D=|d_D|/w$, $\tau=\Delta_{\rm tick}/w$ and $a=3/8+u_{fT}$. Orient prices by the side $e$ opposite the source dislocation, reflecting the sale to a buy. Only this side can cross. For oriented mark $F$ at $3h$, let $S$ denote the price $F-D+1$ rounded to the nearest tick, and put $r=F-D+1-S$ in $[-\tau/2,\tau/2)$. All new rounding ties have zero probability. The protection price $P$ differs from $S$ by
+$$
+ l=\lfloor(D-1+r-a)/\tau\rfloor
+$$
+ticks, so $P=S+l\tau$. With a nonzero allowance the dealer submits exactly when $l\ge0$. Split the interval of $r$ at the following boundaries.
+
+| Preset | Eligible $r$ | Ticks of protection beyond the observed contra |
+|---|---|---|
+| Calm small-tick | $[.035,.05)$ | 0 |
+| Large-tick | $[-.445,1)$ | 0 |
+| Toxic flow | $[-.25,.25)$ | 1 below .175, then 2 |
+| Jump-prone | $[-.20,.20)$ | 0 below −.025, then 1 |
+| Rebate venue | $[-.225,.5)$ | 0 |
+| Funding carry | $[-.25,.25)$ | 0 below .075, then 1 |
+
+Let $b_i$ denote the oriented basis sign at $ih$, $d$ the oriented dislocation sign at effect, and $Z$ the spot change from $3h$ to $5h$ in this orientation. At effect the refreshed ask rounds $F+Z+b_5-b_3+dD+1$ to a tick. Its first lot is within protection precisely when
+$$
+ Z\le(l+1/2)\tau-D-r-(b_5-b_3)-dD .
+$$
+Use the two-mesh spot CDF from the [symmetric jump law](metrics.md#which-lot-sizes-can-the-mark-history-admit). Average over $b_5,d$ using independent two-mesh sign transitions from $b_3,-1$. Call this conditional first fill probability $G_l(r,b_3)$.
+
+**The starting tick matters.** Write $u,v$ for the two oriented mark changes. For $j=1,2$ an allowance of at least $j$ requires $u^2+v^2\le 2(3/(4j))^2$. Given $b_3$, draw $b_2,b_1$ backwards using the same one-mesh transition probabilities, since the stationary signs are fair and the transition matrix is symmetric. With $f_h$ the oriented spot increment density in half-spreads, the joint density of the two changes conditional on all three signs is
+$$
+ f_h(u-b_2+b_1) f_h(v-b_3+b_2).
+$$
+To enforce the source tick, let $B_h$ be the density of the oriented **spot level** at $h$ summed over all tick translations. It includes an equal mixture of initial levels $\pm P_0/w$. The initial orientation is independent of the sign-adjusted spot increments and basis path by symmetry. Multiply the disk density by
+$$
+ B_h(r+D-1-b_1-u-v)
+$$
+because the first mark plus $u+v$ must equal $F$ modulo one tick. Integrate over the disk and all eligible $r$, averaging the signs with their probabilities. Denote the resulting chance of requesting at least $j$ lots by $A_j$. Include a further factor $G_l(r,b_3)$ for the joint probability $H_j$ of requesting at least $j$ and receiving at least one.
+
+In particular, $H_2$ can exceed the chance of executing two lots. Every first fill contributes one, and at most one further lot can execute. For a lower bound require no one-lot outside opportunity reaching the touch on either side through $5h$. Until the IOC the outside spread is $2w$ at every continuous opportunity, so the reach probability is $e^{-2\kappa w}$. One-lot size has probability $1/2$. The two sides together have opportunity rate $2A_e e^{\kappa w}$. Multiplying by reach and size probabilities gives a forbidden rate $A_e e^{-\kappa w}=\nu/\Delta$. The chance of no such event over $5h$ is $e^{-5\nu/4}$. Initial depth, fresh orders and implicit levels all have even size. Without a reaching one-lot order, crossing minima and residual quantities stay even. Thus a first fill of a two-lot request gets both at the same tick.
+
+The absence condition also changes the spot law. Given an informed opportunity, size and reach still have the same distribution here. Separating the Poisson count by independent labels multiplies its retained intensity by $1-\tfrac12 e^{-2\kappa w}$. Indeed expanding the Poisson probabilities with a binomial allocation factors them into two independent Poisson probabilities. Recompute $H_2$ with this intensity throughout all five meshes, calling the result $\widetilde H_2$. The number $N$ of executed lots therefore satisfies
+$$
+ H_1+e^{-5\nu/4}\widetilde H_2\le E N\le H_1+H_2 .
+$$
+
+| Preset | $A_1$ | $A_2$ | $H_1$ | $H_2$ | Expected lots, bounds rounded out |
+|---|---:|---:|---:|---:|---:|
+| Calm small-tick | .132892 | .132892 | .062883 | .062883 | [.111885,.125767] |
+| Large-tick | .747400 | .670964 | .601887 | .545734 | [.865475,1.147621] |
+| Toxic flow | .275901 | .203980 | .167903 | .124135 | [.220157,.292039] |
+| Jump-prone | .570824 | .468635 | .361558 | .296832 | [.573915,.658390] |
+| Rebate venue | .513003 | .219477 | .298335 | .128349 | [.349045,.426685] |
+| Funding carry | .853597 | .629856 | .590745 | .435911 | [.917655,1.026656] |
+
+On Large-tick, replacing $B_h$ by $1/\tau$ gives $A_1=.638211$ and $H_1=.486464$. The first mark has had only one mesh of diffusion from the fixed starting spot. On Calm the displayed $A_1,A_2$ coincide to six digits. Their computed difference is about $2.53\times10^{-10}$.
+
+**One lot left.** To exhibit a partial fill, fix an eligible interior offset in the first table. Keep the outside dislocation negative and the target bid and ask depths at twelve and four. In the buy orientation let $S$ be the initial ask. At each of the first three publications take the mark close to $S+D-1+r$. Both changes can be made small enough for a two-lot allowance. Put $R=P$ for a partial fill or $R=P-\tau$ to walk one tick. At the decision refresh take the mark near $R+D+1$, so the new bid is $R$. It has twelve lots when $R<S$, eight when $R=S$ and four when $R>S$. In the last case intermediate levels first exhaust the old ask and meet the eight-lot levels beyond. Require uninformed sales of four lots at a time until four remain, then one more lot. At effect take the mark near $R+D-1$. The incoming four-lot ask at $R$ trades three and leaves one for the IOC. The next ask is at $R+\tau$. The second lot either misses or pays a tick more. The signs can persist, the sale order and sizes have positive probability and the price neighborhoods have positive Gaussian mass. Reflect for a sale. See the [residual depth calculation](#when-can-the-second-lot-trade-at-a-worse-price).
+
+The physical matcher verified 216 such executions over nine eligible cells, both signs, taker and mixed, both outcomes and three mark perturbations. These histories establish support. They say nothing about the frequency of a partial fill.
+
+**Numerical checks.** Use the [wrapped Gaussian harmonics](#when-a-fee-removes-profit-before-the-last-trade) with the signed jump probabilities on each mesh. For frequency $\omega=2\pi n/\tau$, multiply the one-mesh spot characteristic function by $\cos(\omega P_0/w)$ and use the phase factor for the argument of $B_h$ above, dividing the sum by $\tau$. Stop before the first harmonic with Gaussian modulus below $10^{-18}$. Keep each Poisson count through 24. For a disk of radius $R_j$, put $u=R_j\sin t,\ v=R_j z\cos t$, $|t|\le\pi/2,\ |z|\le1$. The Jacobian is $R_j^2\cos^2 t$. Use 24 Gauss–Legendre points per eligible offset cell. Increasing nodes in each disk coordinate from 192 to 224 changed the reported probabilities by less than $5.6\times10^{-14}$. Integrating just the disk mass agreed with the independent radial calculation within $10^{-11}$ absolutely.
+
+An independent calculation split each jump process into positive and negative counts through 27 per sign. Conditional on the jumps and basis signs, $X=(u+v)/\sqrt2$ and $Y=(u-v)/\sqrt2$ have a joint Gaussian density that factors because the rotation preserves squared distance from their shifted means. Only $X$ enters the tick condition. Set $X=R_j\sin t$ and integrate $|Y|\le R_j\cos t$ by the normal CDF. Sum the shifted Gaussian densities of the initial spot directly over tick translations. Increasing the nodes for angle and tick interval from $(256,40)$ to $(320,48)$ changed the results by less than $1.74\times10^{-14}$. Across six presets all 54 probabilities agreed with the harmonic calculation within $3.10\times10^{-13}$ in absolute terms. These include the four order and fill events, absence of reaching one-lot orders and its two intersections for size two, and both uniform-phase comparisons for the first lot.
+
+On each preset simulate 2,048 physical first decisions beginning at seed 57761000. Check $A_1,H_1,A_2,H_2$, the absence probability and its two intersections with a two-lot request and with a two-lot request receiving a fill. On Toxic flow the intersection with a two-lot request missed by 3.123 standard errors. The fresh 8,192 paths at 57763048 passed within 1.760 standard errors. Every other preset passed initially within 2.512 standard errors. The two Toxic samples each included a walk. No sample had a one-lot partial execution of a two-lot request.
 
 ### Verification presets for the eleven classes
 
