@@ -23,7 +23,7 @@ The replacement’s Barucci audit was underway at its native reading of 57 at 15
 
 **Excluded native time in phase 2 is 83 s.** The replacement counter reached 21,779 when the framework phase closed. The first venue-document collection program was saved at 18:55:47.379 IST. Count from 18:55:48 through the 21:56:06 boundary, when the framework ledger check was running. The 10,818-second working interval excludes 78 seconds at the research handoff and caps the 10,901-second native increment. No time from this interval carries into phase 3.
 
-**Excluded native time in phase 3 is 6,004 s.** The following intervals reconcile the native goal counter through second 80,548 to work on the easy tier. Times are local to Kolkata.
+**Excluded native time in phase 3 is 6,609 s.** The following intervals reconcile the native goal counter through second 93,121 to work on the easy tier. Times are local to Kolkata.
 
 | Native counter interval (s) | Credited (s) | Excluded (s) | Work evidence |
 |---|---:|---:|---|
@@ -94,6 +94,32 @@ The replacement’s Barucci audit was underway at its native reading of 57 at 15
 | 79,124–79,773 | 526 | 123 | From 02:52:01 through 03:02:50, 27 disjoint intervals of the E04 catalogue calculation establish 526.549581 seconds of numerical execution. Withhold 123 seconds for uncovered time and clock uncertainty. |
 | 79,773–79,956 | 117 | 66 | From 03:02:50 through 03:05:53, 6 disjoint intervals of the E04 catalogue calculation establish 117.954641 seconds of numerical execution. Withhold 66 seconds for uncovered time and clock uncertainty. |
 | 79,956–80,548 | 418 | 174 | From 03:05:52 through 03:15:45, 16 disjoint intervals of the corrected catalogue calculation establish 419.325004 seconds of numerical execution. Withhold 174 seconds for uncovered time and clock uncertainty. |
+| 80,548–81,145 | 595 | 2 | From 03:15:45 through 03:25:42, 554 completed E05 path records cover 595.000000 seconds after merging overlaps and trimming the endpoints. Withhold 2 seconds for uncovered time and clock uncertainty. |
+| 81,145–81,719 | 570 | 4 | From 03:25:41 through 03:35:16, 504 completed E05 path records cover 571.080154 seconds after merging overlaps and trimming the endpoints. Withhold 4 seconds for uncovered time and clock uncertainty. |
+| 81,719–82,403 | 682 | 2 | From 03:35:16 through 03:46:40, 551 completed E05 path records cover 682.000000 seconds after merging overlaps and trimming the endpoints. Withhold 2 seconds for uncovered time and clock uncertainty. |
+| 82,403–82,802 | 391 | 8 | From 03:46:40 through 03:53:19, 285 completed E05 path records cover 391.354493 seconds after merging overlaps and trimming the endpoints. Withhold 8 seconds for uncovered time and clock uncertainty. |
+| 82,802–83,344 | 540 | 2 | From 03:53:18 through 04:02:21, 9 completed E05 calculations cover 541 seconds after merging overlaps. Withhold 2 seconds for uncovered time and clock uncertainty. |
+| 83,344–83,870 | 514 | 12 | From 04:02:21 through 04:11:07, 23 completed E05 calculations cover 514.120805 seconds after merging overlaps. Withhold 12 seconds for uncovered time and clock uncertainty. |
+| 83,870–84,382 | 501 | 11 | From 04:11:06 through 04:19:39, 158 completed E05 calculations cover 496.170881 seconds after merging overlaps. One worker used at least another 6.243854 CPU seconds outside those intervals. Withhold 11 seconds for uncovered time and clock uncertainty. |
+| 84,382–85,040 | 655 | 3 | From 04:19:39 through 04:30:37, 8 completed E05 calculations cover 655.053881 seconds after merging overlaps. Withhold 3 seconds for uncovered time and clock uncertainty. |
+| 85,040–85,554 | 483 | 31 | From 04:30:37 through 04:39:11, 9 completed E05 calculations cover 412.989825 seconds after merging overlaps. A further 70.258763 seconds come from 4 disjoint worker CPU intervals outside that coverage. Withhold 31 seconds for uncovered time and clock uncertainty. |
+| 85,554–86,065 | 506 | 5 | From 04:39:10 through 04:47:43, 132 completed E05 calculations cover 508.619567 seconds after merging overlaps. Withhold 5 seconds for uncovered time and clock uncertainty. |
+| 86,065–86,606 | 539 | 2 | From 04:47:42 through 04:56:43, 102 completed E05 calculations cover 539.000000 seconds after merging overlaps. Withhold 2 seconds for uncovered time and clock uncertainty. |
+| 86,606–87,018 | 406 | 6 | From 04:56:43 through 05:03:35, 38 completed E05 calculations cover 402.288702 seconds after merging overlaps. One worker used a further 3.795534 CPU seconds outside that coverage. Withhold 6 seconds for uncovered time and clock uncertainty. |
+| 87,018–87,566 | 540 | 8 | From 05:03:34 through 05:12:43, 267 completed E05 calculations cover 541.412889 seconds after merging overlaps. Withhold 8 seconds for uncovered time and clock uncertainty. |
+| 87,566–88,174 | 591 | 17 | From 05:12:43 through 05:22:52, 13 completed E05 calculations cover 561.516821 seconds after merging overlaps. A further 30.895427 seconds come from 3 disjoint worker CPU intervals outside that coverage. Withhold 17 seconds for uncovered time and clock uncertainty. |
+| 88,174–88,614 | 431 | 9 | From 05:22:51 through 05:30:11, 5 completed E05 calculations cover 411.842806 seconds after merging overlaps. A further 20.062842 seconds come from 2 disjoint worker CPU intervals outside that coverage. Withhold 9 seconds for uncovered time and clock uncertainty. |
+| 88,614–89,131 | 474 | 43 | From 05:30:11 through 05:38:48, 72 completed E05 calculations cover 34.710291 seconds after merging overlaps. A further 439.404967 seconds come from 17 disjoint worker CPU intervals outside that coverage. Withhold 43 seconds for uncovered time and clock uncertainty. |
+| 89,131–89,485 | 342 | 12 | From 05:38:47 through 05:44:42, 5 completed E05 calculations cover 47.096557 seconds after merging overlaps. A further 296.114718 seconds come from 12 disjoint worker CPU intervals outside that coverage. Withhold 12 seconds for uncovered time and clock uncertainty. |
+| 89,485–89,993 | 470 | 38 | From 05:44:41 through 05:53:10, 24 completed E05 calculations cover 12.651964 seconds after merging overlaps. A further 458.939993 seconds come from 21 disjoint worker CPU intervals outside that coverage. Withhold 38 seconds for uncovered time and clock uncertainty. |
+| 89,993–90,488 | 455 | 40 | From 05:53:10 through 06:01:25, 18 completed E05 calculations cover 129.787661 seconds after merging overlaps. A further 326.154813 seconds come from 18 disjoint worker CPU intervals outside that coverage. Withhold 40 seconds for uncovered time and clock uncertainty. |
+| 90,488–91,118 | 579 | 51 | From 06:01:25 through 06:11:55, 55 completed E05 calculations cover 24.089326 seconds after merging overlaps. A further 555.584025 seconds come from 13 disjoint worker CPU intervals outside that coverage. Withhold 51 seconds for uncovered time and clock uncertainty. |
+| 91,118–91,608 | 436 | 54 | From 06:11:55 through 06:20:05, 59 completed E05 calculations cover 128.314004 seconds after merging overlaps. A further 308.308913 seconds come from 15 disjoint worker CPU intervals outside that coverage. Withhold 54 seconds for uncovered time and clock uncertainty. |
+| 91,608–91,932 | 275 | 49 | From 06:20:05 through 06:25:29, 15 completed E05 calculations cover 102.506728 seconds after merging overlaps. A further 173.018704 seconds come from 9 disjoint worker CPU intervals outside that coverage. Withhold 49 seconds for uncovered time and clock uncertainty. |
+| 91,932–92,222 | 238 | 52 | From 06:25:29 through 06:30:20, 40 completed E05 calculations cover 0.899651 seconds after merging overlaps. A further 238.775920 seconds come from 18 disjoint worker CPU intervals outside that coverage. Withhold 52 seconds for uncovered time and clock uncertainty. |
+| 92,222–92,564 | 243 | 99 | From 06:30:19 through 06:36:01, 16 completed E05 calculations cover 32.020445 seconds after merging overlaps. A further 211.047996 seconds come from 13 disjoint worker CPU intervals outside that coverage. Withhold 99 seconds for uncovered time and clock uncertainty. |
+| 92,564–92,821 | 233 | 24 | From 06:36:01 through 06:40:18, 110 completed E05 calculations cover 34.951918 seconds after merging overlaps. A further 198.490589 seconds come from 14 disjoint worker CPU intervals outside that coverage. Withhold 24 seconds for uncovered time and clock uncertainty. |
+| 92,821–93,121 | 279 | 21 | From 06:40:17 through 06:45:18, 3 completed E05 calculations cover 0.360276 seconds after merging overlaps. A further 280.354422 seconds come from 18 disjoint worker CPU intervals outside that coverage. Withhold 21 seconds for uncovered time and clock uncertainty. |
 
 At native 44,689 the cumulative counter was 56,210. Phase 3 had 21,660 credited seconds (44,689 − 21,779 − 1,250). Its 21,600-second minimum was met during E02 verification. The phase remains open until all 20 easy entries pass their tier audit.
 
@@ -191,7 +217,37 @@ At native 79,956 the cumulative counter was 91,477. Phase 3 had 52,347 credited 
 
 At native 80,548 the cumulative counter was 92,069. Phase 3 had 52,765 credited seconds (80,548 − 21,779 − 6,004).
 
-For the E02 and E04 numerical checkers, thread CPU time provides a lower bound when individual path timestamps are unavailable. Within each short sampling interval, use the largest verified execution-time increase of any one numerical thread. Match thread and process identities at both endpoints, subtract sampling time and timing uncertainty, and withhold gaps. Add only work beyond already covered path intervals. Supervisors, the monitor and blocked workers earn no credit.
+At native 81,145 the cumulative counter was 92,666. Phase 3 had 53,360 credited seconds (81,145 − 21,779 − 6,006).
+
+At native 81,719 the cumulative counter was 93,240. Phase 3 had 53,930 credited seconds (81,719 − 21,779 − 6,010).
+
+At native 82,403 the cumulative counter was 93,924. Phase 3 had 54,612 credited seconds (82,403 − 21,779 − 6,012).
+
+At native 82,802 the cumulative counter was 94,323. Phase 3 had 55,003 credited seconds (82,802 − 21,779 − 6,020).
+
+At native 83,344 the cumulative counter was 94,865. Phase 3 had 55,543 credited seconds (83,344 − 21,779 − 6,022).
+
+At native 83,870 the cumulative counter was 95,391. Phase 3 had 56,057 credited seconds (83,870 − 21,779 − 6,034).
+
+At native 84,382 the cumulative counter was 95,903. Phase 3 had 56,558 credited seconds (84,382 − 21,779 − 6,045).
+
+At native 85,040 the cumulative counter was 96,561. Phase 3 had 57,213 credited seconds (85,040 − 21,779 − 6,048).
+
+At native 85,554 the cumulative counter was 97,075. Phase 3 had 57,696 credited seconds (85,554 − 21,779 − 6,079).
+
+At native 86,065 the cumulative counter was 97,586. Phase 3 had 58,202 credited seconds (86,065 − 21,779 − 6,084).
+
+At native 86,606 the cumulative counter was 98,127. Phase 3 had 58,741 credited seconds (86,606 − 21,779 − 6,086).
+
+At native 87,018 the cumulative counter was 98,539. Phase 3 had 59,147 credited seconds (87,018 − 21,779 − 6,092).
+
+At native 87,566 the cumulative counter was 99,087. Phase 3 had 59,687 credited seconds (87,566 − 21,779 − 6,100).
+
+At native 88,174 the cumulative counter was 99,695. Phase 3 had 60,278 credited seconds (88,174 − 21,779 − 6,117).
+
+At native 93,121 the cumulative counter was 104,642. Phase 3 had 64,733 credited seconds (93,121 − 21,779 − 6,609).
+
+For the E02, E04 and E05 numerical checkers, thread CPU time provides a lower bound when individual path timestamps are unavailable. Within each sampling interval, use the largest verified execution-time increase of any one numerical thread. Match thread and process identities at both endpoints, subtract sampling time and timing uncertainty, and withhold gaps. Add only work beyond already covered path intervals. Supervisors, the monitor and blocked workers earn no credit.
 
 ## Revision log
 

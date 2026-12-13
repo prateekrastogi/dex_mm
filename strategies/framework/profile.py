@@ -5424,6 +5424,79 @@ class PathObservation(NamedTuple):
     last_fill: Optional[OrderNotice] = None
 
 
+def _band_number(value):
+    return value if isinstance(value, Fraction) else Fraction(str(value))
+
+
+def fixed_band_orders(state, env, mode, cap_lots, band_ratio, quantities, *, use_oracle=False):
+    """Price a new pair only after the previous tickets have been reconciled.
+
+    quantities(i, cap, state) returns intended bid and ask lots. The policy
+    chooses sizes and reference. This function enforces the shared limits,
+    message slots, fee bounds, expiration and mode on the delivered book.
+    """
+    if mode not in MODE_NAMES:
+        raise ValueError("unknown mode")
+    if state is None:
+        return ()
+    grid = env.grid
+    lot = _band_number(grid.lot)
+    q = _band_number(state.inventory) / lot
+    cap = min(cap_lots, grid.lot_count(env.size_benchmark))
+    if q.denominator != 1 or abs(q) > cap or not cap:
+        return ()
+    q = int(q)
+    expiry = None
+    slots = min(env.max_orders, env.max_messages)
+    maker_fee = env.trading_fee("maker")
+    taker_fee = env.trading_fee("taker")
+    if isinstance(state, BookObservation):
+        # A shared one-visit experiment exposes an empty owner book, with expiry
+        # and any marketable quantity handled by that experiment's batch law.
+        mark, touch = state.reference, state.outside
+    else:
+        image = state.image
+        if image is None or state.orders or image.own_displayed:
+            return ()
+        if (image.source < 0 or float(_band_number(image.source) + _band_number(env.observation_delay)) > state.time):
+            return ()
+        account = image.account
+        if account is not None and (account.stopped or account.source != image.source):
+            return ()
+        mark = image.oracle if use_oracle else image.perp_mark
+        touch = image.touch
+        arrival = env.effect_at(state.time)
+        expiry = float(_band_number(arrival) + _band_number(env.decision))
+        if account is not None:
+            if state.time < account.message_reset:
+                slots = min(slots, account.message_slots)
+            if account.tier_eligible and account.fee_until is not None and expiry < account.fee_until:
+                maker_fee = account.maker_fee
+    if mark is None or not isfinite(mark) or touch is None or slots < 1:
+        return ()
+    center = _band_number(mark)
+    width = _band_number(env.half_spread) * _band_number(band_ratio)
+    bid, ask = quantities(q, cap, state)
+    # Prefer the side which initially reduces exposure if a remaining slot can
+    # serve only one side. At flat inventory give the first slot to the bid.
+    sides = (-1, 1) if q > 0 else (1, -1)
+    orders = []
+    for side in sides:
+        lots = _count(bid if side == 1 else ask)
+        if lots > cap - side*q:
+            raise ValueError("order exceeds the funded side limit")
+        if lots:
+            shares = grid.units(lots)
+            reservation = center - side * width
+            order = mode_order(mode, side, reservation, shares, touch, grid, maker_fee,
+                                  taker_fee, good_through=expiry)
+            if order is not None:
+                orders.append(QuoteIntent(side, reservation, shares, good_through=expiry))
+                if len(orders) == slots:
+                    break
+    return tuple(orders)
+
+
 class _PathQueueBook:
     """Infinite default-depth outside ladder plus sparse deviations and ordered own slices.
 
@@ -6609,7 +6682,7 @@ class _MarketDriver:
             customer_window=self.customer_window,last_signed_sweep=self.last_signed_sweep,
             pending_batch=tuple(self.waiting),message_used=self.window.used,information_in_flight=tuple(self.tape),
             private_known_orders=tuple(self.known.values()),delivered_image=self.image,
-            confirmed_inventory=self.confirmed_q,
+            confirmed_inventory=self.confirmed_q, last_fill=self.last_fill,
             integrated_q2=self.integral_q2, inventory_basis_mark=self.inventory_basis_mark,
             in_transit_to_account=self.account.incoming))
 
@@ -7587,6 +7660,268 @@ def perpetual_edge_windows(env,mode,policy,seed,minwindow,options,*,subtract_spo
     return rate.tolist()
 
 
+_PERPETUAL_SENSITIVITIES = {
+    "volatility": "Volatility sensitivity", "toxicity": "Toxicity sensitivity",
+    "flow": "Flow sensitivity", "fee": "Fee sensitivity", "interval": "Interval sensitivity",
+}
+_PERPETUAL_SCALES = (.75, .875, 1.125, 1.25)
+_PERPETUAL_BASE = ("base", 1.)
+
+
+def taker_fee_ceiling(env, band_ratio, *, basis_allowance=0.):
+    """Scale strictly above which a fixed-band taker stays flat on a refreshed isolated P1.
+
+    The caller supplies the largest gap between the delivered valuation and
+    the contract mark, in price units. See environment.md, fee activation.
+    """
+    if env.name == "Common" or env.batch_interval or env.taker_fee <= 0:
+        return None
+    width = (1 + band_ratio) * env.half_spread
+    return (abs(env.dislocation) + basis_allowance + env.grid.tick / 2 - width) / env.taker_fee
+
+
+def _late_rates(rows):
+    windows = np.asarray(rows, dtype=float)
+    if windows.ndim != 2 or len(windows) < 2 or windows.shape[1] != 3 or not np.isfinite(windows).all():
+        raise ValueError("expected three finite market-clock rates per independent path")
+    return windows[:, 1:].mean(axis=1)
+
+
+def _edge_interval(values):
+    values = np.asarray(values, dtype=float)
+    return values.mean(), 3. * values.std(ddof=1) / math.sqrt(len(values))
+
+
+def _interval_sign(values):
+    value, radius = _edge_interval(values)
+    return int(value > radius) - int(value < -radius)
+
+
+def _time_consistent_sign(windows):
+    rows = np.asarray(windows)
+    if _interval_sign(rows[:, 2] - rows[:, 1]):
+        return 0
+    return _interval_sign(_late_rates(rows))
+
+
+def _edge_estimate(values):
+    m, r = _edge_interval(values)
+    return f"{m:.3g}±{r:.2g}"
+
+
+def _elasticity_text(numerator, base):
+    ratio = paired_edge_ratio(numerator, base)
+    if ratio is None:
+        return "unresolved (base includes zero)"
+    point, lo, hi = ratio
+    return f"{point:.3g} [{lo:.3g},{hi:.3g}]"
+
+
+@dataclass(frozen=True)
+class PerpetualInterventions:
+    """Paired sensitivities for a cash-blind P1 policy under operating credit.
+
+    All axes share the same independent seeds within a cohort. Only the size
+    experiment substitutes the supplied policy at another integer base clip.
+    The caller establishes that orders are identical from ceiling lots onward
+    and specifies whether this plateau is inactivity from flat.
+    """
+    env: Market
+    mode: str
+    policy: object
+    sized_policy: object
+    base_lots: int
+    ceiling: int
+    seed: int
+    fee_cutoff: Optional[float]
+    inactive_at_ceiling: bool = False
+
+    def __post_init__(self):
+        if not 1 <= _count(self.base_lots) <= _count(self.ceiling):
+            raise ValueError("base clip outside the measured range")
+        if self.mode not in MODE_NAMES:
+            raise ValueError("unknown mode")
+
+    def initial(self):
+        env = self.env
+        points = [_PERPETUAL_BASE]
+        for axis in _PERPETUAL_SENSITIVITIES:
+            grid = {0., .5, *_PERPETUAL_SCALES, 2., 4.}
+            if axis == "interval":
+                grid.discard(0.)
+                grid.add(16. / env.decision)
+            if axis == "fee":
+                grid.add(8.)
+                ceiling = self.fee_cutoff
+                if ceiling is not None:
+                    grid.add(max(0., math.floor(ceiling) + 1.))
+            points.extend((axis, scale) for scale in sorted(grid) if scale != 1.)
+        points.extend(("size", n) for n in range(1, self.ceiling + 1)
+                      if n != self.base_lots)
+        return points
+
+    def windows(self, point, refined):
+        env, mode, algorithm = self.env, self.mode, self.policy
+        axis, scale = point
+        if axis == "size":
+            physical = env
+            # Capacity changes the policy parameter. Other axes retain the supplied policy.
+            algorithm = self.sized_policy(_count(scale))
+        else:
+            physical = perturb_perpetual_market(env, axis, scale)
+        seed = self.seed + 10000 * tuple(PRESET_ROWS).index(env.name)
+        paths, decisions = (24, 96) if refined else (8, 48)
+        # On a continuous isolated book this inequality rules out the first IOC on
+        # every published image. From flat, every later cash window is identically zero.
+        ceiling = self.fee_cutoff
+        fee_scale = scale if axis == "fee" else 1.
+        if mode == "taker" and ceiling is not None and fee_scale > ceiling:
+            return np.zeros((paths, 3))
+        if refined:
+            seed += 1000
+        duration = decisions * max(env.decision, physical.decision)
+        options = dict(books=tuple(PORTFOLIO_BOOKS) if env.name == "Common" else ("P1",),
+                       funded_books=("P1",), observed_books=("P1",), wallet=False,
+                       depth_levels=2, book_law="preset", path_cap=100000000)
+        center = refined and env.name != "Common" and not env.batch_interval
+        return np.array([perpetual_edge_windows(physical, mode, algorithm, seed + i, duration,
+                            options, subtract_spot_noise=center) for i in range(paths)])
+
+    @staticmethod
+    def refine(short):
+        # Both slope widths, every clip, and the endpoints of the physical search.
+        selected = {point for point in short if point[0] == "size" or point[1] in _PERPETUAL_SCALES}
+        selected.add(_PERPETUAL_BASE)
+        for axis in _PERPETUAL_SENSITIVITIES:
+            grid = sorted((s, _time_consistent_sign(x)) for (a, s), x in short.items()
+                          if a in (axis, "base"))
+            firm = [(s, sign) for s, sign in grid if sign]
+            for (left, before), (right, after) in zip(firm, firm[1:]):
+                if before != after:
+                    selected.update((axis, s) for s, _ in grid if left <= s <= right)
+                    if axis != "interval":
+                        selected.add((axis, (left + right) / 2.))
+            selected.update(((axis, grid[0][0]), (axis, grid[-1][0])))
+            if axis == "interval":
+                positive = [s for s, sign in grid if sign > 0]
+                if positive:
+                    selected.add((axis, max(positive)))
+        return sorted({_PERPETUAL_BASE if a != "size" and s == 1. else (a, s) for a, s in selected})
+
+    def _capacity_cell(self, refined, stable):
+        env = self.env
+        b = self.base_lots
+        baseline = _late_rates(refined[_PERPETUAL_BASE])
+        ceiling = self.ceiling
+        trials = [np.zeros_like(baseline)]
+        for n in range(1, ceiling + 1):
+            trials.append(baseline if n == b else _late_rates(refined["size", n]))
+        limit = ceiling - int(self.inactive_at_ceiling)
+        curves = lot_capacity(lambda n: np.mean(trials[n]), range(limit + 1), env.grid.lot)
+        g = env.grid.lot * env.half_spread / env.decision
+        changes = [hi - lo for lo, hi in zip(trials, trials[1:])]
+        secants = ", ".join(_edge_estimate(x / g) for x in changes)
+        # A larger base than the saturation point sends exactly the same orders.
+        change_at = lambda n: changes[n-1] if 1 <= n <= ceiling else np.zeros_like(baseline)
+        left = _elasticity_text(b * change_at(b), baseline)
+        right = _elasticity_text(b * change_at(b + 1), baseline)
+        def consistent(n):
+            return n < 1 or stable(_PERPETUAL_BASE if min(ceiling, n) == b else ("size", min(ceiling, n)))
+        if not all(consistent(n) for n in (b - 1, b)):
+            left += " · long-run value unresolved across windows"
+        if not all(consistent(n) for n in (b, b + 1)):
+            right += " · long-run value unresolved across windows"
+        maximizers = ",".join(str(x) for x in curves["maximizers"])
+        plateau = f"exact zero marginal above {ceiling} lots"
+        if self.inactive_at_ceiling:
+            plateau = f"no opening from {ceiling} lots · " + plateau
+        return (f"Base-clip L/R elasticity {left} / {right} · increments per g₀ from 0 to "
+                f"{ceiling} lots {secants} · maximizing measured base {maximizers} lots · {plateau}")
+
+    def cells(self, short, longer):
+        env, mode = self.env, self.mode
+        if set(short) != set(self.initial()) or set(longer) != set(self.refine(short)):
+            raise ValueError("incomplete physical intervention panel")
+        if self.inactive_at_ceiling:
+            inactive = ("size", self.ceiling)
+            if any(np.any(cohort[inactive]) for cohort in (short, longer)):
+                raise ArithmeticError("nonzero gain for an infeasible opening clip")
+        baseline = _late_rates(longer[_PERPETUAL_BASE])
+        g = env.grid.lot * env.half_spread / env.decision
+        merged = {**short, **longer}
+        def stable(point):
+            rows = np.asarray(merged[point])
+            if _interval_sign(rows[:, 2] - rows[:, 1]):
+                return False
+            if point in short and point in longer:
+                m1, r1 = _edge_interval(_late_rates(short[point]))
+                m2, r2 = _edge_interval(_late_rates(longer[point]))
+                if abs(m1 - m2) > math.hypot(r1, r2):
+                    return False
+            return True
+
+        def firm_sign(point):
+            return _interval_sign(_late_rates(merged[point])) if stable(point) else 0
+
+        result = {"Capacity": self._capacity_cell(longer, stable)}
+        for axis, label in _PERPETUAL_SENSITIVITIES.items():
+            narrow_lo, narrow_hi = (_late_rates(longer[axis, s]) for s in (.875, 1.125))
+            wide_lo, wide_hi = (_late_rates(longer[axis, s]) for s in (.75, 1.25))
+            narrow = (narrow_hi - narrow_lo) / .25
+            wide = (wide_hi - wide_lo) / .5
+            value = (f"E {_elasticity_text(narrow, baseline)} · narrow/wide slopes per g₀ "
+                     f"{_edge_estimate(narrow/g)} / {_edge_estimate(wide/g)}")
+            left, right = (baseline - narrow_lo) / .125, (narrow_hi - baseline) / .125
+            if _interval_sign(left - right) or _interval_sign(wide - narrow):
+                value += f" · L/R {_edge_estimate(left/g)} / {_edge_estimate(right/g)}"
+            if not all(stable(point) for point in (_PERPETUAL_BASE, *((axis, s) for s in _PERPETUAL_SCALES))):
+                value += " · long-run slopes and elasticity unresolved across windows/cohorts"
+            grid = sorted((s, firm_sign((a, s))) for a, s in merged if a in ("base", axis))
+            reliable = [(s, sign) for s, sign in grid if sign]
+            factor = env.decision if axis == "interval" else 1.
+            units = " s" if axis == "interval" else " × base"
+            def bracket(lo, hi):
+                return f"[{lo*factor:g},{hi*factor:g}]"
+            def marked_bracket(lo, hi):
+                endpoints = [_PERPETUAL_BASE if s == 1. else (axis, s) for s in (lo, hi)]
+                flag = "" if all(key in longer for key in endpoints) else " (short-window endpoint)"
+                return bracket(lo, hi) + flag
+            changes = [marked_bracket(lo, hi) for (lo, a), (hi, b) in zip(reliable, reliable[1:]) if a != b]
+            value += (" · opposite edge signs " + ", ".join(changes) if changes else
+                      " · crossing unresolved over " + bracket(grid[0][0], grid[-1][0])) + units
+            if axis == "interval":
+                positives = [scale * env.decision for scale, sign in reliable
+                             if sign > 0 and (_PERPETUAL_BASE if scale == 1. else (axis, scale)) in longer]
+                if positives:
+                    last = max(positives)
+                    group = "ms" if last < .1 else "s" if last <= 10 else "min"
+                    result["Latency class"] = f"at least {last:g} s ({group}) · upper bound unresolved"
+                else:
+                    result["Latency class"] = "positive edge unresolved on " + bracket(grid[0][0], grid[-1][0]) + units
+            if axis == "fee" and mode == "taker":
+                ceiling = self.fee_cutoff
+                if ceiling is not None:
+                    for (a, s), windows in merged.items():
+                        if a in ("fee", "base") and s > ceiling and np.any(np.asarray(windows) != 0.):
+                            raise ArithmeticError("eligible taker on a structurally inactive book")
+                    value += f" · zero edge for scale above sᵢ, sᵢ≈{ceiling:.8g} (§8)"
+            result[label] = value
+        if mode == "taker" and self.fee_cutoff is not None and self.fee_cutoff < 1.:
+            result["Latency class"] = "none · baseline fees preclude a first IOC at every interval"
+            result["Capacity"] = (f"zero marginal on every base size, including the first {self.ceiling} "
+                                  "positive integer clips · elasticity undefined at zero edge")
+            for axis in ("volatility", "toxicity", "flow", "interval"):
+                result[_PERPETUAL_SENSITIVITIES[axis]] = "zero edge throughout this intervention · slope 0, elasticity undefined"
+            _, _, tested = result["Fee sensitivity"].partition(" · ")
+            result["Fee sensitivity"] = "local slope 0, elasticity undefined at zero edge · " + tested
+        return result
+
+    def run(self):
+        short = {point: self.windows(point, False) for point in self.initial()}
+        longer = {point: self.windows(point, True) for point in self.refine(short)}
+        return self.cells(short, longer)
+
+
 def isolated_spot_moments(env, price_tilts=0.):
     """Variance and log MGF per second for spot in one continuous reduced book.
 
@@ -7798,6 +8133,448 @@ class SampledPolicyGrid:
                           observed_cash_bin_error=gain_error, observed_price_bin_error=price_error)
         return kernel, diagnostic
 
+
+
+# Perpetual projections with an actual funding and reward calendar.
+INVENTORY_CASH = ("spread", "fees", "fair_value_basis", "fill_mark", "inventory_mark", "funding",
+        "rewards", "messages", "liquidation_penalty", "transfer_cost", "transit_mark")
+INVENTORY_COLUMNS = ("time", "q", "mark", "gain", "reserved_buy", "reserved_sell", "reported_orders",
+           "basis", "dislocation", "tier", "at_cutoff", "cutoff_q", "cutoff_basis", "stopped",
+           "integrated_q2", "basis_cash", "inventory_flag") + INVENTORY_CASH
+INVENTORY_COL = {key: j for j,key in enumerate(INVENTORY_COLUMNS)}
+INVENTORY_OPENING = ("fresh account",)
+
+
+def perpetual_path_options(env):
+    options = dict(wallet=False, depth_levels=2, path_cap=100000000)
+    if env.name == "Common":
+        options.update(books=tuple(PORTFOLIO_BOOKS),funded_books=("P1",),observed_books=("P1",),
+                       book_law="preset")
+    return options
+
+
+def perpetual_path_call(env, mode, policy, horizon, seed, **sampling):
+    options = perpetual_path_options(env)
+    if env.name == "Common":
+        return portfolio_path(env,mode,policy,horizon,seed,**options,**sampling)
+    return preset_path(env,"perpetual",mode,policy,horizon,seed,**options,**sampling)
+
+
+def inventory_trace(env,mode,policy,horizon,seed,*,cap_lots,inventory_flag=None,sample_interval=None):
+    """Time, signed queues, marked cash channels and actual residence on a single physical path."""
+    step = env.decision if sample_interval is None else sample_interval
+    cap = min(cap_lots,env.grid.lot_count(env.size_benchmark))
+    count = round(horizon/step)
+    if not math.isclose(count*step,horizon):
+        raise ValueError("the trace must end on its sampling clock")
+    row_count = 0
+    cash_scale = env.half_spread*env.grid.lot
+    rows = np.zeros((count+1,len(INVENTORY_COLUMNS)+2*cap+1))
+    def capture(t, view):
+        nonlocal row_count
+        if abs(t - step*row_count) > 1e-8:
+            raise ArithmeticError("physical trace skipped a measurement boundary")
+        book = view["books"]["P1"]
+        q = book["q"]
+        holds = book["holds"]
+        reserved = tuple(sum(item[2] for item in holds if item[1].side==side) for side in (1,-1))
+        timestamp,left_q,basis,stopped = view["funding_eligibility"]["P1"] or (0.,0.,0.,False)
+        if abs(timestamp-t) > 1e-8:
+            raise ArithmeticError("eligibility coordinates are from another cutoff")
+        loads = np.zeros(2*cap+1)
+        for size, seconds in view["inventory_seconds"]["P1"].items():
+            lots = round(size/env.grid.lot)
+            if abs(lots)>cap or abs(size-lots*env.grid.lot)>1e-9 or seconds<0.:
+                raise ArithmeticError("physical position outside the declared whole-lot grid")
+            loads[lots+cap] = seconds
+        if abs(loads.sum()-t)>1e-8*max(t,1.):
+            raise ArithmeticError("missing inventory residence")
+        flag = 0
+        if inventory_flag is not None:
+            # Only the evaluator sees undelivered fills. The live order
+            # policy gets the last delivered fill in PathObservation.
+            last = max(((seq, notice) for _, seq, notice in book["information_in_flight"]
+                        if isinstance(notice, OrderNotice) and notice.fill_lots),
+                       default=(0, book["last_fill"]))[1]
+            flag = inventory_flag(round(q/env.grid.lot), cap, last.side if last else 0)
+        rows[row_count] = (t,q,book["mark"],view["gain"],*reserved,len(book["private_known_orders"]),
+                           book["sign"]["basis"],book["sign"]["dislocation"],
+                           int(book["previous_volume"]>=16*env.grid.lot),timestamp,left_q,basis,stopped,
+                           book["integrated_q2"],book["inventory_basis_mark"],flag,
+                           *(view["channels"].get(k,0.) for k in INVENTORY_CASH),*loads)
+        row_count += 1
+    outcome = perpetual_path_call(env,mode,policy,horizon,seed,evaluator=capture,sample_interval=step,
+                            sample_fields=("gain","channels","books","funding_eligibility","inventory_seconds"))
+    if row_count!=count+1 or abs(math.fsum(outcome["channels"].values())-outcome["gain"])>1e-8*max(1.,cash_scale):
+        raise ArithmeticError("physical profile missed the terminal account ledger")
+    return rows
+
+
+def capital_for_lots(e, cap):
+    z = cap*e.grid.lot
+    return position_capital("perpetual", -z,z,e.capital_mark,e.initial_margin)
+
+
+def fresh_phase(view):
+    account = view["books"]["P1"]
+    if account["q"] or account["holds"] or view["gain"]:
+        raise ValueError("a fixed start needs an empty funded inventory account")
+    return 0
+
+
+def inventory_states(rows, *, split):
+    """Inventory and the chosen split evaluated at physical step boundaries."""
+    return [(float(row[INVENTORY_COL["q"]]),
+             *(int(row[INVENTORY_COL["reported_orders"]] > 0) if k == "report" else int(row[INVENTORY_COL[k]])
+               for k in split)) for row in rows]
+
+
+def observations_on_grid(rows, step):
+    sampling = rows[1,0] - rows[0,0]
+    stride = round(step/sampling)
+    if stride < 1 or not math.isclose(stride*sampling,step) or (len(rows)-1) % stride:
+        raise ValueError("physical history and requested grid must share complete boundaries")
+    return rows[::stride]
+
+
+def fitted_weights(env, sheets, states, *, opening_step=None):
+    """Match two predictable-exposure moments at each source, preserving destination masses."""
+    speed,_ = isolated_spot_moments(env)
+    ids = {key:i for i,key in enumerate(states)}
+    moments,src,dst,lengths=[],[],[],[]
+    for rows,keys in sheets:
+        G = np.diff(rows[:,INVENTORY_COL["inventory_mark"]]-rows[:,INVENTORY_COL["basis_cash"]])
+        V = speed*np.diff(rows[:,INVENTORY_COL["integrated_q2"]])
+        moments.append(np.column_stack((G,G*G-V)))
+        src.extend(ids[key] for key in keys[:-1])
+        dst.extend(ids[key] for key in keys[1:])
+        lengths.append(len(G))
+    F = np.vstack(moments)
+    src,dst = np.asarray(src),np.asarray(dst)
+    start_constraints = None
+    if opening_step is not None:
+        # These samples share the true flat account at time zero. There is a
+        # distinct moment for every signed holding in a step. At the outer
+        # tilts a single sample can dominate a raw cash or exposure transform.
+        n = (sheets[0][0].shape[1] - len(INVENTORY_COLUMNS) - 1) // 2
+        theta = np.array([-.15,-.075,.075,.15]) / (
+            env.half_spread*env.grid.lot*math.sqrt(opening_step/env.decision))
+        _,psi = isolated_spot_moments(env,np.outer(env.grid.lot*np.arange(-n,n+1),theta))
+        start_rows = [rows[:2] for rows,keys in sheets if keys[0] == INVENTORY_OPENING]
+        difference = np.stack([points[1]-points[0] for points in start_rows])
+        G = difference[:,INVENTORY_COL["inventory_mark"]]-difference[:,INVENTORY_COL["basis_cash"]]
+        residence = difference[:,len(INVENTORY_COLUMNS):]
+        if not np.allclose(residence.sum(axis=1),opening_step,rtol=0.,atol=1.e-9):
+            raise ArithmeticError("first-block holding seconds do not cover the tilt clock")
+        start_constraints = np.expm1(np.outer(G,theta)-np.einsum("ij,jk->ik",residence,psi))
+    weights = np.ones(len(src))
+    evidence = []
+    for i,key in enumerate(states):
+        keep = src==i
+        controls = F[keep]
+        if key == INVENTORY_OPENING and start_constraints is not None:
+            controls = np.column_stack((controls,start_constraints))
+        w,err = balance_exposure(controls,dst[keep])
+        weights[keep] = w
+        evidence.append((key,len(w),float(w.sum()**2/np.sum(w*w)),err))
+    return np.split(weights,np.cumsum(lengths)[:-1]), evidence
+
+
+def periodic_inventory_law(env, records, openings, *, stride=12, split=("basis","dislocation"),
+                           width=.25, calibrate=False):
+    B = env.decision * stride
+    steps = round(env.funding_period/B)
+    fee_steps = round(env.reward_period/B)
+    if not (math.isclose(steps*B,env.funding_period) and math.isclose(fee_steps*B,env.reward_period)
+            and steps%fee_steps == 0):
+        raise ValueError("incommensurate funding, tier or reward clock")
+    account = env.name=="Common"
+    cutoff_law = "reward" if account and fee_steps>1 else "ordinary"
+    kinds = ("ordinary","reward","funding") if cutoff_law=="reward" else ("ordinary","funding")
+    sampled = []
+    states = set()
+    for history in records:
+        rows = observations_on_grid(history,B)
+        keys = [INVENTORY_OPENING,*inventory_states(rows[1:],split=split)]
+        states.update(keys[1:])
+        sampled.append((rows,keys))
+    opening_data = []
+    for data in openings:
+        if data[-1,0] != B:
+            raise ValueError("wrong opening horizon")
+        dst = inventory_states( data[-1:], split=split)[0]
+        if dst not in states:
+            raise ValueError(("fresh route reaches unseen operating phase",dst))
+        opening_data.append((data[[0,-1]],[INVENTORY_OPENING,dst]))
+    states = (INVENTORY_OPENING,*sorted(states))
+    grids = {kind:SampledPolicyGrid(states,[0. if s==INVENTORY_OPENING else s[0] for s in states],
+                                      INVENTORY_CASH,B,cash_bin=width*env.grid.lot*env.half_spread,
+                                      price_bin=width*env.half_spread,max_groups=300000) for kind in kinds}
+    sheets = sampled + opening_data
+    if calibrate:
+        weights, report = fitted_weights(env,sheets,states,opening_step=B)
+    else:
+        weights, report = [None]*len(sheets), []
+    f = INVENTORY_CASH.index("funding")
+    nstart=len(records)
+    for n,(rows,keys) in enumerate(sheets):
+        channel = np.diff(rows[:,INVENTORY_COL[INVENTORY_CASH[0]]:INVENTORY_COL[INVENTORY_CASH[-1]]+1],axis=0)
+        move = np.diff(rows[:,INVENTORY_COL["mark"]])
+        for j,(src,dst,accrued,px) in enumerate(zip(keys,keys[1:],channel,move),start=1):
+            w = 1. if weights[n] is None else weights[n][j-1]
+            left=rows[j]
+            due = 0. if left[INVENTORY_COL["stopped"]] else env.funding_cash(left[INVENTORY_COL["cutoff_q"]],left[INVENTORY_COL["cutoff_basis"]])
+            expected = due if j % steps == 0 else 0.
+            if not math.isclose(accrued[f],expected,rel_tol=1e-10,abs_tol=1e-11):
+                raise ArithmeticError("actual funding differs from the pre-settlement signed balance")
+            base = accrued.copy()
+            base[f] = 0.
+            kind = cutoff_law if j%fee_steps==0 else "ordinary"
+            grids[kind].add(src,dst,base,px,weight=w)
+            if n<nstart and (kind==cutoff_law or not account):
+                # With operating credit this hypothetical cash payment affects
+                # neither orders, constraints nor subsequent market dynamics.
+                settled = base.copy()
+                settled[f] = due
+                grids["funding"].add(src,dst,settled,px,weight=w)
+    for key,grid in grids.items():
+        if not grid.counts[0]:
+            # Only the ordinary clock can be visited at the fresh initial state.
+            grid.add(INVENTORY_OPENING,states[1],np.zeros(len(INVENTORY_CASH)),0.)
+        absent=[s for s,n in zip(states,grid.counts) if not n]
+        if absent:
+            raise ValueError((key,"observed destination lacks a source sample",absent))
+    kernels = {name:g.compile()[0] for name,g in grids.items()}
+    schedule = []
+    for i in range(steps):
+        kind = ("funding" if (i+1)%steps==0 else cutoff_law if (i+1)%fee_steps==0 else "ordinary")
+        if schedule and schedule[-1][0]==kind:
+            schedule[-1]=(kind,schedule[-1][1]+1)
+        else:
+            schedule.append((kind,1))
+    return PeriodicKernel(kernels,schedule),dict(states=states,calibration=report,minimum_counts={k:int(min(g.counts[1:])) for k,g in grids.items()})
+
+
+def measured_cycles(env, records, capital, *, calibrate=False):
+    """From two complete funding periods per path, keep distinct first and continuing cash laws."""
+    states=("fresh","operating")
+    grid=SampledPolicyGrid(states,(0.,0.),INVENTORY_CASH,env.funding_period,
+            cash_bin=.05*env.half_spread*env.grid.lot,price_bin=.05*env.half_spread)
+    observations = []
+    sheets = [(observations_on_grid(rows,env.funding_period),("fresh","operating","operating"))
+              for rows in records]
+    if not all(len(points)==3 for points,_ in sheets):
+        raise ValueError("the coarse estimator takes two full physical cycles per path")
+    weights = fitted_weights(env,sheets,states)[0] if calibrate else [np.ones(2) for _ in sheets]
+    for (endpoints,keys),pair_weights in zip(sheets,weights):
+        channels=np.diff(endpoints[:,INVENTORY_COL[INVENTORY_CASH[0]]:INVENTORY_COL[INVENTORY_CASH[-1]]+1],axis=0)
+        moves=np.diff(endpoints[:,INVENTORY_COL["mark"]])
+        observations.append(channels.sum(axis=1))
+        for src,paid,move,w in zip(states,channels,moves,pair_weights):
+            grid.add(src,"operating",paid,move,weight=w)
+    if calibrate:
+        # The weights depend on both estimated exposure moments. Delete both
+        # hours of a path and re-solve to measure that extra dependence.
+        sample = np.asarray(observations)
+        speed,_ = isolated_spot_moments(env)
+        controls = []
+        for endpoints,_ in sheets:
+            G = np.diff(endpoints[:,INVENTORY_COL["inventory_mark"]] - endpoints[:,INVENTORY_COL["basis_cash"]])
+            V = speed*np.diff(endpoints[:,INVENTORY_COL["integrated_q2"]])
+            controls.append(np.column_stack((G,G*G-V)))
+        controls = np.stack(controls)
+        replicates = {d: [] for d in (1,30)}
+        indices = np.arange(len(sample))
+        for omit in indices:
+            keep = indices != omit
+            cumulants = []
+            for i in range(2):
+                y = sample[keep,i]
+                w,_ = balance_exposure(controls[keep,i],np.zeros(len(y),dtype=int))
+                w /= w.sum()
+                mu = np.sum(w*y)
+                centered = y-mu
+                variance = np.sum(w*centered**2)
+                cumulants.append(np.array([mu,variance,np.sum(w*centered**3),
+                                           np.sum(w*centered**4)-3*variance**2]))
+            for day,values in replicates.items():
+                hours = round(day*86400/env.funding_period)
+                values.append((cumulants[0]+(hours-1)*cumulants[1])/capital**np.arange(1,5))
+        bounds = {}
+        for day,rep in replicates.items():
+            centered = rep-np.mean(rep,axis=0)
+            bounds[day] = 6*np.sqrt((len(rep)-1)*np.sum(centered**2,axis=0)/len(rep))
+        return grid.compile()[0], bounds
+    def precision(x):
+        n=len(x)
+        z=x-np.mean(x)
+        variance, third = np.mean(z*z), np.mean(z**3)
+        influence=np.column_stack((z,z*z,z**3-3*variance*z,z**4-6*variance*z*z-4*third*z))
+        remainder = np.array([0.,variance,3*variance**1.5,9*variance**2])/math.sqrt(n)
+        return (np.std(influence,axis=0,ddof=1)+remainder)/math.sqrt(n)
+    first,steady=(precision(x) for x in np.asarray(observations).T)
+    uncertainty={d:6*(first+(round(d*86400/env.funding_period)-1)*steady)/capital**np.arange(1,5)
+                 for d in (1,30)}
+    return grid.compile()[0], uncertainty
+
+
+def actual_relaxation_fit(env,mode,algorithm,horizon,seed,draws=96):
+    """Sample physical endpoint pairs uniformly across eligible decision phases.
+
+    With operating credit the hour-specific funded mark is the only cash term
+    affected by relocating its settlement; average its conditional contribution
+    over the complete funding orbit without moving orders or inventory.
+    """
+    phase_count = round(env.reward_period/env.decision) if env.name=="Common" else 1
+    steps = round(env.funding_period/env.decision)
+    if steps % phase_count:
+        raise ValueError("indivisible funding comparison")
+    orbit=steps//phase_count
+    count=phase_count*math.ceil(draws/phase_count)
+    dy,dx=[],[]
+    for i in range(count):
+        start = (120+(i%phase_count))*env.decision
+        end=start+horizon
+        boundary={}
+        contributions=[]
+        def observe(t,v):
+            if t==start or t==end:
+                boundary[t]=v["gain"] - v["channels"].get("funding",0.),v["marks"]["P1"]
+            if start<t<=end and math.isclose((t/env.decision)/phase_count,round(t/env.decision/phase_count),abs_tol=1e-10):
+                due,q,b,stopped=v["funding_eligibility"]["P1"]
+                if not math.isclose(t,due):
+                    raise ArithmeticError("wrong cutoff in joint convexity sample")
+                if not stopped: contributions.append(env.funding_cash(q,b))
+        perpetual_path_call(env,mode,algorithm,end,seed+i,evaluator=observe,sample_interval=env.decision,
+                      sample_fields=("gain","channels","funding_eligibility","marks"))
+        y,x=boundary[start]
+        Y,X=boundary[end]
+        dy.append(Y-y+math.fsum(contributions)/orbit)
+        dx.append(X-x)
+    return fit_convexity(PathSample(np.array(dy),np.array(dx),None))
+
+
+class InventoryProfile:
+    """Joint calendar fit and physical risk measurements for a funded P1 policy."""
+
+    def __init__(self, env, mode, policy, cap_lots):
+        self.env, self.mode, self.policy = env, mode, policy
+        self.cap_lots = min(cap_lots, env.grid.lot_count(env.size_benchmark))
+        self.capital = capital_for_lots(env, self.cap_lots)
+        self.options = {}
+        self.bounds = {}
+        self.fine = None
+        self.inactive = False
+        self.diagnostics = {}
+
+    def project(self, records, opening, policy, *, split, regression_seed, calibrate=False, refine_loss=False):
+        env, mode = self.env, self.mode
+        fine, detail = periodic_inventory_law(env, records, opening, split=split, calibrate=calibrate)
+        stats=fine.operating_statistics(0)
+        rates=stats["cumulants"]
+        radius=.55/math.sqrt(rates[1]*env.funding_period)
+        contour=check_cauchy_derivatives(fine,(radius,1.4*radius),nodes=32)
+        detail["cauchy_error"]=float(np.max(abs((np.asarray(contour)-rates)/rates)))
+        detail["edge"]=float(rates[0])
+        detail["sharpe"]=float(rates[0]/math.sqrt(rates[1]))
+        detail["rates"]=tuple(rates)
+        self.diagnostics.update(detail)
+        # Each last whole hour is a separate, physically run operating cycle.
+        # Calendar residence is read from the actual inventory clock even when
+        # the position flips twice before the next reported grid boundary.
+        n=round(env.funding_period/env.decision)
+        holdings=np.sum([r[-1,len(INVENTORY_COLUMNS):]-r[len(r)//2,len(INVENTORY_COLUMNS):] for r in records],axis=0)
+        occup=holdings/holdings.sum()
+        positions=np.arange(-self.cap_lots,self.cap_lots+1)*env.grid.lot
+        gains=np.concatenate([np.diff(r[n:,INVENTORY_COL["gain"]]) for r in records if len(r)==2*n+1])
+        dx=np.concatenate([np.diff(r[n:,INVENTORY_COL["mark"]]) for r in records if len(r)==2*n+1])
+        fits={env.decision:fit_convexity(PathSample(gains,dx,None))}
+        def regression(h):
+            if h not in fits: fits[h]=actual_relaxation_fit(env,mode,policy,h,regression_seed)
+            return fits[h]
+        # Refine the day-one inversions whose loss mass can be resolved
+        # directly. The farther tails use finite log-probability bounds.
+        self.options.update(calendar_inventory=dict(zip(positions,occup)),
+                      inventory_extrema=self.cap_lots*env.grid.lot,convexity_at=regression,
+                      tail=dict(lower="exponential (all finite tilts)",upper="exponential (all finite tilts)",
+                                basis="bounded positions and messages; finite marked move per external jump; an exposed position can survive to the horizon"),
+                      roi_options={1:dict(max_fourier_bins=131072 if refine_loss else 2048),
+                                   30:dict(max_fourier_bins=2048)})
+        return fine
+
+    def _fine(self,env,mode,policy):
+        return self.fitted(env,mode,policy,self.load_histories(env,mode,policy))
+
+    def profile(self,*,catalogue_only=False):
+        if self.inactive:
+            model=InactivePerpetualAccount(self.env.decision)
+            kernel=compile_policy(model,(0,),self.env,self.mode,self.policy)
+        else:
+            if self.fine is None:
+                self.fine=self._fine(self.env,self.mode,self.policy)
+            kernel=self.fine
+        self.kernel = kernel
+        return policy_profile(kernel,self.env.decision,self.capital,initial=0,catalogue_only=catalogue_only,**self.options)
+
+    def projection_experiment(self, cycle_trial, short_trial, full_trial):
+        env = self.env
+        def timed(trial):
+            return dict(trial, start_seconds=0., start_step=0, phase_source="evaluator",
+                        phase=fresh_phase, initial_states=[0])
+        clocks=("funding_period","reward_period","tier_period") if env.name=="Common" else ("funding_period",)
+        return dict(kind="projection",initial=0,capital=self.capital,fit_pair=self.fit_pair,
+                    fit=lambda e,m,p:self.fit_pair(e,m,p)[0],
+                    physical=dict(engine="portfolio" if env.name=="Common" else "preset",product="perpetual",
+                                  options=perpetual_path_options(env), initial_phase=fresh_phase),
+                    trial=cycle_trial,profile_clock="periodic",profile_options=self.options,
+                    periodic=dict(fit=self._fine,initial=0,initial_phase=fresh_phase,clock_fields=clocks,
+                        roi_cumulant_bounds=self.bounds,
+                        relation="Whole cash cycles versus shorter signed-inventory and reference-basis transitions across the same settlement calendar.",
+                        intracycle_evidence="Actual residence seconds at each whole-lot position, eligible left-limit funding and dated joint cash/price regressions.",
+                        trials=[timed(short_trial),timed(full_trial)]))
+
+
+def inventory_profile_cli(description, evaluate, definitions, *, prepare_jobs=None):
+    import json
+    import multiprocessing
+    import os
+
+    parser = argparse.ArgumentParser(description=description)
+    commands = parser.add_mutually_exclusive_group(required=True)
+    commands.add_argument("--common", action="store_true", help="print the three Common headlines")
+    commands.add_argument("--profile", action="store_true", help="print the three complete profiles")
+    parser.add_argument("--workers", type=int, choices=range(1,9),
+                        default=min(8,max(1,int(os.environ.get("DEX_CHECK_WORKERS","4")))))
+    args = parser.parse_args()
+    names = ("Common",) if args.common else tuple(profile_markets())
+    # Fit and interventions run on disjoint market histories. Schedule
+    # long fits first and use spare workers for intervention panels.
+    tasks = ("headline",) if args.common else ("core", "interventions")
+    jobs = [(mode,name,task) for task in tasks for name in names for mode in MODE_NAMES]
+    jobs.sort(key=lambda job: job[1] != "Toxic flow")
+    if args.workers == 1:
+        rows = list(map(evaluate,jobs))
+    else:
+        for key in ("OPENBLAS_NUM_THREADS","MKL_NUM_THREADS","OMP_NUM_THREADS",
+                    "VECLIB_MAXIMUM_THREADS","BLIS_NUM_THREADS"):
+            os.environ[key] = "1"
+        # A long fit can distribute its histories before dispatching the
+        # individual cases. Reuse one pool, including for Common alone.
+        count = args.workers if prepare_jobs else min(len(jobs), args.workers)
+        with multiprocessing.get_context("spawn").Pool(count) as pool:
+            if prepare_jobs:
+                jobs = prepare_jobs(jobs, pool)
+            rows = pool.map(evaluate,jobs,chunksize=1)
+    if args.common:
+        print(json.dumps({mode:value for mode,_,value in rows},allow_nan=False))
+    else:
+        cells = {m:{} for m in MODE_NAMES}
+        for mode,name,value in rows:
+            table = cells[mode].setdefault(name, {})
+            if table.keys() & value.keys():
+                raise ValueError("overlapping profile results")
+            table.update(value)
+        print(render_profiles(definitions(),cells,{}))
 
 
 def projected_roi(kernel, horizon, capital, *, initial, options):
@@ -9133,7 +9910,7 @@ def _inventory_service_market(*, maker=.03,taker=.07,message=.001,decision=1.):
     return replace(base,name='Inventory size service',size_benchmark=3.,size_at_depth=6,kappa=0.,hit_intercept=0.,
                    depth_imbalance=0, message_window=decision, max_orders=4, max_messages=4)
 
-def _inventory_service_path(env, mode, policy, visits, terminal_mark, *, credit=False, initial_lots=0):
+def _inventory_service_path(env, mode, policy, visits, terminal_mark, *, credit=False, initial_lots=0, zero_basis=False):
     """Replay one sequence of (mark, touch, incoming side, incoming lots, limit tick).
 
     Start with 500 tick-lots of marked equity. Each session disseminates its book at the start,
@@ -9145,6 +9922,8 @@ def _inventory_service_path(env, mode, policy, visits, terminal_mark, *, credit=
             or env.observation_delay!=env.decision/4):
         raise ValueError('cohort experiment requires continuous FIFO with quarter-session delays')
     path=_MarketDriver(env,'perpetual',41,not credit,2048,128,True)
+    if zero_basis:
+        path.law = dict(path.law, basis_amplitude=0.)
     path.spot=env.capital_mark-path.basis()
     if not isinstance(initial_lots,int) or abs(initial_lots)>env.grid.lot_count(env.size_benchmark):
         raise ValueError("initial lots must fit the funded service position limit")
@@ -9242,6 +10021,131 @@ def inventory_mode_service(policy, mode, dislocation, followup):
             gains.append(outcome["gain"])
     return AdditiveKernel(1,[0]*len(gains),[0]*len(gains),probabilities,np.asarray(gains)[:,None],
                           labels=("net",),block_seconds=2*env.decision,inventory=(0.,))
+
+
+def inventory_release_service(policy, mode, dislocation, followup, jump=2, cost=.125, *, clip_lots=1):
+    """One FIFO visit from each reachable inventory and relevant boundary state.
+
+    Reach each starting state by actual trades. Subtract the entire paid prefix
+    before retaining the last visit's channels, inventory and mark increment.
+    """
+    from itertools import product
+    if (mode not in MODE_NAMES or not 0 < dislocation < 1 or not 0 <= followup <= 1
+            or type(jump) is not int or jump < 1 or not math.isfinite(cost) or cost < 0
+            or _count(clip_lots) not in (1, 2)):
+        raise ValueError("invalid inventory release service inputs")
+    env = _inventory_service_market(maker=.125, taker=.07, message=cost)
+    branches = ((False, True, 1-dislocation), (True, True, dislocation*followup),
+                (True, False, dislocation*(1-followup)))
+
+    def visit(k, side, displaced, sweep):
+        mark = 100+k*jump
+        bid, ask = ((-7,-2) if side == 1 else (2,7)) if displaced else (-6,6)
+        return mark, Touch(mark+bid, mark+ask, 6, 6), -side, int(sweep), None
+
+    def settle(visits, terminal):
+        return _inventory_service_path(env, mode, policy, visits, terminal,
+                                       credit=True, zero_basis=True)
+
+    prefixes = ((), (1,), (-1,), (1,1), (-1,-1), (1,1,-1), (-1,-1,1))
+    if clip_lots == 2:
+        # With H=2 a firm pair cannot increase any nonzero position.
+        # History no longer changes the set of legal sides. Reach each
+        # singleton with a partial maker fill and each pair with an IOC.
+        prefixes = ((),)
+        if mode != "taker":
+            prefixes += ((1,), (-1,))
+        if mode != "maker":
+            prefixes += ((2,), (-2,))
+    def state(q, last):
+        return q, last if q and clip_lots == 1 else 0
+    states = tuple(state(sum(path), path[-1] if path else 0) for path in prefixes)
+    rows = []
+    for i, path in enumerate(prefixes):
+        def opening(k, signed):
+            displaced = mode == "taker" or abs(signed) == 2
+            return visit(k, 1 if signed > 0 else -1, displaced, not displaced or followup > 0)
+        prefix = tuple(opening(k, signed) for k, signed in enumerate(path))
+        mark = 100+len(path)*jump
+        prior = settle(prefix, mark)
+        q, last = states[i]
+        if prior["position"] != q or len(prior["fills"]) != len(path):
+            raise ValueError("policy did not reach the required inventory history")
+        labels = tuple(prior["channels"])
+        for (displaced, sweep, mass), side, move in product(branches, (-1,1), (-jump,jump)):
+            if not mass:
+                continue
+            final = visit(len(path), side, displaced, sweep)
+            out = settle(prefix+(final,), mark+move)
+            held = out["position"]
+            key = state(held, held-q if held != q else last)
+            paid = tuple(out["channels"][k]-prior["channels"][k] for k in labels)
+            rows.append((i, states.index(key), mass/4, paid, move))
+    return AdditiveKernel(len(states), *zip(*rows), labels=labels, block_seconds=env.decision,
+                          endpoint_only=True, inventory=[q for q,_ in states])
+
+
+def inventory_release_risk(policy, mode, gamma, high, low, first, second):
+    """Five FIFO sessions. Return candidate risk and four executable rival risks.
+
+    The comparison grants rivals any price or size using the same final account
+    and equity history. The four policies attain the cases in the E05 bound.
+    """
+    from itertools import product
+
+    if (mode not in ("maker", "mixed")
+            or not all(map(math.isfinite, (gamma, high, low, first, second)))
+            or gamma <= 0 or not 0 <= low < high <= 2
+            or min(first, second, 1-first-second) <= 0):
+        raise ValueError("invalid inventory release comparison")
+    env = _inventory_service_market(maker=.125, message=0.)
+    g = 2-env.maker_fee
+    scale = math.exp(gamma)
+    if not (math.cosh(gamma*high) < scale < math.cosh(2*gamma*high)/math.cosh(gamma*high)
+            and math.cosh(2*gamma*low) < math.exp(gamma*(1-1/g))):
+        raise ValueError("outside the inventory release preference region")
+
+    def benchmark(action):
+        def quotes(view, market, role):
+            visit = 1 + int(view.time/market.decision)
+            if visit == 4:
+                return ()
+            orders = []
+            for side in (1, -1):
+                signed = side*view.inventory
+                if signed >= 2:
+                    continue
+                discount = 0
+                if visit == 2:
+                    if action == "skip outward" and signed > 0:
+                        continue
+                    if ((action == "improve outward" and signed > 0)
+                            or (action == "improve inward" and signed < 0)):
+                        discount = 1
+                if visit == 5 and signed > 0:
+                    full = view.image.account.margin_equity == 500+3*g
+                    if ((action == "improve outward" and not full)
+                            or (action == "improve inward" and full)):
+                        continue
+                orders.append(QuoteIntent(side, 100-side*(g-discount), 1.))
+            return tuple(orders)
+        return quotes
+
+    controls = (policy, *(benchmark(a) for a in (
+        "all", "improve inward", "improve outward", "skip outward")))
+    risk = np.zeros(len(controls))
+    for pattern, amplitude, probability in (
+            ((1,1,-1,0,1), high, first),
+            ((1,1,-1,0,-1), low, second),
+            ((1,-1,1,0,1), low, 1-first-second)):
+        for orient, sign in product((-1,1), repeat=2):
+            visits = [(100., Touch(60,140,6,6), -orient*e, abs(e), 100-2*orient*e)
+                      for e in pattern]
+            for i, quote in enumerate(controls):
+                out = _inventory_service_path(env, mode, quote, visits,
+                                              100+sign*g*amplitude, zero_basis=True)
+                risk[i] += probability*math.exp(-gamma*out["gain"]/g)/4
+    return tuple(risk)
 
 
 def inventory_selection_risk(policy, gamma, first_small, noise):

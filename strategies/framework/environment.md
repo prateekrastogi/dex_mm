@@ -172,6 +172,8 @@ For [E04](../easy/E04-recycling-inventory-through-size-at-fixed-ticks.md#10-limi
 
 With only the initial position margin of .6, rejections changed 241 histories. None hit maintenance liquidation. On Common the counts were 11 maker, 10 taker and 10 mixed out of 16 each. The largest requirement on any market was .74321763 on Toxic flow maker, seed 66304013. At second 46 the dealer held three lots at a mark of 1.02025686 with accumulated loss .13106351. Even if its entire three-lot sale missed, it needed .61215412 of margin. The two boundary replays first differed at admission of this sale. A maximum over these paths gives no guarantee on a new path.
 
+[E05](../easy/E05-inventory-release-at-two-distinct-thresholds.md#10-limits-and-failure-modes) uses signed prices and operating credit. With just .4 initial margin, rejections changed 231 of 384 histories over 96 decisions, including 14 of 48 on Common. None liquidated. Across 23,468 admissions and 61,440 possible fill allocations the largest required wallet was .463173 on Toxic mixed. A buy might leave a two-lot short intact. The account needed .400038 margin after losing .063135. Each path reproduced at its calculated minimum plus $4\times10^{-8}$ and changed at that much below it. Use seeds 66305000–66305015 per case. [T §14.1]
+
 #### Execution of the first protected IOC
 
 Consider one scheduled refresh of a continuous isolated book with no resting dealer order. Let $B,A$ be its target bid and ask in ticks, $d=A-B$. New outside orders can trade against the old ladder. The refresh sets the outside anchors to $B,A$, leaving actual outside quotes $b\le B$ and $a\ge A$. If $a-b=d$, both endpoints already have external size. Otherwise the spread repair chooses the feasible bid nearest $B$ in $[b,a-d]$. Since this interval contains $B$, the repair joins external size at each empty target. At least one lot then stands at both projected prices when both target depths are positive. With quarter-decision observation and effect delays and one IOC per decision, the source image follows a refresh with no maturing owner order. The effect refresh precedes the new IOC. This accounts for the actual first executable lot after a large change in dislocation. [T §2.2] [T §2.5] [arXiv:1806.05849 pp. 5–9]
@@ -306,6 +308,175 @@ Use the [edge and drift comparisons](metrics.md#comparing-paid-edge-on-matched-p
 | Jump-prone | $17/5$ | $7/2$ | .01199 ± .01103 | Positive |
 | Rebate venue | $19/8$ | $5/2$ | .00776 ± .00471 | Positive |
 | Funding carry | $29/8$ | $15/4$ | .00796 ± .01759 | Unresolved |
+
+#### Taking one lot against a delivered index
+
+Use [E05](../easy/E05-inventory-release-at-two-distinct-thresholds.md#8-derivations) at its default terms on the continuous isolated P1 law with operating credit. Keep the positive touch depths, one-lot minimum, zero notional floor, fixed nonnegative taker fee and at least one free message and order slot per decision. Let the snapshot mesh and both delays equal $m>0$. Choose any decision interval $\Delta\ge4m$ in whole mesh steps, keeping all other clocks fixed. A previous IOC has settled and its report has arrived. The source and effect books both [refresh before use](#execution-of-the-first-protected-ioc). There is no resting owner interest. [T §2.2] [T §2.5] [arXiv:1806.05849 pp. 5–9]
+
+Use units $w$ for price and $wz_0$ for cash. Basis has amplitude $w$, and the funding slope is nonnegative. Write $D=|d_D|/w$, $f=u_{fT}$, $c=c_{\rm new}/(wz_0)$, $g=D-u_g-f$ and $h=2m$. The independent basis and dislocation signs each flip at rate $r_D/2>0$. Under the isolated spot law with $\sigma>0$, define the symmetric increment $X=e\,\Delta S^{\rm spot}/w$ from source to effect, oriented by the submitted side $e$. Put
+$$
+v=h\psi''(0)/w^2,\quad
+\alpha(t)=(1-e^{-r_Dt})/2,\quad p=(1-\alpha(h))^2,\quad
+K=c+(1-p)(\sqrt{1/4+v}-1/2)/2.
+$$
+After each scheduled effect, even when the last ticket missed, at least one side is open. At nonzero inventory the inward side stays open through the release interval. Choose such a side before the next source. Both source signs oppose it with probability at least $\alpha(\Delta-h)^2$ by Poisson parity. Call that pair aligned. When $g>1/2$ the ticket qualifies even at the worst half-tick rounding. No two sides qualify together.
+
+Condition on a submitted ticket. Both signs have their source values at effect with probability $p$, allowing any even number of flips. Then $X\le0$ guarantees execution by monotone rounding of the same outside pair. With alignment the lot earns at least $g$ against effect spot. Every protected fill earns at least $1/2+X$, so a positive $X$ contributes no downside. If a sign changes, charge the full possible loss $(-1/2-X)_+$. Twice its expectation is $E|1/2+X|-1/2\le\sqrt{1/4+v}-1/2$. The independent spot and sign laws therefore give a conditional lower margin $M=pg/2-K$ for aligned submissions. [Spot increment law](metrics.md#accuracy-of-a-numerical-profile) · [T §11.3] [T §14.1]
+
+An opposing touch offers at most $|D\pm1|-1+u_g-f$ after fees, with the plus applying when the signs agree. For opposing signs the largest possible fee-adjusted concession is $D+u_g-f-2$ when $D\ge1$. For $D<1$ it is $u_g-f-D$, below $1/2$ by the condition on $g$. Hence if $D+u_g-f<2.5$ only aligned submissions occur. Otherwise require $p(1/4-\sqrt v/2)\ge K$. Indeed on persistence, the protected gain for $X\le0$ contributes at least $1/4-E|X|/2$ before multiplying by $p$. This suffices for every other submission to have nonnegative conditional expectation. Among the six continuous isolated presets only Large-tick needs the extra inequality, with margin above $.029$.
+
+**Funding under reflection.** The absolute inventory is at most two lots. Old spot revaluation has zero mean and terminal basis exposure is bounded. The decision law ignores accumulated cash and uses one lot, so the operating state after an effect needs only inventory and its blocked side, spot modulo a tick and the two signs. Reflect the spot about a grid point and reverse both signs, sides and inventory. Tick ties have probability zero. Starting the second process at the reflected phase gives opposite inventory after each effect. [T §5.2] [T §11.3] [T §14.4]
+
+To see why the initial phase washes out, from any nonzero inventory require aligned inward signs, their persistence and $X\le0$. From flat require a miss, possible uniformly by a sufficiently large adverse increment against any submitted order. Each step succeeds with probability bounded away from zero. Two such steps leave the account flat with both sides open. At the next source both signs can take a fixed pair, and the spot phase has a density bounded below uniformly by a [wrapped Gaussian term](#when-fees-prevent-an-immediate-trade). The positive diffusion over the remaining time is independent of the preceding two choices. Thus every starting state gives at least the same positive mass times a uniform tick phase on this flat, fixed-sign event. Couple two copies on this common part and then use identical future increments. Repeating in groups of three decisions makes the probability of failing to couple decay geometrically. Bounded inventories then have asymptotically equal means, hence mean zero by reflection. This also holds along funding dates, using the last strictly earlier effect.
+
+Consequently the constant part $[F(w)+F(-w)]/2$ of the funding rate has zero limiting mean payment. Charge the full signed variation against two lots at every cutoff. For $M>0$ the resulting bound in settlement currency per second is
+$$
+\liminf_{T\to\infty}\frac{E[Y_T]}{T}
+\ge z_0\left[\frac{wM\alpha(\Delta-h)^2}{\Delta}
+ -\frac{P_0(F(w)-F(-w))}{H_F}\right].
+$$
+Here $F(\pm w)$ are the two actual clipped rates. Averaging over source signs gives the bound before the next observation. A final incomplete interval changes expected cash by a bounded amount.
+
+The lower bound is positive at **every mesh-aligned decision interval from the preset to 600 seconds** in all six markets below. The derivative of $\alpha(\Delta-h)^2/\Delta$ has the sign of $1+2r_D\Delta-e^{r_D(\Delta-h)}$. This strictly concave function is positive at $h$ and tends to minus infinity, so the minimum rate bound occurs at an endpoint. This varies the decision interval alone. It gives no guarantee at longer feed or transmission delays.
+
+| Illustrative market | $M$ rounded down | Lower rate at preset, currency/s | Lower rate at 600 s, currency/s |
+|---|---:|---:|---:|
+| Calm small-tick | .5076 | 2.4768e−6 | 1.4207e−8 |
+| Large-tick | .3024 | 7.2612e−7 | 1.1318e−8 |
+| Toxic flow | .2667 | 1.9372e−6 | 1.2515e−8 |
+| Jump-prone | .5085 | 9.1222e−7 | 4.2732e−8 |
+| Rebate venue | .3511 | 8.4515e−7 | 1.5372e−8 |
+| Funding carry | .5821 | 5.1323e−7 | 5.1934e−8 |
+
+Summing Poisson counts on the mesh, composing sign transitions and charging the two actual funding payments reproduced the 20,982 bounds within $1.3\times10^{-12}$ relative error. For each zero-based row $i$, use seeds $68905000+100i+10k+j$. For $k=0,1,2,3$ use the preset interval, one mesh longer, 16 s and 600 s, respectively. Take $j$ from zero for 4, 2, 1 and 1 paths lasting 96, 96, 24 and 6 intervals. All 1,008 submitted tickets respected the pathwise gain bound, including 25 tickets without alignment. All 389 guaranteed executions filled at the projected price. Separately, 5,376 reflected policy comparisons covered the seven inventory states, four sign pairs and 32 tick phases in each market. All 39,400 paired effect comparisons preserved execution and reversed the filled side. These checks exercise the conditional argument without inferring long-run rates from short paths.
+
+#### When a fee removes profit before the last trade
+
+Keep [E05’s taker](../easy/E05-inventory-release-at-two-distinct-thresholds.md#8-derivations) at each original isolated continuous clock $\Delta=4m$, with the preceding units, delays and credit. Multiply the taker fee by $s\ge0$. The other role has no orders. Put $\tau=2u_g$, $\delta_0=D+\tau/2-.5$ and $\delta=\delta_0-s u_{fT}$. The dealer rounds its protective limit away from the market by $u\in[0,\tau)$. All six presets have $D>1$, so a buy or sale of sign $e$ requires dislocation $-eD$. The [rounded touch](#execution-of-the-first-protected-ioc) must beat the limit after its half-tick projection. Thus $x=\delta-u$ must be nonnegative for source basis $-e$ (aligned), or at least two for basis $+e$ (opposing). At $\delta\le0$ the flat account stays idle almost surely. A rounding tie at one price has probability zero. [T §2.5] [T §5.2]
+
+At any fixed $\delta>0$ the preceding coupling still works. Require $u<\min(\delta,\tau)$ as well on each inward step. Given the previous effect, the [source density modulo a tick](#when-fees-prevent-an-immediate-trade) is bounded above and away from zero. At least one side is eligible and sign persistence with $X\le0$ suffices to fill an aligned ticket. As $\delta\downarrow0$, both submission and fill rates have order $\Theta(\delta/(\tau\Delta))$. Summing the resulting geometric bounds on consecutive misses gives mean delay $\Theta(\Delta\tau/\delta)$ to the next fill. Take the operating limit before closing the price interval.
+
+**Funding per ticket.** Write $B_n=\pm1$ for the basis sign at scheduled effect $n$, $I_n$ for its fill indicator and $i_n$ for post-effect lots. The previous position is known one decision earlier. Conditional mean basis decays by $e^{-r_D\Delta}$ between effects, so $i_n=i_{n-1}+e_nI_n$ gives
+$$
+E[-i_nB_n]=e^{-r_D\Delta}E[-i_{n-1}B_{n-1}]+E[-e_nI_n B_n].
+$$
+Reflection cancels constant funding. The decision law ignores settlement cash, $H_F/\Delta$ is integral and the last effect before payment has age $\Delta-m$. Solve the recurrence in stationarity and divide by expected submissions per funding period. The mean funding credit per submission is $L E[-e_nI_n B_n\mid\text{sent}]$, where
+$$
+L=\frac{P_0[F(w)-F(-w)]\Delta e^{-r_D(\Delta-m)}}{2wH_F(1-e^{-r_D\Delta})}.
+$$
+Only the mean admits this allocation. Actual cash still moves at the [eligibility dates](metrics.md#comparing-paid-edge-on-matched-paths). [T §11.3] [T §14.4]
+
+**Execution and price improvement.** Let $j,k$ indicate positive basis and positive dislocation at effect, both in side orientation. For aligned submissions their joint probabilities are $m_{jk}=\rho^{2-j-k}(1-\rho)^{j+k}$ with $\rho=1-\alpha(h)$. For opposing submissions swap the two basis probabilities. Write $a=2j+2Dk$, $b=1-2j$. Improving on the limit by at least $n$ ticks requires $X\le x-a-n\tau$, including execution at $n=0$. A fill earns $.5+u+X$ against spot plus each full tick of improvement. Old spot holdings have zero expected revaluation and the terminal basis correction is bounded. With $F_X$ the spot increment CDF and $M_X(v)=E[X\mathbf1_{\{X\le v\}}]$, sum the improvement probabilities to obtain
+$$
+P(x)=\sum_{jk}m_{jk}F_X(x-a),\qquad
+C(x)=-c+\sum_{jk}m_{jk}\left[(.5+bL)F_X(x-a)+M_X(x-a)+\tau\sum_{n\ge1}F_X(x-a-n\tau)\right].
+$$
+The contribution per submission is $G=C(x)+uP(x)$ including the ticket charge on a miss. Only aligned tickets remain near inactivity. There $x,u\le\delta$, so $G$ tends uniformly to $C(0)$. The edge consequently has magnitude $\Theta((wz_0/\Delta)\delta/\tau)$ and the sign of the second column near the last trade. Negative ranges end at inactivity. [T §14.1]
+
+| Illustrative market | Limiting net per ticket in $wz_0$ | Positive through fee factor | Negative from fee factor | Idle from fee factor |
+|---|---:|---:|---:|---:|
+| Calm small-tick | .17944800 | All active | — | 6.5625 |
+| Large-tick | .07534160 | All active | — | $125/9$ |
+| Toxic flow | −.01799080 | 7.3685693 | 7.3685694 | 7.5 |
+| Jump-prone | .10235147 | All active | — | 8.5 |
+| Rebate venue | −.00048343 | 4.9971470 | 4.9971474 | 5 |
+| Funding carry | .10888337 | All active | — | 8.75 |
+
+**Verifying the ranges.** For $v\le x\le y$, every fill at $v$ still executes with at least the same improvement. A new fill can lose only if $v-a<X\le\min(y-a,-.5-bL)$. Charging the largest possible loss there gives
+$$
+G\ge C(v)-\sum_{jk}m_{jk}(a-v-.5-bL)_+\,[F_X(\min(y-a,-.5-bL))-F_X(v-a)]_+.
+$$
+On $[0,\delta_0]$ this exceeds .17944, .06286, .06661 and .08769 for aligned Calm, Large-tick, Jump-prone and Funding carry. On $[2,\delta_0]$ it exceeds .22284 and .17300 for Large-tick and Toxic, the only opposing cases of positive probability. For aligned Toxic use consecutive endpoints $(.042,.055,.125,.25,2.25)$ and for Rebate $(.0013,.002,.006,.025,.1,2)$. The minima exceed .001406 and .0000984.
+
+Let $t$ be the first endpoint of each of those two lists. On $[0,t]$, differentiate $C$ to get the weighted sum of $(.5+x-a+bL)F_X'(x-a)+\tau\sum_{n\ge1}F_X'(x-a-n\tau)$. In the coefficient replace $x$ by zero. For each conditional normal density use the farthest argument from its center for positive coefficients and the nearest for negative ones. Retaining 166 improvement terms for Toxic and 19 for Rebate gives lower bounds .45070 and .44894 on $C'$, exceeding the respective upper bounds .44915 and .39810 on $P(t)$. Hence $G\ge C(0)+\delta P(0)>0$ when $x\le t\le\delta$. For $0<\delta\le t$, $G=C(x)+(\delta-x)P(x)$ increases with $x$. Its uniform average $A(\delta)$ over $[0,\delta]$ satisfies $\delta A'=C(\delta)-A+\int_0^\delta P(x)dx\ge\delta P(0)$.
+
+The actual offset can depend on inventory. Conditional on the preceding effect and source signs its density relative to uniform, $d$, is a translate or reflection of the wrapped spot density. The previous effect is $h$ before the source. Use the [spot transform](metrics.md#accuracy-of-a-numerical-profile) with $a_n=|\exp(h\psi(2\pi\mathrm i n/(w\tau)))|$. The Fourier series gives $d\ge b_*=1-2\sum_{n\ge1}a_n$ and $|d'|\le L_*=(4\pi/\tau)\sum_{n\ge1}na_n$. Sum ten harmonics and bound the remaining Gaussian terms by $n^2\ge11n$. Lower and upper bounds for $(b_*,L_*)$ are $(.99999995,5.51\times10^{-7})$ and $(.85405,.94206)$ respectively. Under a uniform average the correction is $\operatorname{Cov}(d,G)/E[d]$. Each variance is bounded by the squared half-range, so the error is at most
+$$
+\frac{L_*t}{4b_*}[C(t)-C(0)-tP(0)].
+$$
+The bracket increases with $t$ by the derivative bound. Errors are below $9\times10^{-12}$ and $2.46\times10^{-8}$. At the table’s positive and negative endpoints $A$ is respectively $+5.24\times10^{-9},-8.58\times10^{-9}$ for Toxic and $+3.65\times10^{-8},-3.13\times10^{-8}$ for Rebate. This locates the changes without assuming uniqueness inside either gap.
+
+For reproduction use the [truncated moments](#protected-orders-on-a-slower-decision-clock) $p_j(y)=E[(y-X)_+^j]$ and $D_j(a)=[p_j(\delta-a)-p_j(-a)]/\delta$. Substitute $M_X(v)=vF_X(v)-p_1(v)$ and integrate, using $p_1'=F_X$ and $p_2'=2p_1$.
+$$
+A=-c+\sum_{jk}m_{jk}\left[(.5+\delta-a+bL)D_1(a)-D_2(a)/2+\tau\sum_{n\ge1}D_1(a+n\tau)\right].
+$$
+Retain counts through 40 for each jump type, joint signed masses above $10^{-19}$ and 12 standard deviations on either side of each normal center. The preceding Poisson bound, at most $81^2$ signed pairs and the Gaussian tail bound give omitted mass below $7\times10^{-16}$. The filled contribution before the ticket cost is $.5+\delta-a+bL$ less a remainder below one tick, bounded in absolute value by 10. For the derivative only the first term can omit negative mass, with density at most $w/(\sigma\sqrt{2\pi h})$ per unit mass.
+
+An independent calculation used separate positive and negative Poisson counts, the actual price grid and the calculator’s order and fill ledger. Across 3,248 policy calls covering both sides and seven inventory states it integrated 207 submitted orders by execution tick. Net contributions agreed within $1.25\times10^{-8}$ relative error. Eight-node quadrature checked six uniform averages within $6\times10^{-10}$ relative error and the four near-zero endpoint averages within $2.5\times10^{-14}$ absolute error.
+
+#### Decision interval and time to effect
+
+A dealer can wait five minutes between decisions and still lose money if its order spends two seconds in transit. Keep [E05](../easy/E05-inventory-release-at-two-distinct-thresholds.md#4-policy) in taker mode with operating credit. Set $\Delta=300$ s, retain the original observation delay $m$ and vary only the submission-to-effect delay $l$ in whole mesh steps from $m$ through $150-m$ seconds. The source image and execution are now $h=m+l$ seconds apart. Each IOC settles and reports before the next decision. Both books refresh before use. [T §2.5] [arXiv:1806.05849 pp. 5–9]
+
+These are the last profitable and first loss-making **effect delays** in that range. The last two columns estimate mean gain per decision in $wz_0$, with the error from replacing the source law bounded below the displayed precision here. The two settings differ by one mesh step.
+
+| Illustrative market | Last positive (s) | First negative (s) | Gain at last positive | Gain at first negative |
+|---|---:|---:|---:|---:|
+| Calm small-tick | 129.125 | 129.1875 | .00001213 | −.00001836 |
+| Large-tick | 60.5 | 60.75 | .00008124 | −.00030428 |
+| Toxic flow | 1.25 | 1.375 | .00832758 | −.01226869 |
+| Jump-prone | 9.5 | 10 | .00457170 | −.00270574 |
+| Rebate venue | 6.75 | 7 | .00360771 | −.00006978 |
+| Funding carry | 107 | 108 | .00046678 | −.00027006 |
+
+Use the [fee calculation](#when-a-fee-removes-profit-before-the-last-trade) at $s=1$ with these changes. The basis at settlement has decayed over $\Delta-l$ since the last effect, so replace $\Delta-m$ in $L$ by $\Delta-l$. Funding still settles every twelve decisions. Use $h$ for sign persistence and the spot law. Begin with a uniform source tick phase and independent fair signs. For each enabled side only one dislocation direction can qualify. The intervals of admitted rounding offsets have lengths $z=\tau$ for aligned and $z=\min(\tau,(\delta-2)_+)$ for opposing signs. Only Large-tick admits the latter.
+
+For each positive length and effect sign pair set $d=\delta-a$, $B=.5+d+bL$ and $D_j(x)=p_j(x)-p_j(x-z)$ using the [truncated spot moments](#protected-orders-on-a-slower-decision-clock). Integrate the fill and cash over offsets from 0 to $z$, dividing by the full tick width. The first two terms of cash integrate the protective price and spot gain. The remaining sum pays one extra tick for every improvement threshold reached.
+$$
+F_z=D_1(d)/\tau,\qquad
+G_z=-cz/\tau+B F_z-D_2(d)/(2\tau)+\sum_{n\ge1}D_1(d-n\tau).
+$$
+Indeed, at offset $u$ the execution condition is $X\le d-u$ and the protected gain including allocated funding is $B-(d-u-X)$. Integrate with $p_1'=F_X$ and $p_2'=2p_1$. At $z=\tau$ the sum telescopes to $p_1(d-\tau)$. Average each expression over the conditional effect signs, sum over both source alignments and divide by four for the two source signs. Denote the resulting probability and gain per enabled side by $F,G$.
+
+In [the four inventory states](../easy/E05-inventory-release-at-two-distinct-thresholds.md#8-derivations), both sides are available in the first two states and one in the others. Set $v=(0,-1/4,-1,-1/2)G/F$. Substitution gives mean change of $v$ equal to $-G/2$ in each two-sided state and $G/2$ elsewhere. Thus gain plus this change has common mean $3G/2$. The correction telescopes even under the true source law.
+
+Condition on the previous effect. With $t=300-h$, the two sign probabilities relative to fair differ from one by at most $e^{-r_Dt}$. The [wrapped tick density](#when-fees-prevent-an-immediate-trade) differs from uniform in relative units by at most $2a_0/(1-a_0)$, $a_0=e^{-2\pi^2\sigma^2t/\Delta_{\rm tick}^2}$. Hence the joint relative error is bounded by $\eta=(1+e^{-r_Dt})^2(1+2a_0/(1-a_0))-1$. A fill pays $B$ less a remainder in $[0,\tau)$ before the message charge. The error in adjusted mean is at most $\eta(D+\tau/2+f+2+L+c+|G|/F)$ since at most one side trades. This controls the long-run edge after multiplying by $wz_0/\Delta$. The funding allocation is valid for this mean alone.
+
+Across all 5,244 settings, 2,471 were profitable and no market changed sign twice. The smallest absolute mean estimate exceeded $.00001212$ and the largest source error bound was below $.000000152$. For each signed jump count use two independent Poisson counts. Stop each recurrence past its mode with remaining mass below $2\times10^{-24}$ by the successive-term ratio. Each mean is below 416 and fewer than 1,000 terms suffice. Dropping joint net-count cells below $10^{-21}$ omits less than $4.1\times10^{-15}$ probability. Truncate the partial-width improvement sum beyond twelve conditional normal standard deviations. These bounds exclude floating-point error.
+
+At all twelve endpoints a separate calculation conditioned on the total jump counts and fair signs. It located admission by calling the policy in all seven signed states, integrated cash over the actual execution ticks with twelve quadrature nodes for the admitted source offset, then solved the seven-state balance equations. Across 15,120 decisions and 471,528 matching checks, relative differences from the uniform-phase calculation stayed below $3.34\times10^{-9}$ for the gain and $1.86\times10^{-12}$ for the flat-state fill probability.
+
+#### Checking taker profiles without fitting transition counts
+
+In [E05](../easy/E05-inventory-release-at-two-distinct-thresholds.md#7-profile), inventory and the last fill affect whether the dealer may trade. The fraction of a tick at the source also affects execution. The following calculation integrates this fraction directly for the six isolated continuous books at their original clocks. Use these values to check the 12-decision fitted profiles. Edge and variance are per decision in half-spread lots $wz_0$ and their squares. Divide by $\Delta$ and restore the corresponding cash units for rates per second. Sharpe is per square-root second, both shape times are in seconds, and “At cap” gives the fraction of time at either two-lot bound.
+
+| Illustrative taker | Edge | Variance | Sharpe | Signed skew time | Kurtosis time | At cap | Loss rate / s | $R^*$ / currency |
+|---|---:|---:|---:|---:|---:|---:| ---:|---: |
+| Calm small-tick | .2467367 | .5661256 | .6558542 | .273706 | −1.500575 | 53.37% | .2793350 | 17722.93 |
+| Large-tick | .3544916 | 1.684806 | .2731058 | .349074 | −.035313 | 49.96% | .03904865 | 2141.544 |
+| Toxic flow | .2929247 | 124.9927 | .03705345 | −.068651 | 7.596537 | 47.31% | .0006836830 | 15.47032 |
+| Jump-prone | .3034882 | 12.52401 | .06063944 | −.187596 | 29.71570 | 51.35% | .001806354 | 153.2000 |
+| Rebate venue | .2674322 | 4.737067 | .1228737 | −.082290 | 9.204965 | 51.24% | .007371231 | 524.4744 |
+| Funding carry | .3273340 | 7.905720 | .05820904 | −.159039 | −2720.519 | 53.12% | .003057232 | 628.0852 |
+
+The largest fitted Sharpe discrepancy is −4.34% relative to this calculation on Jump-prone. Replacing taker alone leaves every leading mode unchanged. On Funding carry it would put taker just below the fitted maker at .05841. **Two fitted signs reverse.** For Large-tick kurtosis time and Funding carry skew time, prefer the negative signs above on these laws. Comparing the two clocks of a fitted model cannot by itself settle either sign.
+
+**State and transition.** At source $n\Delta-m$ retain the seven signed inventory and release states, the basis and dislocation signs and the spot phase $x$ in ticks modulo one. At effect $n\Delta+m$ retain the same coordinates after matching. Every previous ticket is reconciled. With operating credit no balance enters a decision. Positive refreshed touch depth suffices for a single lot and its sign of depth imbalance is irrelevant. The [first-lot execution rule](#execution-of-the-first-protected-ioc) thus closes this state. [T §2.5] [T §11.3] [arXiv:1806.05849 pp. 5–9]
+
+Both half steps last $2m$. Let $f$ be their [spot increment density](metrics.md#accuracy-of-a-numerical-profile) in ticks, a Gaussian mixture over signed jump counts. Arrival at phase $y$ with integer translation $k$ has density $f(k+y-x)$. Multiply by the two independent sign transition probabilities. Write $\tau=\Delta_{\rm tick}/w$. In half-spread lots the old $i$ lots earn $i\tau(k+y-x)$ on each half. In the first half construct the actual IOC at $x$, debit a submission, then compare its limit with the new outside touch at $k+y$. On a fill of sign $e$ at tick $p$ relative to the starting tick, add $e\tau(k+y-p)-u_{fT}$ and update inventory and release. In the second half use the updated position with no order. Marking at spot drops only a [bounded basis difference](metrics.md#accuracy-of-a-numerical-profile). On a payment step the sign at $n\Delta$ sets funding on the original $i$ lots. Average the tilted cash multiplier over both intermediate signs with the [conditional probabilities](metrics.md#variance-when-a-payment-occurs-once-per-cycle).
+
+Integrate over fraction-of-tick intervals split at all changes of rounded touches and, at the source, protective limits. The four source and two effect intervals per tick use $n_g$ Gauss–Legendre nodes each. Apply the signed count cutoff of the preceding delay calculation, extending the integer tick range twelve conditional standard deviations beyond the extreme retained means. Normalize each row at zero tilt and apply those same weights under every tilt. Multiplying in time order from effect to effect gives one ordinary step $U$ or payment step $V$. Over $N=H_F/\Delta$ steps the tilted cycle is $U^{N-1}V$. Use the shared [centered coefficient and eigenvalue recurrence](metrics.md#numerical-verification-and-interpretation). Inventory changes only at the equally spaced effects, so the invariant position law there gives calendar fractions.
+
+**Checks.** At $n_g=12$ two 24-point contours of radii $.65,.9$ divided by cycle SD reproduced all four derivatives within $6.07\times10^{-8}$ relatively. These checks evaluated the full exponential, centered near the mean, and used the traces of one and two cycles as in the [higher-cumulant check](metrics.md#accuracy-of-a-numerical-profile). Increasing $n_g$ from 16 to 20 changed the four cumulants by less than $1.76\times10^{-10}$ relatively. The independent [calendar covariance sum](metrics.md#variance-when-a-payment-occurs-once-per-cycle) agreed on edge and variance within $1.62\times10^{-13}$. At zero tilt the largest absolute row sum of the 512th power of the effect transition minus its stationary projection was below $10^{-15}$. Since $N\ge900$, each further payment lag includes at least another such factor. The geometric remainder contributes below $10^{-12}$ to per-decision variance.
+
+For a horizon of $j$ decisions up to the first funding date, start flat. The first usable image follows $3m$ of spot evolution from $P_0$. Include $j-1$ source-to-source transitions, then one mesh step to the horizon. Add the terminal basis mark and pay funding if due. Against the [physical validation paths](metrics.md#validating-the-inventory-release-profile) at 12 decisions and both independent one-hour sets, one mean and four transforms per market and trial gave 90 comparisons within 2.412 standard errors. Moving from 16 to 20 nodes changed the targets by less than $2.32\times10^{-12}$ relatively.
+
+**Tails at cycle boundaries.** Apply the calculator’s [loss and drawdown searches](metrics.md#edge-risk-and-tails) to log growth per second of the same cycle. The table reports the terminal loss exponent per second and the buffer exponent per unit of currency. For a nonnegative cycle matrix $M$ and a positive column $v$, bound its spectral radius between the extreme ratios $(Mv)_i/v_i$ by iteration. Use $v=M\mathbf1$, retaining log scale factors separately. With 14 and 18 nodes the two estimates in each market differed by less than $4.0\times10^{-11}$ relatively. Both sides of the buffer root at relative offsets $10^{-6}$ gave opposite signs.
+
+Could truncating the physical shocks before tilting have hidden rare losses? For a tilt $t$ on gain in $wz_0$ and position $i$ in lots, put $u=ti/w$. Completing the square shifts each normal spot increment by $2m\sigma^2u$. Multiplying the count probabilities by $e^{uJk}$ replaces each Poisson mean for signed jump $J$ by its original value times $e^{uJ}$. The extracted factor is $e^{2m\psi(u)}$ for the entire increment. [Spot transform](metrics.md#accuracy-of-a-numerical-profile) [T §5.2] [T §11.3]
+
+Rebuilding the tilted law this way, keep counts through 48 per jump type, split signs with their revised probabilities, retain joint net counts above $10^{-25}$ and extend the tick range fourteen conditional standard deviations. Compare at the minimum, root, both offsets and most negative search argument. In 30 comparisons log growth agreed within $1.12\times10^{-15}$ per decision. This checks numerical truncation separately from fitting physical histories. On Funding carry, the fitted $R^*=689.39$ gives a smaller buffer scale. Direct integration raises $1/R^*$ by 9.76% at equal capital.
+
+**Why the funding base matters.** On Funding carry multiply the base rate alone by $x$ with $|x|\le1.5$. The clip stays slack. Each settlement contributes an extra $-45xi$ relative to zero base. Reflect the stationary chain about a tick, reversing both signs, side and position. Cash excluding this term is unchanged and the extra payment changes sign. Thus every limiting cumulant is even in $x$. The order-$j$ cumulant of a sum affine in $x$ has degree at most $j$ by expanding its log transform. In powers of $wz_0$ per decision the numerical coefficients are
+$$
+\begin{aligned}
+c_1\Delta/(wz_0)&=.32733401,\\
+c_2\Delta/(wz_0)^2&=2.36259432+5.54312568x^2,\\
+c_3\Delta/(wz_0)^3&=-.05925792-4.37308882x^2,\\
+c_4\Delta/(wz_0)^4&=17.509228+166.989426x^2-42692.880744x^4.
+\end{aligned}
+$$
+Solving at $0,.5,1$ and checking at $-1,-.5,.25,.75,1.25,\pm1.5$ on both 12 and 20 nodes gave relative discrepancies below $5.81\times10^{-13}$ before rounding. The fourth cumulant changes sign at $|x|\simeq.14934$. The base payment adds no net edge, yet at the preset it reduces taker Sharpe from .10648 to .05821. This symmetry requires that funding cash cannot change order eligibility. [T §14.4] [T §20.1]
 
 ## Regime numbers
 
@@ -474,6 +645,12 @@ The two-window version draws the ordinary branch with probability $1-h$ and leav
 | Inventory preference | Use $w=2$ ticks, a .001 tick-lot message cost and six outside lots 40 ticks either side of each quoted mark. In the primary service both visit signs are fair and independent. The first size is one with probability $p_0$, otherwise two. The second size $K=1,2,5$ has probabilities $.5,.25,.25$ and corresponding adverse magnitudes $a_K=0,.3,.9$. Each buyer pays up to two ticks above 100 and each seller accepts at least two below. With $g=2-.03$, the terminal mark is $100+g(\xi j-e a_K)$, where $e$ is the second dealer fill direction requested and $\xi$ is an independent fair sign. The mark follows the customer even on a miss. The five-session branch used to distinguish stateful neighbours has its own finite order and mark schedule in the E04 comparison. All policies start with the same collateral. [E04 customer schedule](../easy/E04-recycling-inventory-through-size-at-fixed-ticks.md#11-neighbours-and-when-to-choose-it) |
 
 The persistent-sign check uses one three-lot sweep per session with probability $r$ of repeating the previous customer's direction. Start each conditional calculation at a whole-tick mark and move it by $J$ ticks in the customer direction after the sweep. Integer $J$ preserves tick alignment. With operating credit, a fresh book centered on each successive mark and per-share tariffs, translating the entire visit by an integral tick leaves its wealth increment unchanged. This gives a finite chain in signed position and previous sign. [B17 pp. 323–326] [T §14.1]
+
+**Two inventory thresholds.** The following two experiments retain the same execution order. The dealer receives all fills in matching order, even at equal timestamps. A silent interval leaves the previous confirmed fill on record.
+
+**Inventory release mode comparison.** Use the one-second inventory size service at $w=2$, zero basis and operating credit, with the same publication, matching and purge clocks. The mark and index start at 100. Each visit independently selects the desired dealer side $e=\pm1$ equiprobably. With probability $1-p$ refresh the two outside prices six ticks either side of the mark. A one-lot customer arrives on side $-e$. Otherwise refresh to offsets $(-7,-2)$ for $e=1$ or $(2,7)$ for $e=-1$. In this displaced book the customer arrives with probability $r$. Both touches have six outside lots. The customer order sweeps one lot without a price limit. The baseline comparison sets $J=2$ and $c=.125$. Charge $.125$ per passive share, $.07$ per aggressive share and $c\ge0$ tick-lots per ticket. After purging, move both index and mark by an independent fair $\pm J$ ticks. Use $0<p<1$, $0\le r\le1$ and positive integer $J$. Signed ticks, per-share fees and replenishment relative to the new mark preserve the law under whole-tick translations. Carry wealth, actual inventory and the latest fill between visits. [T §2.5] [T §10.1] [T §11.3] [GLF pp. 4–6]
+
+**Inventory release and risk.** Use the inventory size service with zero basis, $w=2$ ticks, no ticket charges and maker fee $.125$. The mark and oracle stay at 100 during five sessions. Each outside book has six lots at 60 and 140. A plus requests a dealer purchase at 98 or higher, a minus a sale at 102 or lower, always one lot. A zero leaves the session empty. Draw A $++-0+$, B $++-0-$ or C $+-+0+$ with probabilities $p_A,p_B,1-p_A-p_B$, all positive, then reflect all signs with probability one half. No future requests are disclosed. At the end add a fair signed move of $gh$ on A or $gk$ otherwise to both mark and oracle, even on a miss, and measure wealth there. Here $g=2-.125$, $0\le k<h\le2$. Each account starts flat with 500 tick-lots. Immediately before decision five reset drawdown monitoring and the count of service obligations. All fills, wealth and margin balances carry through this reset. The reference comparison sets $p_A=p_B=1/3$, $h=1.75$, $k=.25$ and risk coefficient $.5$. [T §2.5] [GLF pp. 4–6]
 
 **One-lot round-trip service.** A funded linear perpetual has price tick $\tau$, unit size $z_0$, signed position bound one lot and reference spread scale $w=4\tau$. Set $U=\tau z_0$. The tick-aligned anchor $F>24\tau$ sets the price origin for this table. Each entry is a signed number of ticks added to $F$. Independently reflect the entire schedule about $F$ with probability one half, reversing customer sides. Every window lasts $\Delta$. Choose service type P (two passive opportunities), B (random acquisition price and a later customer) or T (two marketable opportunities) at the declared probabilities. Independently draw the opening ask offset $i\in\{-2,0\}$, buyer’s maximum price offset $j\in\{3,5\}$ and an adverse deadline mark. Their lower-price, lower-limit and adverse probabilities are $\alpha,\beta,\epsilon$. These draws are physical outcomes. The trader sees the delivered book, oracle, own confirmed orders and public trades. [T §2.2] [T §10.1] [H13 pp. 278–281] [arXiv:1806.05849 pp. 5–9]
 
