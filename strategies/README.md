@@ -23,7 +23,7 @@ The replacement’s Barucci audit was underway at its native reading of 57 at 15
 
 **Excluded native time in phase 2 is 83 s.** The replacement counter reached 21,779 when the framework phase closed. The first venue-document collection program was saved at 18:55:47.379 IST. Count from 18:55:48 through the 21:56:06 boundary, when the framework ledger check was running. The 10,818-second working interval excludes 78 seconds at the research handoff and caps the 10,901-second native increment. No time from this interval carries into phase 3.
 
-**Excluded native time in phase 3 is 6,609 s.** The following intervals reconcile the native goal counter through second 93,121 to work on the easy tier. Times are local to Kolkata.
+**Excluded native time in phase 3 is 7,866 s.** The following intervals reconcile the native goal counter through second 100,178 to work on the easy tier. Times are local to Kolkata.
 
 | Native counter interval (s) | Credited (s) | Excluded (s) | Work evidence |
 |---|---:|---:|---|
@@ -120,6 +120,26 @@ The replacement’s Barucci audit was underway at its native reading of 57 at 15
 | 92,222–92,564 | 243 | 99 | From 06:30:19 through 06:36:01, 16 completed E05 calculations cover 32.020445 seconds after merging overlaps. A further 211.047996 seconds come from 13 disjoint worker CPU intervals outside that coverage. Withhold 99 seconds for uncovered time and clock uncertainty. |
 | 92,564–92,821 | 233 | 24 | From 06:36:01 through 06:40:18, 110 completed E05 calculations cover 34.951918 seconds after merging overlaps. A further 198.490589 seconds come from 14 disjoint worker CPU intervals outside that coverage. Withhold 24 seconds for uncovered time and clock uncertainty. |
 | 92,821–93,121 | 279 | 21 | From 06:40:17 through 06:45:18, 3 completed E05 calculations cover 0.360276 seconds after merging overlaps. A further 280.354422 seconds come from 18 disjoint worker CPU intervals outside that coverage. Withhold 21 seconds for uncovered time and clock uncertainty. |
+| 93,121–93,239 | 0 | 118 | Withhold the entire increase across the handoff from E05 publication to the first paired reading at 06:47:16 on December 13. |
+| 93,239–93,796 | 553 | 4 | From 06:47:16 to 06:52:18 (93,541) the reset reading, source pages and E06 pricing checks occupied 302 seconds. The next 255 seconds through 06:56:33 covered delivery rules, sizing, implementation and testing across all 24 cases. Trim both endpoints of each interval and count overlapping work once. |
+| 93,796–94,154 | 356 | 2 | From 06:56:33 through 07:02:31, 899 completed E06 calculations cover 356.000000 seconds after merging overlaps. Withhold 2 seconds for uncovered time and clock uncertainty. |
+| 94,154–94,403 | 247 | 2 | From 07:02:31 through 07:06:40, 887 completed E06 calculations cover 247.000000 seconds after merging overlaps. Withhold 2 seconds for uncovered time and clock uncertainty. |
+| 94,403–94,666 | 261 | 2 | From 07:06:39 through 07:11:03, 461 completed E06 calculations cover 262.000000 seconds after merging overlaps. Withhold 2 seconds for uncovered time and clock uncertainty. |
+| 94,666–94,830 | 162 | 2 | From 07:11:03 through 07:13:47, 213 completed E06 calculations cover 162.000000 seconds after merging overlaps. Withhold 2 seconds for uncovered time and clock uncertainty. |
+| 94,830–95,066 | 234 | 2 | From 07:13:47 through 07:17:43, 103 completed E06 calculations cover 234.000000 seconds after merging overlaps. Withhold 2 seconds for uncovered time and clock uncertainty. |
+| 95,066–95,427 | 359 | 2 | From 07:17:42 through 07:23:45, 510 completed E06 calculations cover 361.000000 seconds after merging overlaps. Withhold 2 seconds for uncovered time and clock uncertainty. |
+| 95,427–95,813 | 383 | 3 | From 07:23:44 through 07:30:10, 719 completed E06 calculations cover 383.993965 seconds after merging overlaps. Withhold 3 seconds for uncovered time and clock uncertainty. |
+| 95,813–95,938 | 105 | 20 | From 07:30:10 through 07:32:16, 332 completed E06 calculations cover 106.530996 seconds after merging overlaps. Withhold 20 seconds for uncovered time and clock uncertainty. |
+| 95,938–96,210 | 4 | 268 | From 07:32:15 through 07:36:47 the E06 timing repeat accounts for 4.181904 seconds. Withhold 268 seconds including writing and checker startup without continuous timing evidence. |
+| 96,210–96,547 | 295 | 42 | From 07:36:47 through 07:42:24, 17 disjoint samples establish 295.114045 seconds of E06 verification on numerical workers. Count at most one thread per interval. Withhold 42 seconds for uncovered time and clock uncertainty. |
+| 96,547–97,004 | 441 | 16 | From 07:42:24 through 07:50:01, 61 completed E06 calculations cover 322.522728 seconds after merging overlaps. A further 119.249642 seconds come from 5 disjoint worker CPU intervals outside that coverage. Withhold 16 seconds for uncovered time and clock uncertainty. |
+| 97,004–97,448 | 438 | 6 | From 07:50:01 through 07:57:25, 775 completed E06 calculations cover 438.652461 seconds after merging overlaps. Withhold 6 seconds for uncovered time and clock uncertainty. |
+| 97,448–98,011 | 196 | 367 | From 07:57:25 through 08:06:48, one E06 calculation covers 5.190677 seconds. A further 191.704874 seconds come from 7 disjoint worker CPU intervals outside that coverage. Withhold 367 seconds for uncovered time and clock uncertainty. |
+| 98,011–98,540 | 508 | 21 | From 08:06:48 through 08:15:37, 8 completed E06 calculations cover 13.733119 seconds after merging overlaps. A further 495.191721 seconds come from 12 disjoint worker CPU intervals outside that coverage. Withhold 21 seconds for uncovered time and clock uncertainty. |
+| 98,540–98,985 | 421 | 24 | From 08:15:37 through 08:23:02, 10 completed E06 calculations cover 18.705440 seconds after merging overlaps. A further 402.707861 seconds come from 7 disjoint worker CPU intervals outside that coverage. Withhold 24 seconds for uncovered time and clock uncertainty. |
+| 98,985–99,471 | 357 | 129 | From 08:23:02 through 08:31:08, 12 completed E06 calculations cover 47.762273 seconds after merging overlaps. A further 310.115120 seconds come from 9 disjoint worker CPU intervals outside that coverage. Withhold 129 seconds for uncovered time and clock uncertainty. |
+| 99,471–99,789 | 235 | 83 | From 08:31:07 through 08:36:26, 18 completed E06 calculations cover 33.276152 seconds after merging overlaps. A further 203.033068 seconds come from 7 disjoint worker CPU intervals outside that coverage. Withhold 83 seconds for uncovered time and clock uncertainty. |
+| 99,789–100,178 | 245 | 144 | From 08:36:26 through 08:42:55, 18 completed E06 calculations cover 38.084860 seconds after merging overlaps. A further 207.731490 seconds come from 7 disjoint worker CPU intervals outside that coverage. Withhold 144 seconds for uncovered time and clock uncertainty. |
 
 At native 44,689 the cumulative counter was 56,210. Phase 3 had 21,660 credited seconds (44,689 − 21,779 − 1,250). Its 21,600-second minimum was met during E02 verification. The phase remains open until all 20 easy entries pass their tier audit.
 
@@ -247,7 +267,9 @@ At native 88,174 the cumulative counter was 99,695. Phase 3 had 60,278 credited 
 
 At native 93,121 the cumulative counter was 104,642. Phase 3 had 64,733 credited seconds (93,121 − 21,779 − 6,609).
 
-For the E02, E04 and E05 numerical checkers, thread CPU time provides a lower bound when individual path timestamps are unavailable. Within each sampling interval, use the largest verified execution-time increase of any one numerical thread. Match thread and process identities at both endpoints, subtract sampling time and timing uncertainty, and withhold gaps. Add only work beyond already covered path intervals. Supervisors, the monitor and blocked workers earn no credit.
+At native 100,178 the cumulative counter was 111,699. Phase 3 had 70,533 credited seconds (100,178 − 21,779 − 7,866).
+
+For the E02, E04, E05 and E06 numerical checkers, thread CPU time provides a lower bound when individual path timestamps are unavailable. Within each sampling interval, use the largest verified execution-time increase of any one numerical thread. Match thread and process identities at both endpoints, subtract sampling time and timing uncertainty, and withhold gaps. Add only work beyond already covered path intervals. Supervisors, the monitor and blocked workers earn no credit.
 
 ## Revision log
 

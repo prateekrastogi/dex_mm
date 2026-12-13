@@ -8222,9 +8222,9 @@ def fresh_phase(view):
     return 0
 
 
-def inventory_states(rows, *, split):
-    """Inventory and the chosen split evaluated at physical step boundaries."""
-    return [(float(row[INVENTORY_COL["q"]]),
+def inventory_states(rows, *, split, position_key=float):
+    """Phase labels only. Keep the actual holding in cash, funding and residence records."""
+    return [(position_key(row[INVENTORY_COL["q"]]),
              *(int(row[INVENTORY_COL["reported_orders"]] > 0) if k == "report" else int(row[INVENTORY_COL[k]])
                for k in split)) for row in rows]
 
@@ -8281,7 +8281,7 @@ def fitted_weights(env, sheets, states, *, opening_step=None):
 
 
 def periodic_inventory_law(env, records, openings, *, stride=12, split=("basis","dislocation"),
-                           width=.25, calibrate=False):
+                           width=.25, calibrate=False, position_key=float):
     B = env.decision * stride
     steps = round(env.funding_period/B)
     fee_steps = round(env.reward_period/B)
@@ -8295,14 +8295,14 @@ def periodic_inventory_law(env, records, openings, *, stride=12, split=("basis",
     states = set()
     for history in records:
         rows = observations_on_grid(history,B)
-        keys = [INVENTORY_OPENING,*inventory_states(rows[1:],split=split)]
+        keys = [INVENTORY_OPENING,*inventory_states(rows[1:],split=split,position_key=position_key)]
         states.update(keys[1:])
         sampled.append((rows,keys))
     opening_data = []
     for data in openings:
         if data[-1,0] != B:
             raise ValueError("wrong opening horizon")
-        dst = inventory_states( data[-1:], split=split)[0]
+        dst = inventory_states(data[-1:], split=split, position_key=position_key)[0]
         if dst not in states:
             raise ValueError(("fresh route reaches unseen operating phase",dst))
         opening_data.append((data[[0,-1]],[INVENTORY_OPENING,dst]))
@@ -8467,9 +8467,11 @@ class InventoryProfile:
         self.inactive = False
         self.diagnostics = {}
 
-    def project(self, records, opening, policy, *, split, regression_seed, calibrate=False, refine_loss=False):
+    def project(self, records, opening, policy, *, split, regression_seed, calibrate=False,
+                refine_loss=False, position_key=float):
         env, mode = self.env, self.mode
-        fine, detail = periodic_inventory_law(env, records, opening, split=split, calibrate=calibrate)
+        fine, detail = periodic_inventory_law(env, records, opening, split=split, calibrate=calibrate,
+                                               position_key=position_key)
         stats=fine.operating_statistics(0)
         rates=stats["cumulants"]
         radius=.55/math.sqrt(rates[1]*env.funding_period)
@@ -9910,7 +9912,8 @@ def _inventory_service_market(*, maker=.03,taker=.07,message=.001,decision=1.):
     return replace(base,name='Inventory size service',size_benchmark=3.,size_at_depth=6,kappa=0.,hit_intercept=0.,
                    depth_imbalance=0, message_window=decision, max_orders=4, max_messages=4)
 
-def _inventory_service_path(env, mode, policy, visits, terminal_mark, *, credit=False, initial_lots=0, zero_basis=False):
+def _inventory_service_path(env, mode, policy, visits, terminal_mark, *, credit=False,
+                            initial_lots=0, zero_basis=False, second_lots=None):
     """Replay one sequence of (mark, touch, incoming side, incoming lots, limit tick).
 
     Start with 500 tick-lots of marked equity. Each session disseminates its book at the start,
@@ -9940,6 +9943,11 @@ def _inventory_service_path(env, mode, policy, visits, terminal_mark, *, credit=
         if path.resting or path.account.holds or path.messages:
             raise ValueError('previous cohort has outstanding commitments')
         path.book=_PathQueueBook(touch,env.size_at_depth,128)
+        if second_lots is not None:
+            if not _count(second_lots):
+                raise ValueError("the second occupied level needs positive size")
+            for side, tick in ((1, touch.bid-1), (-1, touch.ask+1)):
+                path.book.store(side, tick, [(0, second_lots)])
         path.publish_image()
         path.now=start+env.observation_delay
         view=path.observation()
@@ -10146,6 +10154,72 @@ def inventory_release_risk(policy, mode, gamma, high, low, first, second):
                                               100+sign*g*amplitude, zero_basis=True)
                 risk[i] += probability*math.exp(-gamma*out["gain"]/g)/4
     return tuple(risk)
+
+
+def exit_depth_service(policy, mode, concentration, dislocation, followup, jump=3, cost=.03):
+    """Repeated FIFO visits with four outside lots split across the first two prices.
+
+    The customer can reach two shares. Its trading side and the independent
+    mark innovation are not supplied to the dealer before order admission.
+    """
+    from itertools import product
+    if (mode not in MODE_NAMES or not 0 < concentration < 1 or not 0 < dislocation < 1
+            or not 0 <= followup <= 1 or type(jump) is not int or jump < 1
+            or not isfinite(cost) or cost < 0):
+        raise ValueError("invalid exit depth experiment")
+    env = replace(_inventory_service_market(message=cost), size_benchmark=2.)
+    cases = ((False, 2, 1-dislocation), (True, 2, dislocation*followup),
+             (True, 0, dislocation*(1-followup)))
+    states = tuple(range(-2, 3))
+    rows = []
+    for (displaced, size, mass), k in product(cases, (1, 2)):
+        if not mass:
+            continue
+        probability = mass * (concentration if k == 1 else 1-concentration) / 4
+        for q, side, move in product(states, (-1, 1), (-jump, jump)):
+            bid, ask = ((93, 98) if side == 1 else (102, 107)) if displaced else (96, 104)
+            visit = (100, Touch(bid, ask, 4-k, 4-k), -side, size, None)
+            out = _inventory_service_path(env, mode, policy, (visit,), 100+move,
+                                          initial_lots=q, zero_basis=True, credit=True, second_lots=k)
+            labels = tuple(out["channels"])
+            rows.append((states.index(q), states.index(out["position"]), probability,
+                         tuple(out["channels"].values()), move))
+    return AdditiveKernel(len(states), *zip(*rows), labels=labels, block_seconds=env.decision,
+                          endpoint_only=True, inventory=states)
+
+
+def exit_depth_risk(policy, mode, concentration, gamma=.6, cost=.001):
+    """Terminal exponential loss from flat under equal-variance depth shocks.
+
+    Also price zero, one or two lots at full concession with free messages.
+    A comparison policy may abstain separately in each displayed book.
+    """
+    if (mode not in ("maker", "mixed") or not 0 < concentration < 1
+            or not 0 < gamma < math.inf or not isfinite(cost) or cost < 0):
+        raise ValueError("invalid depth preference experiment")
+    env = replace(_inventory_service_market(message=cost), size_benchmark=2.)
+    free = replace(env, new_cost=0.)
+    g = 2-env.maker_fee
+    def fixed(lots):
+        def submit(view, market, role):
+            return fixed_band_orders(view, market, role, 2, .5, lambda *_: (lots, lots),
+                                     use_oracle=True)
+        return submit
+    controls = (policy, fixed(0), fixed(1), fixed(2))
+    risks = np.zeros((2, len(controls)))
+    for j, (k, r) in enumerate(((2, 1), (1, 4))):
+        touch = Touch(96, 104, 4-k, 4-k)
+        for side in (-1, 1):
+            visit = (100, touch, -side, 2, 100-2*side)
+            for shock, prob in ((-r, .5/r**2), (r, .5/r**2), (0, 1-1/r**2)):
+                if not prob:
+                    continue
+                for index, quote in enumerate(controls):
+                    out = _inventory_service_path(env if index == 0 else free, mode, quote,
+                                                  (visit,), 100+g*shock, zero_basis=True, second_lots=k)
+                    risks[j, index] += .5*prob*math.exp(-gamma*out["gain"]/g)
+    weights = np.array([1-concentration, concentration])
+    return weights @ risks[:, 0], min(weights @ np.minimum(1., risks[:, 1:]))
 
 
 def inventory_selection_risk(policy, gamma, first_small, noise):
