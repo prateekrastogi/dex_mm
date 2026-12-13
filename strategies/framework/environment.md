@@ -178,6 +178,10 @@ With only the initial position margin of .6, rejections changed 241 histories. N
 
 On Toxic mixed, seed 66306009, the dealer was short two lots at a mark of 1.01110657. Admission of a two-lot purchase required .40444263 to support the short if the order missed, plus .09847708 to cover the accumulated loss. The resulting .50291971 was the largest wallet requirement observed. Enumerating 86,289 partial-fill allocations over 20,180 admissions verified the formula. All 384 histories preserved the operating trace and gain at $C_{\rm path}+4\times10^{-8}$ and changed trace at $C_{\rm path}-4\times10^{-8}$. These are retrospective funding requirements on the simulated histories. [T §14.4]
 
+[E08](../easy/E08-capping-the-marginal-toxic-lot.md#4-policy) can decline the second lot at entry and still need more than the opening margin at exit. With .4 cash, 5,886 admission rejections changed 287 of 384 histories, including 39 of 48 on Common. None liquidated. On 114 changed histories the largest requirement occurred when submitting a reducing order that might miss entirely. On Toxic flow maker, seed 66308006, a two-lot buy could leave the original two-lot short at a mark of 1.00890197. Margin .40356079 plus accumulated loss .08914405 gave the largest required wallet, .49270484.
+
+Use seeds 66308000–66308015 for each preset and mode over 96 decisions. Enumerating 89,943 possible fill allocations at 21,269 admissions verified the requirement. Admission set every maximum even after including 933,534 maintenance checks. Every trace and gain reproduced at $C_{\rm path}+4\times10^{-8}$ and every trace changed at the same distance below its own threshold. These thresholds describe the tested histories under the specified order law. [T §14.4]
+
 #### Does a cheaper cancellation free enough collateral?
 
 For [E07](../easy/E07-pausing-the-exposed-side-after-a-sweep.md#10-limits-and-failure-modes), change only the cancellation price to $x c_{\rm cancel}$ for $x\ge0$. Before any trace divergence the same orders remain committed. Write $K_t$ for cancellations paid through a check, $R_t$ for the applicable admission or maintenance requirement and $Y_t$ for gain at the original price. Starting cash must cover $R_t-Y_t+(x-1)c_{\rm cancel}K_t$ at each check. Consequently
@@ -350,6 +354,22 @@ At equality the possible phases have zero probability under the diffusion. Above
 | Funding carry | 8.75 | 6.25 |
 
 For a settled ladder the gap deduction is zero or $2u_g$ according to the depth sign. The share of a tick period permitting entry is the length of the resulting intersection divided by $2u_g$. Split the period independently at changes of the projected bid, protected limit and exit threshold. On each piece call the actual policy and add its length if it submits. All 432 fractions agreed at the nominal rational inputs, including the zero cases. These tests use both sides, both basis and depth signs and nine fee settings per market. The settings include equality and offsets of $\pm10^{-6}$ in $x$. In 78 separate physical histories both lots filled at the first effect and the ledger reconciled.
+
+#### Fee ceiling for the marginal-lot taker
+
+On the same six continuous isolated books [E08](../easy/E08-capping-the-marginal-toxic-lot.md#6-modes) restricts an immediate order only by available position and displayed lots inside the price bound. Start flat at the original decision clock. In units of $w$, write $D=|d_D|/w$, $B=\pm1$ for basis and $L=\pm1$ for dislocation sign. Rounding the projected bid to the nearest tick, with ties downward, adds $\xi\in[-u_g,u_g)$ to the displacement from the oracle. The refreshed opposite touch is one half-spread away. For side $e$, paying the scaled fee requires
+$$
+-e(B+LD+\xi)\ge1.5+s u_{fT}.
+$$
+As the oracle traverses one full tick, $\xi$ traverses its interval at constant speed, wrapping once. The **fraction of that tick** permitting entry is therefore
+$$
+\min\left(1,\max\left(0,\frac{u_g-e(B+LD)-1.5-s u_{fT}}{2u_g}\right)\right).
+$$
+This is a length fraction. A probability calculation also needs the distribution of the oracle within the tick. [First protected IOC](#execution-of-the-first-protected-ioc) · [T §2.5]
+
+Choose $B=L=-e$. Positive width is achievable precisely for $s<s_i=(D+u_g-.5)/u_{fT}$ with positive base fee. In the order of the preceding table these ceilings are $105/16,125/9,15/2,17/2,5,35/4$. Keep both signs and a quiet ladder from the first positive mesh through effect. Holding spot within an eligible interior cell throughout gives two available lots at the original limit with positive probability. At equality only a single buy phase qualifies under nominal decimal inputs. A sale would require $\xi=u_g$. All source times are positive and the diffusive spot has a continuous density. Thus neither side opens with positive probability at or above the ceiling, even over countably many decisions. Positive activity below it leaves net profitability to the paid ledger.
+
+Splitting at projected bid and protective price changes verified 960 fractions across 60 market and fee combinations, including equality and offsets of $10^{-6}$ in $s u_{fT}$. All 1,632 open pieces gave the same decisions with floating-point tariff perturbations. Forming the fee and displacement by binary products suppressed the isolated buy tie on Calm and Toxic flow. The calculated ceilings agreed within $2.23\times10^{-16}$ relatively. In all 188 positive-width cases the FIFO calculator filled two lots at $1.25\Delta$ on the quiet histories. The largest cash discrepancy was below $2.21\times10^{-16}$.
 
 #### Which exit price disappears?
 
@@ -561,6 +581,176 @@ A ticket fills at most two lots, so replacing the original nonnegative $L$ by $L
 Enumerating the payment dates and propagating the two signs mesh by mesh reproduced all 20,982 coefficients within $4.55\times10^{-13}$ relative error, using logarithms at long ages. There were 5,594 schedules with a simultaneous effect and payment somewhere in the cycle. In 108 prescribed two-lot fills exactly at settlement, the ledger charged the pre-fill position. Using the post-fill position would change every payment.
 
 For each market in table order run through the first funding date plus four meshes at three spacings. Use five meshes, the largest spacing up to 600 s whose effect coincides with that payment, then 600 s. On seeds 63306000–63306017 the ledger reconciled all 18 histories, 3,443 of 4,683 tickets executed and all 1,835 sufficient fill events succeeded. The only ticket actually submitted for a simultaneous effect on these random paths missed.
+
+#### How much can the marginal-lot taker pay?
+
+For [E08](../easy/E08-capping-the-marginal-toxic-lot.md#6-modes) a two-lot order can walk the book or leave its second lot unfilled. On four continuous isolated presets, long-run taker edge stays positive at **every nonnegative fee below inactivity**. For the other two rows the [depth calculation below](#when-can-the-second-lot-trade-at-a-worse-price) strengthens these sufficient ranges. Keep the two-lot position and ticket limits, operating credit, both delays of one mesh $m$, and any decision interval from $4m$ through 600 seconds in whole meshes. The entries are lower bounds per submission in $wz_0$ at the original clock. Subtract .000630 for the [funding adjustment](#does-a-slower-decision-clock-preserve-the-fee-boundary) on other clocks. Intervals scale the base taker tariff by $s$.
+
+| Illustrative market | Proved positive for $s$ | Idle from $s$ | First lot including ticket | Second lot loss charge, upper | Restored, lower | Net floor |
+|---|---:|---:|---:|---:|---:|---:|
+| Calm small-tick | $[0,105/16)$ | $105/16$ | .179447 | .000001 | 0 | .17944 |
+| Large-tick | $[0,125/9)$ | $125/9$ | .075341 | .016682 | 0 | .05865 |
+| Toxic flow | $[5/6,5/2]$ | $15/2$ | .830555 | 1.702123 | .894323 | .02275 |
+| Jump-prone | $[0,17/2)$ | $17/2$ | .102260 | .292522 | .223378 | .03311 |
+| Rebate venue | $[0,17/4]$ | $5$ | .112424 | .163305 | .072397 | .02151 |
+| Funding carry | $[0,35/4)$ | $35/4$ | .108864 | .049208 | 0 | .05965 |
+
+**Reaching a common inventory.** Let $D=|d_D|/w$ and $\tau=2u_g$ in half-spreads. Use the [two-refresh construction](#can-the-second-lot-erase-the-taker-margin) with both signs aligned for a requested trade of side $e$. Choose the signed oracle advantage over midpoint strictly between $\max(1.5+s u_{fT},D+1-u_g)$ and $D+1+u_g$. Keep the ticks and quiet depth through effect. With one lot held, first fill one **outward** to reach the cap. Trying to go directly inward can reverse the position. From either cap fill two inward to reach zero. Stay flat with opposing signs and advantage near $D-1-u_g/2$. A final idle step gives the common flat state with a density on an interior phase interval. Earlier extra meshes can be left unrestricted. This gives the same contraction and reflection argument as for the exit test. Only the signed exposure matters for the next decision once a ticket reconciles.
+
+Below the [activity ceiling](#fee-ceiling-for-the-marginal-lot-taker), the reset and subsequent opening have positive probability. With $\delta=D+u_g-.5-su_{fT}\downarrow0$, a side with headroom remains available at every effect. The eligible source width for that side under alignment is $\delta$. The [wrapped density and sign bounds](#when-a-fee-removes-profit-before-the-last-trade) give submission rate $\Theta(\delta/(\tau\Delta))$. Each table floor holds even with missed tickets and each attainable execution earns at most a bounded amount against effect spot. Thus on the four full ranges $\mu=+\Theta(wz_0\delta/(\tau\Delta))$ near inactivity. This is an operating limit at each fixed fee.
+
+**Bounding the second execution.** Apply the [first-lot formula](#can-the-second-lot-erase-the-taker-margin) on 128 equal subintervals per feasible orientation of the source signs, using the indicated fee endpoints. E08's size uses only the source image. The next spot and sign increments have their original law conditional on that choice. For either size the first lot contributes at least $G_1$ including the ticket. For a requested second lot charge $B=E[(L-.5-X)_+]$ even on a miss, where $X=X_1+X_2$ is the oriented spot increment over the two meshes and $L$ is the funding coefficient. Restore $U$ on events guaranteeing a second fill. The net floor is $G_1+\min(0,U-B)$. For Toxic flow use [both disjoint events](#from-the-baseline-fee-to-inactivity).
+
+For Jump-prone and Rebate require both price signs to match their source values at each of the next two meshes. Require no outside opportunity reaching the touch in the **second** interval and $X_2>\tau-2$. Even allowing one tick of rounding error, the new opposing touch cannot cross the preceding outside price. It receives at least four lots. For $X\le0$ both requested lots then fill at that price. The execution improves by at least $\lfloor-X/\tau\rfloor$ ticks. After reversing the loss charge, the additional amount is at least
+$$
+(.5-L+X)_++\tau\lfloor-X/\tau\rfloor .
+$$
+This follows by adding $(L-.5-X)_+$ to the protected gain $.5+X-L$ plus improvement. [T §2.5] [T §14.1]
+
+Partition $(\tau-2,12]$ into cells $(l,b]$ of width .05. For each, require $X_1\le-b$. With $F_1$ the ordinary one-mesh spot increment CDF and $F_2$ its counterpart conditional on no reach, sum
+$$
+[F_2(b)-F_2(l)]\left(
+E[(.5-L+l+X_1)_+\mathbf1_{\{X_1\le-b\}}]
++\tau\sum_{k=1}^{20} F_1(-b-k\tau)\right).
+$$
+The left endpoint bounds the positive part from below. The right endpoint bounds each guaranteed tick of improvement. Multiply by $[(1+e^{-r_Dm})/2]^4\exp(-2m A_e e^{-\kappa w})$ for the sign and no-reach conditions. In $F_2$ the informed jump rates are multiplied by $1-e^{-2\kappa w}$ since an informed miss still moves spot. Use the [signed count truncation](#when-a-fee-removes-profit-before-the-last-trade), allowing $10^{-8}$ before rounding down. The discarded improvement terms and omitted events have nonnegative contributions.
+
+**Checks.** At four, five and eight meshes per decision, 8,100 histories covered all starting positions, five initial ladders, both idle orientations, three interior phases and fees of zero, baseline and $10^{-6}$ half-spreads below inactivity. The first refresh missed the desired depth 5,940 times. Every second refresh restored it. All 16,200 executed lots reconciled. Across 3,000 policy calls, direct integration by execution tick reproduced 252 conditional first-lot expectations within $1.97\times10^{-11}$ relative error. Separate positive and negative Poisson sums and disjoint improvement cells checked the two restoration terms at widths .1, .05 and .025 within $1.06\times10^{-11}$ relatively.
+
+At the original clock take 4,096 decisions per market and fee. Use $s=1$, the midpoint from one to the test maximum, and that maximum in order, with seeds 62208000–62208002. The maximum is the upper endpoint on the two closed ranges and 98% of the inactivity fee elsewhere. All 10,338 two-lot submissions respected the loss bound. Of these, 6,848 filled both lots. All 948 qualifying Jump-prone and Rebate events with $X<0$ filled both at the same tick.
+
+#### When can the second lot trade at a worse price?
+
+The [per-ticket test](#how-much-can-the-marginal-lot-taker-pay) charges for a second fill at the limit even when both lots must trade together. Accounting for actual depth extends the positive E08 taker region to **$0\le s<5$ on Rebate venue** and **$0\le s\le7$ on Toxic flow**, on the same clocks. Rebate stops trading at 5. On Toxic flow [edge turns negative](#when-trading-continues-at-a-loss) before trading stops at $7.5$. At Rebate's highest active fees a one-lot submission can have negative expected gain. The frequency of two-lot orders matters.
+
+**The last displayed lot.** Reflect a sale to a buy. Denote the source ask by $S$, the intermediate projected bid by $M$, the effect ask by $A$ and the protected limit by $P$, all in ticks in this calculation. Each interval between images lasts one mesh. Let $s_i,b_i$ count lots requested by outside sellers and buyers reaching their respective touches in interval $i=1,2$. Count the requested size even on a partial execution. Let $f$ indicate a depth sign change between intermediate and effect images. These events concern outside orders, before the dealer executes. [First execution](#execution-of-the-first-protected-ioc) · [T §2.5]
+
+Just before the effect refresh take the best bid $B$. If $A>B$, the ask has at least four lots. Otherwise let $d_k$ be the bid lots $k$ ticks below $B$, including zeros, and compute
+$$
+R_0=d_0,\qquad R_k=d_k+(R_{k-1}-8)_+.
+$$
+Each incoming ask above $A$ can remove eight previously reachable lots. The next tick exposes $d_k$ more. A target of four or twelve at $A$ leaves **one** exactly when $R_{B-A}$ is three or eleven respectively. A fully consumed target gets replenished. With at least two lots at the ask, both requested lots hit that price or neither executes. A single remaining lot can leave a long price gap. With eleven bids at $B$, eight at every lower price and a twelve-lot target ask, $R_k=11$ throughout. The next occupied ask can be at $B+1$.
+
+Here are sufficient conditions to rule out that last-lot problem. After the intermediate refresh the bid at $M$ has at most its target, four or twelve. Every lower bid has at most eight. During mesh two, a rise in the bid following outside purchases adds eight per new tick. The best remaining ask lies a spread above the new bid. Sales can only remove bids. Consequently $R_k\le12$ and only the original twelve-lot target can generate a carry of up to four.
+
+* If $A>M$, every bid at or above $A$ had to enter on a rise. A residual one requires $b_2>0$ and $s_2\ge5$, since eight must fall to at most three and no carry above eight is possible. Thus for $A\ge S$ it suffices to charge on $M\ge S$ or this joint event.
+* Suppose $A<S$, $f=0$, $s_2\le4$ and $s_1=0$. The ask immediately before the intermediate refresh is at least $S$. A bid at $A$ is then either restored, newly admitted without crossing, or added on a subsequent rise. If the intermediate bid target is four, all quantities are at most eight and the effect needs eleven. Otherwise the quantity at $A$ began at eight or twelve and cannot fall to three. This proves that for any limit a residual one at $A<S$ requires
+$$
+E_W=\{f=1\}\cup\{s_2\ge5\}\cup\{s_1>0\}.
+$$
+* If $P=S$ and the dealer requests two, at least two asks stood at $S$. Tighten the event for $A<S$ to
+$$
+E_N=\{s_2\ge5\}\cup\{f=1,\ s_1+b_1+s_2>0\}
+\cup\{s_1>0,\ b_1+s_2>0\}.
+$$
+
+To see the last inclusion, first take $f=0,s_1>0,b_1=s_2=0$. A downward shift due to sales creates full eight-lot asks below $S$. In the thick-bid case a crossing intermediate bid at $A$ therefore either has at least four or is a fully consumed deeper level. In the latter case the carry into $A$ would have to be three. At $A+1\le S$ an arriving bid spends at least two on the ask there. A deeper bid then has at most six plus carry of at most four. A top bid has at most ten, or is replenished to twelve. None gives eleven. The thin-bid case still cannot generate eleven. If $A$ lies above the intermediate bid, apply the first bullet.
+
+Now take $f=1,s_1=b_1=s_2=0$. For $M<S$ the bids are even. For $M\ge S$, every deeper bid below $S$ is eight. At $S$ the same argument bounds the residual sum by ten or gives twelve. Descending over the eights leaves a sum between eight and ten or exactly twelve. Neither target can leave one. Keeping $b_1$ in the exception is essential. Two outside buys of two and one can reduce four asks at $S$ to one. A twelve-lot bid at $M=S$ leaves eleven. A flip to a twelve-lot ask at $S-1$ then leaves just one ask there, even without any outside sales.
+
+**Charging for that exception.** Use the [first-lot variables](#can-the-second-lot-erase-the-taker-margin) $o,\delta,u,x=\delta-u,\tau,L,c$. The intermediate and final shifts $a_i=2o j_i+2D k_i$ use indicators of a basis or displacement sign change since the source. Write $a=a_2$ and $b=o(1-2j_2)$. In a cell $l\le x\le r$ within a fee range $\delta_-\le\delta\le\delta_+$ put $t=r-a$, $p=.5+\delta_+-a+bL$. Let $G_1$ be the first-lot lower bound including the ticket. If both lots always executed together the two-lot lower bound would be $2G_1+c$.
+
+At $n=P-A\ge0$ ticks of improvement the first lot earns at most $p$ before tickets. A missed second lot sacrifices at most $p_+$, a worse fill at most $n\tau$. When $A<S$, $n\ge1$ and the loss relative to the first lot is bounded above by $n\tau+(p-\tau)_+$. Since $n\ge k$ implies $X=X_1+X_2\le t-k\tau$, charge
+$$
+D_1=\tau\sum_{k\ge1}\Pr(E,X\le t-k\tau)+(p-\tau)_+\Pr(E,X\le t-\tau).
+$$
+Take $E_N$ for $x<\tau$ (limit at the touch) and $E_W$ above. Retain dependence of price on reached orders. [T §14.1]
+
+For $A\ge S$ the maximum sacrifice is $p_+$ at the touch limit, $\max(r,p)$ otherwise. Denote this amount by $H$. For $M\ge S$ the intermediate move must satisfy $X_1>v=2-\tau-a_1+(x\bmod\tau)$, by the same projection as for the first lot. Replace the remainder by $l$ for the touch limit and zero otherwise to obtain $v_0$. With $z=m A_e e^{-\kappa w}$ the mean number of reaches per side per mesh, charge
+$$
+D_2=H\left[\Pr(X_1>v_0,X\le t)+p_5(1-e^{-z})\right],\quad
+p_5=1-e^{-z}\left(1+z+.75^2 z^2/2+.3125 z^3/6+.0625 z^4/24\right).
+$$
+Here $p_5=\Pr(s_2\ge5)$. Conditional on zero through four reaches the probabilities of at most four lots are $1,1,.75^2,.3125,.0625$ from the size law. Average $D_1+D_2$ over both sign paths using the independent one-mesh transitions. The net two-lot floor is $2G_1+c-E[D_1+D_2]$.
+
+**Reproduction.** Conditional on the total positive and negative informed counts over both meshes, each such event reaches in the first or second mesh with probabilities $e^{-2\kappa w}/2$ each, otherwise it misses. Add independent uninformed reaches of mean $z(1-\bar p)$ per side and mesh. Use the four-lot probabilities above and the independent depth sign. For each count pair weight its conditional normal spot law, including independent news counts, by the resulting probability of $E$. For $D_2$ divide $(v_0,v_0+10]$ into .05 cells. For $(a',b']$ multiply its one-mesh probability by $\Pr(X_2\le t-a')$. Use the last right endpoint as the lower endpoint of the remaining tail. Independence gives an upper bound.
+
+Use the [signed-count truncation](#when-a-fee-removes-profit-before-the-last-trade) through 40 events per type and 11 Gaussian standard deviations for the tick sums. The call on the improvement is at most $12+|X|$ in these ranges. The omitted count contribution is bounded as for the [second lot](#can-the-second-lot-erase-the-taker-margin). Allow $10^{-8}$ for truncation and rounding. Split $[\max(0,\delta_- -\tau),\delta_+]$ at $\tau$ and use 128 equal cells on each nonempty part. The following lower bounds include tickets, in $wz_0$, at the original clock. Each pair is for a one-lot and a two-lot submission. The [funding coefficient](#does-a-slower-decision-clock-preserve-the-fee-boundary) is between zero and .000040 on Toxic flow, zero and .000079 on Rebate, by substitution. Subtract at most the corresponding upper bound per lot to cover all stated clocks.
+
+| Market and source signs | $\delta$ range | Limit at touch | Limit beyond touch |
+|---|---:|---:|---:|
+| Toxic, opposing | 0–.25 | .18512, .13598 | — |
+| Toxic, aligned | .30–.50 | .11147, .01818 | — |
+| Toxic, aligned | .50–.625 | .19903, .18697 | .25145, −.10373 |
+| Toxic, aligned | .625–.75 | .27740, .32804 | .31952, −.00201 |
+| Toxic, aligned | .75–1.50 | .36008, .43931 | .38503, .00076 |
+| Toxic, aligned | 1.50–2.25 | — | .82935, .59997 |
+| Rebate, aligned | 0–.005 | −.000484, .00913 | — |
+| Rebate, aligned | .005–.025 | .00142, .01284 | — |
+| Rebate, aligned | .025–.30 | .00850, .02556 | — |
+
+**Why the mixtures stay profitable.** On Toxic flow, for $.5\le\delta\le.75$ every phase of an eligible side submits. At least half of each tick puts the limit at the touch. Conditional on the previous effect and source signs, the [wrapped density relative to uniform](#when-a-fee-removes-profit-before-the-last-trade) exceeds .99999995, also for slower clocks by averaging translates. Even weighting the better column by only .49 gives a positive floor. With aligned $\delta=2.25-.3s$ and opposing $\delta=.25-.3s$, this covers every fee from zero through $6.5$.
+
+On Rebate, the earlier test covers $\delta\ge.30$. For $0<\delta\le.005$ classify tickets by **position headroom before sizing**. Let $N$ denote the expected number per decision with room for two and $U$ with room for one in stationarity. Filling a one-room ticket takes a signed one to its cap. Entry into either one-lot inventory requires a trade from a position with at least two lots of room. The one-room fill probability is at least $\rho^2/2$ by sign persistence and $X\le0$. Counting entries and exits gives $U\rho^2/2\le N$.
+
+Given the previous effect state, eligible side, source signs and source tick phase, the probability of at least two source lots is above .224. Indeed, each price sign one mesh before the source agrees with its source value with conditional probability at least $1/2$. There is at least one earlier mesh since the previous effect. For opposite endpoint signs at equal intervals the two possible intermediate signs have equal weight. A longer first interval or equal endpoints favours the ending sign. Both signs agree with probability at least $1/4$.
+
+On agreement a final pre-source spot increment above $-1$ in side orientation keeps the previous projected bid below the new ask, since $\tau=1$. With fewer than five seller lots this guarantees at least two at the ask by the first bullet. Before conditioning on phase the two failure probabilities are below .045543 and .007969. The earlier spot increment has wrapped density at most 1.643, the combined one at least .854, using the first ten harmonics and Gaussian remainder as above. Conditioning on the ending phase therefore increases the probability of either failure by at most a factor $1.643/.854$. Thus the lower bound is $(1-1.643(.045543+.007969)/.854)/4>.224$.
+
+Consequently the two-lot fraction is at least $.224/(1+2/\rho^2)>.063$. The average ticket earns more than $.063(.00896)-.937(.000564)>.000036$ after allowing for the clock change. An upper bound follows from bounded concessions against effect spot. The [submission-rate estimate](#how-much-can-the-marginal-lot-taker-pay) now gives $+\Theta(wz_0\delta/(\tau\Delta))$ also on Rebate near inactivity.
+
+**Checks.** Across 12,000 two-sided FIFO histories with both limit types, including ladders with gaps, the recurrence identified all 703 one-lot residuals. Of these, 656 met two-lot instructions, with 397 walks and 259 partial fills. All satisfied the stated event inclusions. A further 12,000 depth-flip histories tested the exclusion when the first mesh was quiet and there were no second-mesh sales. None left one at the improved ask. Independent convolution by side, volume and informed count reproduced 96 debit sums over disjoint execution ticks within $6.21\times10^{-10}$ relative error and 64 two-mesh upper sums within $3.94\times10^{-15}$. Periodizing the conditional normals independently reproduced the one- and two-mesh harmonic sums .64221641 and .14594401 to the shown precision.
+
+**A tighter charge on Toxic flow.** Suppose $P=S$, $A<S$ and two lots were requested. When $f=0$, $b_1\le4$ and $b_2=0$, any second fill is at most **one tick** worse. There is no restriction on sales in either mesh. The second lot can still miss.
+
+To prove this, suppose the dealer walks at least two ticks. The intervening ask at $A+1<S$ must be empty, so $B\ge A+1$ and $R_{B-A-1}\ge8$. With no second-mesh buys, $M\ge B$ and second-mesh sales have never touched the bid at $A$. A four-lot intermediate bid target cannot generate the eleven needed to leave a single ask at unchanged depth. Thus the bid target was twelve and $R_{B-A}=3$.
+
+Write $O$ for the best ask just before the intermediate refresh. If $O>A$, the bid at $A$ would have eight lots. Hence $O\le A$. The asks from $O$ through $A+1$ are below the source ask. Each entered as eight lots on a downward shift. At most $b_1$ lots have disappeared from these levels in total. Incoming intermediate bids of at least eight consume each such ask in turn. If $M=A+1$, the top bid receives four extra lots. Otherwise at most four can carry down from higher bids in the effect refresh. Second-mesh sales can only reduce the quantities. Consequently
+$$
+d_{B-A}+R_{B-A-1}\le b_1+4\le8.
+$$
+But the left side must equal $3+8=11$ by the recurrence. This rules out the assumed walk. [Outside replenishment](#execution-of-the-first-protected-ioc) · [T §2.5]
+
+In $D_1$ keep the first tick and missed-lot allowance on $E_N$. For the terms $k\ge2$ use only
+$$
+E_N\cap\left(\{f=1\}\cup\{b_1\ge5\}\cup\{b_2>0\}\right).
+$$
+The first tick plus $(p-\tau)_+$ already covers forfeiting the whole first-lot gain. Keep $D_2$ unchanged. The same count calculation, now tracking buyer volume through four lots as well, gives event probability .03579120. Repeating the 128-cell calculation on each range gives the following floors per ticket in $wz_0$ at the original clock.
+
+| Aligned $\delta$ | One lot | Two lots |
+|---|---:|---:|
+| .15–.175 | .047024 | .007553 |
+| .175–.20 | .057875 | .027985 |
+| .20–.30 | .068447 | .044044 |
+
+Allowing $.000040$ per lot for other clocks leaves positive edge through $s=7$. A separate convolution by side and filled-price integration checked both floors and both charges across 384 cells within $3.67\times10^{-13}$ relative error. Among 15,240 FIFO histories satisfying the three restrictions, 430 left a single ask or reflected bid. There were 422 one-tick walks and eight partial fills.
+
+For a counterexample without the last restriction take $S=0$ in relative ticks, a four-lot bid at $-4$, twelve asks at zero and eight at every deeper price. Twenty lots of sales move the ask to $-3$. The twelve-lot intermediate bid at $M=-3$ spends eight, leaving four. Sell one and then buy twelve, in packets of at most four. The best three bids are now eight, eight and three at $-1,-2,-3$. Refresh to $A=-3$ with a four-lot ask. The two lots execute at $-3$ and zero, three ticks apart.
+
+#### When trading continues at a loss
+
+In Toxic flow E08 taker loses money for **$7.47\le s<7.5$** on the same clocks. At $7.5$ a flat dealer stops trading. To separate these two boundaries, put $d=.009$ and use $0<\delta=2.25-.30s\le d$. Only aligned signs qualify. Since $0\le x\le\delta<\tau=.5$, the protected limit is the source touch.
+
+**First lot.** Bound the [mean including the ticket](#can-the-second-lot-erase-the-taker-margin) from above. On each of 128 equal cells $[l,r]$ covering $[0,d]$ use $u\le d-l$ and evaluate every CDF at $r$ in place of $x$. The coefficients are positive. Take the larger truncated first moment at $l-a,r-a$ since its sole interior extremum can only be a minimum. The maximum upper bound $G^+$ over cells is below $-.01374724$ at the original clock.
+
+**Second lot.** If both always filled together, the upper bound would be $2G^++c$. A worse price can only lower gain. A missing second lot can help when the first earned a negative amount before the ticket. At $n=\lfloor(x-a-X)/\tau\rfloor\ge0$ ticks of improvement that amount is
+$$
+.5+u+X+n\tau+bL>.5+\delta-a-\tau+bL.
+$$
+Hence the most that avoiding it can save is $H=(\tau-.5+a-bL)_+$. Apply the [last-lot conditions](#when-can-the-second-lot-trade-at-a-worse-price) conditional on the two price-sign paths. For $n\ge1$ a missing lot requires $E_N$ and $X\le d-a-\tau$. For $n=0$ it requires $X$ in $I=(-a-\tau,d-a]$ and either an intermediate bid at or above the source ask or at least five lots of sales and one buyer in the second mesh. With $v=2-\tau-a_1$ an upper bound on the mean saving given these signs is
+$$
+H\left[\Pr(E_N,X\le d-a-\tau)+
+\min\{\Pr(X\in I),\ \Pr(X_1>v,X\in I)+p_5(1-e^{-z})\}\right].
+$$
+These are bounds on joint probabilities. Reached orders can also move the price. [T §14.1]
+
+Use the same signed counts and .05-wide cells of $X_1$ through $v+10$. On each cell $(l,r]$ multiply its probability by $\Pr(-a-\tau-r<X_2\le d-a-l)$. On the remaining right tail use $\Pr(X_2\le d-a-v-10)$. Averaging the bound over the sign paths gives less than $.01680045$. With $c<.01055267$, adding $10^{-8}$ for numerical error and $.000040$ per requested lot for [calendar changes](#does-a-slower-decision-clock-preserve-the-fee-boundary) leaves the two-lot upper bound below $-.0000613$ in $wz_0$. The one-lot bound stays negative as well.
+
+Each ticket has bounded expected absolute contribution by the protected price, finite $E|X|$ and bounded funding allocation. The [submission frequency](#how-much-can-the-marginal-lot-taker-pay) therefore gives $\mu=-\Theta(wz_0\delta/(\tau\Delta))$ near inactivity. Independent convolution by side and lot count, with integration over disjoint execution ticks, checked the bounds at $d=.001,.003,.005,.006,.008,.009,.010,.011,.012$ within $7.2\times10^{-12}$ relative error, preserving zero terms.
+
+**Does edge actually pass through zero?** For each of these clocks the operating mean of the continuous-price Toxic flow taker has at least one zero in $7<s<7.47$. A price tick alone could permit a discontinuous change. Here the oracle moves within the tick.
+
+Start two books in the same state just after a scheduled effect and use the same subsequent market draws at fee multipliers $7\le s<t\le7.47$. Match inventory, the relative ladder, tick phase and price and depth signs. Operating credit lets us ignore accumulated cash. Both fee levels satisfy $.009\le\delta\le.15<\tau$. Only aligned signs qualify. Until the first difference in orders, a joint submission has the same limit, the source touch, and the same requested size in both books.
+
+Let $D_n$ denote the event that submitted orders differ at least once through decision $n$. Given the previous effect and the next source price signs, the spot has at least two meshes of independent increments before the source. The [entry test](#fee-ceiling-for-the-marginal-lot-taker) loses an interval of length $.30(t-s)$ in the common oracle phase when there is headroom. There is no need to condition on depth. The [wrapped density bound](#when-a-fee-removes-profit-before-the-last-trade) and a sum over possible first differences give
+$$
+\Pr(D_n)\le n\,1.00000005\, .30(t-s)/\tau .
+$$
+Splitting a tick at every change of projected touch or limit verified the widths in 400 comparisons covering five fee pairs, five positions, both price signs and four depths. The 4,800 policy calls gave 32 nonempty differences per pair.
+
+Measure each decision's contribution in $wz_0$, allocating [mean funding per fill](#does-a-slower-decision-clock-preserve-the-fee-boundary). On matched orders through $n$ the difference at $n$ is at most $.60(t-s)$. The event $D_n$ is known at the source time for decision $n$ since the previous IOC has already settled and will be confirmed before submission. Given either history up to that point the expected absolute contribution is at most $K=c+2(.65+E|X|+.000040)$. Indeed a filled lot earns at least $.5+X-L_d$ by price protection and at most $.5+\delta+L_d$ by the best possible effect touch. Hence the absolute difference of the two means is at most $.60(t-s)+2K\Pr(D_n)$. Each finite-step mean is continuous.
+
+In the [three-decision reset](#how-much-can-the-marginal-lot-taker-pay) use a fixed interior interval of aligned advantages in $(3.741,3.75)$ for every fee. The opposing-sign idle step works even at $s=7$. Thus the common reset mass is bounded below by some $\epsilon>0$ independently of the fee. After $n-1$ steps the difference from the stationary mean contribution at step $n$ is at most $2K(1-\epsilon)^{\lfloor(n-1)/3\rfloor}$. Uniform convergence preserves continuity. The positive and negative endpoint bounds therefore imply a break-even fee. They leave uniqueness open. The argument concerns the operating mean with allocated funding. A fixed finite sample can still jump.
 
 #### Decision interval and time to effect
 
@@ -901,6 +1091,23 @@ Draw fresh independent fair signs $A$ and external stress side $S_f$. With proba
 With probability $x$ the event is old and the book displaced. Use offsets $(-7,-2)$ if $A=1$ or $(2,7)$ otherwise. A customer of sign $-A$ arrives with probability $y$ and leaves the mark unchanged. Each customer trades without a price limit. Stress is independent of age. In the one-visit comparison, conditioning on $S_f=A$ or $S_f=-A$ lets the rival choose a separate action for each pair of signs. Neither the order type nor the future mark is disclosed.
 
 Draw visits independently conditional on current holdings. Translating every price by the same whole ticks leaves execution and marked gain invariant. Carry wealth and the actual position. The purge makes the opening sweep independent of prior tickets. The initial six-lot order always replaces the previous signal by decision time. The baseline sets $p=.65,r=.10,c=.03,J=2$. The preference experiment sets $J=0$. Use $0\le h,x,y,p,r\le1$, $p+r\le1$ and $c\ge0$. These probabilities, shock sizes and clocks are constructed inputs. The distinction between execution and cancellation and the choice of a dated event draw on the limit order book studies. [B6 pp. 106–110] [arXiv:1511.04116 pp. 13–21] [T §8.1]
+
+#### Does the next lot carry a different mark?
+
+The marginal-lot experiment holds the first lot’s expected adverse move constant while changing who reaches the second. Use the one-second FIFO inventory service with unit tick and lot, two lots of signed capacity, $w=2$ ticks, mark and oracle initially 100, zero basis, initial equity 500 tick-lots and operating credit. Charge $.03$ per passive share, $.07$ per aggressive share and $c$ per placement. No funding or rewards apply. Start flat. Publish at zero, decide at $1/4$, admit at $1/2$, process the customer at $9/16$ and purge at $11/16$. Other occupied levels are one tick apart with six outside lots each. [T §2.5] [T §14.1]
+
+**Normal visit, probability $1-x$.** The outside prices are four ticks either side of the mark, six lots each. Publish a fair stress sign and one of two conditional size laws. The first law, called low, occurs with probability $h$ independently of stress. With probability $r$ a forced one-lot order follows stress with no information move. Otherwise an ordinary customer chooses an independent fair side and draws its size and information jointly from the table. All customers accept prices up to two ticks from the mark in their direction. A forced order with a fillable limit can miss. The displayed law never identifies the next customer. [D:dYdX Chain, Liquidations](https://docs.dydx.xyz/concepts/trading/liquidations) [arXiv:2603.09164 pp. 4–9]
+
+| Ordinary order | Size probability | Informed given size, low | Informed given size, high |
+|---|---:|---:|---:|
+| One lot | .75 | .25 | 0 |
+| Two lots | .25 | .25 | 1 |
+
+An informed order moves the mark three ticks in its direction after matching even if the dealer misses. The new shares and the old position see the same move. A first lot reached by every ordinary order thus faces $.75$ tick of adverse movement under either law. The second lot faces $.75$ or $3$ ticks conditional on execution. These numbers specialize the [size-dependent information law](#price-signals-and-the-book). [arXiv:2405.18594 pp. 7–11, 13–14] [T §1.4]
+
+**Displaced visit, probability $x$.** Draw a fair desired dealer side $e$, independent of the public stress sign. Use the low law as the dealer’s ordinary-order input. The outside offsets are $(-7,-2)$ for a buy and $(2,7)$ for a sale. Both touches have $k$ lots, equally likely one or two. After any immediate execution, with probability $y$ a separate customer of sign $-e$ requests $k$ lots with a three-tick limit from the mark and no mark change. Otherwise no customer arrives. There is no second decision.
+
+At the end of either visit add an independent fair signed $J$-tick move to the mark and oracle. Repeat with fresh draws, carrying cash and signed position. Translating prices by whole ticks leaves the next gain unchanged for policies using these relative offsets, fixed per-share fees and operating credit. The calculator therefore replays each conditional visit at 100. Take $h,x,r,y\in[0,1]$, $c\ge0$ and integral $J\ge0$. The default has $r=.1,c=.001,J=2$. Use $J=0$ for the one-visit risk comparison. The eight physical presets retain their own clocks, prices and information laws.
 
 **One-lot round-trip service.** A funded linear perpetual has price tick $\tau$, unit size $z_0$, signed position bound one lot and reference spread scale $w=4\tau$. Set $U=\tau z_0$. The tick-aligned anchor $F>24\tau$ sets the price origin for this table. Each entry is a signed number of ticks added to $F$. Independently reflect the entire schedule about $F$ with probability one half, reversing customer sides. Every window lasts $\Delta$. Choose service type P (two passive opportunities), B (random acquisition price and a later customer) or T (two marketable opportunities) at the declared probabilities. Independently draw the opening ask offset $i\in\{-2,0\}$, buyer’s maximum price offset $j\in\{3,5\}$ and an adverse deadline mark. Their lower-price, lower-limit and adverse probabilities are $\alpha,\beta,\epsilon$. These draws are physical outcomes. The trader sees the delivered book, oracle, own confirmed orders and public trades. [T §2.2] [T §10.1] [H13 pp. 278–281] [arXiv:1806.05849 pp. 5–9]
 

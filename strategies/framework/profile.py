@@ -605,15 +605,20 @@ class Market:
                 return chance
         return self.informed_probability
 
-    def adverse_move_per_fill(self, live_lots=1, ahead_lots=0):
-        """Mean adverse move per executed share on an ordinary sweep reaching this level."""
+    def adverse_move_per_fill(self, live_lots=1, ahead_lots=0, *, exact=False):
+        """Conditional mark per executed share. Use decimal ratios for sizing ties."""
         live_lots, ahead_lots = _count(live_lots), _count(ahead_lots)
-        volume = informed_volume = 0.
+        volume = informed_volume = 0
         for incoming, probability in self.size_law:
             filled = min(live_lots, max(0, incoming-ahead_lots))
-            volume += probability*filled
-            informed_volume += probability*filled*self.informed_chance(incoming)
-        return self.informed_move*informed_volume/volume if volume else None
+            chance = self.informed_chance(incoming)
+            if exact:
+                probability, chance = Fraction(str(probability)), Fraction(str(chance))
+            weight = probability*int(filled)
+            volume += weight
+            informed_volume += weight*chance
+        move = Fraction(str(self.informed_move)) if exact else self.informed_move
+        return move*informed_volume/volume if volume else None
 
     @property
     def touch_rate(self):
@@ -5437,12 +5442,14 @@ def _band_number(value):
 
 
 def fixed_band_orders(state, env, mode, cap_lots, band_ratio, quantities, *, use_oracle=False,
-                      lifetime_steps=1):
+                      lifetime_steps=1, size_at_price=None):
     """Price a new pair only after the previous tickets have been reconciled.
 
     quantities(i, cap, state) returns intended bid and ask lots. The policy
     chooses sizes and reference. This function enforces the shared limits,
     message slots, fee bounds, expiration and mode on the delivered book.
+    An optional size_at_price(order, fee) can reduce that feasible clip at
+    its actual tick. Recheck the minimum before consuming a message slot.
     """
     if mode not in MODE_NAMES:
         raise ValueError("unknown mode")
@@ -5502,6 +5509,14 @@ def fixed_band_orders(state, env, mode, cap_lots, band_ratio, quantities, *, use
             order = mode_order(mode, side, reservation, shares, touch, grid, maker_fee,
                                   taker_fee, good_through=expiry)
             if order is not None:
+                if size_at_price is not None:
+                    fee = taker_fee if order.kind == "ioc" else maker_fee
+                    chosen = _count(size_at_price(order, fee))
+                    if chosen > lots:
+                        raise ValueError("price-dependent sizing exceeds the reserved quantity")
+                    if not grid.admits(chosen, order.limit):
+                        continue
+                    shares = grid.units(chosen)
                 orders.append(QuoteIntent(side, reservation, shares, good_through=expiry))
                 if len(orders) == slots:
                     break
@@ -10019,6 +10034,66 @@ def _inventory_service_path(env, mode, policy, visits, terminal_mark, *, credit=
         raise ArithmeticError('cohort paid channels do not reconcile')
     return dict(gain=gain,capital=capital,position=path.account.quantity,snapshots=snapshots,
                 channels=dict(path.flows),fills=tuple(x for x in path.trace if x[1] in ('taker_fill','maker_fill')))
+
+
+def marginal_lot_service(policy, mode, low, dislocation, followup, *, noise=2, cost=.001, forced=.1):
+    """FIFO visits with two public size laws and the same first-lot markout.
+
+    A forced customer follows a public stress sign. Ordinary customers have an
+    independent sign, and their price impact applies even on a missed trade.
+    """
+    if (mode not in MODE_NAMES or not all(0 <= p <= 1 for p in
+            (low, dislocation, followup, forced)) or type(noise) is not int or noise < 0
+            or not isfinite(cost) or cost < 0):
+        raise ValueError("invalid marginal lot service law")
+    mild = replace(_inventory_service_market(message=cost), size_benchmark=2.,
+                   size_law=((1, .75), (2, .25)), informed_move=3.,
+                   informed_probability=.25, informed_by_size=())
+    severe = replace(mild, informed_by_size=((1, 0.), (2, 1.)))
+    states = tuple(range(-2, 3))
+    rows = []
+
+    def visit(env, touch, stress, customer, size, limit, impact, mass):
+        if not mass:
+            return
+
+        def submit(view, market, role):
+            public = view._replace(image=view.image._replace(stress=stress))
+            return policy(public, market, role)
+
+        session = (100., touch, customer, size, limit)
+        for i in states:
+            out = _inventory_service_path(env, mode, submit, (session,), 100.+impact,
+                                          initial_lots=i, zero_basis=True, credit=True,
+                                          customer_move=impact)
+            q = out["position"]
+            for move in ((noise, -noise) if noise else (0,)):
+                flows = out["channels"].copy()
+                flows["inventory_mark"] += q*move
+                rows.append((i+2, states.index(q), mass/(2 if noise else 1),
+                             tuple(flows.values()), impact+move, tuple(flows)))
+
+    normal = Touch(96, 104, 6, 6)
+    for stress in (-1, 1):
+        for market, weight in ((mild, low), (severe, 1-low)):
+            p = (1-dislocation)*weight/2
+            visit(market, normal, stress, stress, 1, 100+2*stress, 0, p*forced)
+            for sign in (-1, 1):
+                for size, prob in market.size_law:
+                    chance = market.informed_chance(size)
+                    for move, portion in ((0, 1-chance), (3*sign, chance)):
+                        visit(market, normal, stress, sign, size, 100+2*sign, move,
+                              p*(1-forced)*prob*portion/2)
+        for side in (-1, 1):
+            for k in (1, 2):
+                touch = Touch(93, 98, k, k) if side == 1 else Touch(102, 107, k, k)
+                visit(mild, touch, stress, -side, k, 100-3*side, 0,
+                      dislocation*followup/8)
+                visit(mild, touch, stress, 0, 0, None, 0, dislocation*(1-followup)/8)
+    source, target, weights, rewards, moves, names = zip(*rows)
+    return AdditiveKernel(len(states), source, target, weights, rewards, moves,
+                          labels=names[0], block_seconds=mild.decision,
+                          endpoint_only=True, inventory=states)
 
 
 def sweep_pause_service(policy, mode, recent, dislocation, followup, *, noise=2, cost=.03,
