@@ -555,6 +555,29 @@ class DisplayedSupplyResponse:
 
 
 @dataclass(frozen=True)
+class AnchorSession:
+    """Public level in price units, half excursion in ticks and probabilities per visit."""
+    period: float
+    center: float
+    distance: int
+    flip: float
+    narrow: float
+    arrival: float
+    inclusion: float
+
+    def __post_init__(self):
+        if not isfinite(self.period) or self.period < .001 or not isfinite(self.center):
+            raise ValueError("finite anchor and legal update period required")
+        if not _count(self.distance) or not 0 <= self.flip < .5:
+            raise ValueError("use a positive tick excursion and nonnegative persistence")
+        if not all(0 <= p <= 1 for p in (self.narrow,self.arrival,self.inclusion)):
+            raise ValueError("anchor probabilities must lie in [0,1]")
+
+    def widths(self):
+        return ((1,self.narrow),(4,1-self.narrow))
+
+
+@dataclass(frozen=True)
 class Market:
     """Dimensional, immutable inputs. All rates use seconds."""
     name: str
@@ -613,8 +636,14 @@ class Market:
     hedge_depth_recovery: Optional[HedgeDepthRecovery] = None
     displayed_supply: Optional[DisplayedSupplyResponse] = None
     vacancy_session: Optional[VacancySession] = None
+    anchor_session: Optional[AnchorSession] = None
 
     def __post_init__(self):
+        if self.anchor_session is not None:
+            if not isinstance(self.anchor_session,AnchorSession) or any((
+                    self.vacancy_session, self.customer_demand, self.trade_sign_response,
+                    self.passive_priority, self.hedge_depth_recovery, self.displayed_supply)):
+                raise ValueError("use the anchored perpetual as a separate FIFO market")
         if self.vacancy_session is not None:
             if not isinstance(self.vacancy_session,VacancySession) or any((
                     self.customer_demand, self.trade_sign_response, self.passive_priority,
@@ -704,6 +733,13 @@ class Market:
         expected_news = self.news_rate*h
         displacement = self.dislocation
         adverse = self.adverse_move_per_fill()
+        if product=="perpetual" and self.anchor_session is not None:
+            law = self.anchor_session
+            if h != law.period:
+                raise ValueError("anchored regime numbers use a complete visit")
+            nu = probability = law.arrival/2
+            gross = 2*nu*z*w/h
+            expected_news = law.flip
         if product=="perpetual" and self.vacancy_session is not None:
             law = self.vacancy_session
             if h != law.period:
@@ -722,6 +758,8 @@ class Market:
                 gross = 2*nu*z*w/h
                 expected_news = 1.
                 displacement = self.grid.tick*sqrt(1-law.displaced+law.displaced*law.far_ticks**2)
+        move = (2*self.anchor_session.distance*self.grid.tick if product=="perpetual"
+                and self.anchor_session is not None else self.news_move)
         return dict(u_s=w/p, u_g=self.grid.tick/(2*w), nu=nu, u_k=self.kappa*w,
                     u_sigma=self.sigma*sqrt(h)/w, u_a=adverse/w,
                     u_fM=self.maker_fee/w, u_fT=self.taker_fee/w,
@@ -729,7 +767,7 @@ class Market:
                     u_q=self.size_benchmark*self.sigma*sqrt(h)/(gross*h) if gross else None,
                     u_F=self.size_benchmark*p*self.funding_base/(self.funding_period*gross) if gross else None,
                     dislocation_half_spreads=displacement/w,
-                    news_events_per_decision=expected_news, news_half_spreads=self.news_move/w)
+                    news_events_per_decision=expected_news, news_half_spreads=move/w)
 
     def trading_fee(self, kind, venue=1, previous_maker_volume=0, tier_enabled=False):
         if venue not in (1, 2) or kind not in ("maker", "taker"):
@@ -5576,7 +5614,7 @@ def _band_number(value):
 
 
 def fixed_band_orders(state, env, mode, cap_lots, band_ratio, quantities, *, use_oracle=False,
-                      lifetime_steps=1, size_at_price=None, center_shift=0):
+                      lifetime_steps=1, size_at_price=None, center_shift=0, good_through=None):
     """Price a new pair only after the previous tickets have been reconciled.
 
     quantities(i, cap, state) returns intended bid and ask lots. The policy
@@ -5585,6 +5623,7 @@ def fixed_band_orders(state, env, mode, cap_lots, band_ratio, quantities, *, use
     message slots, fee bounds, expiration and mode on the delivered book.
     An optional size_at_price(order, fee) can reduce that feasible clip at
     its actual tick. Recheck the minimum before consuming a message slot.
+    A scheduled visit may give a fixed time cutoff instead of a decision count.
     """
     if mode not in MODE_NAMES:
         raise ValueError("unknown mode")
@@ -5597,13 +5636,15 @@ def fixed_band_orders(state, env, mode, cap_lots, band_ratio, quantities, *, use
     if q.denominator != 1 or abs(q) > cap or not cap:
         return ()
     q = int(q)
-    expiry = None
+    expiry = good_through
     slots = min(env.max_orders, env.max_messages)
     maker_fee = env.trading_fee("maker")
     taker_fee = env.trading_fee("taker")
     if isinstance(state, BookObservation):
         # A shared one-visit experiment exposes an empty owner book, with expiry
         # and any marketable quantity handled by that experiment's batch law.
+        if good_through is not None:
+            raise ValueError("absolute expiry requires a dated book observation")
         mark, touch = state.reference, state.outside
     else:
         image = state.image
@@ -5617,9 +5658,13 @@ def fixed_band_orders(state, env, mode, cap_lots, band_ratio, quantities, *, use
         mark = image.oracle if use_oracle else image.perp_mark
         touch = image.touch
         arrival = env.effect_at(state.time)
-        if not _count(lifetime_steps):
-            raise ValueError("quote lifetime must be a positive number of decisions")
-        expiry = float(_band_number(arrival) + lifetime_steps * _band_number(env.decision))
+        if expiry is not None:
+            if not isfinite(expiry) or expiry < arrival:
+                return ()
+        else:
+            if not _count(lifetime_steps):
+                raise ValueError("quote lifetime must be a positive number of decisions")
+            expiry = float(_band_number(arrival) + lifetime_steps * _band_number(env.decision))
         if account is not None:
             if state.time < account.message_reset:
                 slots = min(slots, account.message_slots)
@@ -7005,6 +7050,8 @@ class _EvaluationTap:
 
 
 def _validate_path(env,product,mode,horizon):
+    if env.anchor_session is not None:
+        raise ValueError("use AnchorRound for the scheduled anchor market")
     if env.vacancy_session is not None:
         raise ValueError("use VacancyRound for the scheduled inside-removal market")
     if isinstance(env.trade_sign_response, SignSession):
@@ -10003,7 +10050,7 @@ class SignRound:
         return _quarter_effect_timing(self,env,mode,policy)
 
 
-def _quarter_effect_timing(model, env, mode, policy):
+def _quarter_effect_timing(model, env, mode, policy, *, inclusion=1.):
     """Exact time-weighted holdings and a joint regression at any positive physical horizon."""
     states = model.states(env)
     k = compile_policy(model,states,env,mode,policy)
@@ -10013,21 +10060,26 @@ def _quarter_effect_timing(model, env, mode, policy):
     for w,state in zip(pi,states):
         orders = policy(model.observe(state,env),env,mode)
         sent,effect,_ = model.settle(state,env,mode,orders,0)
-        prefixes.append((sent[1],effect[1]))
+        # A rejected cohort pays the same ticket costs and retains its initial lot.
+        # The regression uses only the conditional first cash moment in a prefix
+        # with no mark change.
+        at_effect = (effect[1] if inclusion == 1. else
+                     tuple(a+inclusion*(b-a) for a,b in zip(sent[1],effect[1])))
+        prefixes.append((sent[1],at_effect))
         # Changes at one quarter (IOC) and one half (passive).
         # Stationarity makes closing and initial holdings equal in law.
-        for lots,fraction in ((state[0],.75),(effect[0],.25)):
+        for lots,fraction in ((state[0],1-.25*inclusion),(effect[0],.25*inclusion)):
             qty = env.grid.lot*lots
             calendar[qty] = calendar.get(qty,0.) + fraction*w
 
     def regression(horizon):
-        n,r = divmod(horizon,model.block_seconds)
+        n,r = divmod(_decimal(horizon),_decimal(model.block_seconds))
         n = int(n)
-        if r == 0 or r >= model.block_seconds/2:
+        if r == 0 or r >= _decimal(model.block_seconds)/2:
             return joint_convexity(k,(n+int(r>0))*model.block_seconds,pi)
         if not n:
             return {"status":"unavailable","reason":"reference constant before first sweep"}
-        amounts = np.asarray(prefixes)[:,int(r >= env.effect_delay),:]
+        amounts = np.asarray(prefixes)[:,int(r >= _decimal(env.effect_delay)),:]
         ids = np.arange(k.n)
         partial = AdditiveKernel(k.n,ids,ids,np.ones(k.n),amounts,labels=k.labels,
                                  block_seconds=model.block_seconds,inventory=k.inventory)
@@ -10404,6 +10456,115 @@ class VacancyRound:
 
     def timing(self,env,mode,policy):
         return _quarter_effect_timing(self,env,mode,policy)
+
+
+def anchor_preset(name, *, narrow, arrival, informed, inclusion, message, flip=.45,
+                  period=120., center=105., distance=5, maker=.125, taker=.25):
+    """A perpetual with a fixed anchor and a marked price updated once per visit."""
+    law = AnchorSession(period, center, distance, flip, narrow, arrival, inclusion)
+    return replace(_inventory_service_market(maker=maker, taker=taker, message=message, decision=period),
+                   name=name, anchor_session=law, kappa=1., size_benchmark=1., size_law=((1,1.),),
+                   initial_margin=.2, maintenance_margin=.1, informed_probability=informed,
+                   dislocation=0., reversion=0., signal_rate=0., snapshot_interval=period,
+                   news_move=0., max_messages=2, max_orders=2)
+
+
+@dataclass(frozen=True)
+class AnchorRound:
+    """Match the current book before updating the mark, retaining the sign across visits."""
+    block_seconds: float
+    channels = InactivePerpetualAccount.channels
+
+    def states(self, env):
+        law = env.anchor_session
+        if not isinstance(law, AnchorSession) or not (law.period == self.block_seconds ==
+                env.decision == env.snapshot_interval == env.message_window):
+            raise ValueError("anchor visits need one dated image and quota per decision")
+        if (env.batch_interval or env.matching != "continuous" or env.size_benchmark != env.grid.lot
+                or env.effect_delay != law.period/4 or env.observation_delay != law.period/4
+                or env.grid.minimum_notional or env.grid.minimum_size > env.grid.lot
+                or env.half_spread != 2*env.grid.tick or _decimal(law.center) % _decimal(env.grid.tick)
+                or env.grid.price_origin or env.size_at_depth < 3 or env.depth_imbalance
+                or env.size_law != ((1,1.),) or env.max_messages != 2 or env.max_orders != 2):
+            raise ValueError("use the one-lot anchored FIFO contract and quarter-period delays")
+        if any((env.sigma, env.hit_intercept, env.informed_by_size, env.informed_move,
+                env.news_rate, env.liquidation_rate, env.funding_cap, env.drift_amplitude,
+                env.reversion, env.dislocation)):
+            raise ValueError("no additional mark, demand or funding dynamics in an anchor visit")
+        return tuple((q, y, b) for q in (0,-1,1) for y in (1,-1) for b,p in law.widths() if p)
+
+    def _opening(self, state, env):
+        q,y,b = state
+        law = env.anchor_session
+        mid = env.grid.price_index(law.center,"nearest") - y*law.distance
+        path = _MarketDriver(env,"perpetual",0,False,128,64,False)
+        path.law["basis_amplitude"] = 0.
+        path.spot = env.grid.price(mid)
+        path.account.quantity = path.confirmed_q = q*env.grid.lot
+        path.account.add_cash(-path.account.quantity*path.spot)
+        depth = env.size_at_depth
+        path.book = _PathQueueBook(Touch(mid-b,mid+b,depth,depth),depth,64)
+        path.publish_image()
+        path.now = env.observation_delay
+        return path
+
+    def observe(self, state, env):
+        return self._opening(state,env).observation()
+
+    def holding(self, state, env, decision):
+        return (0.,)*len(self.channels),0.,np.zeros((2,2)),state[0]*env.grid.lot
+
+    def settle(self, state, env, mode, decision, customer, *, admitted=True):
+        path = self._opening(state,env)
+        path.observation()
+        start = path.account.equity(path.mark())
+
+        def snapshot():
+            cash = tuple(path.flows[k] for k in self.channels)
+            if not math.isclose(path.account.equity(path.mark())-start, math.fsum(cash),
+                                rel_tol=1.e-11, abs_tol=1.e-11):
+                raise ArithmeticError("anchor cash does not match marked holdings")
+            return round(path.account.quantity/env.grid.lot),cash,0.
+
+        path.dispatch(decision,mode)
+        sent = snapshot()
+        path.now = env.effect_at(path.now)
+        path.expire_to(path.now,False)
+        if admitted:
+            path.execute_due()
+        else:
+            for _,_,identifier in path.messages.pop(path.now,()):
+                path.end_order(identifier,"rejected")
+        effect = snapshot()
+        path.now = float(3*_decimal(self.block_seconds)/4)
+        path.expire_to(path.now,False)
+        if customer:
+            mid = path.book.outside().midpoint(env.grid)
+            path.book.sweep(customer,1,None,False,path.outer_execution(customer,mid),path.reducible)
+        path.expire_to(path.now,True)
+        if path.messages or path.resting or path.account.holds:
+            raise ValueError("include surviving commitments in the next anchor state")
+        return sent,effect,snapshot()
+
+    def branches(self, state, env, mode, decision):
+        law = env.anchor_session
+        y = state[1]
+        f = law.arrival*(1-env.informed_probability)
+        for admitted,p in ((True,law.inclusion),(False,1-law.inclusion)):
+            for customer,a in ((-y,f),(y,law.arrival-f),(0,1-law.arrival)):
+                if not p*a:
+                    continue
+                q,cash,_ = self.settle(state,env,mode,decision,customer,admitted=admitted)[-1]
+                for following,r in ((-y,law.flip),(y,1-law.flip)):
+                    move = (y-following)*law.distance*env.grid.tick
+                    amounts = list(cash)
+                    amounts[self.channels.index("inventory_mark")] += q*env.grid.lot*move
+                    for width,w in law.widths():
+                        if r*w:
+                            yield MarketBranch((q,following,width),p*a*r*w,tuple(amounts),move)
+
+    def timing(self, env, mode, policy):
+        return _quarter_effect_timing(self,env,mode,policy,inclusion=env.anchor_session.inclusion)
 
 
 def _inventory_service_path(env, mode, policy, visits, terminal_mark, *, credit=False,

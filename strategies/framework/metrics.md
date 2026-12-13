@@ -2426,6 +2426,137 @@ Increasing effect delay from .25 to 4 s reduced edge by $.10832\pm.03990,.07083\
 
 Thus all three modes can carry a short lot without an executable order in the last quarter second. Each specified set of initial signs has positive probability. The finitely many open conditions on price increments and event times do too. Place any number of equal-sign exogenous news jumps there. The remaining bounded funding and reward terms do not depend on their count. This gives both tail orders even though the fitted step marks are bounded. The full four-book matcher at 12, 60, 120 and 3,600 s reproduced the incremental gain $-nJ_{\rm news}$ for $n=\pm1,\pm3,\pm9$ in every mode, all 72 relative errors below $1.11\times10^{-13}$.
 
+### Gains when the mark itself reverts
+
+Use [the anchored perpetual](environment.md#a-fixed-anchor-for-the-perpetual-mark) and the notation of [E13](../easy/E13-providing-liquidity-against-reversion-of-the-marked-asset.md#8-derivations). In the quoted cell let $z=qy$ in lots, $\ell$ the indicator of an aligned execution, $w'=z+\ell$ and $z'=(1-2I)w'$ for independent switch $I$ of probability $u$. Let $X=\ell K_b-cN$ use proceeds relative to the anchor. The identity $Y=X+B(z-z')$ for the actual gain follows by adding the signed exposure times the subsequent mark move to execution proceeds against the opening mark. For example a narrow purchase at 101 with taker fee .25 against mark 100 earns $-1.25$ before messages on a miss of the recovery. Its gain against the anchor is $3.75$. The missing five units are still at risk. In a later visit with no trade and an unchanged position a switch alone changes wealth by ten. [Mark reversal and finite distributions](#accuracy-of-a-numerical-profile) · [T §14.1] [arXiv:2501.03658 pp. 5–9]
+
+**Timing and variance.** The full state includes the outside width before submission. Widths are independent anew, so work before the draw to compute long-run moments. The first profiled draw remains fixed for finite distributions. In stationarity $P(z=-1)=P(z=0)=h$ by flow balance at zero. Writing $\rho=1-2u$, the mean obeys $1-3h=\rho(1-3h+2hF)$, hence $D=3u+\rho F$ and $h=u/D$. Reflection gives equal positive and negative holdings. The immediate fills alone change zero to held and held to zero with equal stationary probabilities $hxj$ in the two eligible modes. Thus the same marginal position law holds after effect and after the customer. Quota and pending orders have resolved at the next decision. The public mark always records the final position.
+
+Use $r_z=E[X\mid z]$, $H=(m-r_0)/F$, $d=(r_1-m)/u$ and the three values
+$$
+v_{-1}=H-(1-u)d,\qquad v_0=0,\qquad v_1=H+ud.
+$$
+When aligned, the expected change in $v$ is $-ud$. From flat it is $FH$. These equal $m-r_z$ in the two rows. The remaining equality follows by averaging against the strictly positive stationary law. The corrected centered increments therefore have zero mean conditional on the past and no covariance across steps. A bounded endpoint difference changes the variance by at most a constant plus a constant times the standard deviation, which is sublinear in the number of visits. Expand the square, conditioning first on $w'$ before the switch. Since $P(w'\ne0)=1-h$,
+$$
+V=E[(X-m+(1-u)v_{w'}+uv_{-w'}-v_z)^2]+u(1-u)d^2(1-h).
+$$
+This retains covariance of standard ticket charges with actual fill outcomes. A rejected cohort can pay even on an unchanged mark. At $c=c_*>0$ the variance stays positive because a failed order with no switch can repeat on a negative self-transition. Repeated successful trades with switches give positive cycles in the active cases. This also proves both linear support orders in the profile. The bounded intravisit difference extends the endpoint log buffer rate to continuous account monitoring. [Edge, risk and tails](#edge-risk-and-tails)
+
+**Inventory and maturity.** For the signed chain, before the outside draw,
+$$
+E[z'\mid z]=\rho(F+(1-F/2)z-Fz^2/2),\qquad
+E[(z')^2\mid z]=F+Fz/2+(1-3F/2)z^2.
+$$
+The other three basis functions are $y$ times $1,z,z^2$. Their images acquire factors $\rho,1,\rho$ respectively on the conditional pre-switch polynomials since $y'$ and $z'$ flip together. The independent width adds only zero eigenvalues. Set $a_1=1-F/2,d_1=1-3F/2$. The constant and $y$ yield eigenvalues one and $\rho$. The two remaining pairs have characteristic polynomials $\lambda^2-t\lambda+\rho(1-F)^2$ with $t=\rho a_1+d_1$ and $t=a_1+\rho d_1$. The latter trace dominates the other's absolute value since the difference is $F(1-\rho)$ and sum $2(1+\rho)(1-F)$. Substitution at $\rho$ gives $\rho F(F-3u)<0$ here. Hence its larger real root sets the gap. Substitution at one gives $F[(1-\rho)/2+\rho F]$, so the gap is asymptotic to $F/2$ at fixed $u$ as $F$ decreases to zero. Discarding the odd sector can give a different horizon.
+
+Reflection kills the stationary linear slope. Over a visit the reference increment in ticks is zero or $\pm2B$. The difference in mean cash between a switch and no switch is $2B E w'$ since the executions are independent of the switch. Dividing twice this difference by $4B^2$ gives the curvature in lots per tick. Here $E w'=1-3h+2hF=F/D$. For a remainder before the customer, add the submission charge and, from effect onwards, the conditional mean immediate cash including the admission probability. There is no reference change in that part. The conditional mean suffices for the normal equations since the other regressors use only the earlier price move. At and after the customer use the full next visit. This supplies the joint moments at the actual relaxation time. Signs and orders at the three active points extend locally by continuity away from event boundaries and zero coefficients. [Convexity](#finite-horizon-distribution-inventory-and-convexity)
+
+**Reversing two lots.** Write $t=x_T j/F$ for the fraction of successful executions that are immediate, with $x_T=x$ in taker and mixed and zero in maker. Only a fill from $z=-1$ can acquire a second lot. It then goes directly to $+1$ before the mark switch, bypassing flat. If $s$ is the new negative mass, balance gives flat mass $s(1-t)$. The mean recursion becomes $1-(3-t)s=\rho[1-(3-t)s+2sF]$. Thus $s=h/(1-ht)$. Replace the removed fraction $ht$ of flat rows by the extra proceeds $htF K_T$ per original step, dividing by $1-ht$ to normalize. This gives the increment in E13. When $t=1$, the first successful trade ends the initial flat period forever. The finite mean waiting time has no effect on the limiting average. At larger clip requests the actual size cap is unchanged.
+
+**Profitability and response.** Keep the quote forecast fixed when testing physical misspecification. Let $c_+=0$ for taker and $c$ otherwise. Put $N_0=2u(G-cx)$ in taker and $2uG-c(4u+\rho F)$ otherwise. Then $m=N_0/D$. Vary the RMS move $2B\sqrt u$ through the true switch probability at fixed amplitude. Differentiating $h$ gives $F/D^2$. Hence the elasticity is $2F(m+c_+)/(Dm)$ and the switch break is zero for the profitable taker, $cF/(2G-4c+2cF)$ otherwise. At zero physical switching with a frozen positive forecast the aligned position becomes absorbing. A correctly updated zero forecast is a separate policy boundary, retaining no anchor correction. No unique stationary sign is claimed at zero.
+
+Write $v=a(1-\xi)$ for an opposed customer, and $F_p,G_p$ for passive contributions to $F,G$. These are proportional to $v$. Incoming informed trades move with the expected correction, so the passive lot misses their demand. The derivative of $N_0$ with respect to log $v$ is $J=2uG_p-\rho F_p c_+$. Thus
+$$
+E_a=\frac{J-\rho F_p m}{Dm},\qquad
+E_\xi=-\frac{\xi}{1-\xi}E_a.
+$$
+If $J>0$, the break is $v(1-Dm/J)$ when inside the attainable interval. Check $a$ and $\xi$ separately. At no passive demand from flat and no IOC, two submissions still cost $2c$ per visit. Taker's result does not depend on arrivals after effect.
+
+Raise both per-share fees by the same $s\ge0$ ticks. Immediate admission in the narrow book ends above $2.25$. A passive aligned order attains improvement offset $k_b=\min(b-1,\lfloor3.375-s\rfloor)$ from the mark in direction $y$. It fills only for $k_b>-b$. Its anchor gain is $B-k_b-1/8-s$. The opposite post cannot reach the one-lot customer. Between transitions $m$ falls at slope $-2hF$. Test each interval at its right endpoint through $s=6.375$, excluding its left endpoint except at zero, with changes at $2.25$ and $.375+i$ for integers $0\le i\le6$. Beyond that no improvement or IOC succeeds. This calculation allows profit to reappear when the paid price retreats a tick.
+
+#### Mode switches under reversion
+
+Keep $u=.45$ and vary $v=a(1-\xi)$ from zero to one at each illustrative $x,j,c$. In the following table M, T and X denote maker, taker and mixed. The first numeric column gives the minimum opposing probability for positive maker edge, with equality excluded. The other two means are positive throughout, since the numerators are affine with positive endpoint values. For each comparison form $m_i^2 V_k-m_k^2 V_i$ using the finite sums above. Substitute $v=(v_0+t)/(1+t)$, where $v_0$ is the maker cutoff if it participates and zero otherwise. Cancel common factors and expand in increasing powers of $t$. All denominator coefficients are positive. Each entry gives numerator signs and any tie in $v$.
+
+| Market | Maker cutoff | M versus T | M versus X | T versus X |
+|---|---:|---|---|---|
+| Wide quotes | 144/1127 | `---++` .333569121874 | `---------` | `++---` .196374293870 |
+| Costly submissions | 64/187 | `-----` | `--------+` .896335678907 | `+++++` |
+| Urgent sales and buys | 400/3943 | `----+` .981084236063 | `--------+` .980213580475 | `++++-` .987127813230 |
+
+For an expansion with one sign change divide by $t$ to the power at the start of the second sign group. The resulting function is strictly monotone from one sign to the other on $t>0$. This certifies all six ties. The full matcher evaluated all three modes at each unrounded crossing and $10^{-7}$ on either side with $a=1$. All 54 Sharpe rates agreed to within $8.1\times10^{-15}$ relatively, the sign switched at each pair and the largest absolute gap at equality was below $4.86\times10^{-17}$ per square-root second. The leader changes only twice across these three experiments. In particular the maker lead requires exceptionally frequent opposing interest on the third slice.
+
+#### Changing the timer while the mark keeps moving
+
+Keep publication at $jL$, receipt at $jL+L/4$, effect delay $L/4$ and effect cutoff $jL+3L/4$ inclusive. Set the first tick at $L/4$ and test only the first tick at or after each receipt. For $\Delta/L=A/B$ in lowest terms the lag after receipt $j$ is $L((-jB)\bmod A)/B$. The residues permute $0,\ldots,A-1$. Hence $K=\min(A,1+\lfloor B/4\rfloor)$ of the $A$ visits are attended in each cycle. Other visits still change the mark.
+
+At attended visit $i$, before orders let $f_i=P(z=0)$, $d_i=E z$, $w_i=P(z\le0)=(1+f_i-d_i)/2$ and $g_i$ be the number of visits until the next attendance. Write $\rho=1-2u$. A fill takes $-1$ to zero or zero to one. The post-order sign then persists in expectation by $\rho^{g_i}$. Consequently
+$$
+f_{i+1}=(1-F)f_i+F(1-f_i-d_i)/2,\qquad
+d_{i+1}=\rho^{g_i}(d_i+Fw_i).
+$$
+For $0<F<1$ and $0<u<1/2$ this periodic law is unique. In two attended steps any initial orientation can reach flat and any signed holding with positive probability, by choosing fills, misses and sign changes. Repeated products therefore contract differences in probability rows. Iterating the second relation gives $d_i\ge0$.
+
+Average over attendance phases. Flat inflow equals outflow, so $h=\overline f=\overline{P(z=-1)}$, $\overline d=1-3h$ and $\overline w=2h$. Put $D=3u+\rho F$. Summing the second recurrence yields
+$$
+h=\frac{u}{D}+\frac{\sum_i(\rho-\rho^{g_i})(d_i+Fw_i)}{2DK}.
+$$
+Each post-order expectation $d_i+Fw_i$ is between zero and one. In particular $h\ge u/D$, with equality when every visit is attended. A bounded endpoint correction separates anchor cash from marked gain. Thus edge per second is $K/(AL)$ times $(2G-c)h-c$ in maker or mixed and $2h(G-cx)$ in taker. Positive edge at $\Delta=L$ gives positive slope in $h$, so $\mu(\Delta)\ge (K/A)\mu(L)>0$ for every rational timer. With $L=120$ s, $K/A\ge\min(1,L/(4\Delta))\ge1/10$ through 300 s. At 300 s one of five visits is attended. Replace $\rho$ by $\rho^5$ and $u$ by $(1-\rho^5)/2$ in $u/D$.
+
+As $A/B$ approaches one from either side through other reduced fractions, $A,B$ diverge and $K/A\to1/4$. The next residue advances by $A-B$ modulo $A$. Only the last or first $|A-B|$ residues in the eligible interval can leave it, according to direction. So $0\le h-u/D\le\rho|A-B|/(2DK)\to0$. Both limits are $\mu(L)/4$. A small fixed timer mismatch eventually skips about three visits in four. The relative change approaches $-75\%$ on either side. The elasticity at $L$ is undefined, with normalized secants tending to $+\infty$ from the left and $-\infty$ from the right.
+
+Independent checks advanced six physical $(q,y)$ states through all visits, enumerating book width, customer arrival and side, admission and mark switch. Integer timer replay included both endpoint ties. Against the two-moment recurrence the largest relative edge discrepancy was below $7.30\times10^{-13}$ over nine mode–market pairs and 214 spacings each. These used $A,B\le20$ with $A/B\le5/2$, 1 ms and $120\pm\{1,.1,.01,.001\}$ s. At the closest pair, $\mu/\mu(L)$ lay in $[.2500063,.2500115]$.
+
+The three settings $(x,a,p,j,c)$ in this check are $(1/8,7/8,3/8,7/8,1/8)$, $(11/16,7/8,7/16,9/16,3/8)$ and $(.84,.995,.995,.5625,1/8)$. All use $u=.45$ and $L=120$ s. The first three numerical columns give tick-lots per second. The final three divide by the synchronized rate.
+
+| Setting | Mode | At 120 s | Both limits | At 300 s | Ratio at 119.999 s | Ratio at 120.001 s | Ratio at 300 s |
+|---|---|---:|---:|---:|---:|---:|---:|
+| 1 | maker | 0.00213247272985 | 0.000533118182462 | 0.00043999441877 | 0.250010703763 | 0.250006536953 | 0.206330619197 |
+| 1 | taker | 0.0021742250287 | 0.000543556257176 | 0.000438367735909 | 0.250010491168 | 0.250006324361 | 0.201620223354 |
+| 1 | mixed | 0.00338831105161 | 0.000847077762904 | 0.000701325666917 | 0.2500107317 | 0.250006564889 | 0.206983850135 |
+| 2 | maker | 0.000486122236463 | 0.000121530559116 | 0.000108743250052 | 0.250011496642 | 0.250007329818 | 0.223695280519 |
+| 2 | taker | 0.00643987341772 | 0.00160996835443 | 0.00132486637596 | 0.250010674608 | 0.250006507799 | 0.205728636267 |
+| 2 | mixed | 0.00433987796477 | 0.00108496949119 | 0.000918180245336 | 0.250010934946 | 0.250006768132 | 0.211568217538 |
+| 3 | maker | 0.0116835569892 | 0.00292088924731 | 0.00244168730555 | 0.250010816284 | 0.250006649472 | 0.20898492709 |
+| 3 | taker | 0.00894726247987 | 0.00223681561997 | 0.00185207749923 | 0.250010729871 | 0.25000656306 | 0.206999347946 |
+| 3 | mixed | 0.00896666143167 | 0.00224166535792 | 0.00187659410364 | 0.25001082952 | 0.250006662708 | 0.209285709954 |
+
+#### What can a dealer learn about the anchor?
+
+Compare the same [P1 book](environment.md#a-fixed-anchor-for-the-perpetual-mark) starting at 100 under fixed $A=95$ or 105 with equal weights. Opening width is drawn independently even on the first visit. The anchor is an observable contract field for E13. A local price-and-flow policy cannot distinguish the two initial histories. This restriction concerns its permitted inputs. The comparison fails if a rival can use a contract identifier or collateral term that reveals the anchor. Give every dealer the same operating credit, one-lot cap, quota, fees and actual price process, even allowing the spot filter to trade this perpetual directly. Set $j=a=1,c=.01$, $g=.08$ per tick-lot. Minimize $E\exp(-g\sum Y)$ from flat. Equal starting capital cancels by [T §11.1] [G3 p. 47].
+
+First grant every rival the anchor **after one visit**. At each subsequent step define $I_n(z)$ as its least remaining exponential factor over $n$ visits, with $I_0=1$. At a given width an admissible menu produces two pairs $(d_s,k_s)$ of gain before the switch and ending lots in direction $y$. Index $s=1$ for a customer opposing $y$, $s=-1$ otherwise. For any continuation vector $V$, its conditional cost is
+$$
+\sum_{s=\pm1}p_s e^{-gd_s}[(1-u)V(k_s)+u e^{-2gBk_s}V(-k_s)],
+\qquad (p_1,p_{-1})=(p,1-p).
+$$
+Minimize separately at each width with $V=I_{n-1}$, then average at weights $x,1-x$. For the first visit average each menu and its price-and-side reflection **before** minimizing. This enforces the common decision at the two possible anchors. For E13 insert its own orders in the same recursion, retaining its own continuation. Randomization cannot improve a finite minimum.
+
+**Exhausting the orders.** From flat allow no ticket, either side, or both sides in either order. For a held lot allow only the inward side, one or two in a single ticket or two successive singles. All lots are committed before an execution is reported. At half-width $b$, include every passive tick from the same-side best to one tick before the opposite, plus a protected immediate execution there. More distant passive tickets cannot beat six prior lots. More generous immediate limits reach the same outside price. A passive order inside the spread that would self-match an opposing IOC invokes the common self-trade rule. A passive ticket beyond the best cannot affect the other order and only spends a message. Writing $l=2b+1$ gives $1+2l+2l^2$ choices from flat and $1+2l+l^2$ from each signed holding. In total the FIFO matcher checked 438 menus on both customer signs.
+
+Each fixed menu's expected cost is affine separately in $x,p,u$ at fixed continuation. Start with ones. For E13 upper bounds take the componentwise maximum over the eight corners after evaluating the policy. For the informed continuation take the minimum over corners after optimizing menus. Positivity propagates the bounds. Use the same lower-bound procedure on reflected first decisions. On $.93\le x\le.97$, $.46\le p\le.50$, $.43\le u\le.46$, all execution prices remain in the same cell. Outward interval arithmetic at 45 decimal digits gives these bounds.
+
+| Visits | Maker upper | Taker upper | Mixed upper | Rival lower |
+|---:|---:|---:|---:|---:|
+| 1 | .902783 | .855064 | .855159 | .993788 |
+| 2 | .815584 | .733530 | .732239 | .817500 |
+
+They also imply preference to staying flat at cost one. The actual gain transform of E13 at both anchors and all corners plus the central point agreed with these menu recursions within $1.89\times10^{-15}$ relatively in 270 comparisons over one through five visits. At $(x,u,p)=(.95,.45,.48)$ the informed-after-one rival overtakes maker on visit three and the other two on visit five.
+
+**Learning from the tape.** Keep that central point. An enlarged rival with all order choices sees the actual signs but learns the true anchor only from the first mark switch. Before a switch let $d$ count sells minus buys. A sell has probability $p$ for $y=1$ and $1-p$ otherwise. Since switch probability is independent of direction, the posterior on $y=1$ is $p^d/(p^d+(1-p)^d)$. With $W_0=1$, enumerate both hidden signs and actual customers under this posterior. For actual sell indicator sign $s=1$ and buy $s=-1$, pre-switch cash $d_s$ and final signed physical lot $k_s$, average
+$$
+e^{-gd_s}[(1-u)W_{n-1}(k_s,d+s)+u e^{-2gByk_s}I_{n-1}(-yk_s)]
+$$
+before choosing the least cost at each observed width. The new observed mark after a switch determines the anchor as the average of the two marks. For identical destination pairs discard menus weakly worse in both cash outcomes, keeping 31 distinct choices across all widths and holdings.
+
+The resulting optimal enlarged rival costs at visits 4, 5, 10 and 11 are .67829634, .56274678, .19678210 and .15803460. Its first win comes at five against maker and eleven against taker and mixed. For later horizons even waiting flat for a switch suffices. Append a fourth coordinate $Z_n=(1-u)Z_{n-1}+u I_{n-1}(0)$ with $Z_0=1$. At eleven $Z_{11}=.16004398$ is lower than each E13 cost. The largest coordinate ratio from ten to eleven on this augmented vector is below .803312. The smallest for E13 is above .849253. Positive homogeneous monotone recursions preserve those respective upper and lower ratio bounds. These comparisons quantify how quickly the informational premise can disappear. The enlarged competitor has more control choices than H04.
+
+#### Checking the marked price profile
+
+Across the active markets, compare the priced FIFO transitions with the event ledger above for clips one, two and three. The 27 kernels give 1,944 settlement paths and 3,888 closing outcomes before drawing the next width. The conditional transforms at $0,\pm.1$ agree within $10^{-11}$ absolutely. The largest relative error in nonzero stationary probabilities, single-clip mean and variance and two- and three-lot incremental means was below $9.11\times10^{-15}$. The flat start was transient in both larger taker cases. An independent timing check included 2,268 no-fill revaluations. Over 117 decision, fractional and relaxation horizons all regression coefficients agreed to $1.8\times10^{-14}$ absolutely. A further 429 checks evaluated precise quarter-period boundaries across 13 periods. Exact decimal expiry includes a customer at the deadline. Use twice the published flip probability directly in the forecast to preserve fee ties. A logarithm followed by an exponential can lose the equality at $u=1/8,B=9$ and a quarter-tick taker fee.
+
+#### An independent check of both return laws
+
+For 720 and 21,600 visits begin at $q=0,y=1$ with the first book narrow. In units of one eighth of a tick-lot, let $X$ accumulate anchor proceeds of 39 or 15 per passive fill and 30 per immediate fill, less one or three per ticket as specified by the setting. At the terminal state $z=qy$ the actual gain is $X-40z$. A change of zero is a nonloss. Propagate three rows of probabilities, one per $z$. For a branch $(i,j,v,p)$ from $i$ to $j$ with increment $v$ and probability $p$, add $p$ times row $i$ shifted by $v$ cells into the new row $j$. After the initial narrow book use both widths at their declared probabilities. At the end shift row $j$ by $-40j$ and sum over $j$. Divide gain by 160 for ROI. At the 5% cutoff use precisely the mass needed there to complete the lower 5%.
+
+For a rare strict loss, apply the same positive shifts at a negative tilt $t$ chosen near the minimum growth rate for anchor cash. Write $r,h$ for the positive eigenvalue and right vector of $M_{ij}=\sum_{i\to j} p e^{tv}$. The ordinary branch probabilities become $p e^{tv} h_j/(rh_i)$. In the first narrow step use $p e^{tv} h_j/Z$ where $Z$ is the sum over this initial row. Multiplying the path weights cancels intermediate $h$ factors. Therefore from the tilted endpoint masses $D_j(k)$ the log probability of a strict loss over $n$ visits is
+$$
+\log Z+(n-1)\log r+\log\sum_{j=-1}^{1}\sum_{k<40j}D_j(k)e^{-tk}/h_j.
+$$
+Retain integer cells from the first to last with any state mass above $10^{-36}$ every 32 steps and at each requested horizon. In either pass the total discarded probability was below $2.16\times10^{-31}$. The omitted sum in the loss expression is bounded by the discarded probability times $\max_j e^{-t(40j-1)}/h_j$, since future transitions preserve mass. This gave less than $9.09\times10^{-30}$ of the retained sum before floating-point errors. The observed mass drift was below $2.50\times10^{-12}$.
+
+Against the calculator across all 18 distributions, all 90 quantiles agreed exactly with the probability cutoffs more than $1.10\times10^{-7}$ from the adjacent cumulative probabilities. The largest relative discrepancy over mean, SD, skewness, excess kurtosis and worst-5% mean was below $8.20\times10^{-11}$. Absolute differences in strict log-loss probability stayed below $2.23\times10^{-11}$.
+
 ### Conventions that affect comparisons
 
 The skew time carries its sign. The reported gamma is twice the fitted quadratic coefficient. The block relaxation time is its exponential e-fold time. Finite distributions use the fixed-horizon transform or paths from the declared start. ES averages exactly the worst 5%, including fractional mass at its cutoff. Loss is strict and uses negative tilts for a downside event. The adjustment root applies to a fixed buffer and, under the reversal conditions, stationary current drawdown. Every table uses the same event meanings, capital units and clock.

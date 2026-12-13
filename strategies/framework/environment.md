@@ -1103,6 +1103,36 @@ The reference half-spread is two ticks. Thus $u_s=.02$, $u_g=1/4$, $\nu=p_*=a/2$
 
 **What Common can establish.** Its delivered image retains the latest mesh snapshot and the intervening public tape. Suppose eight bid lots are visible and four are canceled. Between snapshots a price refresh may retire the bid and bring back eight fresh lots at the same price. A second four-lot cancellation can now leave four, or remove the whole price without that refresh. A final redraw can give both histories the same delivered book. Even a known complete removal need not reveal the previous opposite. Paired Common replays produced identical delivered observations with these differing histories. The seven reduced markets have no independent outside cancellation clock. No baseline market supplies the certified event. This does not preclude using a different detector on a subset of unambiguous histories.
 
+### A fixed anchor for the perpetual mark
+
+In this illustrative extension to [the reversion law](#price-signals-and-the-book) use one linear P1 contract. Its wealth mark in ticks is $S=A-By$ with a public fixed anchor $A$, positive whole excursion $B$ and current direction $y\in\{-1,1\}$. Flip $y$ at each mark publication with probability $0\le u<1/2$. Then
+$$
+E[S_{n+k}-A\mid S_n]=(1-2u)^k(S_n-A).
+$$
+The speed $r_S=-\log(1-2u)/L$ matches the exponential decay of the conditional mean at publication intervals $L$. This is a separate, bounded law. It holds the mark constant through order delivery. No path between two updates can earn an additional move. In particular an explicit zero speed gives the original mark as forecast. An absent anchor supplies no such contract. The reference used to normalize capital in a wandering market does not imply reversion. [T §14.5] [C11 pp. 261–262] [arXiv:2501.03658 pp. 4–9]
+
+**Market and clock.** Use the [paired-depth venue](#illustrative-verification-contracts) with tick and lot one, minimum one lot, no minimum notional, two messages and two open orders per account. Allow one signed lot, with committed capital .2 times opening reference 100, maintenance fraction .1 and operating credit. Set $A=105,B=5,u=.45,L=120$ seconds. Maker and taker fees are $1/8$ and $1/4$ tick per share, $\kappa=1$ per tick for the quoting benchmark. No background Poisson orders, external news, diffusion, basis, drift flag, funded rewards, fee tiers, funding, liquidation flow or cancellation charges. All random choices below are independent given the opening state. Only the position, mark and wealth persist across openings. [T §2.2] [T §2.5] [T §2.6]
+
+| Time after opening | Event |
+|---|---|
+| 0 | With probability $x$ set $b=1$, otherwise $b=4$. Publish the current mark, touch at $S\pm b$, ladder and account. Six external lots stand at each occupied tick, starting at the two best and continuing outwards. |
+| $L/4$ | Deliver the image. The first timer starts here. Pay $c$ tick-lots per submitted order, even if the cohort fails. |
+| $L/2$ | With probability $j$ admit the whole cohort to ordinary FIFO processing in submission order. Otherwise reject it with no execution. Protect the limit on each IOC, discard residuals, reject any crossing post at effect. |
+| $3L/4$ | After admissions due now, a one-lot market order arrives with probability $a$. Conditional on arrival a value trader buys in direction $y$ with probability $\xi$ (sells for negative $y$), otherwise urgency dictates the other side. Process this customer, expire orders good through the cutoff, then draw the mark switch even on a quiet visit. Apply the move to the entire resulting position. |
+| $L$ | Renew outside interest and quota. The next decision receives all previous receipts. |
+
+Here $p=1-\xi$ is the opposing fraction. The value trader knows the current deviation and trades toward the expected recovery, with no advance knowledge of the switch. This is one way that informed incidence can reduce the chance of an attractive fill while the price law stays fixed. A customer has to reach the dealer in price and time priority. The model deliberately excludes orders large enough to exhaust the older six lots. [H16 pp. 338–340] [arXiv:2501.03658 pp. 5–6]
+
+| Illustrative setting | $x$ | $a$ | $p$ | $j$ | $c$ |
+|---|---:|---:|---:|---:|---:|
+| Wide quotes | 1/8 | 7/8 | 3/8 | 7/8 | 1/8 |
+| Costly submissions | 11/16 | 7/8 | 7/16 | 9/16 | 3/8 |
+| Urgent sales and buys | .84 | .995 | .995 | 9/16 | 1/8 |
+
+The profiled start is flat, $y=1$, narrow, just before submission. The next width is always random. With benchmark half-spread two ticks, $u_s=.02,u_g=1/4,u_\kappa=2,\nu=p_*=a/2,u_c=c/a,u_{fM}=1/16,u_{fT}=1/8$. Diffusion, contemporaneous adverse jumps, local displacement and funding vanish. The mark changes with probability $u$ by $2B$ ticks, giving RMS movement $2B\sqrt u$ ticks per visit including predictable movement. For a one-lot benchmark, RMS price exposure divided by benchmark spread income per visit is $B\sqrt u/a$. The separate incidence $\xi$ is relevant even with zero simultaneous markout.
+
+The [E13 comparison](metrics.md#what-can-a-dealer-learn-about-the-anchor) also uses $A=95$ with initial $y=-1$, so both contracts can open at 100. It randomizes the first width. When varying decision spacing keep the market clocks fixed and permit admission a quarter-period after submission up to the inclusive customer cutoff. The published mark stays fixed until after that cutoff. The eight ordinary presets publish no fixed anchor of the marked asset. Their local spread displacement or perpetual basis can still revert.
+
 ### Illustrative verification contracts
 
 These two fixtures have their own declared clocks. The first reproduces the specification's acceptance case. The second gives an independent block example in which even the finite-horizon ROI quantiles are available in closed form. They are mathematical test environments for the calculator. Catalogue comparisons use the table above.
