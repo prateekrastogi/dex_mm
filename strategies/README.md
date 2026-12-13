@@ -25,7 +25,7 @@ The replacement’s Barucci audit was underway at its native reading of 57 at 15
 
 **Excluded native time in phase 2 is 83 s.** The replacement counter reached 21,779 when the framework phase closed. The first venue-document collection program was saved at 18:55:47.379 IST. Count from 18:55:48 through the 21:56:06 boundary, when the framework ledger check was running. The 10,818-second working interval excludes 78 seconds at the research handoff and caps the 10,901-second native increment. No time from this interval carries into phase 3.
 
-**Excluded native time in phase 3 is 16,538 s.** The following intervals reconcile the native goal counter through second 131,738 to work on the easy tier. Times are local to Kolkata.
+**Excluded native time in phase 3 is 17,817 s.** The following intervals reconcile the native goal counter through second 135,360 to work on the easy tier. Times are local to Kolkata.
 
 <details>
 <summary>Phase 3 work intervals, interruptions and cumulative totals</summary>
@@ -253,6 +253,14 @@ The replacement’s Barucci audit was underway at its native reading of 57 at 15
 | 130,223–130,677 | 0 | 454 | Exclude the full increase across the handoff through the first paired checkpoint at 21:23:22. The work records leave the interruption boundaries uncertain. |
 | 130,677–131,087 | 273 | 137 | The recovery review and E11 checks covered inventory, dated orders, shortfall precision, the repeated comparison and 225 formula checks. Count each window once, trimming both endpoints and withholding all gaps. 21:23:22–21:24:35 (130,750, 71 s), 21:24:43–21:25:29 (130,804, 44 s), 21:25:44–21:26:38 (130,873, 52 s), 21:26:46–21:27:39 (130,934, 51 s), 21:28:18–21:28:25 (130,980, 5 s), 21:28:25–21:28:54 (131,009, 27 s), 21:29:19–21:29:34 (131,050, 13 s), 21:30:00–21:30:12 (131,087, 10 s) |
 | 131,087–131,738 | 337 | 314 | E11 work covered the renewal market, derivations, deadline ordering, simulations, strategy, outcome tables and feed validation. Count each window once, trimming both endpoints and withholding all gaps. 21:30:30–21:31:07 (131,143, 35 s), 21:32:09–21:32:21 (131,216, 10 s), 21:33:28–21:33:41 (131,296, 11 s), 21:33:55–21:34:20 (131,335, 23 s), 21:34:34–21:34:45 (131,360, 9 s), 21:35:01–21:35:58 (131,433, 55 s), 21:36:14–21:36:59 (131,494, 43 s), 21:37:05–21:37:55 (131,551, 48 s), 21:37:56–21:38:13 (131,568, 15 s), 21:39:30–21:40:20 (131,695, 48 s), 21:40:20–21:41:02 (131,738, 40 s) |
+| 131,738–131,959 | 0 | 221 | Exclude the full increase across the handoff through the first paired checkpoint at 21:44:48. The work records leave the interruption boundaries uncertain. |
+| 131,959–132,387 | 292 | 136 | Verified the resumed goal and tier, read the E12 sources and implemented its dated directional shift. Matched observation and fill timing against independent checks and began the physical Common runs. Count each window once, trimming both endpoints and withholding all gaps. 21:44:48–21:45:37 (132,012, 47 s), 21:45:50–21:46:23 (132,059, 31 s), 21:46:30–21:47:51 (132,146, 79 s), 21:48:23–21:49:05 (132,220, 40 s), 21:49:25–21:49:42 (132,257, 15 s), 21:49:51–21:50:19 (132,294, 26 s), 21:50:33–21:51:14 (132,349, 39 s), 21:51:35–21:51:52 (132,387, 15 s) |
+| 132,387–133,214 | 633 | 194 | Estimated Common on two independent cohorts, tested short and full cycles against physical holdouts and refined return inversion. Derived the repeated directional service, risk comparison and trading-capacity checks. Count each window once, trimming both endpoints and withholding all gaps. 21:52:11–21:53:15 (132,471, 62 s), 21:53:26–21:54:38 (132,553, 70 s), 21:54:38–21:55:25 (132,600, 45 s), 21:55:34–21:55:59 (132,635, 23 s), 21:56:31–21:57:48 (132,743, 75 s), 21:57:48–21:58:28 (132,783, 38 s), 21:58:28–21:59:56 (132,872, 86 s), 22:00:13–22:00:37 (132,913, 22 s), 22:01:03–22:01:53 (132,989, 48 s), 22:02:23–22:02:51 (133,046, 26 s), 22:03:06–22:04:20 (133,135, 72 s), 22:04:31–22:05:39 (133,214, 66 s) |
+| 133,214–133,968 | 409 | 345 | Prepared E12 tables, verified analytical rates, started the independent unit check and derived the repeated risk comparison. Count each window once, trimming both endpoints and withholding all gaps. 22:05:57–22:06:47 (133,282, 48 s), 22:08:25–22:08:44 (133,399, 17 s), 22:11:02–22:11:38 (133,574, 34 s), 22:11:52–22:12:42 (133,637, 48 s), 22:12:50–22:13:40 (133,696, 48 s), 22:14:09–22:14:47 (133,762, 36 s), 22:15:00–22:16:37 (133,872, 95 s), 22:16:48–22:18:13 (133,968, 83 s) |
+| 133,968–134,128 | 0 | 160 | Exclude the full increase across the handoff through the first paired checkpoint at 22:20:57. The work records leave the interruption boundaries uncertain. |
+| 134,128–134,420 | 248 | 44 | Resumed E12, reconciled work intervals, checked source timing and the terminal exposure construction and varied the inversion range independently. Count each window once, trimming both endpoints and withholding all gaps. 22:20:57–22:22:21 (134,217, 82 s), 22:22:22–22:22:40 (134,235, 16 s), 22:22:51–22:23:26 (134,281, 33 s), 22:23:26–22:23:58 (134,313, 30 s), 22:24:12–22:24:38 (134,353, 24 s), 22:24:38–22:25:38 (134,413, 58 s), 22:25:38–22:25:45 (134,420, 5 s) |
+| 134,420–134,972 | 460 | 92 | Finished the E12 derivations and verification notes, checked the wider forecast region and all four books at the terminal cutoff, and verified the shared calculator. Count each window once, trimming both endpoints and withholding all gaps. 22:25:59–22:26:45 (134,481, 44 s), 22:26:52–22:29:23 (134,638, 149 s), 22:29:30–22:30:12 (134,688, 40 s), 22:30:29–22:30:59 (134,734, 28 s), 22:30:59–22:31:55 (134,791, 54 s), 22:32:01–22:32:42 (134,837, 39 s), 22:32:49–22:33:47 (134,903, 56 s), 22:33:56–22:34:27 (134,942, 29 s), 22:34:34–22:34:57 (134,972, 21 s) |
+| 134,972–135,360 | 301 | 87 | Derived and tested the Common taker fee cutoff, checked independent profile and headline reproduction, and verified the drafted E12 row against both outputs. Count each window once, trimming both endpoints and withholding all gaps. 22:35:07–22:36:14 (135,049, 65 s), 22:36:36–22:37:17 (135,113, 39 s), 22:37:29–22:37:53 (135,148, 22 s), 22:37:59–22:38:28 (135,183, 27 s), 22:38:39–22:39:34 (135,250, 53 s), 22:39:35–22:40:04 (135,279, 27 s), 22:40:13–22:40:44 (135,319, 29 s), 22:40:44–22:41:25 (135,360, 39 s) |
 
 At native 44,689 the cumulative counter was 56,210. Phase 3 had 21,660 credited seconds (44,689 − 21,779 − 1,250). Its 21,600-second minimum was met during E02 verification. The phase remains open until all 20 easy entries pass their tier audit.
 
@@ -547,6 +555,18 @@ At native 130,223 the cumulative counter was 141,744. Phase 3 had 92,811 credite
 At native 131,087 the cumulative counter was 142,608. Phase 3 had 93,084 credited seconds (131,087 − 21,779 − 16,224).
 
 At native 131,738 the cumulative counter was 143,259. Phase 3 had 93,421 credited seconds (131,738 − 21,779 − 16,538).
+
+At native 132,387 the cumulative counter was 143,908. Phase 3 had 93,713 credited seconds (132,387 − 21,779 − 16,895).
+
+At native 133,214 the cumulative counter was 144,735. Phase 3 had 94,346 credited seconds (133,214 − 21,779 − 17,089).
+
+At native 133,968 the cumulative counter was 145,489. Phase 3 had 94,755 credited seconds (133,968 − 21,779 − 17,434).
+
+At native 134,420 the cumulative counter was 145,941. Phase 3 had 95,003 credited seconds (134,420 − 21,779 − 17,638).
+
+At native 134,972 the cumulative counter was 146,493. Phase 3 had 95,463 credited seconds (134,972 − 21,779 − 17,730).
+
+At native 135,360 the cumulative counter was 146,881. Phase 3 had 95,764 credited seconds (135,360 − 21,779 − 17,817).
 
 For the E02, E04, E05, E06 and E07 numerical checkers, thread CPU time provides a lower bound when individual path timestamps are unavailable. Within each sampling interval, use the largest verified execution-time increase of any one numerical thread. Match thread and process identities at both endpoints, subtract sampling time and timing uncertainty, and withhold gaps. Add only work beyond already covered path intervals. Supervisors, the monitor and blocked workers earn no credit.
 

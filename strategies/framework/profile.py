@@ -5576,11 +5576,12 @@ def _band_number(value):
 
 
 def fixed_band_orders(state, env, mode, cap_lots, band_ratio, quantities, *, use_oracle=False,
-                      lifetime_steps=1, size_at_price=None):
+                      lifetime_steps=1, size_at_price=None, center_shift=0):
     """Price a new pair only after the previous tickets have been reconciled.
 
     quantities(i, cap, state) returns intended bid and ask lots. The policy
-    chooses sizes and reference. This function enforces the shared limits,
+    chooses sizes, reference and any center shift in price units.
+    This function enforces the shared limits,
     message slots, fee bounds, expiration and mode on the delivered book.
     An optional size_at_price(order, fee) can reduce that feasible clip at
     its actual tick. Recheck the minimum before consuming a message slot.
@@ -5626,7 +5627,7 @@ def fixed_band_orders(state, env, mode, cap_lots, band_ratio, quantities, *, use
                 maker_fee = account.maker_fee
     if mark is None or not isfinite(mark) or touch is None or slots < 1:
         return ()
-    center = _band_number(mark)
+    center = _band_number(mark) + _band_number(center_shift)
     width = _band_number(env.half_spread) * _band_number(band_ratio)
     bid, ask = quantities(q, cap, state)
     # Prefer the side which initially reduces exposure if a remaining slot can
@@ -6792,8 +6793,8 @@ class _MarketDriver:
         own=tuple((oid,order.side,order.limit,self.account.holds[oid].remaining)
                   for oid,order in self.resting.items())
         self.publish(MarketImage(self.now,self.book.displayed(),
-                                 (self.sign["depth"] if self.direction is None else self.direction)
-                                 if self.common else None,
+                                 self.direction if self.direction is not None else
+                                 (self.sign["depth"] if self.common else None),
                                  self.sign["stress"] if perpetual and self.common else None,
                                  self.spot if perpetual else None,self.mark() if perpetual else None,
                                  self.book.displayed_levels(1,self.depth_levels),
@@ -8348,8 +8349,11 @@ def perpetual_path_call(env, mode, policy, horizon, seed, **sampling):
     return preset_path(env,"perpetual",mode,policy,horizon,seed,**options,**sampling)
 
 
-def inventory_trace(env,mode,policy,horizon,seed,*,cap_lots,inventory_flag=None,sample_interval=None):
+def inventory_trace(env,mode,policy,horizon,seed,*,cap_lots,inventory_flag=None,sample_interval=None,
+                    public_direction=False):
     """Time, signed queues, marked cash channels and actual residence on a single physical path."""
+    if public_direction and inventory_flag is not None:
+        raise ValueError("the phase flag cannot represent both a fill and a public direction")
     step = env.decision if sample_interval is None else sample_interval
     cap = min(cap_lots,env.grid.lot_count(env.size_benchmark))
     count = round(horizon/step)
@@ -8378,7 +8382,18 @@ def inventory_trace(env,mode,policy,horizon,seed,*,cap_lots,inventory_flag=None,
         if abs(loads.sum()-t)>1e-8*max(t,1.):
             raise ArithmeticError("missing inventory residence")
         flag = 0
-        if inventory_flag is not None:
+        if public_direction:
+            # Capture precedes observation(). Peek at the final image due now,
+            # including at the terminal boundary when no new decision is sent.
+            image = max(((due, seq, item) for due, seq, item in book["information_in_flight"]
+                         if due <= t and isinstance(item, MarketImage)),
+                        default=(0., 0, book["delivered_image"]))[2]
+            if t and (image is None or image.direction not in (-1, 1)
+                      or _decimal(t) - _decimal(image.source) != _decimal(env.observation_delay)):
+                raise ValueError("direction phases require a fixed-age public image on the sampling mesh")
+            if image is not None:
+                flag = image.direction
+        elif inventory_flag is not None:
             # Only the evaluator sees undelivered fills. The live order
             # policy gets the last delivered fill in PathObservation.
             last = max(((seq, notice) for _, seq, notice in book["information_in_flight"]
@@ -10393,7 +10408,8 @@ class VacancyRound:
 
 def _inventory_service_path(env, mode, policy, visits, terminal_mark, *, credit=False,
                             initial_lots=0, zero_basis=False, second_lots=None,
-                            opening_sweep=None, customer_move=0., vacated_side=0, withdrawal_lots=0):
+                            opening_sweep=None, customer_move=0., vacated_side=0, withdrawal_lots=0,
+                            public_direction=None):
     """Replay one sequence of (mark, touch, incoming side, incoming lots, limit tick).
 
     Start with 500 tick-lots of marked equity. Each session disseminates its book at the start,
@@ -10405,6 +10421,8 @@ def _inventory_service_path(env, mode, policy, visits, terminal_mark, *, credit=
             or env.observation_delay!=env.decision/4):
         raise ValueError('cohort experiment requires continuous FIFO with quarter-session delays')
     path=_MarketDriver(env,'perpetual',41,not credit,2048,128,True)
+    if public_direction is not None:
+        path.direction = _side(public_direction)
     if zero_basis:
         path.law = dict(path.law, basis_amplitude=0.)
     path.spot=env.capital_mark-path.basis()
@@ -10484,6 +10502,48 @@ def _inventory_service_path(env, mode, policy, visits, terminal_mark, *, credit=
         raise ArithmeticError('cohort paid channels do not reconcile')
     return dict(gain=gain,capital=capital,position=path.account.quantity,snapshots=snapshots,
                 channels=dict(path.flows),fills=tuple(x for x in path.trace if x[1] in ('taker_fill','maker_fill')))
+
+
+def directional_service(policy, mode, near, followup, *, forecast=4.65, jump=5, cost=.01, rate=.003):
+    """Four-second FIFO visits with a fresh sign and a delayed binary price change.
+
+    Draw U uniformly over the last two seconds. The mark moves by jump
+    times Y(U) times an independent sign of mean 2*drift/jump. Integrate
+    both unobserved signs analytically after matching the customer.
+    """
+    if (mode not in MODE_NAMES or not 0 <= near <= 1 or not 0 <= followup <= 1
+            or type(jump) is not int or jump < 1 or not 0 <= cost < math.inf
+            or not 0 < rate < math.inf or not 0 < forecast <= jump):
+        raise ValueError("invalid directional service")
+    multiplier = exp(-4*rate)*expected_signal_move(1, 1., rate, 2.)
+    if multiplier*jump < 2*forecast:
+        raise ValueError("the conditional signed mark exceeds its support")
+    drift = forecast/multiplier
+    env = replace(_inventory_service_market(maker=.125, taker=.25, message=cost, decision=4.),
+                  name="Directional service", kappa=1., signal_rate=rate, drift_amplitude=drift,
+                  size_benchmark=1., max_orders=2, max_messages=2, size_law=((1, 1.),))
+    positions = (-1, 0, 1)
+    rows = []
+    for width, pw in ((1, near), (4, 1-near)):
+        touch = Touch(100-width, 100+width, 6, 6)
+        for y in (-1, 1):
+            for customer, pc in ((-y, followup), (y, 1-followup)):
+                if pw*pc == 0:
+                    continue
+                visit = (100., touch, customer, 1, None)
+                for i in positions:
+                    out = _inventory_service_path(env, mode, policy, (visit,), 100., credit=True,
+                                                 initial_lots=i, zero_basis=True, public_direction=y)
+                    q = out["position"]
+                    for z in (-jump, jump):
+                        move = y*z
+                        cash = out["channels"].copy()
+                        cash["inventory_mark"] += q*move
+                        mass = pw*pc*(1+forecast/z)/4
+                        rows.append((i+1, positions.index(q), mass, tuple(cash.values()), move, tuple(cash)))
+    src, dst, mass, channels, moves, names = zip(*rows)
+    return AdditiveKernel(3, src, dst, mass, channels, moves, labels=names[0],
+                          block_seconds=env.decision, endpoint_only=True, inventory=positions)
 
 
 def backstop_service(policy, mode, strong, displaced, followup, *, noise=2, cost=1/256,
