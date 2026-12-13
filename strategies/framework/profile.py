@@ -10740,6 +10740,8 @@ def _inventory_service_path(env, mode, policy, visits, terminal_mark, *, credit=
                             public_direction=None):
     """Replay one sequence of (mark, touch, incoming side, incoming lots, limit tick).
 
+    A tuple of customer signs submits successive sweeps at the same time, each
+    for the specified lots against the actual remaining book.
     Start with 500 tick-lots of marked equity. Each session disseminates its book at the start,
     decides and admits on quarter ticks of its clock, matches its price-bounded
     outside customer at 9/16, and purges all residual orders at 11/16. Carried
@@ -10807,8 +10809,9 @@ def _inventory_service_path(env, mode, policy, visits, terminal_mark, *, credit=
             path.now=start+9*env.decision/16
             path.expire_to(path.now, False)
             old_position=path.account.quantity
-            outside_mid=path.book.outside().midpoint(env.grid)
-            path.book.sweep(sign,lots,limit,False,path.outer_execution(sign,outside_mid),path.reducible)
+            for side in sign if isinstance(sign, tuple) else (sign,):
+                outside_mid=path.book.outside().midpoint(env.grid)
+                path.book.sweep(side,lots,limit,False,path.outer_execution(side,outside_mid),path.reducible)
             if withdrawal_lots:
                 old = touch.bid if sign == -1 else touch.ask
                 path.book.cancel_outside(-sign, old, _count(withdrawal_lots), path.rank_rng)
@@ -10830,6 +10833,53 @@ def _inventory_service_path(env, mode, policy, visits, terminal_mark, *, credit=
         raise ArithmeticError('cohort paid channels do not reconcile')
     return dict(gain=gain,capital=capital,position=path.account.quantity,snapshots=snapshots,
                 channels=dict(path.flows),fills=tuple(x for x in path.trace if x[1] in ('taker_fill','maker_fill')))
+
+
+def concession_service(policy, mode, deep, at_mark, followup, *, jump=3, cost=.125):
+    """One signed FIFO displacement, then a fair mark shock on the remaining position."""
+    if (mode not in MODE_NAMES or not 0 < deep < 1 or not 0 <= at_mark <= 1-deep
+            or not 0 < followup <= 1 or type(jump) is not int or jump < 0
+            or not 0 <= cost < math.inf):
+        raise ValueError("invalid local concession market")
+    env = replace(_inventory_service_market(maker=.125, taker=.375, message=cost),
+                  name="Local concession", size_benchmark=1., max_orders=1, max_messages=1)
+    rows = []
+    for gap, weight in ((4, deep), (1, 1-deep-at_mark), (0, at_mark)):
+        for side in (-1, 1):
+            touch = Touch(96-gap, 100-gap, 6, 6) if side == 1 else Touch(100+gap, 104+gap, 6, 6)
+            for customer, chance in ((-side, followup), (side, 1-followup)):
+                if not weight*chance:
+                    continue
+                visit = (100., touch, customer, 1, None)
+                for i in (-1, 0, 1):
+                    out = _inventory_service_path(env, mode, policy, (visit,), 100.,
+                                                  credit=True, initial_lots=i, zero_basis=True)
+                    q = out["position"]
+                    for move in (-jump, jump):
+                        paid = out["channels"].copy()
+                        paid["inventory_mark"] += q*move
+                        rows.append((i+1, int(q)+1, weight*chance/4,
+                                     tuple(paid.values()), move, tuple(paid)))
+    src, dst, mass, channels, moves, names = zip(*rows)
+    return AdditiveKernel(3, src, dst, mass, channels, moves, labels=names[0],
+                          block_seconds=env.decision, endpoint_only=True, inventory=(-1., 0., 1.))
+
+
+def displaced_pair(policy, mode, side, displacement, reversal):
+    """Two FIFO windows with the same displaced reference or a reversal before offset."""
+    e = _side(side)
+    if (type(displacement) is not int or not 3 <= displacement <= 8
+            or type(reversal) is not bool):
+        raise ValueError("unsupported two-window displacement")
+    env = replace(_inventory_service_market(maker=.125, taker=.25, message=.125, decision=16.),
+                  name="Two displaced books", half_spread=1., initial_margin=.2, size_benchmark=1.,
+                  snapshot_interval=16., max_orders=2, max_messages=2)
+    shift = e*displacement
+    mid = 100 if reversal else 100+2*shift
+    final = 100-shift if reversal else 100+shift
+    visits = ((100+shift, Touch(99, 101, 6, 6), (1, -1), 1, None),
+              (final, Touch(mid-1, mid+1, 6, 6), (1, -1), 1, None))
+    return _inventory_service_path(env, mode, policy, visits, final, zero_basis=True)
 
 
 def directional_service(policy, mode, near, followup, *, forecast=4.65, jump=5, cost=.01, rate=.003):

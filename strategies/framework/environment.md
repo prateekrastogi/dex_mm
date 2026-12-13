@@ -1295,6 +1295,37 @@ $$
 
 Thus $Z=yJY_U\epsilon$ has probabilities $(1\pm D/J)/2$ at $\pm J$. Multiply the mark change by the entire **post-match** position even on a miss. The calculator prices actual tickets before branching on $Z$. It does not reveal $U$, the later signs or the jump to the strategy. The illustrative parameters are $r_Y=.003$, $D=4.65$, $J=5$ with $d_0$ obtained by solving the displayed equation. The comparison varies $x,p$ and, for scaling tests, $J$ at fixed $D$. [Regime and price laws](#price-signals-and-the-book) · [T §14.2] [arXiv:1902.01157 pp. 4–11] [arXiv:1303.7177 pp. 6–9]
 
+#### Two local executions against a moving mark
+
+The reference for [E15](../easy/E15-trading-a-local-concession-against-the-published-contract-mark.md) is a separate publication for the same contract. Independence of publication means that a dealer can read the value without deriving it from the local midpoint. A venue can use local prices as one input to its mark. Neither spot-index delivery nor a print alone supplies that field. On P1 all three modes mark the position at the contractual reference throughout any delay, even if the only executable prices are on the wrong side of it. The time of the outside touch, mark and private account is the source time of one image. [D:Orderly, Mark Price, Index Price, and Last Price](https://orderly.network/docs/introduction/trade-on-orderly/perpetual-futures/mark-price-index-price-and-last-price) [arXiv:2310.11771 pp. 6–8] [T §2.6]
+
+**Activation from flat.** On a refreshed isolated book let $d=|d_D|/w$. In the direction of interest the mark lies $w(d-1)+\epsilon$ through the contra price, with rounding error $\epsilon$ in a tick interval of width $2wu_g$ centered at zero. E15 requires at least $w/2$ through to open and zero through to reduce. A taker also requires $w(3/8+s u_{fT})$ at fee scale $s$. Therefore the eligible length as a fraction of that tick is
+$$
+\rho=\left[\frac{d-1+u_g-b}{2u_g}\right]_0^1,
+\quad
+b=\begin{cases}
+b_0&\text{maker or mixed submission},\\
+\max(b_0,3/8+s u_{fT})&\text{immediate order},
+\end{cases}
+\qquad b_0=\tfrac12\mathbf1_{q=0}.
+$$
+Here brackets clip to $[0,1]$. The reducing side must also oppose the current lot. This is geometry before delivery, constraints and matching. The [price modulo a tick argument](#when-fees-prevent-an-immediate-trade) explains when the fraction approximates an opportunity frequency. At the original clocks with positive diffusion, a single endpoint has zero probability. A strict fee scale above $(d-1+u_g-3/8)/u_{fT}$ rules out the opening IOC at any of the tested decision spacings, including an image from time zero. For such a scale taker stays flat. The scale bounds activity. Fees on the actual executions can destroy profitability sooner.
+
+| Isolated continuous P1 | Maker or mixed opening fraction | Immediate opening fraction | Fee scale ceiling |
+|---|---:|---:|---:|
+| Calm small-tick | 1/2 | 3/20 | 35/32 |
+| Large-tick | 3/4 | 289/400 | 325/36 |
+| Toxic flow | 1 | 1 | 55/12 |
+| Jump-prone | 1 | 1 | 33/8 |
+| Rebate venue | 1 | 29/40 | 45/16 |
+| Funding carry | 1 | 1 | 35/8 |
+
+At baseline on Toxic flow, Jump-prone and Funding carry, even the least favorable rounding error leaves $d-1-u_g$ above $3/8+u_{fT}$. A ticket can only be for the displaced side of the book. On owner-free refreshed images mixed and taker thus choose the same IOC or both abstain. They begin flat. Equal orders imply equal subsequent accounts on coupled paths. This argument uses the refreshed source book and does not require successful execution. Common has evolving FIFO queues and Slow block can still display the last clearing book. Neither inherits this claim. Piecewise integration of the submitted quantities agrees with all 576 cases across the six markets, three modes, two signs, flat and reducing exposure and eight fee settings. [T §2.3] [G2 pp. 23–24]
+
+**Independent visits.** The calculator's `concession_service` is a local FIFO experiment. Set tick and lot to one, nominal half-spread to two ticks, basis and funding to zero. Give one second to each visit. At elapsed times $0,1/4,1/2,9/16,11/16$ publish, decide, apply, process an outside one-lot order and purge all residual quotes. Purge reports arrive before the next decision. Keep the signed position and paid cash across visits. Use the shared operating credit account, one ticket per visit, maker fee $1/8$, taker fee $3/8$ in ticks and message charge $c$ tick-lots. There are six outside lots at each best. [T §2.5] [arXiv:1806.05849 pp. 5–9]
+
+Draw a fair dealer side $e$. Independently draw gap $a$ of $4,1,0$ ticks with probabilities $x,1-x-y,y$, where $0<x<1$, $0\le y\le1-x$. Relative to the current integer mark $M$, set contra price $M-ea$ and same-side price $M-e(a+4)$. An outside order with sign $-e$ occurs with probability $p\in(0,1]$, otherwise its sign is $e$. The final mark move is an independent fair $\pm J$ in whole ticks. Translate the next visit to that new mark. Prices can be signed in this calculation. A carried lot still earns or loses the mark increment. The first snapshot may be translated to 100 for enumeration because every fee and order comparison is invariant under whole-tick translation. The directional order and final jump are fresh draws at each visit. The [two-window comparison](metrics.md#does-the-contract-mark-change-the-completed-trade) instead fixes two consecutive opportunities with a common initial reference sign.
+
 ### Verification presets for the eleven classes
 
 Each row fixes the inputs of a small synthetic market and works through one observable decision or settlement. One lot is one share. Prices are in settlement currency per share, and gains are in settlement currency per opportunity unless the row gives a rate. Running `python3 -B strategies/framework/profile.py verify` from the repository root checks all three settings in every row against the shared matcher, ledger or kernel. The [Gaussian block example](metrics.md#worked-example-a-passive-block-maker) works through a complete profile.
