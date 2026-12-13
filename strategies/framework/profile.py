@@ -5331,6 +5331,12 @@ class PublicTrade(NamedTuple):
     lots: int
 
 
+class TouchDepletion(NamedTuple):
+    """One outside aggressor consumed the last outside lot at its initial touch."""
+    source: float
+    taker_side: int
+
+
 class PublicBookEvent(NamedTuple):
     source: float
     kind: str
@@ -5410,6 +5416,7 @@ class KnownOrder(NamedTuple):
     order: object
     remaining: int
     status: str
+    cancel_due: Optional[float] = None
 
 
 class PathObservation(NamedTuple):
@@ -5422,13 +5429,15 @@ class PathObservation(NamedTuple):
     book_events: tuple
     scheduled_sweeps: tuple = ()
     last_fill: Optional[OrderNotice] = None
+    last_depletion: Optional[TouchDepletion] = None
 
 
 def _band_number(value):
     return value if isinstance(value, Fraction) else Fraction(str(value))
 
 
-def fixed_band_orders(state, env, mode, cap_lots, band_ratio, quantities, *, use_oracle=False):
+def fixed_band_orders(state, env, mode, cap_lots, band_ratio, quantities, *, use_oracle=False,
+                      lifetime_steps=1):
     """Price a new pair only after the previous tickets have been reconciled.
 
     quantities(i, cap, state) returns intended bid and ask lots. The policy
@@ -5466,7 +5475,9 @@ def fixed_band_orders(state, env, mode, cap_lots, band_ratio, quantities, *, use
         mark = image.oracle if use_oracle else image.perp_mark
         touch = image.touch
         arrival = env.effect_at(state.time)
-        expiry = float(_band_number(arrival) + _band_number(env.decision))
+        if not _count(lifetime_steps):
+            raise ValueError("quote lifetime must be a positive number of decisions")
+        expiry = float(_band_number(arrival) + lifetime_steps * _band_number(env.decision))
         if account is not None:
             if state.time < account.message_reset:
                 slots = min(slots, account.message_slots)
@@ -5873,6 +5884,7 @@ class _MarketDriver:
         self.known = {}
         self.confirmed_q = self.account.quantity
         self.last_fill = None
+        self.last_depletion = None
         self.channel_residuals = {}
         self.flows = dict.fromkeys(("spread","fees","fair_value_basis","fill_mark","inventory_mark",
                                    "funding","rewards","messages","liquidation_penalty"),0.)
@@ -5954,6 +5966,8 @@ class _MarketDriver:
                 events.append(v)
             elif isinstance(v,ScheduledSweep):
                 sweeps.append(v)
+            elif isinstance(v,TouchDepletion):
+                self.last_depletion = v
             else:
                 notices.append(v)
                 if v.fill_lots:
@@ -5967,7 +5981,8 @@ class _MarketDriver:
         if self.image is None:
             return
         return PathObservation(self.now,self.image,self.confirmed_q,tuple(self.known.values()),
-                               tuple(notices),tuple(trades),tuple(events),tuple(sweeps),self.last_fill)
+                               tuple(notices),tuple(trades),tuple(events),tuple(sweeps),self.last_fill,
+                               self.last_depletion)
 
     def deliver(self, policy, mode):
         observation = self.observation()
@@ -6071,6 +6086,10 @@ class _MarketDriver:
         self.pending_seq+=1
         due=self.env.effect_at(self.now)
         self.messages.setdefault(due,[]).append((kind,self.pending_seq,identifier))
+        if kind == "cancel":
+            # Sending is local information. A fill or a live notice can still
+            # arrive before the terminal notice releases this commitment.
+            self.known[identifier] = self.known[identifier]._replace(cancel_due=due)
         self.record("submit",identifier,kind,due)
 
     def reducible(self, owner, n):
@@ -6312,10 +6331,19 @@ class _MarketDriver:
         if self.on_spot_move is not None:
             self.on_spot_move(change)
 
+    def report_depletion(self, side, outside):
+        # Inspect a single completed instruction before normalization can
+        # replenish it. Several unrelated orders can share one clearing time.
+        tick = outside.ask if side == 1 else outside.bid
+        if self.publish_enabled and not self.book.external(-side, tick):
+            self.publish(TouchDepletion(self.now, side))
+
     def external_sweep(self, side, lots, informed):
-        mid=self.book.outside().midpoint(self.env.grid)
+        outside=self.book.outside()
+        mid=outside.midpoint(self.env.grid)
         prev=self.account.quantity
         self.sweep_volume(side,lots,None,False,self.outer_execution(side,mid))
+        self.report_depletion(side, outside)
         if self.trade_sign_response is not None:
             last_side = self.last_signed_sweep[1] if self.last_signed_sweep is not None else 0
             law = self.trade_sign_response
@@ -6683,6 +6711,7 @@ class _MarketDriver:
             pending_batch=tuple(self.waiting),message_used=self.window.used,information_in_flight=tuple(self.tape),
             private_known_orders=tuple(self.known.values()),delivered_image=self.image,
             confirmed_inventory=self.confirmed_q, last_fill=self.last_fill,
+            last_depletion=self.last_depletion,
             integrated_q2=self.integral_q2, inventory_basis_mark=self.inventory_basis_mark,
             in_transit_to_account=self.account.incoming))
 
@@ -6943,7 +6972,8 @@ class _ReducedMarketDriver(_MarketDriver):
                 self.book.join(side,tick,0,depth)
 
     def external_sweep(self,side,lots,informed,distance):
-        mid=self.book.outside().midpoint(self.env.grid)
+        outside=self.book.outside()
+        mid=outside.midpoint(self.env.grid)
         before=self.account.quantity
         # A threshold represents reach through other traders' queued volume.
         # Among this participant's eligible orders keep price/time priority.
@@ -6977,6 +7007,7 @@ class _ReducedMarketDriver(_MarketDriver):
             limit=(None if not isfinite(distance) else
                    self.env.grid.price_index(mid+side*distance,"floor" if side==1 else "ceil"))
             self.book.sweep(side,remaining,limit,False,self.outer_execution(side,mid),self.reducible)
+            self.report_depletion(side, outside)
         if informed:
             self.sweep_mark_move(before,side*self.env.informed_move)
         self.normalize_book()
@@ -9913,7 +9944,8 @@ def _inventory_service_market(*, maker=.03,taker=.07,message=.001,decision=1.):
                    depth_imbalance=0, message_window=decision, max_orders=4, max_messages=4)
 
 def _inventory_service_path(env, mode, policy, visits, terminal_mark, *, credit=False,
-                            initial_lots=0, zero_basis=False, second_lots=None):
+                            initial_lots=0, zero_basis=False, second_lots=None,
+                            opening_sweep=None, customer_move=0.):
     """Replay one sequence of (mark, touch, incoming side, incoming lots, limit tick).
 
     Start with 500 tick-lots of marked equity. Each session disseminates its book at the start,
@@ -9935,9 +9967,18 @@ def _inventory_service_path(env, mode, policy, visits, terminal_mark, *, credit=
     capital=500*env.grid.lot*env.grid.tick
     path.account.add_cash(capital-path.account.equity(path.mark()))
     path.initial_nav=capital
+    offset = 0.
+    if opening_sweep is not None:
+        # A pre-session order consumes the outside queue before replenishment.
+        # Its actual executions and completion reach the trader on the usual tape.
+        sign, recent = opening_sweep
+        offset = env.decision/4
+        path.now = offset/2 if recent else 0.
+        path.book = _PathQueueBook(env.outside_book(path.mark(), 0., 1), env.size_at_depth, 128)
+        path.external_sweep(_side(sign), env.size_at_depth, False)
     snapshots=[]
     for k,(mark,touch,sign,lots,limit) in enumerate(visits):
-        start=k*env.decision
+        start=offset+k*env.decision
         path.now=start
         path.sweep_mark_move(path.account.quantity,mark-path.mark())
         if path.resting or path.account.holds or path.messages:
@@ -9959,13 +10000,18 @@ def _inventory_service_path(env, mode, policy, visits, terminal_mark, *, credit=
         path.process([],mode,None,start+env.decision)
         if lots:
             path.now=start+9*env.decision/16
+            old_position=path.account.quantity
             outside_mid=path.book.outside().midpoint(env.grid)
             path.book.sweep(sign,lots,limit,False,path.outer_execution(sign,outside_mid),path.reducible)
+            if customer_move:
+                path.sweep_mark_move(old_position, customer_move)
         snapshots.append((mark,view.inventory,len(orders),path.account.quantity))
         path.now=start+11*env.decision/16
         for identifier in tuple(path.resting):
             path.end_order(identifier,'expired')
         path.settle_liquidation()
+    # The leading quarter of a sweep visit belongs to its 16-second clock.
+    # With the offset the purge is still strictly before the visit boundary.
     path.now=len(visits)*env.decision
     path.sweep_mark_move(path.account.quantity,terminal_mark-path.mark())
     gain=path.account.equity(path.mark())-capital
@@ -9974,6 +10020,58 @@ def _inventory_service_path(env, mode, policy, visits, terminal_mark, *, credit=
     return dict(gain=gain,capital=capital,position=path.account.quantity,snapshots=snapshots,
                 channels=dict(path.flows),fills=tuple(x for x in path.trace if x[1] in ('taker_fill','maker_fill')))
 
+
+def sweep_pause_service(policy, mode, recent, dislocation, followup, *, noise=2, cost=.03,
+                        repeat=.65, forced=.1, stress_match=None):
+    """FIFO visits with a dated opening depletion and a possible same-side repeat.
+
+    All probabilities describe customers, before any dealer admission. An
+    independent fair mark move follows the visit. Conditioning on stress
+    agreement lets the one-visit comparison grant that information to rivals.
+    """
+    if (mode not in MODE_NAMES or not all(0 <= p <= 1 for p in
+            (recent, dislocation, followup, repeat, forced)) or repeat+forced > 1
+            or not isfinite(cost) or cost < 0 or type(noise) is not int or noise < 0
+            or (stress_match is not None and type(stress_match) is not bool)):
+        raise ValueError("invalid sweep service law")
+    env = replace(_inventory_service_market(maker=.125, message=cost, decision=16.),
+                  half_spread=3., size_benchmark=1.)
+    rows = []
+    def visit(i, sign, fresh, touch, customer, impact, mass):
+        if not mass:
+            return
+        result = _inventory_service_path(
+            env, mode, policy, [(100., touch, customer, int(bool(customer)), None)],
+            100.+impact, initial_lots=i, zero_basis=True, credit=True,
+            opening_sweep=(sign, fresh), customer_move=impact)
+        q = result["position"]
+        if q not in (-1, 0, 1):
+            raise ArithmeticError("sweep service exceeded the funded position")
+        for move in ((noise, -noise) if noise else (0,)):
+            flows = result["channels"].copy()
+            flows["inventory_mark"] += q*move
+            rows.append((i+1, int(q)+1, mass/(2 if noise else 1),
+                         tuple(flows.values()), impact+move, tuple(flows)))
+
+    for i in (-1, 0, 1):
+        for sign in (-1, 1):
+            normal = Touch(97, 103, 6, 6)
+            prob = (1-dislocation)/2
+            visit(i, sign, True, normal, sign, 3*sign, prob*recent*repeat)
+            visit(i, sign, True, normal, -sign, 0, prob*recent*(1-repeat-forced))
+            for customer in (-sign, sign):
+                visit(i, sign, False, normal, customer, 0, prob*(1-recent)*(1-forced)/2)
+                stress = .5 if stress_match is None else int((customer == sign) == stress_match)
+                for fresh, weight in ((False, 1-recent), (True, recent)):
+                    visit(i, sign, fresh, normal, customer, 0, prob*weight*forced*stress)
+            # On a displaced visit the opening sweep is old. The available
+            # immediate trade and the later customer are on opposite sides.
+            touch = Touch(93, 98, 6, 6) if sign == 1 else Touch(102, 107, 6, 6)
+            visit(i, sign, False, touch, -sign, 0, dislocation*followup/2)
+            visit(i, sign, False, touch, 0, 0, dislocation*(1-followup)/2)
+    source, target, weights, rewards, moves, names = zip(*rows)
+    return AdditiveKernel(3, source, target, weights, rewards, moves, labels=names[0],
+                          block_seconds=env.decision, endpoint_only=True, inventory=(-1., 0., 1.))
 
 def inventory_full_sweep(policy, persistence, half_spread, jump, fee, message):
     """Stationary receipt moments on a persistent-sign, three-lot full FIFO sweep."""

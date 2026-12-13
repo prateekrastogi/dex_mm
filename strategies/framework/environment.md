@@ -178,6 +178,19 @@ With only the initial position margin of .6, rejections changed 241 histories. N
 
 On Toxic mixed, seed 66306009, the dealer was short two lots at a mark of 1.01110657. Admission of a two-lot purchase required .40444263 to support the short if the order missed, plus .09847708 to cover the accumulated loss. The resulting .50291971 was the largest wallet requirement observed. Enumerating 86,289 partial-fill allocations over 20,180 admissions verified the formula. All 384 histories preserved the operating trace and gain at $C_{\rm path}+4\times10^{-8}$ and changed trace at $C_{\rm path}-4\times10^{-8}$. These are retrospective funding requirements on the simulated histories. [T §14.4]
 
+#### Does a cheaper cancellation free enough collateral?
+
+For [E07](../easy/E07-pausing-the-exposed-side-after-a-sweep.md#10-limits-and-failure-modes), change only the cancellation price to $x c_{\rm cancel}$ for $x\ge0$. Before any trace divergence the same orders remain committed. Write $K_t$ for cancellations paid through a check, $R_t$ for the applicable admission or maintenance requirement and $Y_t$ for gain at the original price. Starting cash must cover $R_t-Y_t+(x-1)c_{\rm cancel}K_t$ at each check. Consequently
+$$
+C_{\rm path}(x)=\max\{0,\ \max_k[H_k+(x-1)c_{\rm cancel}k]\},\qquad
+H_k=\max_{t:K_t=k}(R_t-Y_t).
+$$
+Use only attained counts. The maximum of these affine functions is nondecreasing and convex. Its slope between ties counts cancellations paid up to the binding check, which can occur well before the last cancellation. [Opening and maintenance tests](#funding-the-opening-tickets) · [T §14.4]
+
+Run 96 decisions from flat at seeds 66307000–66307015 per market and mode. With only the initial .2 margin, admission rejections changed 301 of 384 histories, including 35 of 48 on Common. None liquidated. In 139 changed histories the maximum occurred on a reducing order assuming no fill. Toxic flow maker at seed 66307007 required the most cash. A sale could leave the long lot in place at mark 1.04673914. Margin .20934783 plus accumulated loss .03411781 required .24346564.
+
+Enumerating 36,102 fill allocations verified all 15,421 admissions. At $x=1$ every trace and gain reproduced at $C_{\rm path}+2\times10^{-8}$, and every trace changed at the same distance below. Repeat at $x=0,2,10$ for all 111 histories with paid cancellations, adjusting gain for the new price. All 333 pairs passed. Waiving the fee reduced the minimum cash on 37 histories but rescued none at .2. On Funding carry maker, seed 66307015, the two intercepts at $x=1$ were .2011420590 before and .2011256478 after one cancellation. The second bound overtakes the first at $x=9.24355$. Saving the fee would leave this path’s binding check unchanged.
+
 #### Execution of the first protected IOC
 
 Consider one scheduled refresh of a continuous isolated book with no resting dealer order. Let $B,A$ be its target bid and ask in ticks, $d=A-B$. New outside orders can trade against the old ladder. The refresh sets the outside anchors to $B,A$, leaving actual outside quotes $b\le B$ and $a\ge A$. If $a-b=d$, both endpoints already have external size. Otherwise the spread repair chooses the feasible bid nearest $B$ in $[b,a-d]$. Since this interval contains $B$, the repair joins external size at each empty target. At least one lot then stands at both projected prices when both target depths are positive. With quarter-decision observation and effect delays and one IOC per decision, the source image follows a refresh with no maturing owner order. The effect refresh precedes the new IOC. This accounts for the actual first executable lot after a large change in dislocation. [T §2.2] [T §2.5] [arXiv:1806.05849 pp. 5–9]
@@ -674,6 +687,64 @@ In both path models a dealer IOC walks the **actual** opposite queue at effect, 
 
 The reduced law attaches the information shock to the opportunity even when every dealer abstains. Each signed shock moves the shared underlying once. For equal per-side rate $L$, the two independent clocks therefore add $2L p_{\rm inf}j_{\rm inf}^2$ to reference variance per second, or that rate times the block length per completed block. On a sweep with pre-event position $q$ and total signed dealer fill $v$, the ledger credits $q\Delta S$ to inventory revaluation and $v\Delta S$ to fill markout. On an informed passive execution the latter is $-|v|j_{\rm inf}$. With no dealer fill only the old position is exposed. Dealer IOCs pay their realized execution concession and fee and receive no separate informed mark. This specifies the preset’s price law between the dealer’s own fills and keeps the exogenous shocks shared across policy comparisons. [GLF pp. 14–15] [T §14.1] [T §20.1]
 
+#### Recognizing an exhausted outside queue
+
+An outside trade and a change of best price can arrive together even when that trade did not use the last outside lot. Conversely, a dealer’s inside order can remain at a price where the last outside lot has just traded. [E07](../easy/E07-pausing-the-exposed-side-after-a-sweep.md#4-policy) requires the ordered executions of one aggressor and a way to identify depletion of **outside** size before replenishment. This can be an explicit venue event or a reconstruction from a sequenced order feed and the dealer’s own allocations. A price and quantity print by itself need not identify either the boundary between orders or the starting outside quantity. [B6 pp. 106–110] [T §2.3] [arXiv:1511.04116 pp. 6–8, 13–17]
+
+In the two ordinary drivers, before an outside aggressive instruction of side $A$, take the first outside tick on side $-A$. After the entire instruction, before normalizing the book, publish a depletion if its outside quantity there went to zero. Count anonymous forced flow on the same terms. In the reduced driver the aggressor has only its residual lots after any executions already assigned by reach. An own IOC, cancellation, reference refresh, missed opportunity or execution against owner lots alone cannot create this report. The separate scheduled-customer extensions are outside this feed.
+
+The report contains source time $t_s$ and $A$. It joins the public tape with the ordinary observation delay. At a tie take the last in matching order, including inside a block. A reader keeps only the most recently delivered pair. No test uses the length of the quiet period *after* a sweep. That condition would select histories using future information. [arXiv:1511.04116 pp. 7, 10, 15–21]
+
+For the private ledger a charged cancellation that has entered the delivery queue is known locally. Mark its due time on the ticket. Preserve that field on a partial fill, keep the unresolved quantity reserved and release it on terminal notice. A throttled request never entered the queue. On Slow the time from cancellation decision to its report is $1.25\Delta$ at baseline, so the next decision can precede the report. [T §2.2] [arXiv:1806.05849 pp. 5–9]
+
+#### When a pause still permits positive taker income
+
+Keep [E07](../easy/E07-pausing-the-exposed-side-after-a-sweep.md#4-policy) at one lot on the six continuous isolated books. Use operating credit and the assumptions of [the one-lot index calculation](#taking-one-lot-against-a-delivered-index). Fix snapshot mesh $m$, feed and effect lags of $m$ each, funding period $H_F$ and the physical flow and price clocks. Only the decision interval $\Delta$ changes. Let $\Delta,H_F$ be positive whole mesh multiples and $\Delta\ge4m$. The bound also holds for any fixed finite positive pause length.
+
+**Finding an opportunity.** At decision $t$ the dealer observes through $s=t-m$. Just after $s-2m$ the previous IOC has already finished. For a lower bound choose a dealer side $e$ using that earlier physical history. If a position is held choose its reducing side. If flat choose the last outside sweep sign, or the bid with no sweep. This side can become blocked only if a later qualifying aggressor of sign $-e$ arrives by $s$. There is no other dealer order in that interval.
+
+A qualifying order needs reach at least $w$ in the fixed-width outside book. Each opportunity of that sign reaches the touch with probability $e^{-2\kappa w}$. Summing over its Poisson count gives probability $\exp(-2m\lambda_*)$ of **no** such reach in the interval, where $\lambda_*=A_e e^{-\kappa w}$. This sufficient event leaves the basis and displacement clocks independent. At $s$ both signs oppose $e$ with conditional probability at least $\alpha(2m)^2$, where $\alpha(u)=(1-e^{-r_Du})/2$. All resulting aligned images permit the order. Its probability is therefore at least
+$$
+p_s=e^{-2m\lambda_*}\alpha(2m)^2 .
+$$
+The earlier choice of $e$ is only a device for bounding probability. The actual decision uses the latest delivered report. [Reduced flow](#illustrative-test-environments) · [T §7.1] [T §2.5]
+
+Condition at $s$, leaving the future increments unrestricted. The earlier [execution bound](#taking-one-lot-against-a-delivered-index) gives conditional gain at least $M$ half-spread lots on an aligned submission, including the cost of a miss. The opposing-sign bound covers Large-tick, the only row permitting another kind of ticket. Every remaining submission thus has nonnegative conditional mean. Old spot exposure has zero expected gain, and the difference between marks at spot and at the perpetual reference is the bounded endpoint change in $qb$. [Marking convention](metrics.md#accuracy-of-a-numerical-profile) · [T §11.3] [T §14.1]
+
+**Funding.** Write the rate as $F_c+F_v\eta$ with basis sign $\eta=\pm1$, $F_c=(F(w)+F(-w))/2$ and $F_v=(F(w)-F(-w))/2\ge0$. Reflection cancels the constant part in the limiting mean. To see this, reverse inventory, basis, displacement, depth tilt, sweep and order signs, and reflect prices about a tick. Grid ties have zero probability. The action and the position at every future effect reflect too. A pause has the same age on both paths.
+
+The effect of the initial state vanishes as follows. Ignore translations by whole ticks, accumulated equity, order numbers and expired signals. With the present credit and quota, these cannot affect the next IOC. Starting just after any scheduled effect, require no outside proposals or news for enough decisions to outlast the pause and allow two more decisions. With a held lot, choose aligned inward signs at the first source, preserve them and take a favorable spot change through effect. That position closes. From flat require every submitted ticket to miss by a sufficiently large adverse move through effect. The needed movement relative to the current spot is bounded because the spread, sign offsets and grid are fixed.
+
+At the last two meshes before the next decision require identical projected prices and depth signs. The first refresh restores [both touches](#execution-of-the-first-protected-ioc). The second restores all target depths. Fix the three signs and place the final spot phase in an interior subinterval of their price cell. All these conditions have probability bounded below uniformly over the earlier state for fixed clocks. Each sign transition has positive probability and each Gaussian increment can use a bounded range after translating by the starting tick. The final phase has a common positive lower density on that subinterval. No live signal or order remains. Thus the conditional laws share a fixed positive mass on the same flat states. Repeating this coupling makes dependence on the initial state decay geometrically. In particular the limiting mean position is zero, also along the sequence of effects used for settlements. [T §5.2] [T §11.3]
+
+For the variable part let $d$ be the lag since the last **strictly earlier** scheduled effect. No position change intervenes. Conditional on that effect's history, $|E[q\eta_{\rm cutoff}]|\le z_0 e^{-r_Dd}$. An effect exactly at settlement gives $d=\Delta$ because payment comes first. Put $a=\gcd(\Delta,H_F)$ in mesh units converted back to seconds. The lags visit $d_0,d_0+a,\ldots,d_0+\Delta-a$ once each per orbit. Here $d_0=a-m$ if $a>m$, otherwise $m$. The average factor is
+$$
+L=\frac{a e^{-r_Dd_0}(1-e^{-r_D\Delta})}{\Delta(1-e^{-r_Da})}
+\le\frac{m}{\Delta(1-e^{-r_Dm})}.
+$$
+For $a=m$ drop both numerator factors bounded by one after factoring out $a$. For $a>m$ use that $u/(e^{r_Du}-1)$ decreases, by the increasing power series for its reciprocal. Combining the cash and funding bounds gives
+$$
+\liminf_{T\to\infty} E[Y_T]/T\ \ge\
+\frac{z_0}{\Delta}\left[w M p_s-
+\frac{P_0 F_v m}{H_F(1-e^{-r_Dm})}\right].
+$$
+A final unfinished interval changes expected cash by a bounded amount. The same argument, retaining the exact $L$, can improve this bound when funding is far from the preceding effect. [T §14.4]
+
+| Illustrative book | $p_s$ | Lower rate at preset, currency/s | Lower rate at 600 s, currency/s |
+|---|---:|---:|---:|
+| Calm small-tick | .011068 | 2.2400e−6 | 9.3336e−10 |
+| Large-tick | .009061 | 5.3344e−7 | 8.8906e−10 |
+| Toxic flow | .008407 | 1.3236e−6 | 1.1030e−9 |
+| Jump-prone | .010528 | 7.8093e−7 | 2.6031e−9 |
+| Rebate venue | .008199 | 5.6106e−7 | 9.3510e−10 |
+| Funding carry | .010794 | 4.4915e−7 | 2.9943e−9 |
+
+Entries are rounded down. The bracket is positive, so this model has no finite upper break as the mesh-aligned decision interval grows. The lower bound itself tends to zero. Lengthening the feed or execution delay changes $M$ and can invalidate the argument.
+
+Across 20,982 clocks from each preset through 600 s, sums over proposal counts and sign transitions reproduced the cash calculation, and direct settlement residues reproduced the lag factor, within $3.56\times10^{-15}$ relative error. Keep the lag sums in log units when they underflow. At the preset, one extra mesh, 16 s and 600 s respectively use 3, 2, 1 and 1 paths of 144, 144, 48 and 6 intervals. Seeds are $68907000+100j+10k+i$ in zero-based market, clock and path order. Among 4,602 decisions all 510 sufficient conditions for submission and all 307 for execution held. The pathwise gain inequalities covered all 809 tickets, including 38 opposing-sign orders. There were 324 aligned openings vetoed by the pause and 132 submissions reducing on the paused side. Moving settlement to every ninth mesh on six 73-interval paths from 68907700 checked the prior position at 192 settlements including 48 ties.
+
+For a separate reflection check take all combinations of the three starting positions, two sweep signs, five translated opening books and three final price phases in each market. Use depleted deeper queues, generate the initial depletion by trades and retain every report. On the quiet run above, the 540 pairs agreed after reflection at 26,100 mesh boundaries and 6,120 decisions. The final two refreshes restored the exact ladder. Removing the expired signal changed no final action.
+
 #### Time to close one overdue lot
 
 Consider a remaining one-lot perpetual position on a continuously refreshed isolated preset with operating credit. The ordinary target has expired. On each clear decision the dealer works one reducing order until the lot closes. The protected IOC uses the last delivered opposing best. A maker posts one tick back from that best, expiring one decision interval after effect. The preset has fixed per-share fees, zero minimum notional and room for the ticket in the new quota window. A missed IOC has a terminal report by the next decision. A resting exit expires and reports in time for the second decision. The following bounds count actual time to a fill. [T §2.2] [T §2.5] [arXiv:1806.05849 pp. 5–9]
@@ -806,6 +877,30 @@ Use the one-second inventory service above with a two-lot cap, $w=2$ ticks, unit
 **One visit with terminal price risk.** Fix the outside bid and ask at 96 and 104. Conditional on either split a customer sells two lots down to 98 or buys two up to 102 with equal probability. The ticket cost is $.001$ tick-lots. After expiry the mark changes by $1.97Z$ independently of the customer sign conditional on depth. Set $b=1$ on balanced depth and $b=4$ on concentrated depth. The probabilities at $Z=\pm b$ are $1/(2b^2)$ each, with the remaining mass at zero. The dealer learns the book before acting. It observes neither the customer sign nor the shock. Compare terminal wealth on the funded books, including the position at this last mark. The reference risk coefficient in inverse units of the single-lot concession is $.6$. [T §11.1] [G8 pp. 147–151]
 
 For a sensitivity check, let $t_k\in[0,1]$ be the probability of the $b=4$ shock law conditional on the displayed split $k$, using $b=1$ otherwise. Draw this choice after submission independently of the customer sign. Both laws have $EZ=0$ and $E Z^2=1$, so neither conditional mean nor variance changes with $t_k$. The original visit has $t_2=0,t_1=1$. [Effect on the optimal size](metrics.md#how-reliable-must-the-displayed-split-be)
+
+#### A sweep followed by another customer
+
+The illustrative sweep service isolates the value of a dated depletion. Take the inventory service’s tick, lot and opening equity, a one-lot cap on each side, $w=3$ ticks, zero basis, unit tick and lot, fees $.125,.07$ per share and $c$ tick-lots per placement. Start flat at mark and oracle 100. Use continuous FIFO, no funding or incentive transfers, four message and order slots, and operating credit. Each 16-second visit has these times. [T §2.2] [T §2.5] [T §3.3] [arXiv:1806.05849 pp. 5–9]
+
+| Seconds | Event |
+|---|---|
+| 0 or 2 | An outside buyer ($A=+1$) or seller ($A=-1$) consumes the six lots at the first outside price in a symmetric book three ticks from the mark. Send the [depletion report](#recognizing-an-exhausted-outside-queue). The early event is called old, the late event recent. |
+| 4 | Replace outside liquidity and publish the book. All displayed levels have six outside lots, with subsequent levels one tick apart. |
+| 8 | Decide once with four seconds of observation delay. The depletion ages are eight or six seconds. |
+| 12 | Admit the dealer’s orders. Execute any immediate instructions at their actual limits. |
+| 13 | Process the possible one-lot outside customer and its joint mark change. |
+| 15 | Purge any remaining quotes. All notices reach the dealer before the next decision. |
+| 16 | Mark the surviving signed position after a further independent fair move of $\pm J$ ticks, $J$ a nonnegative integer. Complete this move before the next opening order. |
+
+Draw fresh independent fair signs $A$ and external stress side $S_f$. With probability $1-x$ the new outside offsets are $(-3,3)$. Conditional on this normal book the depletion is recent with probability $h$. The possible customers are mutually exclusive.
+
+* A forced order of sign $S_f$ has probability $r$, with no mark change.
+* Following an old event, the remaining probability $1-r$ splits equally between the two ordinary customer signs, with no mark change.
+* Following a recent event, a repeat of sign $A$ has probability $p$ and moves the mark and oracle by $3A$ ticks. An opposite customer has probability $1-p-r$ and leaves the mark unchanged. The move occurs even if the dealer misses. [C10 pp. 248–250] [T §14.1]
+
+With probability $x$ the event is old and the book displaced. Use offsets $(-7,-2)$ if $A=1$ or $(2,7)$ otherwise. A customer of sign $-A$ arrives with probability $y$ and leaves the mark unchanged. Each customer trades without a price limit. Stress is independent of age. In the one-visit comparison, conditioning on $S_f=A$ or $S_f=-A$ lets the rival choose a separate action for each pair of signs. Neither the order type nor the future mark is disclosed.
+
+Draw visits independently conditional on current holdings. Translating every price by the same whole ticks leaves execution and marked gain invariant. Carry wealth and the actual position. The purge makes the opening sweep independent of prior tickets. The initial six-lot order always replaces the previous signal by decision time. The baseline sets $p=.65,r=.10,c=.03,J=2$. The preference experiment sets $J=0$. Use $0\le h,x,y,p,r\le1$, $p+r\le1$ and $c\ge0$. These probabilities, shock sizes and clocks are constructed inputs. The distinction between execution and cancellation and the choice of a dated event draw on the limit order book studies. [B6 pp. 106–110] [arXiv:1511.04116 pp. 13–21] [T §8.1]
 
 **One-lot round-trip service.** A funded linear perpetual has price tick $\tau$, unit size $z_0$, signed position bound one lot and reference spread scale $w=4\tau$. Set $U=\tau z_0$. The tick-aligned anchor $F>24\tau$ sets the price origin for this table. Each entry is a signed number of ticks added to $F$. Independently reflect the entire schedule about $F$ with probability one half, reversing customer sides. Every window lasts $\Delta$. Choose service type P (two passive opportunities), B (random acquisition price and a later customer) or T (two marketable opportunities) at the declared probabilities. Independently draw the opening ask offset $i\in\{-2,0\}$, buyer’s maximum price offset $j\in\{3,5\}$ and an adverse deadline mark. Their lower-price, lower-limit and adverse probabilities are $\alpha,\beta,\epsilon$. These draws are physical outcomes. The trader sees the delivered book, oracle, own confirmed orders and public trades. [T §2.2] [T §10.1] [H13 pp. 278–281] [arXiv:1806.05849 pp. 5–9]
 
