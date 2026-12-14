@@ -667,7 +667,9 @@ class Market:
                     self.customer_demand, self.trade_sign_response, self.passive_priority,
                     self.hedge_depth_recovery, self.displayed_supply)):
                 raise ValueError("use the vacancy session as a separate FIFO market")
-        if self.customer_demand is not None and not isinstance(self.customer_demand,(MidpointCustomer,WholeOrderCustomer,ResponsiveCustomer,PairedCustomer,SweepRecoveryCustomer,ContinuingCustomer)):
+        if self.customer_demand is not None and not isinstance(self.customer_demand, (
+                MidpointCustomer, WholeOrderCustomer, ResponsiveCustomer, PairedCustomer,
+                SweepRecoveryCustomer, ContinuingCustomer, TurnoverSession)):
             raise ValueError("unsupported scheduled customer law")
         if self.hedge_depth_recovery is not None and not isinstance(self.hedge_depth_recovery,HedgeDepthRecovery):
             raise ValueError("invalid hedge depth recovery contract")
@@ -798,6 +800,14 @@ class Market:
                 displacement = self.grid.tick*sqrt(1-law.displaced+law.displaced*law.far_ticks**2)
         move = (2*self.anchor_session.distance*self.grid.tick if product=="perpetual"
                 and self.anchor_session is not None else self.news_move)
+        if product=="perpetual" and isinstance(self.customer_demand,TurnoverSession):
+            # Absolute opening dislocation is two or three ticks. A fresh
+            # first-in-line lot faces one opening customer of equiprobable sign.
+            nu = probability = .5
+            gross = z*w/h
+            expected_news = .5
+            adverse = self.informed_probability*move/2
+            displacement = sqrt(6.5)*self.grid.tick
         if product=="perpetual" and isinstance(self.customer_demand,RecoverySession):
             law = self.customer_demand
             if h != law.at(law.slots):
@@ -6089,7 +6099,8 @@ class _MarketDriver:
         if self.trade_sign_response is not None and (env.name=="Common" or env.batch_interval):
             raise ValueError("use a separate continuous FIFO scenario for trade-sign innovations")
         self.timed_flow=None
-        self.recovery_session = product=="perpetual" and isinstance(env.customer_demand,RecoverySession)
+        self.exact_mark = product=="perpetual" and isinstance(
+            env.customer_demand, (RecoverySession, TurnoverSession))
         if product=="perpetual" and isinstance(env.customer_demand,(PairedCustomer,SweepRecoveryCustomer,ContinuingCustomer)):
             if self.trade_sign_response is not None:
                 raise ValueError("scheduled sweeps require a separate market from trade-sign innovations")
@@ -6186,7 +6197,7 @@ class _MarketDriver:
         self.clock_n = {}
 
     def mark(self):
-        if self.recovery_session:
+        if self.exact_mark:
             return _add_units(self.spot,self.basis())
         return self.spot+self.basis()
 
@@ -6616,7 +6627,7 @@ class _MarketDriver:
 
     def sweep_mark_move(self, prior_position, change):
         previous_spot=self.spot
-        self.spot = (_add_units(self.spot, change) if self.rival_law is not None or self.recovery_session
+        self.spot = (_add_units(self.spot, change) if self.rival_law is not None or self.exact_mark
                      else self.spot + change)
         actual_move=self.spot-previous_spot
         self.add_flow("inventory_mark", prior_position*actual_move)
@@ -7148,6 +7159,8 @@ class _EvaluationTap:
 
 
 def _validate_path(env,product,mode,horizon):
+    if isinstance(env.customer_demand,TurnoverSession):
+        raise ValueError("use TurnoverRound for the block and release windows")
     if isinstance(env.customer_demand,RecoverySession):
         raise ValueError("use RecoveryRound for the renewed sweep market")
     if isinstance(env.customer_demand,PairedSession):
@@ -11021,6 +11034,153 @@ class PairedRound:
                             for w,b in law.displacements():
                                 if a:
                                     yield MarketBranch((nxt,result.score,w),p*.5*float(t)*v*a*b,cash,move)
+
+
+@dataclass(frozen=True)
+class TurnoverSession:
+    """One urgent transfer followed by two possible disposal windows."""
+    slot: float
+    large_probability: float
+
+    def __post_init__(self):
+        if not (isfinite(self.slot) and self.slot >= .004 and 0 <= self.large_probability <= 1):
+            raise ValueError("invalid turnover calendar or opening flow")
+
+    def at(self, slot):
+        return float(_decimal(self.slot)*_decimal(slot))
+
+    def outcomes(self, env):
+        r = self.large_probability
+        for side in (-1, 1):
+            for distance in (2, 3):
+                for opening, p in ((1, 1-r), (4, r)):
+                    for volume, w in env.size_law:
+                        bad = env.informed_chance(volume)
+                        for early, t in ((0, .25), (3, .25), (4, .5)):
+                            for news, b in ((0, .5), (-1, bad/2), (1, (1-bad)/2)):
+                                if p*b:
+                                    yield (side, distance, opening, volume, early, news), p*w*t*b/4
+
+
+def turnover_preset(name, *, large_probability, toxicity=.125, move=5., slot=20.,
+                    maker=.125, taker=.25, message=1/16):
+    """Balanced public trades can precede different mark risks at the same fresh book."""
+    law = TurnoverSession(slot, large_probability)
+    base = _inventory_service_market(maker=maker, taker=taker, message=message, decision=law.at(6))
+    return replace(base, name=name, customer_demand=law, half_spread=.5, size_benchmark=2.,
+                   size_at_depth=2, size_law=((2, .25), (4, .5), (8, .25)),
+                   informed_probability=toxicity, informed_by_size=((4, (1+toxicity)/2), (8, 1.)),
+                   initial_margin=.2, maintenance_margin=.1, news_move=move, dislocation=0.,
+                   signal_rate=0., reversion=0., observation_delay=law.at(.25),
+                   effect_delay=law.at(.25), snapshot_interval=law.slot,
+                   max_orders=1, max_messages=1, message_window=law.slot)
+
+
+class TurnoverView(NamedTuple):
+    """Only the newly delivered bundle and the policy's own previous balance."""
+    report: PathObservation
+    balance: int
+
+
+@dataclass(frozen=True)
+class TurnoverRound:
+    """Emit matched slices, then receive a policy balance and up to one order per window."""
+    block_seconds: float
+    channels = InactivePerpetualAccount.channels
+
+    def states(self, env):
+        law = env.customer_demand
+        if not isinstance(law, TurnoverSession) or not (
+                self.block_seconds == env.decision == law.at(6)
+                and env.snapshot_interval == env.message_window == law.slot
+                and env.observation_delay == law.at(.25) and 0 < env.effect_delay <= law.at(.75)):
+            raise ValueError("use the six-slot block service clock")
+        if (env.batch_interval or env.matching != "continuous" or env.max_messages != 1
+                or env.max_orders != 1 or env.depth_imbalance or env.size_at_depth != 2
+                or env.size_benchmark != env.grid.units(2) or env.grid.minimum_size > env.grid.lot
+                or env.grid.minimum_notional or env.grid.price_origin or 2*env.half_spread != env.grid.tick
+                or _decimal(env.capital_mark) % _decimal(env.grid.tick)
+                or env.news_move < 0 or _decimal(env.news_move) % _decimal(env.grid.tick)
+                or env.size_law != ((2, .25), (4, .5), (8, .25))
+                or env.informed_by_size != ((4, (1+env.informed_probability)/2), (8, 1.))):
+            raise ValueError("expected two funded lots, one tick of spread and the balanced volume law")
+        if any((env.sigma, env.informed_move, env.hit_intercept, env.news_rate, env.liquidation_rate,
+                env.funding_cap, env.drift_amplitude, env.reversion, env.dislocation, env.displayed_supply,
+                env.passive_priority, env.hedge_depth_recovery)):
+            raise ValueError("unmodelled process on the turnover calendar")
+        return (0,)
+
+    def observe(self, state, env):
+        if state != 0:
+            raise ValueError("begin before the opening book with zero position and balance")
+        return env.customer_demand
+
+    def holding(self, state, env, decision):
+        return (0.,)*len(self.channels), 0., np.zeros((2, 2)), 0.
+
+    def settle(self, env, mode, decision, side, distance, opening, volume, early, news, *, lag=0.):
+        law = env.customer_demand
+        if (not callable(decision) or not isfinite(lag) or lag < 0
+                or _decimal(lag)+_decimal(env.effect_delay) > _decimal(law.at(.75))
+                or distance not in (2, 3) or opening not in (1, 4) or volume not in (2, 4, 8)
+                or early not in (0, 3, 4) or news not in (-1, 0, 1)):
+            raise ValueError("invalid turnover window or outcome")
+        side = _side(side)
+        path = _MarketDriver(env, "perpetual", 0, False, 128, 32, False)
+        balance = 0
+        for slot, customer, lots in ((0, -side, opening), (2, side, early), (4, side, 4)):
+            if slot:
+                # Anonymous matched pairs strictly after the previous cutoff.
+                path.advance_price(law.at(slot-.5))
+                amount = volume//2 if slot == 2 else 3
+                for sign in (1, -1):
+                    _TimedCustomerFlow.sweep(path, sign, amount)
+            path.advance_price(law.at(slot))
+            if slot == 4:
+                path.sweep_mark_move(path.account.quantity, side*news*env.news_move)
+            shift = -side*distance*env.grid.tick if slot == 0 else 0.
+            quotes = env.outside_book(path.mark(), shift, 1)
+            path.book.renew_rival_quotes(quotes.bid, quotes.ask, None, path.reducible)
+            path.publish_image()
+            path.advance_price(_add_units(law.at(slot+.25), lag))
+            report = path.observation()
+            balance, orders = decision(TurnoverView(report, balance), env, mode)
+            if len(orders) > 1 or any(o.size > env.size_benchmark for o in orders):
+                raise ValueError("one instruction of at most two lots per window")
+            path.dispatch(orders, mode)
+            path.advance_price(env.effect_at(path.now))
+            path.expire_to(path.now, False)
+            path.execute_due()
+            path.advance_price(law.at(slot+1))
+            path.expire_to(path.now, False)
+            if lots:
+                # The signed expiry follows this customer and precedes any
+                # normalization. A quote behind two whole levels cannot fill.
+                mid = path.book.outside().midpoint(env.grid)
+                path.book.sweep(customer, lots, None, False, path.outer_execution(customer, mid),
+                                path.reducible)
+                path.publish(ScheduledSweep(path.now, customer, lots))
+            path.expire_to(path.now, True)
+            if path.resting or path.messages or path.account.holds:
+                raise ValueError("a ticket survived its service window")
+            path.normalize_book()
+            path.publish_image()
+        path.advance_price(self.block_seconds)
+        path.observation()
+        if path.known or path.confirmed_q != path.account.quantity:
+            raise ArithmeticError("unreconciled terminal notices")
+        cash = tuple(path.flows[k] for k in self.channels)
+        if not math.isclose(path.account.equity(path.mark())-path.initial_nav, math.fsum(cash),
+                            rel_tol=1.e-11, abs_tol=1.e-11):
+            raise ArithmeticError("turnover wealth does not reconcile")
+        return cash, path.mark()-path.initial_mark, path.inventory_seconds, path.account.quantity
+
+    def branches(self, state, env, mode, decision):
+        for outcome, p in env.customer_demand.outcomes(env):
+            cash, move, _, residual = self.settle(env, mode, decision, *outcome)
+            if residual:
+                raise ValueError("unmatched lots require a continuing inventory state")
+            yield MarketBranch(0, p, cash, move)
 
 
 @dataclass(frozen=True)

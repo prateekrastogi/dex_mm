@@ -4183,3 +4183,121 @@ A separate FIFO replay used 17 pre-sweep actions, 11 post-miss actions and three
 ### Conventions that affect comparisons
 
 The skew time carries its sign. The reported gamma is twice the fitted quadratic coefficient. The block relaxation time is its exponential e-fold time. Finite distributions use the fixed-horizon transform or paths from the declared start. ES averages exactly the worst 5%, including fractional mass at its cutoff. Loss is strict and uses negative tilts for a downside event. The adjustment root applies to a fixed buffer and, under the reversal conditions, stationary current drawdown. Every table uses the same event meanings, capital units and clock.
+
+### Releasing inventory against cumulative turnover
+
+In the [block service](environment.md#a-block-and-two-release-windows) use signed inventory in lots and cash in tick-lots $U=z_0\,\mathrm{tick}$, with $z_0$ shares per lot. A paid opening transfers $n=1$ or $2$ lots in direction $e$. The turnover mandate permits at most one reducing execution per four later outside lots. It limits both filled and still executable quantities. The mandate is a cumulative version of a participation constraint. It measures executions of other participants and has no cash value by itself. [C9 pp. 206, 217] [G5 pp. 94–96] [T §15.7]
+
+#### Credit, settlement and the return polynomial
+
+The first eligible observation excludes the whole acquisition window through slot 1, even on an early IOC. The intervening pair gives $V_o$ lots gross. With $i=0,1,2$ for $V_o=2,4,8$, release at most $x=\min(n,i)$ lots at the early window. Two older lots sit at the same price. Hence a passive release fills $l=\min(x,(L-2)^+)$, an immediate release fills $l=x$. A resting remainder dies at the inclusive cutoff before the next pair. For the late order the unspent balance is
+$$
+B_{\rm late}=V_o-4l+6+L-l\,1_{\{\text{passive release}\}}.
+$$
+The dealer's IOC has already been removed from public executions before counting $L$. On a passive fill exactly $l$ of those $L$ lots have this account as counterparty. In both cases $B_{\rm late}\ge8-4l\ge4(n-l)$. The customer at slot 5 can reach both lots behind two, or the new outside touch can take both immediately. Thus $Q=n-l$ is both the residual across the news and the size actually sold or bought back late. Debit its fills once and let surplus credit lapse. Without an acquisition there is nothing to release. This proof depends on the final customer, the available depth and the outside volume floor. An expired offer alone can never remove inventory. [T §2.5] [arXiv:1312.0563 p. 16]
+
+Let $I$ denote acquisition, $F=E[I]$, and $N$ the number of messages. For an admitted distance $d$ let $t_d$ be the chance of acquisition, $r$ on a passive order and one on an immediate order. A miss gives $Y=-c$ and an omitted opening gives $Y=0$. Write $g_M=1/2-f_M$, $g_T=-1/2-f_T$ for net execution relative to the outside midpoint. On a fill the two roles are opening $j$ and release $k$, the latter identical across release windows. Then
+$$
+N=1+1_{\{x>0\}}+1_{\{Q>0\}},\qquad y=n(d+g_j+g_k)-cN,\qquad Y=y+QX.
+$$
+The basis contribution $nd$ is earned on entry only. Each later lot realizes $g_k$ relative to the mark prevailing at that execution. Only shares still held when the mark changes earn or lose $X$. This is a cash identity including all ticket costs. [C10 pp. 234–235] [T §20.1]
+
+Let $p_i=(1/4,1/2,1/4)_i$ and $t_L=(1/4,1/4,1/2)_L$ on $L=0,3,4$. The visit generating function $H(z)=E[z^{16Y}]$ at the presets is the equal average over the two displacements. Each omitted distance contributes one. Each admitted distance contributes
+$$
+(1-t_d)z^{-16c}+t_d\sum_{i,L}p_i t_L z^{16y}
+\frac{1+a_i z^{-16QJ}+(1-a_i)z^{16QJ}}2 .
+$$
+A common tick shift leaves the relative order prices, cash increments, customer probabilities and fees invariant. Once flat and reconciled, the opening ignores expired credit and previous prints. Hence the calendar visit gains are independent and the log transform rate is $\log H(\exp(\theta U/16))/A$. This does not reset the price or equity. Within a visit the position is bounded by two lots and there is one news move of size at most $J$. The three messages and four executed lots at bounded relative prices give a uniform cash excursion bound. Monitoring inside a visit changes a drawdown by at most twice that bound, preserving the exponent.
+
+For real charges away from the grid, expand conditional powers directly. For $b=1,\ldots,4$ the contribution on a hit is
+$$
+E[Y^b\mid d,i,L,I=1]=y^b+\sum_{j'=1}^b {b\choose j'}y^{b-j'}(QJ)^{j'}
+\begin{cases}
+1/2-a_i & j'\ \text{odd},\\
+1/2 & j'\ \text{even}.
+\end{cases}
+$$
+Weight by the same probabilities, including misses, to get $M_b$. Use $m=M_1$, $V=M_2-m^2$ and the [central cumulants](#pricing-a-displaced-book-after-a-sweep) scaled by $U^b/A$. For $n=2$ the base results are
+
+| Role | $m$ | $M_2$ | $F$ |
+|---|---|---|---|
+| Maker | $(427r-4)/64$ | $(8+147567r)/2048$ | $r$ |
+| Taker | $29/16$ | $16051/1024$ | $1/2$ |
+| Mixed | $(57+63r)/32$ | $(16053+17009r)/1024$ | $(1+r)/2$ |
+
+For positive means, compare $m_i^2 M_{2,j}-m_j^2 M_{2,i}$, since the common product of squared means cancels. With positive constants divided out, mixed against taker gives $63706419r^2+58060006r-1852593$. Maker against taker gives $2926562779r^2-1047660992r+202992$, maker against mixed gives $1929847115r^3+749108801r^2-1013570182r+204864$. The first increases through zero on $(.03086,.03087)$. The last two first decrease then increase on $[0,1]$ by their derivatives. Both are negative at $4/427$, where maker first reaches zero mean, and turn positive in $(.35778,.35780)$ and $(.55603,.55604)$ respectively. This excludes spurious roots from squaring a negative mean. The middle crossing leaves mixed ahead of both.
+
+
+#### Holding time and exposure to the mark
+
+Given an opening, the early reduction is zero, one or two lots with probabilities $(7,7,2)/16$ on a post and $(1,2,1)/4$ on an IOC. For example, zero on a post requires either no credit for a whole lot or no reach, of probability $1/4+(3/4)(1/4)$. Measure time in slots. An immediate execution arrives at .5, 2.5 or 4.5 and a passive one at 1, 3 or 5. Count two lots from entry to the first possible release and $Q$ for the next two slots. This partition also accounts for the full duration when the first release is skipped. Divide by six and average over entry type. In maker, taker, mixed order the pairs of absolute calendar masses at one and two lots are
+$$
+(O_1,O_2)=(7r/48,23r/48),\quad(1/12,5/24),\quad((1+r)/12,5/24+r/6).
+$$
+For instance mixed has two slots initially on an immediate acquisition and only $3/2$ on a passive acquisition. Each nonzero mass splits equally by sign. The flat remainder includes all misses. The singleton renewal has zero relaxation time. This explains how an account can have no memory across visits while carrying material exposure between calls.
+
+Let $Z=eX$ be the change in tick coordinates and $B=E[IQX]$ the signed inventory contribution, taking $Q=0$ on a miss. Reflection gives $E[Z]=E[YZ]=E[Z^3]=0$. The occurrence of a shock is independent of all earlier cash and sizes. Its sign is not. Since $X^3=J^2 X$, for shock probability $p=1/2$,
+$$
+\mathrm{Cov}(Y,Z^2)=J^2(1-p)B,\qquad \mathrm{Var}(Z^2)=J^4p(1-p).
+$$
+The regression slope is zero. Twice the quadratic coefficient is $4Bz_0/(J^2\,\mathrm{tick})$. Conditioning the residual on volume gives $E[Q\mid I=1,i]=(2,5/4,3/4)_i$ on passive disposal and $(2,1,0)_i$ otherwise. Thus
+$$
+B=FJ\sum_i p_i E[Q\mid I=1,i](1/2-a_i).
+$$
+At the presets $B/J$ equals $7r/128,5/64,5(1+r)/64$ respectively. The dealer can carry more inventory into favorable events even though the unconditional signed return of a block held without reduction is negative. For $k$ visits the covariance adds $k$ times. In the variance of the squared sum each distinct pair contributes $4(E[Z^2])^2$, so divide the single-visit curvature by $1+2(k-1)p/(1-p)=2k-1$. At $J=0$ the slope and curvature are unidentified.
+
+#### Changes in volume, size, fees and time
+
+When the opening clip falls to one, the formula for $Q$ takes $n=1$ but the message cost of a missed order is unchanged. The three resulting means are $(883r-16)/256,59/64,(57+65r)/64$. All are below the two-lot means on the three presets. In Small opening flow the maker's first lot alone loses money. The inactive zero, one-lot value, two-lot value and plateau for larger requests exhaust the legal alternatives. The size elasticity therefore has distinct backward and forward differences at two.
+
+Holding the adverse probabilities fixed, scale the jump RMS by changing $J$. The mean is $m-B$ at zero and has slope $B/J$ by interpolation between integer marks. At the three presets even the zero-shock intercept is positive. Instead change $a$ at fixed $J$ to obtain $D=-\partial_a m=FJ\sum_i p_i E[Q\mid I=1,i](1-i/2)$, positive for every active case. Hence $a_*=a+m/D$ and $m=D(a_*-a)$. Values beyond one are outside this family. In both experiments the dated customer quantities stay fixed. Dilating all physical times together preserves visit wealth and multiplies the edge rate by the relative visit intensity. Stop this intervention before a latency falls below one millisecond.
+
+For a surcharge $b=(s-1)f_T$ on both fees, $s\ge0$, opening a passive ticket requires $d-2\ge f_M+b-1/2$. Taking requires $d-2\ge f_T+b+1/2$. The first passive distance drops strictly after $3/8$ and the second after $11/8$. Only $d=3$ can cross, through $1/4$ inclusive. At larger charges mixed posts when eligible. The release concession tracks the current taker fee, keeping immediate exits exactly executable and passive exits at the touch. Every acquisition pays for four executed lots, so an unchanged admission and role cell has slope $-4F$. For each interval $(b_l,b_h]$ the profile reports the open left limit and the attained right value. Compute an interior zero as $b_h+m(b_h)/(4F)$ when it lies inside. In Small opening flow, mixed loses just above $1/4$, returns to profit just above $3/8$ when the worse passive opportunity disappears, and loses again above $31/64$. A single monotone search misses two of those transitions.
+
+For a separate timer experiment keep all physical dates fixed. Take the first timer at or after the slot-0 delivery, reserve the two callbacks at that same lag and admit at most one visit per opening. Equal delays of $h/4$ leave $h/2=A/12$ of slack. For $\Delta/A=u/v$ in lowest terms, align the first timer to the first delivery. Lags over $u$ consecutive visits in units of $A/v$ are $(-jv)\bmod u$, a permutation of $0,\ldots,u-1$. Count the residues through $v/12$ inclusively. This gives $\min(u,1+\lfloor v/12\rfloor)/u$. Both rational limits at $A$ are $1/12$, while alignment at equality admits every visit. With effect delay $d_e$ alone changed, substitute $v(3h/4-d_e)/A$ for $v/12$ and admit none above $3h/4$. Within the deadline a lag can change residence but cannot displace another order or change cash in this service. The visit law and the timer ceiling are separate assumptions.
+
+
+#### What a disposal rule can learn from turnover
+
+Compare one visit on the same account, at $C=40U$, by the lower partial moment $\mathcal L=E[(17-Y)^+]$. This is a high service target, so an extra gain above it cannot pay for a miss elsewhere. It lies below the maximum but above every outcome with at most one residual lot. Include positions marked at the end even when a rival never disposes of them. The following bound gives competitors both roles at every appointment, a new opening after a miss, reversals within the cap, and a fresh decision at the final book even with zero inventory. Impose neither a participation limit nor a terminal flattening cost on them.
+
+Orient quantities by $e$. Allow a rival to use the opening, execution history, age, the full renewed book and any signed volume aggregate over the paired timestamp. The two matched directions at 1½ cancel. The renewed outside quotes in the first two windows depend on neither gross paired volume nor news. In the first comparison no other input to the early decision separates $V_o$ classes. This holds for a signed lot sum completed at the pair boundary, an inventory schedule based on remaining time and executable prices, or a capacity decision based on the next customer size and current exposure. It would fail for a participant that kept print counts, price paths through the pair or gross turnover in its policy. Late decisions may use all earlier evidence.
+
+Here is the finite minimization. Write $q$ for oriented lots just before an appointment. Try no order, any immediate signed size $b=\pm1,\pm2$ with $|q+b|\le2$, and an eligible passive order of either feasible size. Only positive passive orders can fill on entry, only negative ones at disposal. At the second price a fresh order sits behind four lots across the two prices, so it cannot improve on abstention. There is no tick inside. An IOC consumes only the first level. For each submitted action use signed fill $f=b$ if immediate and $f=\operatorname{sgn}(b)\min(|b|,(L-2)^+)$ if passive on the reached side, substituting opening size for $L$ initially. The gain relative to the local midpoint is $g=|f|g_j-c$ for a submitted order and zero otherwise. Add $fd$ on entry. This menu includes every effective instruction and the positive placement cost excludes any benefit from posting on the wrong side.
+
+After news it is best for any nonincreasing loss to post $-\min(2,2+q)$, doing nothing at $-2$. For $q=-2,\ldots,2$ the certain extra gains are
+$$
+D(q)=(0,5,11,11,11)/16.
+$$
+Before news, given entry gain $z$, minimize
+$$
+\sum_{L,X} P(L)P(X)\,[17-z-g-(q+f)X-D(q+f)]^+
+$$
+over the early menu. Here $P(X=0,-5,5)=(1/2,9/32,7/32)$ in the blind calculation. To see which actions win, first drop the positive part and maximize continuation mean. For each $q$ the winning action is again $-\min(2,2+q)$ passive when nonzero. The values of $E[g+D(q+f)]$ are $(0,19,42,58,70)/64$ and those of $E[q+f]$ are $(-8,-7,-5,-1,3)/4$. Substitution of $E[X]=-5/16$ gives $(40,54,67,63,55)/64$. The runner-up gaps in the same order are $(52,14,12,10,22)/64$ by the menu. On reachable histories the winner can breach the target only for $d=3$, two passive entry fills, no early reach and favorable news. Its conditional overshoot is $(1/4)(7/32)(5/16)$, smaller than every gap. Thus truncation leaves the same decision optimal.
+
+At the opening, insert these five values after each possible fill and subtract that overshoot conditional on a two-lot passive fill at $d=3$. For example, a positive passive size $b$ gives the mean
+$$
+-c+(1-r)67/64+r\{b(d+3/8)+V_b\},
+\qquad (V_1,V_2)=(63,55)/64 .
+$$
+An IOC of signed size $b$ gives $-c+bd-3|b|/4+V_b$, with $V_b$ from the full five-value list. Abstaining gives $67/64$. After truncation a two-lot post wins by at least 1.90 tick-lots at both $r=.95$ and $1$ for both distances. All action differences are affine between these endpoints. Averaging over $d$, this best blind rival earns $(356r+63)/64$ with overshoot $70r/8192$. The turnover rule earns $(427r-4)/64$. Its overshoot requires $d=3$ and two residual lots. For $V_o=2$ the early ticket is avoided and the excess is $3/8$ on favorable news. For $V_o=4$ a reach miss leaves $5/16$ excess on favorable news. The two contributions are $168r/8192$ and $35r/8192$. Since $\mathcal L=17-E[Y]+E[(Y-17)^+]$, the risk advantage is
+$$
+\mathcal L_{\rm blind}-\mathcal L_{\rm turnover}=(8955r-8576)/8192.
+$$
+It changes sign at $8576/8955$. At $r=.95$ the rival wins. At $63/64$ the two risks are 10.54845047 and 10.51926613. The matcher reproduced 7,392 controlled paths grouped in 308 conditional action rows.
+
+A check on the information restriction gives the rival one binary classification of $V_o$ after acquisition. Flip its answer independently with probability $\epsilon\in[0,1/2]$. For each history and early action compute the loss in the sum above separately under the three conditional $X$ laws. Split its weighted contributions into two sums $u,v$ by class. Minimize $(1-\epsilon)u+\epsilon v$ over actions for the first report and $\epsilon u+(1-\epsilon)v$ separately for the other, then add. Check each of the three singleton splits and a constant. Relabeling covers complements. Randomized encodings cannot improve the minimum because for fixed actions the cost is linear in encoding probabilities.
+
+At $r=63/64$ the best split isolates $V_o=2$ near the tie. With a two-lot entry offer, skip the early post on a low report and offer two on the other. Taking the lower envelope of the affine costs on $[1/6,1083/4288]$ gives
+$$
+\mathcal L_{\rm bit}=5283957/524288+(3609/2048)\epsilon .
+$$
+This segment can be checked at its two ends against each fixed action pair and split. Each alternative is affine so it stays above that line throughout. An experiment with less noise can always add independent errors to reproduce one with more noise. Thus the crossing at $301/1203$ is unique. At zero noise the best rival has risk 10.06980324. The turnover mandate is then too restrictive to dominate.
+
+#### Numerical evidence on the turnover service
+
+All 1,728 supported paths across the nine active cases reproduced eight cash channels, holdings and price changes by direct summation. On nine continuous accounts the 192 outcomes were replayed per account at lags 0, 5 and 10 seconds. All 5,184 visits matched at every channel, order and residence time while carrying the actual price, old fill history and cash. Another 1,566 visits included 1,306 starts below zero equity using the stated operating credit. Only the unspent participation balance expires after the final account reconciliation. A stopping wallet requires a different return law.
+
+Against rational moments the largest relative rate discrepancy for orders one through four was below $4.51\cdot10^{-13}$. Independent 128-node coefficient integrals on radii .015 and .022 reproduced the four rational cumulants within $10^{-65}$ relatively at 82 digits. High-precision root solves and bisection gave relative differences from the shared calculator below $1.08\cdot10^{-12}$ for the loss rate and $4\cdot10^{-13}$ for the adjustment exponent. The minimizing tilt itself differed by up to $6.63\cdot10^{-7}$ relatively.
+
+For $k=720,21600$ visits the integer total from $H^k$ divided by 640 gives ROI. The [integer recurrence and independent inversions](#independent-checks-of-recovery-risk) checked 1,692,727 daily coefficients over seven different laws. The two contour periods per calculation ranged from 17,501 to 1,097,365. At the five quantiles the smallest distance to either cumulative rank boundary exceeded $1.47\cdot10^{-8}$. All 90 quantiles agreed. Against independent inversion the largest absolute error in log strict loss was below $3.09\cdot10^{-11}$, and signed ES05 differed by less than $3.17\cdot10^{-10}$ relatively. On Small opening flow the maker's daily mass at zero is .00046816, excluded from the .14253827 strict loss. Eight monthly losses are positive below ordinary floating point range. Keep the log values. The four standardized and unstandardized ROI summaries agreed within $5.85\cdot10^{-11}$ relatively.

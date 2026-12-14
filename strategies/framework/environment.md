@@ -1141,6 +1141,34 @@ The first available customer hits a front lot on a given side with probability $
 
 The evaluation starts before the size and side are drawn. Only a delayed group, individual executions, account reports and snapshots reach the callback. The event date is the venue time, independent of arrival at the dealer. A dealer that entered before the pulse must recompute outside consumption with its own order in place. Its participation can change the observed displacement. The flat-to-flat evaluator rejects any unclosed ticket or holding. A policy retaining one needs a larger state. A tick translation and resetting the date by whole visits preserve quantities, order comparisons and wealth changes, so use a fresh driver at mark 99.5 for each branch and retain the actual news increment. The [recovery calculation](metrics.md#pricing-a-displaced-book-after-a-sweep) explains when this reduction holds.
 
+### A block and two release windows
+
+The P1 module `TurnoverSession` gives each accepted block a real acquisition price, a reported outside volume clock and two later opportunities to trade. `turnover_preset` specializes the inventory service. All inputs below are illustrative. The possibility of transferring a position to a principal, execution relative to other participants' volume and first-in priority motivate the experiment. The six dates, the balanced trades and their association with the later mark are assumptions here. [G8 pp. 147–150] [C9 pp. 206, 217] [arXiv:1312.0563 p. 16] [arXiv:1409.2618 pp. 25–26]
+
+Use one continuously matched linear perpetual with unit tick and lot, one-lot minimum, zero minimum notional, signed prices and two lots of capacity either way. Start flat with capital price and index 100 and mark 99.5. The basis stays fixed. Use operating credit, margin fractions .2 and .1, placement cost $c=1/16$ tick-lot, passive and immediate fees $f_M=1/8,f_T=1/4$ tick per share and free expiry. Turn off the other customer, drift, diffusion, news, forced-flow, funding, reward and fee-tier processes. One placement per slot and one outstanding order are allowed. Use $h=20$ seconds per slot, feed and effect delays $h/4$ each and $A=6h$ seconds per visit. [T §2.2] [T §2.5] [T §20.1]
+
+Draw the dealer's potential entry sign $e=\pm1$ and distance $d\in\{2,3\}$ ticks independently with equal weights. In each renewal withdraw old outside depth and display two older lots at each price, one tick between adjacent prices with a one-tick spread. Give the dealer a delayed snapshot, the intervening prints, completed customer groups, executions, terminal order reports and actual confirmed position. No future type or quantity is published. Each service decision concerns at most two lots on one side.
+
+| Slot | Physical event |
+|---|---|
+| 0 | Renew about $S-ed$ in tick coordinates and publish for the opening decision. |
+| 1 | Customer of sign $-e$ trades four lots with probability $r$, one otherwise. |
+| 1½ | Trade first a buy and then a sell of $V_o/2$ lots each, with $V_o=2,4,8$ of probabilities $1/4,1/2,1/4$. |
+| 2 | Renew about $S$ and publish for early disposal. |
+| 3 | A customer of sign $e$ trades $L=0,3,4$ lots with probabilities $1/4,1/4,1/2$. Zero means no group. |
+| 3½ | An outside buy of three and sell of three both execute. |
+| 4 | Add $eX$ ticks to the index and mark even on a missed entry. Renew about this new mark and publish for late disposal. |
+| 5 | A customer of sign $e$ trades four lots. |
+| 6 | All final notices have arrived. Continue from the paid wealth and actual position. |
+
+Treat $i=0,1,2$ as the ordered index of $V_o$. Conditional on it set $a_i=a+(1-a)i/2$ with $0\le a\le1$. Then $X=0,-J,+J$ with probabilities $1/2,a_i/2,(1-a_i)/2$. Other draws are independent, including across visits. Use $J=5$ ticks and $a=1/8$. **Small opening flow**, **Variable opening flow** and **Large opening flow** set $r=1/64,1/4,63/64$. Even on the branch with eight balanced lots, the signs and sizes sum to zero in signed lots. Their gross amount is informative. The venue gives no reward for volume. [T §4.2] [B10 pp. 200–202]
+
+At each whole-slot customer cutoff, admit any coincident dealer order first. Sweep the actual queues, finish inclusive expiry, then normalize outside depth and publish. Between windows execute the paired orders sequentially with normalization after each. A reported group and its individual trade slices describe the same execution. Remove own aggressive prints separately and subtract any own passive participation from a customer group when computing outside turnover. A price can have two equal slices with different owners. These rules use receipts and timestamps from the scheduled FIFO service. They require complete reporting. [T §2.3] [T §8.2]
+
+For one front lot on either fixed side at the opening, $\nu=p_*=1/2$. Thus $u_s=.005$, $u_g=1$, $u_{fM}=.25$, $u_{fT}=.5$, $u_c=.25$. The opening displacement has RMS $\sqrt{26}$ half-spreads. The mark changes with probability $1/2$ by $2J$ half-spreads in magnitude. Since $E[a_i]=(1+a)/2$, the expected adverse move for an acquired lot held through news is $-E[X]=aJ/2$ ticks, so $u_a=aJ=.625$. Inventory diffusion, funding and distance-slope numbers are zero. Use $r$ and the conditional volume law as additional dimensionless inputs.
+
+`TurnoverRound.settle` returns marked cash components, mark increment, seconds by holding and terminal quantity even if the latter is nonzero. Its one-state profile rejects residual inventory. Translating all prices by an integer number of ticks and all dates by whole visits preserves order admission, executed shares and wealth changes. The [calculation for cumulative turnover](metrics.md#releasing-inventory-against-cumulative-turnover) checks when a visit closes without any price reset or artificial liquidation.
+
 ### A signed trade at a scheduled visit
 
 The [trade-sign law](#price-signals-and-the-book) also admits a finite experiment on P1. Replace continuous arrivals by one potential regular sweep per visit of length $L$. The previous aggressor $s$ is known when the dealer enters. An outside trade occurs with probability $a$, independently of the opening displacement and inventory. Its sign $e$ repeats $s$ with probability $(1+r)/2$. It consumes one lot in price and time order. The mark then moves $g(e-rs)$ even if the dealer missed the trade. The new last sign is $e$. On silence keep $s$ and omit the innovation. Either way, add independent news of $+J$ or $-J$ ticks with equal probabilities. Thus the signed move from trading has conditional mean zero and variance $ag^2(1-r^2)$. Persistence in transactions can coexist with zero drift in calendar time. [B10 pp. 193–194] [B16 pp. 309–310] [arXiv:1102.5457 pp. 12–17]
