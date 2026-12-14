@@ -25,7 +25,7 @@ The replacement’s Barucci audit was underway at its native reading of 57 at 15
 
 **Excluded native time in phase 2 is 83 s.** The replacement counter reached 21,779 when the framework phase closed. The first venue-document collection program was saved at 18:55:47.379 IST. Count from 18:55:48 through the 21:56:06 boundary, when the framework ledger check was running. The 10,818-second working interval excludes 78 seconds at the research handoff and caps the 10,901-second native increment. No time from this interval carries into phase 3.
 
-**Excluded native time in phase 3 is 28,855 s.** The following intervals reconcile the native goal counter through second 159,184 to work on the easy tier. Times are local to Kolkata.
+**Excluded native time in phase 3 is 30,313 s.** The following intervals reconcile the native goal counter through second 161,532 to work on the easy tier. Times are local to Kolkata.
 
 <details>
 <summary>Phase 3 work intervals, interruptions and cumulative totals</summary>
@@ -324,6 +324,14 @@ The replacement’s Barucci audit was underway at its native reading of 57 at 15
 | 158,656–158,772 | 109 | 7 | E16 reset. Verified the active goal and working tree, reread the required files, reconciled the 600 cells and traced the wallet and order rules. Use only consecutive active checkpoints within 120 seconds and at most 12 seconds apart in elapsed duration. Trim both local endpoints, cap at native duration and withhold every gap. 05:10:11–05:10:42 (158,690, 29 s), 05:10:42–05:10:55 (158,703, 11 s), 05:10:55–05:11:27 (158,731, 28 s), 05:11:27–05:11:50 (158,752, 21 s), 05:11:50–05:12:12 (158,772, 20 s) |
 | 158,772–159,100 | 171 | 157 | E16. Checked collateral on 384 simulated histories, replayed the two sides of each threshold, verified the 5,885 rejected orders and the FIFO charge times and reconciled the independent profile with the published tables. Use only consecutive active checkpoints within 120 seconds and at most 12 seconds apart in elapsed duration. Trim both local endpoints, cap at native duration and withhold every gap. 05:12:12–05:13:09 (158,819, 47 s), 05:13:41–05:14:04 (158,885, 19 s), 05:15:01–05:15:32 (158,982, 29 s), 05:16:15–05:16:42 (159,040, 25 s), 05:16:42–05:17:03 (159,068, 19 s), 05:17:03–05:17:39 (159,100, 32 s) |
 | 159,100–159,184 | 61 | 23 | E16. Verified 1,248 budget and order cases, reconciled both calculator commands with the stored tables and checked the drafted row, source links and decision timings. Use only consecutive active checkpoints within 120 seconds and at most 12 seconds apart in elapsed duration. Trim both local endpoints, cap at native duration and withhold every gap. 05:17:39–05:18:15 (159,126, 26 s), 05:18:15–05:18:46 (159,169, 29 s), 05:18:46–05:18:54 (159,184, 6 s) |
+| 159,184–159,410 | 0 | 226 | Withhold the full increase to the first paired reading after recovery at 05:22:45. Work through the handoff is unverified. |
+| 159,410–159,608 | 126 | 72 | E17 reset. Verified the active goal and phase ledger, reread the required documents, checked the source and service contracts and specified the timing of the two offsets. Use only consecutive active checkpoints within 120 seconds and at most 12 seconds apart in elapsed duration. Trim both local endpoints, cap at native duration and withhold every gap. 05:23:52–05:24:30 (159,506, 28 s), 05:24:30–05:26:10 (159,608, 98 s) |
+| 159,608–160,097 | 149 | 340 | E17. Checked printed sign and latency formulas, derived consecutive-pair covariance, solved three mode comparisons and implemented the side rule and price guard. Replayed all nine active cases and measured the full Costly immediacy return distribution. Use only consecutive active checkpoints within 120 seconds and at most 12 seconds apart in elapsed duration. Trim both local endpoints, cap at native duration and withhold every gap. 05:28:17–05:29:06 (159,780, 47 s), 05:29:06–05:29:58 (159,824, 44 s), 05:29:58–05:31:02 (159,882, 58 s) |
+| 160,097–160,618 | 63 | 458 | E17. Derived and verified the conditional cash reduction and calendar regressions, tested all active profiles and compared 174 exact identities against the shared engine. Exclude unmeasured verification and result collection. Use only consecutive active checkpoints within 120 seconds and at most 12 seconds apart in elapsed duration. Trim both local endpoints, cap at native duration and withhold every gap. 05:37:00–05:38:12 (160,324, 63 s) |
+| 160,618–160,994 | 314 | 62 | E17. Documented the four-slot FIFO market, consecutive-gain and convexity proofs, checked 18 return laws and the rival control menus, and reconciled the timer and decision tests. Use only consecutive active checkpoints within 120 seconds and at most 12 seconds apart in elapsed duration. Trim both local endpoints, cap at native duration and withhold every gap. 05:43:43–05:44:42 (160,723, 57 s), 05:44:42–05:45:38 (160,772, 49 s), 05:45:38–05:46:28 (160,828, 48 s), 05:46:28–05:47:31 (160,890, 61 s), 05:47:31–05:49:02 (160,984, 89 s), 05:49:02–05:49:18 (160,994, 10 s) |
+| 160,994–161,183 | 0 | 189 | Withhold the full increase to the first paired reading after recovery at 05:52:17. Work through the handoff is unverified. |
+| 161,183–161,323 | 123 | 17 | E17 reset. Verified the active goal and publication, reread the specification and required files, and compared the draft with the feed, cash, timing and exposure calculations. Use only consecutive active checkpoints within 120 seconds and at most 12 seconds apart in elapsed duration. Trim both local endpoints, cap at native duration and withhold every gap. 05:52:17–05:52:41 (161,212, 22 s), 05:52:41–05:52:59 (161,227, 15 s), 05:52:59–05:53:37 (161,264, 36 s), 05:53:37–05:53:59 (161,276, 12 s), 05:53:59–05:54:31 (161,315, 30 s), 05:54:31–05:54:45 (161,323, 8 s) |
+| 161,323–161,532 | 115 | 94 | E17. Resolved the public score, fee and capacity notation, assembled the three profiles, and verified the planned and drafted versions. Reconciled all 297 fixed-start comparisons, mode rankings, links and calculator checks. Use only consecutive active checkpoints within 120 seconds and at most 12 seconds apart in elapsed duration. Trim both local endpoints, cap at native duration and withhold every gap. 05:54:45–05:55:22 (161,353, 30 s), 05:55:53–05:56:23 (161,419, 21 s), 05:56:23–05:57:05 (161,456, 37 s), 05:57:05–05:57:21 (161,476, 14 s), 05:57:47–05:58:02 (161,532, 13 s) |
 
 At native 44,689 the cumulative counter was 56,210. Phase 3 had 21,660 credited seconds (44,689 − 21,779 − 1,250). Its 21,600-second minimum was met during E02 verification. The phase remains open until all 20 easy entries pass their tier audit.
 
@@ -720,6 +728,18 @@ At native 158,772 the cumulative counter was 170,293. Phase 3 had 108,318 credit
 At native 159,100 the cumulative counter was 170,621. Phase 3 had 108,489 credited seconds (159,100 − 21,779 − 28,832).
 
 At native 159,184 the cumulative counter was 170,705. Phase 3 had 108,550 credited seconds (159,184 − 21,779 − 28,855).
+
+At native 159,608 the cumulative counter was 171,129. Phase 3 had 108,676 credited seconds (159,608 − 21,779 − 29,153).
+
+At native 160,097 the cumulative counter was 171,618. Phase 3 had 108,825 credited seconds (160,097 − 21,779 − 29,493).
+
+At native 160,618 the cumulative counter was 172,139. Phase 3 had 108,888 credited seconds (160,618 − 21,779 − 29,951).
+
+At native 160,994 the cumulative counter was 172,515. Phase 3 had 109,202 credited seconds (160,994 − 21,779 − 30,013).
+
+At native 161,323 the cumulative counter was 172,844. Phase 3 had 109,325 credited seconds (161,323 − 21,779 − 30,219).
+
+At native 161,532 the cumulative counter was 173,053. Phase 3 had 109,440 credited seconds (161,532 − 21,779 − 30,313).
 
 For the E02, E04, E05, E06 and E07 numerical checkers, thread CPU time provides a lower bound when individual path timestamps are unavailable. Within each sampling interval, use the largest verified execution-time increase of any one numerical thread. Match thread and process identities at both endpoints, subtract sampling time and timing uncertainty, and withhold gaps. Add only work beyond already covered path intervals. Supervisors, the monitor and blocked workers earn no credit.
 

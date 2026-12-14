@@ -3951,6 +3951,147 @@ Only Toxic flow, Jump-prone and Slow block have a lead over **both** rivals abov
 
 The first external strategy check also stopped on a taker decision above 10 ms. It recorded neither the exact duration nor the cause. A diagnostic using the same import path and four times the calls measured maxima of 1.474 ms elapsed and .419 ms of thread CPU across 82,176 decisions, rounded up. With the policy and limit unchanged, the repeated external timing check measured maxima of .146375, .135625 and .727 ms for maker, taker and mixed respectively. Its setup took .811912 s and peak process memory was 106,627,072 bytes. Keep simulation work off the live decision processor. These measurements give no hard scheduling guarantee.
 
+### Timing the second customer
+
+Use the [four-slot service](environment.md#opposite-customers-and-a-moving-outside-book). All formulas in this section are deductions for that law. E17 updates even if it did not open. For the previous public score $B$, current orientation $H$ and dealer side $d$ that would meet the opening customer, write
+$$
+\xi=dH,\quad Z=dH(2I-1),\quad R=BH,\quad t=2a-1,\quad z=2r-1,
+$$
+where $I$ denotes a timely opposite arrival. The three signs $\xi,Z,R$ are independent within a stationary visit. Indeed $\xi$ is fair conditional on the past and $H$. Both values give $\Pr(Z=1)=a$. Furthermore $R=Z_{\rm prev}\eta$ with $\eta=H H_{\rm prev}$ an independent retention sign of mean $z$. This gives $E R=zt$. The update is $B'=HZ$. Conditional on $d=B$, timeliness is equivalent to $RZ=1$. Its probability is
+$$
+K=(1+zt^2)/2.
+$$
+Reversing the selected side gives $1-K$. This difference exists even though the conditional mark drift is zero before the trade. A record of order signs in event time alone discards the distinction. [B10 pp. 187–191] [T §7.4] [T §10.2]
+
+#### From two received prices to cash
+
+Use visit length $A$, tick-lot $U$, paid ticket cost $c$ in $U$, and numerical prices in ticks. The letters $p,q_s,b$ below are *unconditional probabilities* of an ordinary passive round trip, shifted passive round trip and immediate round trip. Put $P=p+q_s$, $F=P+b$. For $D-3-f_T\ge2-f_M$, the favorable shift crosses. With $D\ge6$ the reverse direction cannot reach the outside queue front. The ladder at a favorable shift makes the nearest passive price one tick behind the opposing touch, $D-2$ ticks from the mark. At zero shift a passive lot earns two ticks per leg before fees. Immediate execution instead earns $D-3$ gross per leg on the favorable shift. Later immediate reductions remain available after a change in the common mark because the refreshed outside ladder moves with it. [H13 pp. 280–283] [C10 pp. 234–235] [T §14.1]
+
+| Mode | $p$ | $q_s$ | $b$ | Gain on no fill |
+|---|---:|---:|---:|---:|
+| Maker | $(1-x)/2$ | $x/4$ | 0 | $-c$ |
+| Taker | 0 | 0 | $x/2$ | 0 |
+| Mixed | $(1-x)/2$ | 0 | $x/2$ | $-c$ |
+
+A passive fill requires $d=B$. A favorable shift also requires $j=B$, independently with probability $x/2$. The unconditional occurrence of each category is independent of $R,Z$ by symmetry. On an ordinary or shifted passive fill, respectively, define
+$$
+g_0=4-2f_M-2c,\quad g_1=g_0+2(D-4),\qquad
+l_0=L+c,\quad l_1=l_0+D-4.
+$$
+The gain is $g_i+BN-l_i(1-RZ)/2$. A miss loses the mark jump, pays for one more attempt and forgoes the shifted exit if offered. An immediate pair earns $g_T+BN$ with $g_T=2(D-3-f_T-c)$, irrespective of who trades next. Independent news has variance $v_N=J^2/2$. For no-fill cash $e$, put $S_l=p l_0+q_s l_1$. Then
+$$
+m=(1-F)e+p g_0+q_sg_1+b g_T-(1-K)S_l,
+$$
+$$
+m_2=(1-F)e^2+Fv_N+b g_T^2+
+\sum_{i=0,1}p_i\{K g_i^2+(1-K)(g_i-l_i)^2\},\qquad (p_0,p_1)=(p,q_s).
+$$
+The same mean splits in the order used by the ledger. On a shifted passive fill a dealer conceding two ticks on entry relative to the local outside midpoint earns $D-2$ relative to the mark. The local spread contribution is $-2$ ticks on that leg, since the dealer improved a three-tick half-spread by five ticks. On a timely shifted close the same split holds. On a late close the final ladder is centered. This gives the following eight expected channels before multiplication by $U/A$.
+
+| Channel | Expected amount per pair in $U$ |
+|---|---:|
+| Spread | $4p-4K q_s-6b$ |
+| Basis | $D[(1+K)q_s+2b]$ |
+| Fees | $-2(f_M P+f_T b)$ |
+| Fill mark | $-PL(1-K)$ |
+| Inventory mark | 0 |
+| Messages | $-cN_c$ with $N_c=2F+(1-K)P+(1-F)\mathbf1_{\rm mode\ne taker}$ |
+| Funding and rewards | Both 0 |
+
+At the second cutoff the prior position earns the full move. Conditional on $H,d$, the mean is zero. If the offset executes, its opposite share cancels that gain. The mean cancellation per open passive lot is $-E[kL(1-k)/k\mid d=B]=-L(1-K)$. News after entry is a separate event of zero conditional mean. Directly adding the eight amounts gives $m$. A realized late loss belongs in this total only once. [T §1.5] [T §20.3] [B17 pp. 319–322]
+
+#### Persistence, inventory and both regression horizons
+
+Once signs are expressed relative to $B$, conditional expected cash given $R,Z$ equals a constant plus $S_l RZ/2$. The other independent inputs are fresh each visit. The consecutive products $R_iZ_i$ and $R_{i+1}Z_{i+1}$ share $Z_i$ and have product mean $z^2t^2$. Each product has mean $zt^2$. Products two or more visits apart use disjoint innovations. Thus the long-run variance per pair is
+$$
+V=m_2-m^2+\tfrac12 S_l^2 z^2 t^2(1-t^2).
+$$
+The last term is twice the lag-one covariance. For $n$ active visits, multiply the one-visit variance by $n$ and the correction by $n-1$. Reflection interchanges the signs of held lots. A passive lot stays for one slot if timely and two if late. An immediate lot stays for one slot between effects. Therefore calendar occupation outside zero is $O=[F+P(1-K)]/4$ split equally across signs.
+
+The transition from $(H,B,j)$ at a completed cycle depends only on $H$. After one application to a function, the result is a function of $H$ alone. The nonzero eigenvalues are those of the two-state orientation chain, $1,z$, with $z\in(0,1)$. The cold row adds a zero eigenvalue. The phase relaxation time is $-A/\log z$. The holding duration and this relaxation time measure different things. [T §13.1] [T §20.1]
+
+Let $X$ denote a one-visit common mark change, $Y$ the corresponding gain in tick-lots and $V_0=H(X-N)$. Put $h_0=1/[2a(1-a)]$. Given the full sequence of orientations, the pairs $(\xi,Z)$ and news remain independent across visits. With $p_+=a,p_-=1-a$,
+$$
+V_0=L\xi\left(\frac{\mathbf1_{\xi=Z}}{p_\xi}-1\right).
+$$
+For fixed $\xi$, the bracket is $(1-p_\xi)/p_\xi$ with probability $p_\xi$ and $-1$ otherwise. Consequently $E V_0=E[\xi V_0]=0$, $E[ZV_0]=L$. Summing over the two equiprobable values of $\xi$ gives
+$$
+E[(1,\xi,Z,\xi Z)V_0^2]/L^2
+=(h_0-1,-th_0,-t(h_0-1),h_0-2).
+$$
+Averaging $Y$ over only the fresh ladder shift, and dropping a constant, gives
+$$
+(1+R\xi)\big[W-S_l/2+S_l\xi Z/2\big]+(F+P R\xi)BN,\qquad
+W=p(g_0+c)+q_s(g_1+c).
+$$
+Insert the four moments into the covariance with $X^2=(HV_0+N)^2$. The news terms vanish by centering, symmetry and $E[\xi V_0]=0$. The surviving terms give
+$$
+C_0=(h_0-2)L^2[(1-K)S_l-zW].
+$$
+For a preceding move $X_-$ only the $R$ term of $E[Y\mid R]$ matters. It has coefficient $S_l t/2$. Since $R=Z_-\eta$, the preceding-square covariance is $-S_lzt^2(h_0-1)L^2$. For $E[Y X_- X]$ the $RZ$ term contributes $S_lL^2/2$ by $E[ZV_0]=L$ twice. The news exposure contributes $Fv_N L$ because $E[B X_-]=L$. All other lags vanish after conditioning on the orientations. Each visit's conditional price increment is centered with the same variance. Combining adjacent terms gives
+$$
+C_1=S_lL^2[1-zt^2(h_0-1)]+2Fv_NL.
+$$
+With $v_0=L^2(h_0-1)$, $v_X=v_0+v_N$ and
+$$
+m_{4X}=\tfrac12 L^4\sum_{k\in\{a,1-a\}}
+\left[1-k+(1-k)^4/k^3\right]+6v_0v_N+J^4/2,
+$$
+the fourth moment of $n$ moves is $n m_{4X}+3n(n-1)v_X^2$. Joint reflection preserves cash and negates the common move. It forces $\beta=0$, with $X$ orthogonal to $X^2$ in the regression. Subtract the squared second moment to obtain
+$$
+\Gamma_n=\frac{2[n C_0+(n-1) C_1]}{n(m_{4X}-v_X^2)+2n(n-1)v_X^2}
+$$
+in lots per tick. In particular taker has $S_l=W=0$ but a positive adjacent news term. For the three presets $\tau=938.7220143$ s. From first delivery the last possible trade of pair eight is at $7A+2.75h=922.5$ s, before $\tau$ and after the mark shocks. Consequently $\Gamma_8$ applies. The calculator retains the paid prefix at the specified real horizon, also when a residual interval ends earlier. A rational recurrence on the four signed states checked $n=1$ through 16 and the actual $\tau$. Across 153 comparisons, nonzero curvature agreed within $1.9\times10^{-13}$ relatively and the three one-pair taker curvatures vanished analytically.
+
+#### Finite gains and directional information
+
+Let $P_y$ be the transition submatrix for each distinct settled gain $y$ on the full thirteen states, including the initial observation. For finite ROI only, group the cold state by itself and the others by $R=\pm1$. Form a matrix $Q$ whose rows place unit mass on the cold state, or split the group between the two signs of $H$ equally and the three shifts with their independent probabilities. Conditional on a gain, reflection still pairs the signs and the next ladder is fresh. If $G$ is the state-to-group indicator, $A_y=Q P_y G$ satisfies $Q P_y=A_y Q$. Thus the reward at every step restores the conditional distribution within each successor group. By induction this holds for any sequence of observed cash increments. The shortcut needs $p_0=p_0GQ$. The calculator checks both identities entry by entry with zero absolute tolerance at a structural zero. It refuses a partition that fails. For the tilted matrix $M(\theta)=\sum_y P_y e^{\theta y}$ this preserves $p_0 M(\theta)^n\mathbf1$ exactly for eligible starts. Keep all signed states for channel checks, relaxation and joint price moments.
+
+The first service costs nothing. From its end the joint law of $H,B,j$ is stationary because the initial orientation was fair. Use $719$ active services in one day and $21599$ in thirty days. Independent verification conditioned instead on the old sign $Z_-$. For $\alpha,\beta\in\{-1,1\}$ write
+$$
+A_s(\theta)=E[e^{\theta Y}\mid RZ=s],\qquad
+K_{\alpha\beta}(\theta)=\Pr(Z=\beta)\{r A_{\alpha\beta}(\theta)+(1-r)A_{-\alpha\beta}(\theta)\}.
+$$
+The two signed atoms fix timeliness whenever a passive opening occurs. The other outcomes use the same independent shift and news law. The first active start is $(a,1-a)$. Expanding powers of this two-state matrix in rational coefficients gives the first four cumulants without solving the original eigenproblem. A joint cumulant involving two sets with an intervening empty visit vanishes because the exponential transform factors and its logarithm adds. Thus a contributing term of order $j$ spans at most $j$ consecutive visits. Its number of possible locations grows by one for every extra visit once $n\ge j$. Difference the finite cumulants at $j$ and $j-1$ to get the per-visit rates. [T §20.1]
+
+All 36 rates agreed with the signed kernel within $4\times10^{-14}$ relatively. For the three markets and modes, ten nonzero tilts spanning both signs at seven horizons from one to 21,600 visits gave 630 log-transform differences below $1.5\times10^{-11}$ in absolute value. In the Rare displacement taker case every completed gain is zero or strictly positive. Even though the zero atom preserves a finite rate for **nonpositive** terminal cash, the strict loss probability is identically zero. Both reported exponents are infinite. A placement charge before execution can leave the dealer down during a visit. Bounded intravisit fluctuations then give a finite drawdown bound. For the other eight cases either sign can repeat. A bounded excursion before the next renewal shifts a large drawdown threshold by at most a constant and leaves its exponential rate unchanged. [T §20.3]
+
+The [units and scaling rules](#expression-scaling-value-and-later-estimation) apply with cash unit $U$ and clock $A$. With bounded payoffs and positive fixed news variance, $Fv_N$ bounds $V$ below. Relative to no-fill cash the squared difference is bounded times the fill indicator, and the covariance correction is $O(F^2)$. Hence $V=\Theta(F)$. Near a two-sided edge break with positive limiting variance, expand
+$$
+A\Lambda(\theta)=mU\theta+VU^2\theta^2/2+O(\theta^3).
+$$
+The minimizer is asymptotic to $-m/(VU)$ and the second zero to twice that value, giving $\iota\sim m^2/(2AV)$ and $R^*\sim2m/(VU)$. At fixed active inputs the same expansion at $\theta=s/(U\sqrt{nV})$ after centering leaves $s^2/2$ in the log transform. The initial factor converges to one. The standardized quantiles therefore tend to normal quantiles and bounded second moments give convergence of the corresponding lower-tail means. This yields the orders in the ROI rows. The median has zero limiting standardized displacement.
+
+#### Which service windows can trade?
+
+Take the first timer at or after opening delivery, with lag $\ell$ from that delivery. Reserve callbacks at the same lag from the next two reports. Reject the entire visit when $\ell>h/2$, because the first ticket would miss the opening. Each qualifying callback has the same slack. A separate increase of the effect delay to $d_e$ leaves $3h/4-d_e$ for lag. Equality qualifies, including for an IOC. With no overlap between customer windows, later effect within that slack cannot change the executed price. Above $3h/4$ even an aligned opening misses.
+
+For $\Delta/A=u/v$ in lowest terms, start the opening timer at a delivery. Across $u$ visits, lags are the residues of $-iv$ modulo $u$ in units of $A/v$. At most one call can start a visit. Thus the long-run fraction served at default latency is $f_\Delta=\min(u,1+\lfloor v/8\rfloor)/u$. The score updates after skipped pairs. The exogenous stationary law is identical on each scheduled date, so the edge multiplier is exactly $f_\Delta$, irrespective of dependence between neighbouring gains. Both rational limits at $\Delta=A$ are $1/8$ while equality serves every visit. There is no local elasticity there. Through the 300 s comparison ceiling every rational timer is profitable if the underlying mean is positive, with $f_\Delta=\Theta(A/\Delta)$ for $\Delta\ge A$. A different clock origin changes this calculation. [arXiv:1806.05849 pp. 5–9]
+
+A calendar check across 25 spacings per market and mode covered 4,851 operating visits. There were 864 eligible openings, including 117 exact ties. On 27,216 conditioned settlements, 1,008 paths tested a real order due exactly at the sweep. All 12,420 late opening calls withheld the ticket. Paid ticket counts and edge matched the multiplier within $6\times10^{-16}$ relatively. At 119.0625, 120, 120.9375 and 300 seconds the fractions were $17/127,1,17/129,1/5$ respectively.
+
+#### Independent checks on the return tails
+
+The daily and monthly tables invert the cold-start distribution on multiples of $U/64$ with a wrap target of $10^{-14}$. The cash reduction has three states. A direct thirteen-state inversion for Costly immediacy maker gave the same quantiles and log losses within $6\times10^{-12}$ of the reduced result. Independently invert the two-state $Z$ transform at periods $3\cdot2^k$ and $5\cdot2^k$, choosing $k$ separately from finite Chernoff bounds. For small loss probabilities, solve for the finite tilt centering cash at zero with 65 decimal digits and reweight the negative atoms. The largest calculated wrap bound was under $1.27\times10^{-24}$ for these independent inversions. Before clipping, numerical negative mass was below $3.4\times10^{-12}$. These are separate diagnostics for wrap and roundoff.
+
+Across 18 active horizons all 90 quantiles matched at both resolutions. The smallest CDF margin from a target rank exceeded $2.12\times10^{-8}$. The four standardized return summaries (mean, SD, skew and excess) agreed within $3\times10^{-11}$ relatively and fractional ES within $1.2\times10^{-10}$. The 16 finite log losses differed by less than $4.4\times10^{-12}$ absolutely. For example Frequent displacement taker has thirty-day log loss about $-3527.41416$. A printed exponential preserves the scale after a direct floating-point probability underflows.
+
+On Rare displacement taker the conditional probability of entry is $1/128$ regardless of history. Each such entry yields $175/32+BN$ with $N$ of magnitude zero or two. Thus for $n$ active pairs the count is binomial with parameters $n,1/128$. Conditional on count $i$, 32 times the sum of gains has law $111i+64\,\mathrm{Bin}(2i,1/2)$ by expanding the square of a fair Bernoulli generating polynomial. The zero atom is $(127/128)^n$. Since the minimum at count $i$ is $111i$, summing through counts 19 and 316 respectively suffices through the two 99th percentiles. At the day 5% quantile the CDF jumps from .04313988 to .06447791. Filling just the missing fraction gives signed ES .35433816 for a day and 38.77481749 for a month. A 60-digit sum agrees with both to $4\times10^{-12}$ relatively.
+
+#### An opening choice with one ticket
+
+Measure the expected positive gap below four tick-lots in a single service after a mandatory public observation. Give every dealer the same common news, ladder, one opening instruction, real late match and terminal mark. Permit any reduction price or leaving residual inventory to the terminal mark. A free dealer who sees the current orientation **after** entry has more exit information than the compared policies. For $D=6,J=2$, $a=.9$, $L=9$, $f_M=0$, $f_T=.25$, consider first the ordinary ladder. Removing message charges can only lower the loss.
+
+* An immediate opening costs $3.25$ ticks relative to the mark. At most two ticks of exit concession are available. News is centered. The dealer can exit immediately before the timing shock independently of its realization. If it waits, only $q=d$ can close passively at the timely sweep, thereby forgoing a favorable common move. Otherwise the conditional expected exposure gain is zero. Hence an immediate opening has negative expected cash and expected gap at least four.
+* No order, joining behind six lots or quoting farther back also costs four in gap. For any improving passive opening the best price earns two ticks on a hit. Its probability is $1/2$. A less favorable opening price cannot improve any subsequent attainable cash.
+* On a hit write $w_N=dN$. With $k=.9$ a timely holding would earn just one tick of price improvement. A passive reduction can earn two. Its gap including the late fallback is $.9(-w_N)^++ .1(9-w_N)$, below the immediate reduction gap $5.25-w_N$ on every news atom. It averages 1.35. With $k=.1$, even granting zero gap on success, $.9(9-w_N)>5.25-w_N$ on all three atoms. Immediate reduction is best, with mean gap 5.25.
+
+Consequently a direction chosen independently of $H$ before seeing this pair costs at least $2+(1.35+5.25)/4=3.65$. For a preselected side with an adaptive decision to wait, additionally grant the previous orientation **before** deciding release. Conditional on that orientation no earlier information helps predict the fresh retention sign. The dealer quotes only when the old orientation matches the proposed side for $.92\le r\le.98$. Its resulting free lower bound is $3+[1.35r+5.25(1-r)]/4$. The other half prefers to omit the service because $5.25r+1.35(1-r)>4$. Give either rival zero gap in the displaced case, multiplying these lower bounds by $1-x$. The comparison concerns the restricted information used for side selection. A dealer allowed to select either opening direction from previous signed timeliness would have E17's control.
+
+To prevent an old absolute price from acting as a timing label, use grid-translation invariant decisions. An equivalent comparison starts the observation at a price uniform on $P_0$ minus the possible observed changes, then scores the service conditional on opening at $P_0$. The changes are $\pm\{1,3,7,9,11,79,81,83\}$. Every history has probability $1/16$ of satisfying the condition. The last public sign by itself is fair independently of the orientation. This construction leaves the complete previous tape available to a deferral rule.
+
+A full menu check on 9,216 histories covered three ladder shifts, two opening directions, both current orientations, both aggressor directions, three news outcomes, both deadlines and eight actions at each of two decision dates. The actions comprised abstention, one IOC, joining, and the five improving ticks. A real late reduction took the best reachable price. The minimum free gaps were 3.65 on ordinary and .125 on displaced ladders for a dealer choosing its side without timing. The looser zero bound on displacement is sufficient. Independent execution of the actual E17 companion on 1,296 histories verified the three persistence comparisons in the entry.
+
 ### Conventions that affect comparisons
 
 The skew time carries its sign. The reported gamma is twice the fitted quadratic coefficient. The block relaxation time is its exponential e-fold time. Finite distributions use the fixed-horizon transform or paths from the declared start. ES averages exactly the worst 5%, including fractional mass at its cutoff. Loss is strict and uses negative tilts for a downside event. The adjustment root applies to a fixed buffer and, under the reversal conditions, stationary current drawdown. Every table uses the same event meanings, capital units and clock.

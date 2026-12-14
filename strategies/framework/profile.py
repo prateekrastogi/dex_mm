@@ -426,18 +426,20 @@ class _TimedCustomerFlow:
         elif phase==2:
             k=law.alignment if self.side==self.orientation else 1-law.alignment
             self.late=d.customer_rng.random()>=k
-            before=d.account.quantity
-            if self.late:
-                change=-self.side*law.late_move
-            else:
-                self.sweep(d,self.side,law.lots)
-                change=self.side*law.late_move*(1-k)/k
-            # Both branches mark whatever position *actually remains* after
-            # the eligible close. A missing or partial close carries its risk.
-            d.sweep_mark_move(before,change)
-            d.record("paired_mark",change)
+            self.pair_cutoff(d,self.side,not self.late,k)
         elif self.late:
             self.sweep(d,self.side,law.lots)
+
+    def pair_cutoff(self,d,side,timely,k):
+        """Sweep first on a timely arrival. Mark only the actual residual position."""
+        before = d.account.quantity
+        change = -side*self.terms.late_move
+        if timely:
+            self.sweep(d,side,self.terms.lots)
+            # An exact rational k preserves whole-tick marks on a finite renewal grid.
+            change = float(side*Fraction(str(self.terms.late_move))*(1-k)/k)
+        d.sweep_mark_move(before,change)
+        d.record("paired_mark",change)
 
     def resolve(self,d):
         good=d.customer_rng.random()<self.terms.recovery_probability
@@ -729,7 +731,8 @@ class Market:
             use_perpetual_forced_flow=catalogue_common, use_touch_queue=catalogue_common,
             use_venue1_rewards=catalogue_common, use_venue1_tiers=catalogue_common,
             dislocation_flip=self.reversion/2, dislocation_ou_vol=self.dislocation*sqrt(2*self.reversion),
-            basis_amplitude=0. if isinstance(self.customer_demand, (RenewedMidpointCustomer, ContinuationSession)) else self.half_spread,
+            basis_amplitude=0. if isinstance(self.customer_demand, (RenewedMidpointCustomer,
+                              ContinuationSession, PairedSession)) else self.half_spread,
             basis_flip=self.reversion/2,
             depth_flip=self.signal_rate, volatility_flip=self.signal_rate, activity_flip=self.signal_rate,
             volatility_scales=(.75,1.25), activity_scales=(.5,1.5),
@@ -748,6 +751,16 @@ class Market:
         expected_news = self.news_rate*h
         displacement = self.dislocation
         adverse = self.adverse_move_per_fill()
+        if product=="perpetual" and isinstance(self.customer_demand,PairedSession):
+            law = self.customer_demand
+            if h != law.at(law.slots):
+                raise ValueError("paired numbers use a full service cycle")
+            # One opening customer, equiprobable sides. Only the first two slots
+            # have a displaced book. The paired cutoff move is separate from news.
+            nu = probability = .5
+            gross = 2*nu*z*w/h
+            expected_news = .5 if self.news_move else 0.
+            displacement *= sqrt(law.displacement_probability/2)
         if product=="perpetual" and isinstance(self.customer_demand,ContinuationSession):
             law = self.customer_demand
             if h != law.at(law.slots):
@@ -5023,7 +5036,37 @@ def periodic_roi(kernel, horizon, capital, *, initial=0, max_enumeration_ops=500
     return out
 
 
-def roi_horizon(kernel, horizon, capital, *, initial=0, samples=None, atoms=None,
+def _conditional_cash_kernel(k, p, mixtures):
+    """Reduce a discrete cash law only when every gain restores the specified mixtures."""
+    if (k.block_seconds is None or k.endpoint_only or np.any(k.wealth_drift)
+            or np.any(k.cov[:, 0, 0])):
+        raise ValueError("cash reduction requires an exact block kernel with atomic gains")
+    L = np.asarray(mixtures, dtype=float)
+    if (L.ndim != 2 or L.shape[1] != k.n or not np.all(np.isfinite(L)) or np.any(L < 0)
+            or np.any((L > 0).sum(axis=0) != 1)
+            or not np.allclose(L.sum(axis=1), 1., rtol=1e-14, atol=0.)):
+        raise ValueError("supply conditional probabilities on a partition of the states")
+    group = np.argmax(L, axis=0)
+    start = np.bincount(group, weights=p, minlength=len(L))
+    if not np.allclose(start @ L, p, rtol=1e-13, atol=0.):
+        raise ValueError("initial law violates the cash partition")
+    # For each gain y, require L P_y = A_y L. This includes zero probabilities.
+    atoms = {}
+    for src, dst, gain, mass in zip(k.source, k.destination, k.gain, k.weight):
+        i = group[src]
+        if (i, gain) not in atoms:
+            atoms[i, gain] = np.zeros(k.n)
+        atoms[i, gain][dst] += L[i, src]*mass
+    edges = []
+    for (i, gain), row in atoms.items():
+        reduced = np.bincount(group, weights=row, minlength=len(L))
+        if not np.allclose(reduced @ L, row, rtol=1e-13, atol=0.):
+            raise ValueError("a cash observation changes a conditional state mixture")
+        edges.extend((i, j, w, gain) for j, w in enumerate(reduced) if w)
+    return AdditiveKernel(len(L), *zip(*edges), block_seconds=k.block_seconds), start
+
+
+def roi_horizon(kernel, horizon, capital, *, initial=0, samples=None, atoms=None, cash_mixtures=None,
                 lattice_tick=None, max_enumeration_ops=150000, max_lattice_bins=262144,
                 max_fourier_bins=8192, wrap_tolerance=1e-9):
     """Finite-horizon ROI profile. Capital and all cash-support inputs are in quote currency.
@@ -5036,6 +5079,8 @@ def roi_horizon(kernel, horizon, capital, *, initial=0, samples=None, atoms=None
     T = float(horizon)
     C = float(capital)
     p = _start(k, initial)
+    if cash_mixtures is not None:
+        k, p = _conditional_cash_kernel(k, p, cash_mixtures)
     if not (np.isfinite(C) and C > 0):
         raise ValueError("capital must be positive and finite")
     if not (0 < wrap_tolerance < .01):
@@ -7087,6 +7132,8 @@ class _EvaluationTap:
 
 
 def _validate_path(env,product,mode,horizon):
+    if isinstance(env.customer_demand,PairedSession):
+        raise ValueError("use PairedRound for the renewed paired-customer market")
     if isinstance(env.customer_demand,ContinuationSession):
         raise ValueError("use ContinuationRound for the two-window customer law")
     if env.anchor_session is not None:
@@ -10745,6 +10792,217 @@ class ContinuationRound:
                         for first in (1,-1):
                             for second in (1,-1):
                                 yield MarketBranch((q,first,second),p*f*r*b/4,cash,move)
+
+
+@dataclass(frozen=True)
+class PairedSession(PairedCustomer):
+    """Two opposite external orders, an independent local book shift and dated news."""
+    displacement_probability: float
+
+    def __post_init__(self):
+        super().__post_init__()
+        if self.slot < .004 or not 0 <= self.displacement_probability <= 1:
+            raise ValueError("invalid paired slot or displacement probability")
+
+    def at(self, slot):
+        return float(_decimal(self.slot)*_decimal(slot))
+
+    def early_chance(self, orientation, side):
+        a = Fraction(str(self.alignment))
+        return a if _side(side)==_side(orientation) else 1-a
+
+    def displacements(self):
+        x = self.displacement_probability
+        return tuple((w,p) for w,p in ((0,1-x),(1,x/2),(-1,x/2)) if p)
+
+
+def paired_preset(name, *, displacement_probability, persistence=.94, alignment=.9,
+                  late_move=9., slot=30., maker=0., taker=.25, message=1/64,
+                  displacement=6, news=2.):
+    """A four-slot P1 FIFO book with fresh depth after each service window."""
+    law = PairedSession(slot,1,alignment,persistence,late_move,displacement_probability)
+    base = _inventory_service_market(maker=maker,taker=taker,message=message,decision=law.at(law.slots))
+    return replace(base,name=name,customer_demand=law,half_spread=3.,size_benchmark=1.,
+                   size_law=((1,1.),),initial_margin=.2,maintenance_margin=.1,
+                   informed_probability=0.,news_move=news,dislocation=displacement,
+                   signal_rate=0.,reversion=0.,observation_delay=law.at(.25),effect_delay=law.at(.25),
+                   snapshot_interval=slot,max_orders=1,max_messages=1,message_window=slot)
+
+
+class PairedSettlement(NamedTuple):
+    """Paid channels, common move, lot residence and dated outcomes of one complete pair."""
+    cash: tuple
+    move: float
+    exposures: tuple
+    prefixes: tuple
+    score: int
+    sweeps: tuple
+    decision_times: tuple
+
+    def prefix(self, seconds):
+        """Observe due matches and marks, before a submission at the same instant."""
+        if not 0 <= seconds <= self.prefixes[-1][0]:
+            raise ValueError("prefix must lie within the service cycle")
+        for at,cash,move in reversed(self.prefixes):
+            if at < seconds or (at == seconds and at not in self.decision_times):
+                return cash,move
+        return (0.,)*len(self.cash),0.
+
+
+@dataclass(frozen=True)
+class PairedRound:
+    """Carry the hidden orientation, last public score and current signed displacement.
+
+    A prefix retains the full branch's destination solely for a final partial step.
+    It cannot be followed by another order before completing that step.
+    """
+    block_seconds: float
+    prefix: Optional[float] = None
+    channels = InactivePerpetualAccount.channels
+    cold = (0,0,0)
+
+    def states(self, env):
+        law = env.customer_demand
+        if not isinstance(law,PairedSession) or not (
+                self.block_seconds == env.decision == law.at(law.slots) and
+                env.snapshot_interval == env.message_window == law.slot and
+                env.effect_delay == env.observation_delay == law.at(.25)):
+            raise ValueError("use the four-slot paired clock")
+        if self.prefix is not None and not 0 <= self.prefix <= self.block_seconds:
+            raise ValueError("invalid fractional service horizon")
+        if (env.batch_interval or env.matching!="continuous" or env.max_orders!=1 or env.max_messages!=1
+                or env.size_at_depth<=2 or env.depth_imbalance or law.lots!=1
+                or env.size_benchmark!=env.grid.lot or env.grid.minimum_size>env.grid.lot
+                or env.grid.minimum_notional or env.grid.price_origin or env.half_spread!=3*env.grid.tick):
+            raise ValueError("use a deep, six-tick FIFO book and a one-lot position cap")
+        if any((env.sigma,env.informed_move,env.informed_by_size,env.hit_intercept,env.news_rate,
+                env.liquidation_rate,env.funding_cap,env.drift_amplitude,env.reversion,
+                env.displayed_supply,env.passive_priority,env.hedge_depth_recovery)):
+            raise ValueError("unmodelled extra dynamics for paired customers")
+        tick = Fraction(str(env.grid.tick))
+        a = law.early_chance(1,1)
+        loss = Fraction(str(law.late_move))
+        if (any(not isfinite(x) or x<0 or Fraction(str(x))%tick
+                for x in (env.capital_mark,env.news_move,env.dislocation,loss))
+                or any((loss*(1-k)/k)%tick for k in (a,1-a))):
+            raise ValueError("use whole ticks for every mark and displacement")
+        return (self.cold,)+tuple((h,b,w) for h in (1,-1) for b in (1,-1)
+                                  for w,_ in law.displacements())
+
+    @staticmethod
+    def _opening(state, env):
+        _,b,w = state
+        law = env.customer_demand
+        path = _MarketDriver(env,"perpetual",0,False,128,64,False)
+        # The policy uses only the signed completion score of the previous
+        # pair. Represent each score by an opening sell and its dated buy.
+        if b:
+            path.publish(ScheduledSweep(law.at(1),-1,law.lots))
+            path.publish(ScheduledSweep(law.at(2 if b==1 else 3),1,law.lots))
+        path.now = law.at(4)
+        path.sign["dislocation"] = -w
+        return path, ContinuationRound._deliver(path)
+
+    def observe(self, state, env):
+        return self._opening(state,env)[1]
+
+    def holding(self, state, env, decision):
+        return (0.,)*len(self.channels),0.,np.zeros((2,2)),0.
+
+    def settle(self, state, env, mode, decision, side, timely, news, *, lag=0., orientation=None):
+        """Replay one conditioned pair. Only delayed public and private reports reach the policy."""
+        if not isinstance(decision,VisitOrders) or not callable(decision.offset):
+            raise ValueError("a pair needs entry orders and an offset policy")
+        law = env.customer_demand
+        h,_,w = state
+        if state==self.cold:
+            h = _side(orientation)
+        elif orientation is not None and orientation!=h:
+            raise ValueError("orientation disagrees with the physical state")
+        if not 0 <= lag <= law.slot/2 or news not in (0.,env.news_move,-env.news_move):
+            raise ValueError("invalid service lag or news")
+        k = law.early_chance(h,side)
+        path, view = self._opening(state,env)
+        start = last = path.now
+        seconds, prefixes, sweeps, decision_times = {}, [], [], []
+
+        def advance(at):
+            # Between physical events feed delivery can advance path.now
+            # without moving any shares. Count that time in the same holding.
+            nonlocal last
+            held = round(path.account.quantity/env.grid.lot)
+            seconds[held] = seconds.get(held,0.) + float(_decimal(at)-_decimal(last))
+            path.now = last = at
+
+        def snapshot():
+            t = float(_decimal(path.now)-_decimal(start))
+            cash = tuple(path.flows[key] for key in self.channels)
+            prefixes.append((t,cash,path.mark()-path.initial_mark))
+
+        for slot in (1,2,3):
+            advance(_add_units(path.now,lag))
+            orders = decision.entry if slot==1 else decision.offset(view._replace(time=path.now),env,mode)
+            if state==self.cold and orders:
+                raise ValueError("the initial pair is observation only")
+            if len(orders)>1 or (slot>1 and any(not order.reduce_only for order in orders)):
+                raise ValueError("one ticket per window and only reductions after entry")
+            path.dispatch(orders,mode)
+            snapshot()
+            decision_times.append(prefixes[-1][0])
+            advance(env.effect_at(path.now))
+            path.expire_to(path.now,False)
+            path.execute_due()
+            snapshot()
+            advance(law.at(4+slot))
+            path.expire_to(path.now,False)
+            if slot==1:
+                path.timed_flow.sweep(path,-side,law.lots)
+                path.sweep_mark_move(path.account.quantity,news)
+            elif slot==2:
+                path.timed_flow.pair_cutoff(path,side,timely,k)
+            elif not timely:
+                path.timed_flow.sweep(path,side,law.lots)
+            path.expire_to(path.now,True)
+            snapshot()
+            if slot==3 and path.account.quantity:
+                raise ValueError("the paired service must settle flat before the next opening")
+            path.sign["dislocation"] = w if slot==1 else 0
+            view = ContinuationRound._deliver(path)
+            sweeps.extend(view.scheduled_sweeps)
+        if view.inventory or view.orders:
+            raise ArithmeticError("private receipts did not clear the account")
+        advance(_add_units(start,self.block_seconds))
+        snapshot()
+        if (len(sweeps)!=2 or sweeps[0].source!=law.at(5)
+                or sweeps[1].source not in (law.at(6),law.at(7))
+                or sweeps[0].taker_side!=-sweeps[1].taker_side
+                or any(report.lots!=law.lots for report in sweeps)):
+            raise ArithmeticError("missing or inconsistent public pair")
+        score = -sweeps[0].taker_side*(1 if sweeps[1].source==law.at(6) else -1)
+        _,cash,move = prefixes[-1]
+        if not math.isclose(path.account.equity(path.mark())-path.initial_nav,math.fsum(cash),
+                            rel_tol=1.e-11,abs_tol=1.e-11):
+            raise ArithmeticError("paired wealth does not reconcile")
+        return PairedSettlement(cash,move,tuple(seconds.items()),tuple(prefixes),score,
+                                tuple(sweeps),tuple(decision_times))
+
+    def branches(self, state, env, mode, decision, *, prefix=None):
+        law = env.customer_demand
+        r = law.persistence
+        duration = self.prefix if prefix is None else prefix
+        orientations = ((1,.5),(-1,.5)) if state==self.cold else ((state[0],1.),)
+        moves = ((0.,.5),(env.news_move,.25),(-env.news_move,.25)) if env.news_move else ((0.,1.),)
+        for h,p in orientations:
+            for side in (1,-1):
+                k = law.early_chance(h,side)
+                for timely,t in ((True,k),(False,1-k)):
+                    for news,v in moves:
+                        result = self.settle(state,env,mode,decision,side,timely,news,orientation=h)
+                        cash,move = (result.cash,result.move) if duration is None else result.prefix(duration)
+                        for nxt,a in ((h,r),(-h,1-r)):
+                            for w,b in law.displacements():
+                                if a:
+                                    yield MarketBranch((nxt,result.score,w),p*.5*float(t)*v*a*b,cash,move)
 
 
 def _inventory_service_path(env, mode, policy, visits, terminal_mark, *, credit=False,

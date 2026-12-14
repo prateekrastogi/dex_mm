@@ -1093,6 +1093,34 @@ A dealer never sees a future customer or admission draw at submission. Draw the 
 
 `ContinuationRound` transposes the mark back to 100 for each calculation. Only relative ticks affect price priority, volume, fixed fees or message charges. Translating the cash balance to keep starting wealth fixed cancels the translation of the held lot. Expiry and receipt dates translate with the cycle. This signed-price model with operating credit remains admissible after a negative mark or account value. A venue imposing a positive price floor or stopping the account needs a different state space. [T §20.3]
 
+### Opposite customers and a moving outside book
+
+`PairedSession` and `PairedRound` extend the paired external customers above. The dealer trades one linear P1 perpetual. The unit tick, one-share minimum lot, continuous price-time priority, full outside renewal and zero minimum notional use the same signed price grid as the continuation experiment. No other customers arrive. A new visit starts flat with no surviving ticket. Operating credit covers intraday losses. The illustrative reference notional is 100 per share, initial margin .2 and maintenance .1. There is no funding, incentive, diffusion, background jump, tier change or independent oracle error. This is a synthetic experiment in finding a real opposite trade before a deadline. A dealer can earn less than its original spread when the next buyer arrives late. [H13 pp. 280–283] [B17 pp. 319–322] [T §10.2]
+
+Use four slots of $h=30$ s each. The orientation retains its sign from one visit to the next with probability $r$, otherwise it flips. Draw a fresh fair $d$ independently of orientation and history. Draw an independent signed displacement indicator $j$ with probabilities $1-x,x/2,x/2$ for $0,+1,-1$. The opening ladder centers on $S-Dj$ and has six outside lots at each touch, three ticks either side of that center. The next two ladders center on $S+Dj$ and $S$ respectively, each using the updated common mark. All orders have fixed per-share fees and placement charges. The following times are relative to the first published book of the visit.
+
+| Time | Physical event |
+|---|---|
+| $0$ | Update hidden orientation $H$. Publish the opening book. The first visit starts with a fair orientation and $j=0$. It supplies a score without a dealer order. |
+| $h$ | The external aggressor $-d$ trades one lot. After that trade, add independent news $N=0,+J,-J$ with probabilities $1/2,1/4,1/4$ to $S$. Expire the old ticket and publish the first renewed ladder. |
+| $2h$ | With probability $k=a$ if $H=d$ and $k=1-a$ otherwise, aggressor $d$ trades one lot. Then move the mark by $dL(1-k)/k$ on a timely arrival or by $-dL$ otherwise. Expire and renew again. |
+| $3h$ | The missing opposite customer, if any, trades its one lot. Purge the last ticket. Check flat inventory, including all confirmations. |
+| $4h$ | Advance to the following opening. Every visit supplies both outside receipts even when the dealer stood aside. |
+
+Delay each report by $h/4$ and each submission by a further $h/4$. Each slot permits one submission, one open order and one signed lot of exposure. Only the first window permits a new position. At equal times, process ticket effect before the incoming customer and inclusive expiry after that match. Later windows admit only reduce-only orders. Renew outside depth after the price move and expiry, never against a surviving ticket. The dealer cannot submit between the timely match and its mark move. Public reports identify the date, side and filled size of an external aggressor as a group. Trading with that aggressor does not disqualify the group. A dealer IOC never becomes a customer report. [T §2.5] [T §20.3] [arXiv:1806.05849 pp. 5–9]
+
+**Illustrative presets.** Set $a=.9$, $r=.94$, $L=9$ ticks, $f_M=0$, $c=c_{\rm new}=1/64$ tick-lot and $c_{\rm cancel}=0$. All increments, including the two timely magnitudes 1 and 81, are whole ticks. The larger jump compensates for its lower probability. Turning it into a deterministic adverse charge would change the price law. [T §3.6] [T §7.4]
+
+| Market | $x$ | $D$ (ticks) | $J$ (ticks) | $f_T$ (ticks/share) |
+|---|---:|---:|---:|---:|
+| Rare displacement | 1/64 | 6 | 2 | .25 |
+| Frequent displacement | .75 | 6 | 8 | .25 |
+| Costly immediacy | .5 | 10 | 10 | 4.75 |
+
+Here $u_s=.03$, $u_g=1/6$, $\nu=1/2$ for the first lot on a specified side at the front, $u_c=1/96$, $u_{fT}=f_T/3$. The stationary RMS displacement in half-spreads is $D\sqrt{x/2}/3$. News magnitude is $J/3$ with expected count .5 per visit. Use $L/3$ for the separate conditional late shock. Diffusion, same-opening instantaneous selection and funding numbers vanish. The opening timer defaults to $A=4h$. [Service gain and clock](metrics.md#timing-the-second-customer)
+
+The exact state reduction requires translation-invariant tick rules, fixed charges, operating credit and no absolute price floor. Translate the working mark to 100 at each new opening and the dates to the same calendar phase. Every execution, confirmed position and marked gain is unchanged by that translation. The actual price increment remains in the joint transform. The evaluator can represent a previous signed score by either of the two histories that produce it **only** for a policy that uses the score alone. A strategy retaining past mark magnitudes, individual past signs or a live ticket needs a richer state. [T §1.5] [T §20.1]
+
 ### A signed trade at a scheduled visit
 
 The [trade-sign law](#price-signals-and-the-book) also admits a finite experiment on P1. Replace continuous arrivals by one potential regular sweep per visit of length $L$. The previous aggressor $s$ is known when the dealer enters. An outside trade occurs with probability $a$, independently of the opening displacement and inventory. Its sign $e$ repeats $s$ with probability $(1+r)/2$. It consumes one lot in price and time order. The mark then moves $g(e-rs)$ even if the dealer missed the trade. The new last sign is $e$. On silence keep $s$ and omit the innovation. Either way, add independent news of $+J$ or $-J$ ticks with equal probabilities. Thus the signed move from trading has conditional mean zero and variance $ag^2(1-r^2)$. Persistence in transactions can coexist with zero drift in calendar time. [B10 pp. 193–194] [B16 pp. 309–310] [arXiv:1102.5457 pp. 12–17]
