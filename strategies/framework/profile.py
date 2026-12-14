@@ -441,8 +441,9 @@ class _TimedCustomerFlow:
         d.sweep_mark_move(before,change)
         d.record("paired_mark",change)
 
-    def resolve(self,d):
-        good=d.customer_rng.random()<self.terms.recovery_probability
+    def resolve(self,d,*,good=None):
+        if good is None:
+            good=d.customer_rng.random()<self.terms.recovery_probability
         self.local_shift=0.
         self.unresolved=False
         # The common news is drawn independently of dealer orders. A more
@@ -797,6 +798,17 @@ class Market:
                 displacement = self.grid.tick*sqrt(1-law.displaced+law.displaced*law.far_ticks**2)
         move = (2*self.anchor_session.distance*self.grid.tick if product=="perpetual"
                 and self.anchor_session is not None else self.news_move)
+        if product=="perpetual" and isinstance(self.customer_demand,RecoverySession):
+            law = self.customer_demand
+            if h != law.at(law.slots):
+                raise ValueError("recovery numbers use a full service cycle")
+            # One same-side customer in the opening window, each sign equally likely.
+            nu = probability = .5
+            gross = 2*nu*z*w/h
+            expected_news = sum(p*self.informed_chance(n) for n,p in self.size_law)
+            move = law.continuation_move
+            adverse = expected_news*move
+            displacement = (law.pulse_lots//self.size_at_depth)*self.grid.tick
         return dict(u_s=w/p, u_g=self.grid.tick/(2*w), nu=nu, u_k=self.kappa*w,
                     u_sigma=self.sigma*sqrt(h)/w, u_a=adverse/w,
                     u_fM=self.maker_fee/w, u_fT=self.taker_fee/w,
@@ -6077,6 +6089,7 @@ class _MarketDriver:
         if self.trade_sign_response is not None and (env.name=="Common" or env.batch_interval):
             raise ValueError("use a separate continuous FIFO scenario for trade-sign innovations")
         self.timed_flow=None
+        self.recovery_session = product=="perpetual" and isinstance(env.customer_demand,RecoverySession)
         if product=="perpetual" and isinstance(env.customer_demand,(PairedCustomer,SweepRecoveryCustomer,ContinuingCustomer)):
             if self.trade_sign_response is not None:
                 raise ValueError("scheduled sweeps require a separate market from trade-sign innovations")
@@ -6173,6 +6186,8 @@ class _MarketDriver:
         self.clock_n = {}
 
     def mark(self):
+        if self.recovery_session:
+            return _add_units(self.spot,self.basis())
         return self.spot+self.basis()
 
     def basis(self):
@@ -6601,7 +6616,8 @@ class _MarketDriver:
 
     def sweep_mark_move(self, prior_position, change):
         previous_spot=self.spot
-        self.spot = _add_units(self.spot, change) if self.rival_law is not None else self.spot + change
+        self.spot = (_add_units(self.spot, change) if self.rival_law is not None or self.recovery_session
+                     else self.spot + change)
         actual_move=self.spot-previous_spot
         self.add_flow("inventory_mark", prior_position*actual_move)
         self.add_flow("fill_mark", (self.account.quantity-prior_position)*actual_move)
@@ -7132,6 +7148,8 @@ class _EvaluationTap:
 
 
 def _validate_path(env,product,mode,horizon):
+    if isinstance(env.customer_demand,RecoverySession):
+        raise ValueError("use RecoveryRound for the renewed sweep market")
     if isinstance(env.customer_demand,PairedSession):
         raise ValueError("use PairedRound for the renewed paired-customer market")
     if isinstance(env.customer_demand,ContinuationSession):
@@ -11003,6 +11021,137 @@ class PairedRound:
                             for w,b in law.displacements():
                                 if a:
                                     yield MarketBranch((nxt,result.score,w),p*.5*float(t)*v*a*b,cash,move)
+
+
+@dataclass(frozen=True)
+class RecoverySession(SweepRecoveryCustomer):
+    """Three marked sweep sizes at one displaced price, then a short or long follow-up."""
+    long_probability: float = 1.
+
+    def __post_init__(self):
+        super().__post_init__()
+        if (self.slot < .004 or not 0 <= self.long_probability <= 1
+                or self.early_probability or self.retention != 1):
+            raise ValueError("use a surviving pulse and a valid follow-up probability")
+
+    def at(self, slot):
+        return float(_decimal(self.slot)*_decimal(slot))
+
+    def outcomes(self, env):
+        for lots,mass in env.size_law:
+            bad = env.informed_chance(lots)
+            for side in (-1,1):
+                for follow,p in ((1,1-self.long_probability),(self.follow_lots,self.long_probability)):
+                    for news,b in ((True,bad),(False,1-bad)):
+                        if mass*p*b:
+                            yield (side,lots,follow,news),mass*p*b/2
+
+
+def recovery_preset(name, *, long_probability, incidence=7/64, move=6., slot=24.,
+                    maker=.125, taker=.25, message=1/16):
+    """At one tick of spread a four-level sweep can leave several different news risks."""
+    law = RecoverySession(slot,16,5,5,1-incidence,move,long_probability=long_probability)
+    base = _inventory_service_market(maker=maker,taker=taker,message=message,decision=law.at(law.slots))
+    return replace(base,name=name,customer_demand=law,half_spread=.5,size_benchmark=1.,
+                   size_at_depth=4,size_law=((16,.25),(17,.25),(18,.5)),
+                   informed_probability=incidence,informed_by_size=((17,3*incidence),(18,7*incidence)),
+                   initial_margin=.2,maintenance_margin=.1,news_move=0.,dislocation=0.,
+                   signal_rate=0.,reversion=0.,observation_delay=law.at(.25),effect_delay=law.at(.25),
+                   snapshot_interval=slot,max_orders=1,max_messages=1,message_window=slot)
+
+
+@dataclass(frozen=True)
+class RecoveryRound:
+    """Independent visits, each starting before the sweep with no open exposure."""
+    block_seconds: float
+    channels = InactivePerpetualAccount.channels
+
+    def states(self, env):
+        law = env.customer_demand
+        if not isinstance(law,RecoverySession) or not (
+                self.block_seconds == env.decision == law.at(law.slots) and
+                env.snapshot_interval == env.message_window == law.slot and
+                env.observation_delay == law.at(.25) and 0 < env.effect_delay <= law.at(.75)):
+            raise ValueError("use the five-slot recovery clock")
+        if (env.batch_interval or env.matching!="continuous" or env.max_orders!=1 or env.max_messages!=1
+                or env.depth_imbalance or env.size_at_depth<3 or env.size_benchmark!=env.grid.lot
+                or env.grid.minimum_size>env.grid.lot or env.grid.minimum_notional or env.grid.price_origin
+                or 2*env.half_spread!=env.grid.tick or _decimal(env.capital_mark)%_decimal(env.grid.tick)
+                or _decimal(law.continuation_move)%_decimal(env.grid.tick)):
+            raise ValueError("use a funded one-lot, one-tick FIFO book with whole-tick news")
+        if (law.pulse_lots!=4*env.size_at_depth or law.follow_lots!=env.size_at_depth+1
+                or law.exit_lots!=law.follow_lots
+                or tuple(n for n,_ in env.size_law)!=tuple(range(law.pulse_lots,law.pulse_lots+3))
+                or law.recovery_probability!=1-env.informed_chance(law.pulse_lots)):
+            raise ValueError("inconsistent pulse sizes, conditional news or customer reach")
+        if any((env.sigma,env.informed_move,env.hit_intercept,env.news_rate,env.liquidation_rate,
+                env.funding_cap,env.drift_amplitude,env.reversion,env.dislocation,env.displayed_supply,
+                env.passive_priority,env.hedge_depth_recovery)):
+            raise ValueError("unmodelled extra dynamics for recovery")
+        return (0,)
+
+    def observe(self, state, env):
+        # Register a live callback before learning the first trade's sign or size.
+        if state != 0:
+            raise ValueError("a recovery visit starts flat")
+        return env.customer_demand
+
+    def holding(self, state, env, decision):
+        return (0.,)*len(self.channels),0.,np.zeros((2,2)),0.
+
+    def settle(self, env, mode, decision, side, lots, follow, news, *, lag=0.):
+        law = env.customer_demand
+        if (not callable(decision) or not isfinite(lag) or lag < 0
+                or _decimal(lag)+_decimal(env.effect_delay) > _decimal(law.at(.75))
+                or lots not in dict(env.size_law) or follow not in (1,law.follow_lots)
+                or type(news) is not bool):
+            raise ValueError("invalid recovery callback, timing or outcome")
+        path = _MarketDriver(env,"perpetual",0,False,256,64,False)
+        flow = path.timed_flow
+        flow.side = _side(side)
+        path.publish_image()
+        path.advance_price(env.observation_delay)
+        path.observation()
+        path.advance_price(law.slot)
+        flow.local_shift = flow.sweep(path,side,lots)
+        flow.unresolved = True
+        # Replenish at the displaced prices. Only the dated tape distinguishes sizes.
+        target = path.project()
+        path.book.renew_rival_quotes(target.bid,target.ask,None,path.reducible)
+        for slot in (1,3):
+            path.publish_image()
+            path.advance_price(_add_units(law.at(slot+.25),lag))
+            orders = decision(path.observation(),env,mode)
+            if len(orders)>1 or any(o.reduce_only != (slot==3) for o in orders):
+                raise ValueError("one opening ticket, then at most one reduction")
+            path.dispatch(orders,mode)
+            path.advance_price(env.effect_at(path.now))
+            path.expire_to(path.now,False)
+            path.execute_due()
+            path.advance_price(law.at(slot+1))
+            path.expire_to(path.now,False)
+            flow.sweep(path,side if slot==1 else -side,follow if slot==1 else law.exit_lots)
+            path.expire_to(path.now,True)
+            if path.messages or path.resting or path.account.holds:
+                raise ValueError("a recovery ticket survived its window")
+            if slot==1:
+                path.publish_image()
+                path.advance_price(law.at(3))
+                flow.resolve(path,good=not news)
+        path.advance_price(self.block_seconds)
+        path.observation()
+        if path.account.quantity or path.confirmed_q or path.known:
+            raise ValueError("unsettled recovery needs an inventory-carrying model")
+        cash = tuple(path.flows[k] for k in self.channels)
+        if not math.isclose(path.account.equity(path.mark())-path.initial_nav,math.fsum(cash),
+                            rel_tol=1.e-11,abs_tol=1.e-11):
+            raise ArithmeticError("recovery wealth does not reconcile")
+        return cash,path.mark()-path.initial_mark,path.inventory_seconds
+
+    def branches(self, state, env, mode, decision):
+        for outcome,p in env.customer_demand.outcomes(env):
+            cash,move,_ = self.settle(env,mode,decision,*outcome)
+            yield MarketBranch(0,p,cash,move)
 
 
 def _inventory_service_path(env, mode, policy, visits, terminal_mark, *, credit=False,
