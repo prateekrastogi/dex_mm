@@ -1169,6 +1169,34 @@ For one front lot on either fixed side at the opening, $\nu=p_*=1/2$. Thus $u_s=
 
 `TurnoverRound.settle` returns marked cash components, mark increment, seconds by holding and terminal quantity even if the latter is nonzero. Its one-state profile rejects residual inventory. Translating all prices by an integer number of ticks and all dates by whole visits preserves order admission, executed shares and wealth changes. The [calculation for cumulative turnover](metrics.md#releasing-inventory-against-cumulative-turnover) checks when a visit closes without any price reset or artificial liquidation.
 
+### An announced whole order between two ordinary trades
+
+Use `CapacitySession` and `CapacityRound` on the [six-slot P1 calendar](#a-block-and-two-release-windows). Keep its unit grid, message and delay limits, eligibility through each inclusive cutoff, operating credit, margin fractions, initial index, constant basis, fees and placement charge. Replace its customer and price laws entirely. In particular, there are **no paired volume trades**. Fund three lots either way, with three older outside lots at each level and one ticket for up to three lots per appointment. Renew outside orders at even slots. Disseminate the two-sided book, mark, message allowance, fees, actual signed position, trades and private notices. The mark can be signed in the operating-credit experiment. All inputs here are illustrative. [T §2.2] [T §2.5] [T §20.1]
+
+Let $e$ be a fair sign. Independently choose a public class with probability half each, identifying $p=p_L$ or $p_H$, $0\le p_L\le p_H\le1$. Publish a `CustomerWindow` containing announcement time, match time, probability and customer side $-e$ with the slot-0 and slot-2 images. Clear it after slot 3. A dated announcement can be public [H15 p. 328]. The announced terms, the conditional demand law and the dates here are assumptions. The report carries no future fill indicator. Given the class, draw the two incoming sizes and news independently, fresh each visit.
+
+| Slot | Event in ticks relative to the current mark $S$ |
+|---|---|
+| 0 | Renew at $S-ed\pm1/2$, $d$ a positive integer. Offer the first appointment. |
+| 1 | A customer of sign $-e$ asks for five lots with probability $r\in[0,1]$, one otherwise. |
+| 2 | Renew at $S\pm7/2$ and offer the second appointment. |
+| 3 | With probability $p$, a customer of sign $-e$ demands five lots, fill or kill. Otherwise no order arrives. |
+| 4 | Change mark and index by $eX$ ticks. Renew at the new $S\pm1/2$ and offer the last appointment. |
+| 5 | A customer of sign $e$ requests six lots. |
+| 6 | Reconcile the last reports, carry actual wealth, mark and holdings forward. |
+
+All three customers have price limits at their respective published outside contra touches, before any dealer instruction. At each cutoff apply coincident dealer instructions first. The ordinary orders trade as much eligible depth as available and cancel the rest. For the whole-order instruction test the live ladder through the limit before executing any part. Walk from best price to worst and in time order within a price. Update potential reducible balances as each slice is counted. A failure leaves no print or position change. A success pays the owners of the actual slices. Expire remaining tickets after matching and before normalizing the book. An earlier IOC on the other side does not replenish an empty level. The common matcher uses decimal grid arithmetic for both the price bound and successive lot deductions. The full-execution condition is documented for Orderly. The combined service, including good-through times, is a synthetic P1 configuration. [D:Orderly, Order Types] [D:Orderly, Create order] [arXiv:1312.0563 p. 16]
+
+Set $P(X=0,-J,+J)=(1/2,a/2,(1-a)/2)$ in outcome order, with $0\le a\le1$ and $J$ a nonnegative integer. At the presets $J=5$, $a=17/32$, $p_L=1/16$. The schedule has $h=20$ s and $A=6h$. At the opening a hypothetical first-in-line lot on one fixed side sees $\nu=p_*=1/2$. Thus $u_s=.005$, $u_g=1$, $u_{fM}=.25$, $u_{fT}=.5$, $u_c=.25$. There is no diffusion, funding or distance slope. Opening displacement is $2d$ half-spreads. The news amplitude is $2J$ half-spreads at incidence $1/2$, with $u_a=2J(a-1/2)=5/16$ for an acquired lot. The following dimensionless inputs complete the presets.
+
+| Market | $d$ | $r$ | $p_H$ |
+|---|---:|---:|---:|
+| Frequent early sweeps | 2 | 63/64 | 15/16 |
+| Rare early sweeps | 3 | 1/32 | 3/8 |
+| Wide early concession | 4 | 1/8 | 5/8 |
+
+Check that quarter-slot dates survive decimal conversion at the actual visit origin before opening. Use the reported effect times within their legal intervals. Reconstructing a fractional lag by subtracting slots from the next callback can change the last digit. Enforce the current cutoff on both the callback and the resulting execution time. The one-visit evaluator marks genuine terminal holdings. Only policies with verified flat renewal can use the [one-state calculation](metrics.md#reserving-a-whole-order). The eight ordinary presets do not supply these three appointments.
+
 ### A signed trade at a scheduled visit
 
 The [trade-sign law](#price-signals-and-the-book) also admits a finite experiment on P1. Replace continuous arrivals by one potential regular sweep per visit of length $L$. The previous aggressor $s$ is known when the dealer enters. An outside trade occurs with probability $a$, independently of the opening displacement and inventory. Its sign $e$ repeats $s$ with probability $(1+r)/2$. It consumes one lot in price and time order. The mark then moves $g(e-rs)$ even if the dealer missed the trade. The new last sign is $e$. On silence keep $s$ and omit the innovation. Either way, add independent news of $+J$ or $-J$ ticks with equal probabilities. Thus the signed move from trading has conditional mean zero and variance $ag^2(1-r^2)$. Persistence in transactions can coexist with zero drift in calendar time. [B10 pp. 193–194] [B16 pp. 309–310] [arXiv:1102.5457 pp. 12–17]

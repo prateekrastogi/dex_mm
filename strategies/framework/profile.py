@@ -498,6 +498,7 @@ class CustomerWindow(NamedTuple):
     announced: float
     match_time: float
     arrival_probability: float
+    side: Optional[int] = None
 
 
 @dataclass(frozen=True)
@@ -669,7 +670,7 @@ class Market:
                 raise ValueError("use the vacancy session as a separate FIFO market")
         if self.customer_demand is not None and not isinstance(self.customer_demand, (
                 MidpointCustomer, WholeOrderCustomer, ResponsiveCustomer, PairedCustomer,
-                SweepRecoveryCustomer, ContinuingCustomer, TurnoverSession)):
+                SweepRecoveryCustomer, ContinuingCustomer, TurnoverSession, CapacitySession)):
             raise ValueError("unsupported scheduled customer law")
         if self.hedge_depth_recovery is not None and not isinstance(self.hedge_depth_recovery,HedgeDepthRecovery):
             raise ValueError("invalid hedge depth recovery contract")
@@ -800,6 +801,15 @@ class Market:
                 displacement = self.grid.tick*sqrt(1-law.displaced+law.displaced*law.far_ticks**2)
         move = (2*self.anchor_session.distance*self.grid.tick if product=="perpetual"
                 and self.anchor_session is not None else self.news_move)
+        if product=="perpetual" and isinstance(self.customer_demand,CapacitySession):
+            law = self.customer_demand
+            if h != law.at(6):
+                raise ValueError("capacity numbers use the whole visit clock")
+            nu = probability = .5
+            gross = z*w/h
+            expected_news = .5 if move else 0.
+            adverse = (self.informed_probability-.5)*move
+            displacement = law.distance*self.grid.tick
         if product=="perpetual" and isinstance(self.customer_demand,TurnoverSession):
             # Absolute opening dislocation is two or three ticks. A fresh
             # first-in-line lot faces one opening customer of equiprobable sign.
@@ -6100,7 +6110,7 @@ class _MarketDriver:
             raise ValueError("use a separate continuous FIFO scenario for trade-sign innovations")
         self.timed_flow=None
         self.exact_mark = product=="perpetual" and isinstance(
-            env.customer_demand, (RecoverySession, TurnoverSession))
+            env.customer_demand, (RecoverySession, TurnoverSession, CapacitySession))
         if product=="perpetual" and isinstance(env.customer_demand,(PairedCustomer,SweepRecoveryCustomer,ContinuingCustomer)):
             if self.trade_sign_response is not None:
                 raise ValueError("scheduled sweeps require a separate market from trade-sign innovations")
@@ -6542,11 +6552,29 @@ class _MarketDriver:
                     if self.resting[owner].reduce_only:
                         n=min(n,self.env.grid.lot_count(max(0.,side*q)))
                     n=min(n,remaining)
-                    q-=side*self.env.grid.units(n)
+                    q=_add_units(q,-side*self.env.grid.units(n))
                 remaining-=min(n,remaining)
                 if not remaining:
                     return True
         return False
+
+    def execute_whole_order(self, side, lots, signed_offset, *, normalize=True):
+        """Apply one price-protected full-size customer instruction to the actual ladder."""
+        grid = self.env.grid
+        raw = _decimal(self.mark())+side*_decimal(signed_offset)
+        limit = grid.price_index(raw, "floor" if side == 1 else "ceil")
+        if not self.whole_order_possible(side, lots, limit):
+            self.record("whole_no_match", side, lots, limit)
+            return False
+        mid = self.book.outside().midpoint(grid)
+        remaining = self.book.sweep(side, lots, limit, False,
+                                    self.outer_execution(side, mid), self.reducible)
+        if remaining:
+            raise ArithmeticError("atomic depth check disagrees with execution")
+        if normalize:
+            self.normalize_book()
+        self.record("whole_customer", side, lots, limit)
+        return True
 
     def responsive_phase(self, terms, phase):
         if phase==0:
@@ -6612,18 +6640,7 @@ class _MarketDriver:
             self.customer_window=None
             if self.customer_rng.random()>=chance:
                 return
-            side,lots=terms.side,terms.lots
-            raw=self.mark()+side*terms.signed_limit_offset
-            limit=self.env.grid.price_index(raw,"floor" if side==1 else "ceil")
-            if not self.whole_order_possible(side,lots,limit):
-                self.record("whole_no_match",side,lots,limit)
-                return
-            outside_mid=self.book.outside().midpoint(self.env.grid)
-            remaining=self.book.sweep(side,lots,limit,False,self.outer_execution(side,outside_mid),self.reducible)
-            if remaining:
-                raise ArithmeticError("atomic depth check disagrees with execution")
-            self.normalize_book()
-            self.record("whole_customer",side,lots,limit)
+            self.execute_whole_order(terms.side, terms.lots, terms.signed_limit_offset)
 
     def sweep_mark_move(self, prior_position, change):
         previous_spot=self.spot
@@ -7159,6 +7176,8 @@ class _EvaluationTap:
 
 
 def _validate_path(env,product,mode,horizon):
+    if isinstance(env.customer_demand,CapacitySession):
+        raise ValueError("use CapacityRound for the whole-order calendar")
     if isinstance(env.customer_demand,TurnoverSession):
         raise ValueError("use TurnoverRound for the block and release windows")
     if isinstance(env.customer_demand,RecoverySession):
@@ -11083,31 +11102,29 @@ class TurnoverView(NamedTuple):
 
 
 @dataclass(frozen=True)
-class TurnoverRound:
-    """Emit matched slices, then receive a policy balance and up to one order per window."""
+class _ThreeWindowRound:
+    """Shared renewal, receipt, cutoff and reconciliation for three appointments."""
     block_seconds: float
     channels = InactivePerpetualAccount.channels
 
     def states(self, env):
         law = env.customer_demand
-        if not isinstance(law, TurnoverSession) or not (
+        if not isinstance(law, self.session) or not (
                 self.block_seconds == env.decision == law.at(6)
                 and env.snapshot_interval == env.message_window == law.slot
                 and env.observation_delay == law.at(.25) and 0 < env.effect_delay <= law.at(.75)):
             raise ValueError("use the six-slot block service clock")
         if (env.batch_interval or env.matching != "continuous" or env.max_messages != 1
-                or env.max_orders != 1 or env.depth_imbalance or env.size_at_depth != 2
-                or env.size_benchmark != env.grid.units(2) or env.grid.minimum_size > env.grid.lot
+                or env.max_orders != 1 or env.depth_imbalance or env.size_at_depth != self.capacity
+                or env.size_benchmark != env.grid.units(self.capacity) or env.grid.minimum_size > env.grid.lot
                 or env.grid.minimum_notional or env.grid.price_origin or 2*env.half_spread != env.grid.tick
                 or _decimal(env.capital_mark) % _decimal(env.grid.tick)
-                or env.news_move < 0 or _decimal(env.news_move) % _decimal(env.grid.tick)
-                or env.size_law != ((2, .25), (4, .5), (8, .25))
-                or env.informed_by_size != ((4, (1+env.informed_probability)/2), (8, 1.))):
-            raise ValueError("expected two funded lots, one tick of spread and the balanced volume law")
+                or env.news_move < 0 or _decimal(env.news_move) % _decimal(env.grid.tick)):
+            raise ValueError("inconsistent funded lots, tick spread or mark grid")
         if any((env.sigma, env.informed_move, env.hit_intercept, env.news_rate, env.liquidation_rate,
                 env.funding_cap, env.drift_amplitude, env.reversion, env.dislocation, env.displayed_supply,
                 env.passive_priority, env.hedge_depth_recovery)):
-            raise ValueError("unmodelled process on the turnover calendar")
+            raise ValueError("unmodelled process on the three-window calendar")
         return (0,)
 
     def observe(self, state, env):
@@ -11118,15 +11135,74 @@ class TurnoverRound:
     def holding(self, state, env, decision):
         return (0.,)*len(self.channels), 0., np.zeros((2, 2)), 0.
 
+    def begin(self, env, decision, lag):
+        if (not callable(decision) or not isfinite(lag) or lag < 0
+                or _decimal(lag)+_decimal(env.effect_delay) > _decimal(env.customer_demand.at(.75))):
+            raise ValueError("missing controller or late service callback")
+        return _MarketDriver(env, "perpetual", 0, False, 128, 32, False)
+
+    def deliver(self, path, slot, bid, ask, lag):
+        path.book.renew_rival_quotes(bid, ask, None, path.reducible)
+        path.publish_image()
+        path.advance_price(_add_units(path.env.customer_demand.at(slot+.25), lag))
+        return path.observation()
+
+    def submit(self, path, mode, slot, orders):
+        env = path.env
+        if len(orders) > 1 or any(o.size > env.size_benchmark for o in orders):
+            raise ValueError("one instruction within the funded clip per window")
+        path.dispatch(orders, mode)
+        path.advance_price(env.effect_at(path.now))
+        path.expire_to(path.now, False)
+        path.execute_due()
+        path.advance_price(env.customer_demand.at(slot+1))
+        path.expire_to(path.now, False)
+
+    def finish_window(self, path):
+        path.expire_to(path.now, True)
+        if path.resting or path.messages or path.account.holds:
+            raise ValueError("a ticket survived its service window")
+        path.normalize_book()
+        path.publish_image()
+
+    def close(self, path):
+        path.advance_price(self.block_seconds)
+        path.observation()
+        if path.known or path.confirmed_q != path.account.quantity:
+            raise ArithmeticError("unreconciled terminal notices")
+        cash = tuple(path.flows[k] for k in self.channels)
+        if not math.isclose(path.account.equity(path.mark())-path.initial_nav, math.fsum(cash),
+                            rel_tol=1.e-11, abs_tol=1.e-11):
+            raise ArithmeticError("visit wealth does not reconcile")
+        return cash, path.mark()-path.initial_mark, path.inventory_seconds, path.account.quantity
+
+    def branches(self, state, env, mode, decision):
+        for outcome, p in env.customer_demand.outcomes(env):
+            cash, move, _, residual = self.settle(env, mode, decision, *outcome)
+            if residual:
+                raise ValueError("unmatched lots require a continuing inventory state")
+            yield MarketBranch(0, p, cash, move)
+
+
+class TurnoverRound(_ThreeWindowRound):
+    """Emit matched slices, then receive a policy balance and up to one order per window."""
+    session = TurnoverSession
+    capacity = 2
+
+    def states(self, env):
+        states = super().states(env)
+        if (env.size_law != ((2, .25), (4, .5), (8, .25))
+                or env.informed_by_size != ((4, (1+env.informed_probability)/2), (8, 1.))):
+            raise ValueError("expected the balanced volume law")
+        return states
+
     def settle(self, env, mode, decision, side, distance, opening, volume, early, news, *, lag=0.):
         law = env.customer_demand
-        if (not callable(decision) or not isfinite(lag) or lag < 0
-                or _decimal(lag)+_decimal(env.effect_delay) > _decimal(law.at(.75))
-                or distance not in (2, 3) or opening not in (1, 4) or volume not in (2, 4, 8)
+        if (distance not in (2, 3) or opening not in (1, 4) or volume not in (2, 4, 8)
                 or early not in (0, 3, 4) or news not in (-1, 0, 1)):
             raise ValueError("invalid turnover window or outcome")
         side = _side(side)
-        path = _MarketDriver(env, "perpetual", 0, False, 128, 32, False)
+        path = self.begin(env, decision, lag)
         balance = 0
         for slot, customer, lots in ((0, -side, opening), (2, side, early), (4, side, 4)):
             if slot:
@@ -11140,19 +11216,9 @@ class TurnoverRound:
                 path.sweep_mark_move(path.account.quantity, side*news*env.news_move)
             shift = -side*distance*env.grid.tick if slot == 0 else 0.
             quotes = env.outside_book(path.mark(), shift, 1)
-            path.book.renew_rival_quotes(quotes.bid, quotes.ask, None, path.reducible)
-            path.publish_image()
-            path.advance_price(_add_units(law.at(slot+.25), lag))
-            report = path.observation()
+            report = self.deliver(path, slot, quotes.bid, quotes.ask, lag)
             balance, orders = decision(TurnoverView(report, balance), env, mode)
-            if len(orders) > 1 or any(o.size > env.size_benchmark for o in orders):
-                raise ValueError("one instruction of at most two lots per window")
-            path.dispatch(orders, mode)
-            path.advance_price(env.effect_at(path.now))
-            path.expire_to(path.now, False)
-            path.execute_due()
-            path.advance_price(law.at(slot+1))
-            path.expire_to(path.now, False)
+            self.submit(path, mode, slot, orders)
             if lots:
                 # The signed expiry follows this customer and precedes any
                 # normalization. A quote behind two whole levels cannot fill.
@@ -11160,27 +11226,109 @@ class TurnoverRound:
                 path.book.sweep(customer, lots, None, False, path.outer_execution(customer, mid),
                                 path.reducible)
                 path.publish(ScheduledSweep(path.now, customer, lots))
-            path.expire_to(path.now, True)
-            if path.resting or path.messages or path.account.holds:
-                raise ValueError("a ticket survived its service window")
-            path.normalize_book()
-            path.publish_image()
-        path.advance_price(self.block_seconds)
-        path.observation()
-        if path.known or path.confirmed_q != path.account.quantity:
-            raise ArithmeticError("unreconciled terminal notices")
-        cash = tuple(path.flows[k] for k in self.channels)
-        if not math.isclose(path.account.equity(path.mark())-path.initial_nav, math.fsum(cash),
-                            rel_tol=1.e-11, abs_tol=1.e-11):
-            raise ArithmeticError("turnover wealth does not reconcile")
-        return cash, path.mark()-path.initial_mark, path.inventory_seconds, path.account.quantity
+            self.finish_window(path)
+        return self.close(path)
 
-    def branches(self, state, env, mode, decision):
-        for outcome, p in env.customer_demand.outcomes(env):
-            cash, move, _, residual = self.settle(env, mode, decision, *outcome)
-            if residual:
-                raise ValueError("unmatched lots require a continuing inventory state")
-            yield MarketBranch(0, p, cash, move)
+
+@dataclass(frozen=True)
+class CapacitySession:
+    """An announced whole-order opportunity between ordinary acquisition and resale."""
+    slot: float
+    distance: int
+    regular: float
+    low_probability: float
+    high_probability: float
+
+    def __post_init__(self):
+        if (not isfinite(self.slot) or self.slot < .004 or type(self.distance) is not int
+                or self.distance < 1 or not 0 <= self.regular <= 1
+                or not 0 <= self.low_probability <= self.high_probability <= 1):
+            raise ValueError("invalid appointment, displacement or customer probability")
+        if not self.supports_visit(0):
+            raise ValueError("calendar timestamps must preserve the quarter-slot grid")
+
+    def supports_visit(self, start):
+        """Check the whole calendar before taking on inventory at this origin."""
+        origin, step = _decimal(start), _decimal(self.slot)/4
+        if step == int(step) and origin == int(origin) and origin+24*step <= 2**53:
+            return True
+        for k in range(1, 25):
+            when = origin+k*step
+            if _decimal(float(when)) != when:
+                return False
+        return True
+
+    def at(self, slot):
+        return float(_decimal(self.slot)*_decimal(slot))
+
+    def outcomes(self, env):
+        a = env.informed_probability
+        for side in (-1, 1):
+            for p in (self.low_probability, self.high_probability):
+                for lots, w in ((1, 1-self.regular), (5, self.regular)):
+                    for arrive, b in ((False, 1-p), (True, p)):
+                        for news, t in ((0, .5), (-1, a/2), (1, (1-a)/2)):
+                            if w*b*t:
+                                yield (side, p, lots, arrive, news), w*b*t/4
+
+
+def capacity_preset(name, *, distance, regular, low=1/16, high=15/16,
+                    toxicity=17/32, move=5., slot=20., maker=.125, taker=.25, message=1/16):
+    law = CapacitySession(slot, distance, regular, low, high)
+    base = _inventory_service_market(maker=maker, taker=taker, message=message, decision=law.at(6))
+    return replace(base, name=name, customer_demand=law, half_spread=.5, size_at_depth=3,
+                   size_law=((1, 1-regular), (5, regular)), informed_probability=toxicity,
+                   initial_margin=.2, maintenance_margin=.1, news_move=move, dislocation=0.,
+                   signal_rate=0., reversion=0., observation_delay=law.at(.25),
+                   effect_delay=law.at(.25), snapshot_interval=law.slot,
+                   max_orders=1, max_messages=1, message_window=law.slot)
+
+
+class CapacityRound(_ThreeWindowRound):
+    """Retain actual early inventory when testing the later customer's full quantity."""
+    session = CapacitySession
+    capacity = 3
+
+    def states(self, env):
+        states = super().states(env)
+        r = env.customer_demand.regular
+        if env.size_law != ((1, 1-r), (5, r)) or env.informed_by_size:
+            raise ValueError("inconsistent ordinary and whole-order demand")
+        return states
+
+    def settle(self, env, mode, decision, side, probability, lots, arrive, news, *, lag=0.):
+        law = env.customer_demand
+        if (probability not in (law.low_probability, law.high_probability) or lots not in (1, 5)
+                or type(arrive) is not bool or news not in (-1, 0, 1)):
+            raise ValueError("invalid capacity service outcome")
+        side = _side(side)
+        path = self.begin(env, decision, lag)
+        path.customer_window = CustomerWindow(0., law.at(3), probability, -side)
+        for slot in (0, 2, 4):
+            path.advance_price(law.at(slot))
+            if slot == 4:
+                path.sweep_mark_move(path.account.quantity, side*news*env.news_move)
+            shift = -side*law.distance*env.grid.tick if slot == 0 else 0.
+            touch = env.outside_book(path.mark(), shift, 1)
+            extra = 3 if slot == 2 else 0
+            bid, ask = touch.bid-extra, touch.ask+extra
+            view = self.deliver(path, slot, bid, ask, lag)
+            orders = decision(view, env, mode)
+            self.submit(path, mode, slot, orders)
+            if slot == 2:
+                path.customer_window = None
+                if arrive:
+                    offset = _decimal(env.grid.tick)*_decimal(3.5)
+                    path.execute_whole_order(-side, 5, offset, normalize=False)
+            else:
+                sign = -side if slot == 0 else side
+                size = lots if slot == 0 else 6
+                # The protected ordinary order may leave an unfilled remainder.
+                limit = ask if sign > 0 else bid
+                mid = path.book.outside().midpoint(env.grid)
+                path.book.sweep(sign, size, limit, False, path.outer_execution(sign, mid), path.reducible)
+            self.finish_window(path)
+        return self.close(path)
 
 
 @dataclass(frozen=True)

@@ -4301,3 +4301,141 @@ All 1,728 supported paths across the nine active cases reproduced eight cash cha
 Against rational moments the largest relative rate discrepancy for orders one through four was below $4.51\cdot10^{-13}$. Independent 128-node coefficient integrals on radii .015 and .022 reproduced the four rational cumulants within $10^{-65}$ relatively at 82 digits. High-precision root solves and bisection gave relative differences from the shared calculator below $1.08\cdot10^{-12}$ for the loss rate and $4\cdot10^{-13}$ for the adjustment exponent. The minimizing tilt itself differed by up to $6.63\cdot10^{-7}$ relatively.
 
 For $k=720,21600$ visits the integer total from $H^k$ divided by 640 gives ROI. The [integer recurrence and independent inversions](#independent-checks-of-recovery-risk) checked 1,692,727 daily coefficients over seven different laws. The two contour periods per calculation ranged from 17,501 to 1,097,365. At the five quantiles the smallest distance to either cumulative rank boundary exceeded $1.47\cdot10^{-8}$. All 90 quantiles agreed. Against independent inversion the largest absolute error in log strict loss was below $3.09\cdot10^{-11}$, and signed ES05 differed by less than $3.17\cdot10^{-10}$ relatively. On Small opening flow the maker's daily mass at zero is .00046816, excluded from the .14253827 strict loss. Eight monthly losses are positive below ordinary floating point range. Keep the log values. The four standardized and unstandardized ROI summaries agreed within $5.85\cdot10^{-11}$ relatively.
+
+### Reserving a whole order
+
+Consider the [announced service](environment.md#an-announced-whole-order-between-two-ordinary-trades). It poses two different size questions. A dealer can limit its own posted amount [C10 pp. 244–245]. Here a **customer** also requires five immediately available lots [D:Orderly, Order Types]. Three older lots and one new lot fail. At the same price, three older lots and two new lots succeed. The dealer supplies and earns on two, never five. This discontinuity matters even if no mark depends on posted size. The following calculation is for the unit presets and their specified interventions.
+
+#### The price of the second free lot
+
+Use tick-lots $U=z_0\Delta_{\rm tick}$ for cash and ticks for prices. Write $j$ for the opening role, $k$ for disposal, $g_M=1/2-f_M$, $g_T=-1/2-f_T$ and $c$ for the cost of a placement. Require $0\le f_M\le f_T$. A passive disposal clipped to the same-side touch is feasible because the limit permits $1/2+f_T$ of gross concession. Behind three it executes against six. An immediate disposal executes against three at the contra touch. Hence both routes can close any feasible stock. A nonempty disposal costs exactly one message even if both acquisitions filled. Use the signed forecast $x$ for the expected news increment per lot in the entry direction. At the illustrative presets $x=J(1/2-a)=-5/32$. The forecast stays fixed for the risk interventions below. [T §2.5] [T §15.4] [C10 pp. 234–235]
+
+The policy fixes early and later fee-inclusive concessions at $7/8$ and $3$. For a non-maker the early order crosses precisely at $d+g_T\ge7/8$. When posting is legal, the passive price can reach the early touch if $d+g_M\ge7/8$. The spread leaves no inside tick. Set $w=1$ on an IOC and $w=r$ on a post. For either opening role at most two lots are sought. The later order never crosses. Its post joins the three older lots exactly when $f_M\le1/2$, as the unrounded passive distance is $3+f_M$ at a half-integral mark. A deeper order would be outside the customer's limit. Let
+$$
+G=d+g_j+g_k+x,\qquad D=3+g_M+g_k+x.
+$$
+These are expected gains on one filled lot including disposal, before message charges. Work on the menu of the two fixed price bands and compulsory same-mode disposal of all acquired lots. There is no claim that the bands optimize price.
+
+Suppose at least two lots can still be taken in. From flat the late opportunity is worth $F=[p(2D-c)-c]^+$. With one early lot already acquired the incremental value is $B=[2pD-c]^+$, since resale already needs a ticket. With two early lots the premium is unreachable. Set $F=B=0$ for taker, an intake clip below two, or a late post outside the price limit. Withhold a zero-gain order. The early actions and their net values are
+$$
+V_0=F,\quad V_1=F-c+w(G-c+B-F),\quad V_2=F-c+w(2G-c-F).
+$$
+Indeed a miss pays $c$ and still leaves the flat opportunity. A hit pays $c$ now and $c$ at disposal and gives $nG$ plus the appropriate incremental continuation. Remove unavailable actions, including those above the clip. Choose the smallest maximizing size. The last early lot is refused whenever $w>0$, $B\ge G$ and $V_1>F$. Its opportunity cost is a change in **whether anything executes later**. Prices, the three-lot physical cap and the disposal costs can all stay fixed. [T §16.1] [G8 pp. 147–150]
+
+At the three preset pairs of probabilities the low/high early sizes are $(2,1),(2,2),(2,2)$ for maker in increasing $d$, always $(2,2)$ for taker and always $(2,1)$ for mixed. Maker and mixed quote later whenever they have room. As a check, at $d=2$ maker has $G=83/32$ and $D=115/32$. The one-versus-two boundary in $p$ is $(G+c)/(2D)=17/46$. A less frequent early hit also makes the opening ticket less attractive than skipping.
+
+#### Wealth and exposure at the three appointments
+
+For each equally likely class $p$ use its chosen $n$. Set $y=n$ with probability $w$, zero otherwise. If $n=0$ take $y=0$ surely. Let $I$ be the late send indicator, one precisely for a positive available $F$ at $y=0$ or $B$ at $y=1$. Conditional on these choices take $z=2$ with probability $Ip$, zero otherwise. Set
+$$
+Q=y+z,\quad L=E[Q],\quad N=1_{\{n>0\}}+I+1_{\{Q>0\}},\quad
+Y_0=y(d+g_j)+z(3+g_M)+Qg_k-cN,\qquad Y=Y_0+QX.
+$$
+This gives the marked gain in $U$. The spread includes passive half-spread or its negative on the immediate leg, with $7/2$ on a late fill. Thus the three spread totals before fees are $y+4z,-y,3z-y$ for maker, taker, mixed. Basis contributes only $dy$. Every acquired share participates in the subsequent news. The customer cannot create gain on the three shares supplied by competitors. [T §20.1] [T §20.3]
+
+The two-step sum over $y,z$ gives, for any $b=1,\ldots,4$,
+$$
+E[Y^b]=E\left[Y_0^b+\sum_{i=1}^b{b\choose i}Y_0^{b-i}(QJ)^i
+\frac{1-a+(-1)^i a}{2}\right].
+$$
+Use $m=E[Y]$, $V=E[Y^2]-m^2$, and the central third and fourth moments with $3V^2$ removed from the fourth. A separate check maximizes the expected gain over the entire contingent menu of triples (early quantity, late offer if missed, late offer if one filled), averaging the true cash under the chosen triple only after maximizing under the forecast. This keeps forecast errors separate from execution.
+
+The mutually independent visit draws and the flat, fully reported close give the same conditional transform at any reached renewal. The next index and cash need not equal their starting values. Translating all marks and orders by whole ticks leaves these gains unchanged. At the presets let
+$$
+H(s)=E\left[s^{16Y_0}\frac{1+a s^{-16QJ}+(1-a)s^{16QJ}}{2}\right].
+$$
+The tilted transition is the scalar $H(\exp(\theta U/16))$. Divide its log by $A$. Each visit has at most three orders, six filled lots and a single bounded mark change. A within-visit extremum therefore differs from the preceding renewal wealth by a bounded amount, so peak-to-trough monitoring inside the visit changes the maximum drawdown by at most twice that amount. Use the [standard loss and drawdown calculations](#edge-risk-and-tails) on the renewal law. Variance is positive, both signs of gain occur, and the first four cumulants are nonzero at every active preset. These strict inequalities persist on the local cells. In particular $m>0$ there. As $m$ decreases to zero at positive limiting variance the minimizing tilt in tick-lot units is $-m/V+O(m^2)$ and the second zero is $-2m/V+O(m^2)$ by expansion of the log transform. This proves the two small-edge orders.
+
+For $l$ complete visits the coefficient at integer $b$ of $H^l$ assigns mass to $bU/(16C)$. Add only $b<0$ for a loss. Include the precise fraction of the lower 5% boundary atom required to reach .05 before dividing the truncated sum by .05. Additivity gives the first four cumulants, hence the powers of $l$ in the tables. At a fixed rank the centered quantile divided by the standard deviation converges to the normal quantile by the independent bounded increment limit used in this standard. That quantile vanishes at the median. Convergence for the standardized lower-tail integral follows by truncation because the standardized second moments equal one. The actual finite values use lattice inversion.
+
+For the inventory calculation let $b=p_H$, $i=1_{\{d=2\}}$ and $t_0=(1-r)(b+1/16)/2$. At nominal delays hold $ey$ from slot 1 on a post, $1/2$ on an IOC, through slot 3. Hold $eQ$ from slot 3 through slot 5 for maker, $9/2$ for the others. Weight these durations by the class and fill probabilities and divide by six. This gives absolute calendar masses at one, two and three lots
+$$
+O_M=(ir(2-b)/6,\ ((2-i)r+t_0)/3,\ irb/6),\quad
+O_T=(0,2/3,0),\quad O_X=(1/3-b/8,1/3,b/8).
+$$
+The residual probability is flat, with equal signs for each nonzero size. A three-lot limit requires full capital even when the largest realized position is two. For example, maker at $d=3$ holds two early lots for four slots on a hit, or two late lots for two slots after a miss and arrival. The only persistent renewal state is flat, with zero relaxation time. There is no positive second regression horizon.
+
+Let $Z=eX$ be the mark increment in ticks. Reflection gives $\operatorname{Cov}(Y,Z)=0$. Since $Z^2=J^2$ with probability half and zero otherwise, $\operatorname{Var}(Z^2)=J^4/4$. Independence of $X$ from the acquisitions gives
+$$
+\operatorname{Cov}(Y,Z^2)=L(E[X^3]-E[X]E[X^2])=L(1-2a)J^3/4.
+$$
+Double the quadratic coefficient for curvature and restore units. Over $l$ visits covariance is $l$ times the last display. The squared sum has variance $lJ^4/4+4{l\choose2}(J^2/2)^2=l(2l-1)J^4/4$. Hence divide the one-visit curvature by $2l-1$. No forecast of the news sign enters the public class.
+
+#### Order size, mark risk and eligibility
+
+Let the acquisition clip grow in whole lots from one. At one, remove $V_2$, set $F=B=0$, and maximize between $0$ and $-c+w(G-c)$. At two the old choices are still available. On all nine active rows at least one class has a strict improvement, by the comparisons above. A third lot cannot improve either admission. The early mandate stops at two even on an IOC. At the urgent price the two eligible lots suffice and nothing beyond them can fill. Disposal follows the actual amount, the cap remains three. This gives $E_z^-=2(m-m_1)/m$ and zero right increment.
+
+For the signed adverse incidence $a$ and jump amplitude $J$, write $m=m_0+JL(1/2-a)$. The orders do not change with these physical shocks because the forecast $x$ is fixed, all sizes precede the shock, and disposal uses a translated limit. Thus $a_*=a+m/(JL)$ and $J_*=J+m/[L(a-1/2)]$ for $a>1/2$. A formal root beyond $a=1$ is unreachable. Interpolate linearly between integer amplitudes for the volatility derivative, with RMS $J/\sqrt2$. Diffusion is zero throughout. For pure taker the mean at $d=2$ is $7/8+2J(1/2-a)$, exactly zero at $J=14$ for $a=17/32$. The first integer above the root loses money. A correctly re-estimated forecast would change the menu. In the flow experiment keep the six appointments and both delays in fixed proportions, moving the visit rate $1/A$ while keeping the order probabilities fixed. Gains per visit are unchanged and edge is linear until shutdown. Use representable quarter-slot dates with $h/4\ge1$ ms.
+
+For a common fee surcharge $\xi$ in ticks per share, evaluate the price tests again. Within a fixed action cell exactly $2Q$ shares in lot units pay it, giving mean slope $-2L$. On $0\le\xi\le3/8$ the later offer remains admissible for maker and mixed and $F,B$ stay positive for both classes. The comparison $V_2-V_1=w(G-B)$ and the two differences against $F$ are affine in $\xi$. The opening sizes remain as above except in mixed mode at $d=2$. There $w=1$, $G=11/32-2\xi$, $D=79/32-2\xi$. The low class switches from two to one at $G=B$ and from one to zero at $G=(2-p)c$. The high class switches from one to zero at the same latter equation with $p=15/16$. In order, the three changes occur at $25/448,57/512,71/512$. The resulting low/high sizes are $(2,1),(1,1),(0,1),(0,0)$. The corresponding visit means are
+$$
+1369/512-39\xi/8,\quad 21/8-4\xi,\quad
+1287/512-3\xi,\quad 19/8-2\xi .
+$$
+At an equality use the smaller quantity.
+
+Above $3/8$ the late price no longer qualifies. Without that customer, two dominates one when entering, and $w(2G-c)>c$ is necessary and sufficient. Maker then stops at $\xi=d/2+(18-1/r)/64$. On an immediate opening and immediate disposal the zero occurs at $\xi=d/2-55/64$, before the crossing boundary $d-13/8$. This applies to pure taker even below $3/8$. For mixed switching to a post, the zero on that branch is $d/2-(18+1/r)/64$. For $d=3,4$ it lies below the crossing boundary, precluding reactivation. For $d=2$ a post becomes possible immediately above $3/8$, when the late premium disappears. The new mean is $1417/512-63\xi/16$. The tables give both sides of the discontinuity. All formulas use the actual paid fee on each leg.
+
+Finally freeze the physical schedule. Align the first timer with the first delivered book and reserve both later callbacks at the same lag when admitting a visit. The [timer residue count](#changes-in-volume-size-fees-and-time) applies because the joint slack is again $A/12$. A missed opening skips the entire visit. Timely lags can move immediate holding dates but never affect execution prices or who receives news. For a rational timer $\Delta/A=u/v$ reduced, the profitable fraction at positive base edge is $\min(u,1+\lfloor v/12\rfloor)/u$. For $\Delta\ge A$ it lies between $A/(12\Delta)$ and $A/\Delta$, giving the latency order up to the 300 s mandate. Vary effect delay alone by replacing the slack by $3h/4-d_e$ and suppressing the service when negative.
+
+
+#### Preserving two lots for an urgent sale
+
+Under the Frequent early sweeps terms, vary the probability $r$ of the five-lot opening and the equiprobable arrival chances $p=u,1-u$, initially $1/16\le u\le 1/2$ and $0\le r\le1$. Keep three lots of capacity either way and the same funded capital. Minimize the one-visit lower partial moment $E[(23-Y)^+]$ with $Y$ in tick-lots. Rewards above the target cannot pay for another visit's shortfall. Orient the initial dealer side as a buy, by reflection. Give competitors both roles, one ticket per window, every signed size up to three respecting the cap, fresh entries after misses, reversals and full terminal marking. Only their opening action is independent of the announced class. They can use the class after entry. This tests the early sizing decision. A dealer using the class immediately could copy E20.
+
+Charge one sixteenth of a tick-lot per ticket and two or four sixteenths per executed lot for posting or taking respectively. Apply the same protected price and expiry rules throughout. [T §2.2] [T §2.5] [T §4.2]
+
+**Continuation.** At the last one-tick book the six-lot customer reaches all three new offers. For oriented holdings $q=-3,\ldots,3$ the optimal extra cash in sixteenths is $D(q)=(0,5,11,17,17,17,17)$. Sell $\min(3,3+q)$ passively when positive, even from flat. No IOC improves this. Let $y$ be the opening gain in sixteenths. An opening IOC of signed size $b$ gives $(q,y)=(b,32b-12|b|-1)$. At the bid a five-lot ordinary sale leaves $q=\min(n,2)$ for a bid of $n$, otherwise zero, with $y=38q-1$. A deeper or wrong-side passive order never fills. Abstention gives $(0,0)$.
+
+For a middle-window fill $f$ in lots and gain $g$ in sixteenths take the expectation over the mark shock $X=0,-5,5$ with probabilities $(32,17,15)/64$,
+$$
+L(f,g)=E\big[(368-y-g-16(q+f)X-D(q+f))^+\big]/16.
+$$
+Write $B=L(0,0)$. With no middle trade even the largest immediate opening followed by favorable news gives $(59+240+17)/16<23$. Crossing in this window costs $60|f|+1$ in sixteenths. Changes in expected exposure and terminal value can recover at most $(5/2+6)|f|$, so even the untruncated loss is worse than $B$.
+
+At the seven-tick spread only three older lots qualify inside the protection price. One extra bid lot cannot complete the five-lot order. With at least two, joining at the bid fills two on arrival. Improving by one tick with three fills all three ahead of the old queue. For each fill size less favorable prices cannot help. Thus compare only $(f,g)=(2,107),(3,113)$ when feasible. A miss pays one sixteenth. The loss on each post is $B+1/16-pA/1024$ with $A=1024[B+1/16-L(f,g)]$. The table gives both arrival comparisons and the optimum averaged over the class. [T §2.2] [T §2.5] [T §4.2]
+
+| $(q,y)$ | $32B$ | $A_2$ | $A_3$ | $2048$ times average loss |
+|---|---:|---:|---:|---:|
+| $(-3,-133)$ | 987 | 7296 | 7904 | 55392 |
+| $(-2,-89)$ | 894 | 7360 | 7584 | 49760 |
+| $(-1,-45)$ | 799 | 6976 | 7200 | 44064 |
+| $(0,-1)$ | 704 | 6592 | 6801 | 38383 |
+| $(0,0)$ | 702 | 6592 | 6786 | 38270 |
+| $(1,19)$ | 669 | 6367 | — | 36577 |
+| $(1,37)$ | 633 | 6097 | — | 34543 |
+| $(2,39)$ | 634 | — | — | 40576 |
+| $(2,75)$ | 562 | — | — | 35968 |
+| $(3,59)$ | 599 | — | — | 38336 |
+
+For example, after a missed early ticket the inside fill of three earns $129/16+3X$ including the last sale. It exceeds 23 by $1/16$ on favorable news, reducing its $A_3$ by 15 to 6801. At both $p=1/16,15/16$ the larger available $A$ satisfies $pA>64$, so the indicated post beats skipping throughout. Without either post, abstain. The best early immediate order is one lot. The best early passive order bids for one lot, splitting between the fourth and seventh rows. Randomization averages these costs. Hence the minimum loss with class-independent entry is
+$$
+\mathcal L_{\rm blind} = \min(36577,38383-3840r)/2048.
+$$
+The two alternatives tie at $r=301/640$.
+
+**Maker.** One early lot earns $83/32$ in expectation after resale and expected news, before ticket charges. Each urgent lot earns $115/32$. The value from flat at the second window is $H=(114p-1)/16$. Relative to skipping the opening, expected gains from one and two early lots are $(r(81+2p)-2)/32$ and $(r(83-114p)-1)/16$. Choose two if $p<17/46$ and $r(83-114p)>1$. Choose one if $p\ge17/46$ and $r(81+2p)>2$. Otherwise skip. Equality takes the smaller size.
+
+For $r\le2/81$, expected gain is at most $7/2+83r/16$ even allowing the opening lots in addition to the entire expected continuation. Subtracting this from 23 gives a loss above the immediate rival's. Above that range both classes submit. For $u\ge17/46$ both bid for one lot, which a rival can copy. Otherwise bid for two on low, one on high.
+
+On an opening miss the loss is $23+1/16-H$. Two filled early lots give loss $287/16$. After one early fill the terminal cash is $41/16+X$ absent the urgent sale and $161/16+3X$ on arrival. The latter exceeds the target by $33/16$ on favorable news, giving conditional loss $659/32-6865p/1024$ after averaging over arrival and news. Thus for the two/one rule
+$$
+\mathcal L_M=[40064-(7473-6865u)r]/2048.
+$$
+It beats the early passive bound exactly when $(3633-6865u)r>1681$. This implies $u<17/46$ and $r>26896/51263>301/640$. Hence the passive bound is attained and this inequality is necessary and sufficient over the stated rectangle. At $u=1/16$ the tie occurs at $26896/51263$. At $r=1/2$ the rival wins by $2529/65536$. At $r=63/64$, maker loss is 16.17681837 against 16.89599609. At that same $r$, $u=1/3$ reverses the ranking. This is one service with the actual final mark. A rival's terminal stock need not permit another independent visit.
+
+**Verification.** Independent FIFO wallet enumeration covered 179,328 terminal histories for target 23. All 76 conditional minima agreed exactly. Exact rational evaluation checked the table at $p=0,1/16,1/2,15/16,1$ and each in-range post threshold. The opening, conditional and preference tests included 388 parameter pairs at and around switches. Replay of E20 maker through the shared matcher on 1,080 visits over 25 settings, including one-class and two-class skips, reproduced all losses exactly.
+
+**Allowing a signal.** At $u=1/16$ give the rival a report of the class before the opening, flipped independently with probability $\epsilon\in[0,1/2]$. It still learns the class perfectly later. For an opening action, let $l,h$ be its losses at the low and high probabilities using the continuation table. Minimize $(1-\epsilon)l+\epsilon h$ and $\epsilon l+(1-\epsilon)h$ separately and average the minima. For $63/64\le r\le1$ the high report selects one early lot. The low report selects two until $\epsilon=31279/85358$, then one. To verify, insert the table rows with the class-specific loss $B+1/16-pA/1024$ at each feasible post. Each difference is affine in $r$ at fixed $\epsilon$ and affine in $\epsilon$ at fixed $r$. Checking both $r$ endpoints at zero, the switch and one half therefore suffices. The resulting loss is
+$$
+[614128-92719r+85358r\min(\epsilon,31279/85358)]/32768.
+$$
+At $r=63/64$ the perfectly informed competitor achieves 15.95635176 and wins. Equating this display to maker's loss gives the tie at $\epsilon=231176/2688777$. Giving a competitor E20's input while allowing any action changes the comparison.
+
+#### Numerical checks for the announced order
+
+On each active law, the two signs, two classes, two ordinary sizes, two arrival outcomes and three possible mark moves give 48 paths. All 432 settlements matched separately calculated prices, signs, eight cash components and residence times. An independent wallet check on continuing accounts covered every ordered pair of outcomes and lags 0, 5, 10 s in each of nine cases, $9\cdot144^2=186624$ transitions. Including initialization this required 186,651 visits. In 184,632 of them the opening mark differed from 99.5. Every visit closed flat. Another 11,232 paths used 26 nonintegral lags. The receipt tests withheld all 117 corrupted inputs. An additional 285,552 boundary decisions and 51,840 visits with shifted clocks checked that legal fractional delays still permit closing. The 18 fee cells were checked by endpoint comparisons, with both sides of nonrepresentable breakpoints bracketed on the grid of charges. Across 11,088 paid visits at 231 fee settings the largest error in expected gain was below $3.56\cdot10^{-15}U$.
+
+An 88-digit independent calculation evaluated the first four derivatives of the visit log transform by 128-node coefficient integration on each of two radii, .015 and .022. Both sets agreed with the rational cumulants within $10^{-65}$ relatively. The calculator's rates differed from the rational results by less than $8.45\cdot10^{-15}$ relatively. Direct high-precision root solutions checked by 245 bisections agreed with the calculator within $3.38\cdot10^{-13}$ for the adjustment coefficient and $2.51\cdot10^{-13}$ for the loss exponent in relative terms. For the minimizing tilt the corresponding bound is $5.06\cdot10^{-7}$.
+
+The [integer recurrence and independent inversions](#independent-checks-of-recovery-risk) used 2,213,289 daily coefficients and two precisions of 316 and 336 bits with different inversion periods. All 90 quantiles at 720 and 21,600 visits agreed. The least distance to a rank boundary exceeded $9.76\cdot10^{-9}$. Maximum discrepancies against the calculator were below $1.31\cdot10^{-11}$ in log strict loss, $1.29\cdot10^{-9}$ in relative signed ES and $2.33\cdot10^{-11}$ in relative finite cumulants. In Frequent early sweeps pure taker loses on .01521391 of days and breaks even on .00214566. Counting the latter as losses would be material. Eight monthly strict losses are positive below machine probability range, so use the reported log values. All these probabilities describe the operating account. A finite wallet that suspends service after losses needs a stopping state.
