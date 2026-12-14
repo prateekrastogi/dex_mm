@@ -10,7 +10,7 @@
 
 ## 1. Idea
 
-A large sale can leave outside dealers long and willing to lower even their offers. A value buyer can take that offer or post a bid for the next seller. Both actions restore buying capacity. A second sale can instead signal that the marked asset is worth less. Use the completed sweep's size to distinguish three risks behind an identical displaced book. Pay for an immediate entry only when the concession can also finance the offset. [H16 pp. 338–341] [H19 pp. 403–404] [T §8.3]
+A large sale can leave outside dealers long and willing to lower even their offers. A value buyer can take that offer or post a bid for the next seller. Both actions restore buying capacity. The initial sweep can also carry information about a fall in the marked value. Once its size is known, the next sale adds no information about that risk in this model. Use the completed sweep's size to distinguish three risks behind an identical displaced book. Pay for an immediate entry only when the concession can also finance the offset. [H16 pp. 338–341] [H19 pp. 403–404] [T §8.3]
 
 ## 2. Environment and assumptions
 
@@ -200,7 +200,7 @@ Read the grid, charges, dates and quota from the venue. Count completed groups b
 
 At $J>J_*$ the mode loses. Early restoration, hidden liquidity or another customer arriving first can consume the margin before effect. Suspend entries on any broken timing, data, margin, fee or depth condition. Keep all live shares reserved until final status. On an unexpected residual, stop opening and retry reduction at subsequent valid restored images in the same mode, carrying the position until filled. The flat-renewal law no longer applies. A price floor or a finite wallet that can stop also invalidates it.
 
-On CPython 3.9.6, Darwin arm64, 27,648 policy calls across regular and cutoff images took at most .193 ms. The first full unit check measured 4.053 ms maximum over another 7,440 calls and 109 MB peak process memory during preparation and timing. There is no policy precomputation. Scheduler delays beyond the admitted slack suppress the visit.
+On CPython 3.9.6, Darwin arm64, 27,648 policy calls across regular and cutoff images took at most .193 ms. The first full unit check measured 4.053 ms maximum over another 7,440 calls and 109 MB peak process memory during preparation and timing. A subsequent mixed-mode check exceeded 10 ms on wall time. The unchanged check peaked at .230 ms on rerun. A separate 29,760-call run peaked at 6.93 ms wall time and 3.36 ms thread time. The first overrun remains unexplained. There is no policy precomputation. Recheck the 10 ms target under deployment load and suppress late visits.
 
 ## 11. Neighbours and when to choose it
 
