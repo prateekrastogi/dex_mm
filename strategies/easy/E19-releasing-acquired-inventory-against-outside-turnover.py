@@ -1,11 +1,12 @@
 """E19. Release only funded inventory against verified cumulative outside lots."""
 
 import argparse
+from dataclasses import replace
 from decimal import Decimal
 from functools import lru_cache, partial
 import json
 import math
-from numbers import Real
+from fractions import Fraction
 from pathlib import Path
 import sys
 
@@ -15,204 +16,220 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from strategies.framework import profile as fw
 
 
-def _finite(x):
-    if type(x) in (int, float):
-        return math.isfinite(x)
-    return isinstance(x, Real) and not isinstance(x, bool) and math.isfinite(x)
+@lru_cache(maxsize=8)
+def _terms(env):
+    """Validate the immutable service terms on setup and on any change."""
+    fw.TurnoverRound(env.decision).states(env)
+    return Decimal(str(env.customer_demand.slot))
 
 
-def _phase(view, env):
-    image = view.image
-    if not isinstance(image, fw.MarketImage):
-        return None
-    book, acct = image.touch, image.account
-    if (view.orders != () or image.own_displayed != ()
-            or not isinstance(acct, fw.PrivateAccountImage) or acct.stopped
-            or acct.reward_eligible or acct.tier_eligible or acct.message_slots != 1
-            or acct.source != image.source or not isinstance(book, fw.Touch)
-            or not all(_finite(x) for x in (view.time, view.inventory, image.source, image.perp_mark))
-            or not all(type(x) is int for x in (book.bid, book.ask, book.bid_lots, book.ask_lots))
-            or book.ask-book.bid != 1
-            or (book.bid_lots, book.ask_lots) != (2, 2)
-            or not image.bids or image.bids[0] != (book.bid, 2)
-            or not image.asks or image.asks[0] != (book.ask, 2)
-            or (acct.maker_fee, acct.taker_fee) != (env.trading_fee("maker"), env.trading_fee("taker"))):
-        return None
-    t, h, now = (Decimal(str(x)) for x in (image.source, env.customer_demand.slot, view.time))
-    if (t < 0 or acct.message_reset != float(t+h)
-            or not Decimal(str(env.observation_delay)) <= now-t <= h-Decimal(str(env.effect_delay))):
-        return None
-    # Compare exact appointment dates, without rounding a late receipt
-    # to a neighbouring slot. Reuse the dates for accounting and expiry.
-    if float(t+h) <= image.source or float(t+h/4) <= image.source:
-        return None
-    offset = t % (6*h)
-    for phase in (0, 2, 4):
-        if offset == phase*h:
-            return phase, t, h
-    return None
+@lru_cache(maxsize=8)
+def _reserved(env, origin, lag):
+    """The same reservation covers all three calls of one visit."""
+    law = env.customer_demand
+    return law.supports_visit(origin) and law.supports_lag(env, lag, (0, 2, 4), origin)
 
 
-def _credit(view, env, appointment, previous, per_lot, mode, clip):
-    """Check group totals against matched slices, separating our IOC or passive fills."""
-    phase, t, h = appointment
+def _appointment(state, env):
+    view, law = state.report, env.customer_demand
+    image = fw.new_cohort_image(view, env)
+    if (image is None or image.account.message_slots != 1
+            or not fw.renewed_fixed_book(image, env)
+            or len(image.bids) < 2 or len(image.asks) < 2
+            or image.touch.ask-image.touch.bid != 1
+            or not fw._band_input(view.inventory)
+            or not law.large_probability):
+        return None
+    try:
+        h = _terms(env)
+    except (ArithmeticError, TypeError, ValueError):
+        return None
+    t = Decimal(str(image.source))
+    index = fw._mesh_index(image.source, h)
+    if (index is None or index % 2 or Decimal(str(image.account.message_reset)) != t+h
+            or not law.in_window(image.source, view.time, env)):
+        return None
+    phase = index % 6
+    origin = t-phase*h
+    lag = state.lag
+    if lag is None and not phase:
+        lag = float(Decimal(str(view.time))-t-h/4)
+    if (not fw._reported_number(lag) or not _reserved(env, origin, fw._grid_scalar(lag))
+            or Decimal(str(view.time)) != Decimal(str(fw._add_units(t+h/4, lag)))):
+        return None
+    return phase, t, h, lag
+
+
+def _intent(env, side, lots, limit, reduce, book, cutoff, mode):
+    if not lots:
+        return None, ()
+    size = env.grid.units(lots)
+    order = fw.mode_order(mode, side, limit, size, book, env.grid, env.trading_fee("maker"),
+                          env.trading_fee("taker"), reduce, cutoff)
+    if order is None:
+        return None, ()
+    return order, (fw.QuoteIntent(side, limit, size, reduce_only=reduce, good_through=cutoff),)
+
+
+def _disposal_possible(env, mode):
+    return (mode != "maker" or fw._band_number(env.maker_fee)
+            <= fw._band_number(env.taker_fee)+fw._band_number(env.grid.tick))
+
+
+# Both reconciliation and first submission require the same instruction.
+# Reuse the immutable quote for that exact appointment. Always recheck
+# the feed and the actual fills, including on a cache hit.
+@lru_cache(maxsize=16)
+def _opening(env, book, mark, direction, clip, concession, cutoff, mode):
+    tick = fw._band_number(env.grid.tick)
+    displacement = direction*(mark/tick-book.bid-Fraction(1, 2))
+    if displacement not in (2, 3):
+        return None
+    if (displacement+Fraction(1, 2)-concession)*tick < fw._band_number(env.maker_fee):
+        return None, ()
+    return _intent(env, direction, clip, mark-direction*concession*tick, False, book, cutoff, mode)
+
+
+@lru_cache(maxsize=16)
+def _release(env, book, mark, q, balance, per_lot, cutoff, mode):
+    lots = min(abs(q), balance//per_lot)
+    side = -1 if q > 0 else 1
+    limit = mark+side*(fw._band_number(env.grid.tick)/2+fw._band_number(env.taker_fee))
+    return _intent(env, side, lots, limit, True, book, cutoff, mode)
+
+
+def _settled(note, t, h):
+    return note is None or (fw._turnover_notice(note) and
+                            0 <= Decimal(str(note.source)) <= t-h)
+
+
+def _acquisition(env, mode, old, origin, h, lag, clip, concession, direction):
+    """The opening receipt must still explain the block held at the early appointment."""
+    note = old.last_fill
+    if (not fw._turnover_notice(note) or note.side != direction or note.fill_lots != clip):
+        return False
+    maker = note.status == "maker_fill"
+    mark = fw._band_number(old.mark)
+    price = int(note.tick)
+    bid = price-(direction < 0 if maker else direction > 0)
+    cutoff = float(origin+h)
+    entry = _opening(env, fw.Touch(bid, bid+1, 2, 2), mark, direction, clip, concession, cutoff, mode)
+    if not entry or not entry[0] or (entry[0].kind == "post_only") != maker:
+        return False
+    when = cutoff if maker else env.effect_at(fw._add_units(origin+h/4, lag))
+    fee = env.maker_fee if maker else env.taker_fee
+    return (fw._grid_scalar(note.source) == when
+            and fw._grid_scalar(note.fee_cash) == float(clip*fw._band_number(env.grid.lot)*fw._band_number(fee)))
+
+
+def _credit(state, env, appointment, q, mode, clip, per_lot, concession):
+    phase, t, h, lag = appointment
+    view, balance, old = state.report, int(state.balance), state.previous
     pair, cutoff = float(t-h/2), float(t-h)
-    groups, prints, notices = view.scheduled_sweeps, view.trades, view.notices
-    if (not all(isinstance(x, tuple) for x in (groups, prints, notices))
-            or len(groups) not in (2, 3) or len(prints) > 12 or len(notices) > 3):
+    groups = view.scheduled_sweeps
+    if (not isinstance(old, fw.TurnoverWindow) or not isinstance(old.touch, fw.Touch)
+            or (old.touch.bid_lots, old.touch.ask_lots, old.touch.ask-old.touch.bid) != (2, 2, 1)
+            or not fw._reported_number(old.mark) or not fw._band_input(old.inventory)
+            or not isinstance(view.prior_marks, tuple) or len(view.prior_marks) != 2
+            or any(not fw._reported_number(x) or fw._band_number(x) != fw._band_number(old.mark)
+                   for x in view.prior_marks)
+            or not isinstance(groups, tuple) or len(groups) not in (2, 3)
+            or any(not isinstance(g, fw.ScheduledSweep) or not fw._reported_number(g.source)
+                   or not fw._integer(g.taker_side) or not fw._integer(g.lots) for g in groups)):
         return None
-    gross = {}
-    for group in groups:
-        if (not isinstance(group, fw.ScheduledSweep) or not _finite(group.source)
-                or type(group.taker_side) is not int or group.taker_side not in (-1, 1)
-                or type(group.lots) is not int or group.lots <= 0 or group[:2] in gross):
-            return None
-        gross[group[:2]] = group.lots
-    n = groups[-1].lots
-    if (groups[-2:] != ((pair, 1, n), (pair, -1, n))
-            or (phase == 2 and (n not in (1, 2, 4) or previous or len(groups) != 3))
-            or (phase == 4 and (n != 3 or previous not in (2, 4, 8)))):
+    mark = fw._band_number(old.mark)
+    change = abs(fw._band_number(view.image.perp_mark)-mark)
+    n = int(groups[-1].lots)
+    if not all(fw._same_receipt(g, fw.ScheduledSweep(pair, sign, n))
+               for g, sign in zip(groups[-2:], (1, -1))):
         return None
-    customer = 0
-    if len(groups) == 3:
-        customer = groups[0].lots
-        if groups[0].source != cutoff or customer not in ((1, 4) if phase == 2 else (3, 4)):
+    if phase == 2:
+        if (balance or old.inventory or change or not _settled(old.last_fill, t-2*h, h)
+                or n not in (1, 2, 4)
+                or len(groups) != 3 or int(groups[0].lots) not in (1, 4)):
             return None
-    matched, last = {}, {}
-    for trade in prints:
-        if (not isinstance(trade, fw.PublicTrade) or not _finite(trade.source)
-                or not all(type(x) is int for x in trade[1:])
-                or trade.lots <= 0 or trade.taker_side not in (-1, 1)):
+        direction = 1 if mark > fw._band_number(env.grid.tick)*old.touch.bid else -1
+        expected = _opening(env, old.touch, mark, direction, clip, concession, cutoff, mode)
+        if expected is None:
             return None
-        key = trade[:2]
-        # Paired outside sweeps walk successive levels. Customer trades
-        # may also meet our slice at the same tick as an older order.
-        if (trade.lots > 2 or (key in last and
-                (trade.tick-last[key])*trade.taker_side not in ((1,) if trade.source == pair else (0, 1)))):
+        customer_side = -direction
+    else:
+        prior = fw._band_number(old.inventory)/fw._band_number(env.grid.lot)
+        if (n != 3
+                or change not in (0, fw._band_number(env.news_move))
+                or mark != (old.touch.bid+Fraction(1, 2))*fw._band_number(env.grid.tick)
+                or len(groups) == 3 and int(groups[0].lots) not in (3, 4)):
             return None
-        last[key] = trade.tick
-        matched[key] = matched.get(key, 0)+trade.lots
-    # One reconciled ticket per service window. An old last_fill may
-    # remain visible on a miss, but no new fill may be missing or duplicated.
-    own = passive = 0
-    latest = view.last_fill
-    if not isinstance(latest, fw.OrderNotice) or not _finite(latest.source):
-        return None
-    begin = float(t-2*h)
-    current = latest if latest.source > begin else None
-    if current is not None and current not in notices:
-        return None
-    for note in notices:
-        if (not isinstance(note, fw.OrderNotice)
-                or not _finite(note.source) or not begin < note.source <= cutoff
-                or type(note.identifier) is not int or note.identifier <= 0
-                or note.identifier != notices[0].identifier or note.side != notices[0].side
-                or type(note.side) is not int or note.side not in (-1, 1)
-                or type(note.remaining) is not int or not 0 <= note.remaining <= 2
-                or type(note.fill_lots) is not int or not 0 <= note.fill_lots <= 2
-                or not _finite(note.fee_cash) or note.penalty_cash != 0):
-            return None
-        if not note.fill_lots:
-            if note.tick is not None or note.fee_cash or note.status not in ("live", "expired"):
+        if prior:
+            customer_side = 1 if prior > 0 else -1
+            if (balance not in (2, 4, 8) or abs(prior) != clip
+                    or not _acquisition(env, mode, old, t-4*h, h, lag, clip, concession, customer_side)):
                 return None
-            continue
-        maker = note.status == "maker_fill"
-        if (note != current or own or type(note.tick) is not int
-                or (not maker and note.status != "taker_fill")
-                or (maker and (note.source != cutoff or mode == "taker"))
-                or (not maker and mode == "maker")
-                or note.fee_cash != env.grid.units(note.fill_lots)*(env.maker_fee if maker else env.taker_fee)):
-            return None
-        sign = -note.side if maker else note.side
-        if (note.source, sign, note.tick, note.fill_lots) not in prints:
-            return None
-        own = note.fill_lots
-        if maker:
-            passive = own
         else:
-            key = note.source, sign
-            matched[key] -= own
-            if not matched[key]:
-                del matched[key]
-        if note.side*view.inventory*(1 if phase == 2 else -1) < 0:
-            return None
-    if notices:
-        if notices[0].status == "live":
-            posted = notices[0].remaining
-            expected = ("live",) + ("maker_fill",)*bool(passive) + ("expired",)*(passive < posted)
-            if (not posted or tuple(x.status for x in notices) != expected
-                    or (passive and current.remaining != posted-passive)
-                    or notices[-1].source != cutoff or notices[-1].remaining):
+            # After a miss no credit or release survived. Either opening
+            # direction is possible from this renewed flat snapshot.
+            customer_side = int(groups[0].taker_side)
+            if (q or balance or customer_side not in (-1, 1)
+                    or not _settled(old.last_fill, t-4*h, h)):
                 return None
-        elif len(notices) != 1 or notices[0].status != "taker_fill" or notices[0].remaining:
-            return None
-    q = env.grid.lot_count(abs(view.inventory))
-    block = min(clip, 2)
-    expected = block if phase == 2 else min(block, previous//per_lot)
-    sent = notices[0].remaining if notices and notices[0].status == "live" else own
-    if (matched != gross or passive > customer or sent != expected
-            or (phase == 2 and own != q)
-            or (phase == 4 and (own+q != block or own*per_lot > previous))):
+        expected = _release(env, old.touch, mark, int(prior), balance, per_lot, cutoff, mode)
+    customer = int(groups[0].lots) if len(groups) == 3 else 0
+    if customer and not fw._same_receipt(groups[0], fw.ScheduledSweep(cutoff, customer_side, customer)):
         return None
-    # The acquisition cutoff itself is excluded even after an immediate fill.
-    return 2*n if phase == 2 else previous+customer-passive+2*n-own*per_lot
+    submitted = fw._add_units(t-7*h/4, lag)
+    result = fw.turnover_receipts(view, env, old, expected[0], submitted,
+                                  cutoff, pair, customer_side, customer, n)
+    if result is None:
+        return None
+    filled, passive = result
+    if not q:
+        return 0
+    return 2*n if phase == 2 else balance+customer-passive+2*n-filled*per_lot
 
 
 def policy(state, env, mode, *, clip=2, per_lot=4, concession=2):
-    if (mode not in fw.MODE_NAMES or type(clip) is not int or clip < 1
-            or type(per_lot) is not int or not 1 <= per_lot <= 4 or not _finite(concession) or concession < 0):
+    if (mode not in fw.MODE_NAMES or not fw._integer(clip) or clip < 1
+            or not fw._integer(per_lot) or not 1 <= per_lot <= 4
+            or not (fw._band_input(concession) or isinstance(concession, Decimal) and concession.is_finite())
+            or concession < 0):
         raise ValueError("invalid mode, block size, turnover requirement or price")
     law = env.customer_demand
     if not isinstance(law, fw.TurnoverSession):
         return ()
+    clip, per_lot, concession = min(int(clip), 2), int(per_lot), fw._band_number(concession)
     if state is law:
         return partial(policy, clip=clip, per_lot=per_lot, concession=concession)
     stopped = None, ()
     if (not isinstance(state, fw.TurnoverView) or not isinstance(state.report, fw.PathObservation)
-            or type(state.balance) is not int or state.balance < 0):
+            or not fw._integer(state.balance) or state.balance < 0):
         return stopped
-    view = state.report
-    appointment = _phase(view, env)
+    appointment = _appointment(state, env)
     if appointment is None:
         return stopped
-    phase, t, h = appointment
-    image, book = view.image, view.image.touch
-    step, mark = Decimal(str(env.grid.tick)), Decimal(str(image.perp_mark))
-    difference = mark-(book.bid+Decimal("0.5"))*step
-    if phase == 0:
-        if view.inventory or state.balance or abs(difference) not in (2*step, 3*step):
+    phase, t, h, lag = appointment
+    view = state.report
+    book = view.image.touch
+    mark = fw._band_number(view.image.perp_mark)
+    position = fw._band_number(view.inventory)/fw._band_number(env.grid.lot)
+    if position.denominator != 1 or abs(position) > clip:
+        return stopped
+    q, expiry = int(position), float(t+h)
+    if not phase:
+        if (q or state.balance or state.previous is not None or view.orders
+                or not fw.TurnoverRound.reportable(env, view.image.perp_mark) or not _disposal_possible(env, mode)
+                or any(not isinstance(items, tuple) or items for items in (
+                    view.trades, view.notices, view.book_events, view.scheduled_sweeps))
+                or not _settled(view.last_fill, t, h)):
             return stopped
-        balance = 0
-        side = 1 if difference > 0 else -1
-        limit = mark-side*Decimal(str(concession))*step
-        if side*(limit-(book.bid if side == 1 else book.ask)*step) < Decimal(str(env.maker_fee)):
-            return balance, ()
-        lots = min(clip, 2)
-    else:
-        if difference:
-            return stopped
-        if not view.inventory and not state.balance:
-            return 0, ()
-        q = env.grid.lot_count(abs(view.inventory))
-        if q > 2 or env.grid.units(q) != abs(view.inventory):
-            return stopped
-        balance = _credit(view, env, appointment, state.balance, per_lot, mode, clip)
-        if balance is None:
-            return stopped
-        if not q:
-            return 0, ()
-        lots = min(q, balance//per_lot)
-        if not lots:
-            return balance, ()
-        side = -1 if view.inventory > 0 else 1
-        limit = mark+side*(step/2+Decimal(str(env.taker_fee)))
-    expiry = float(t+h)
-    size = env.grid.units(lots)
-    order = fw.mode_order(mode, side, limit, size, book, env.grid,
-                          image.account.maker_fee, image.account.taker_fee, bool(phase), expiry)
-    if order is None:
-        return balance, ()
-    return balance, (fw.QuoteIntent(side, limit, size, reduce_only=bool(phase), good_through=expiry),)
+        direction = 1 if mark > fw._band_number(env.grid.tick)*book.bid else -1
+        entry = _opening(env, book, mark, direction, clip, concession, expiry, mode)
+        return stopped if entry is None else (0, entry[1])
+    if mark != (book.bid+Fraction(1, 2))*fw._band_number(env.grid.tick):
+        return stopped
+    balance = _credit(state, env, appointment, q, mode, clip, per_lot, concession)
+    if balance is None:
+        return stopped
+    return balance, _release(env, book, mark, q, balance, per_lot, expiry, mode)[1]
 
 
 def additional_markets():
@@ -220,44 +237,93 @@ def additional_markets():
         ("Small opening flow", 1/64), ("Variable opening flow", .25), ("Large opening flow", 63/64))}
 
 
-def _moments(env, mode, clip=2):
-    """Independent raw moments from conditional binomial expansions in §8, in tick-lots."""
-    r, n = env.customer_demand.large_probability, min(clip, 2)
-    b, t, c, J = env.maker_fee, env.taker_fee, env.new_cost, env.news_move
-    raw, entered = np.zeros(4), 0.
+def _thresholds(env, mode):
+    """Highest common surcharge in ticks for each opening action, equality included."""
+    if not _disposal_possible(env, mode) or not env.customer_demand.large_probability:
+        return
+    tick = fw._band_number(env.grid.tick)
+    maker, taker = (fw._band_number(x)/tick for x in (env.maker_fee, env.taker_fee))
     for d in (2, 3):
-        post = mode == "maker" or d-2 < .5+t
-        if d-2 < b-.5 or (post and mode == "taker"):
-            continue
-        hit = r if post else 1.
+        post = d-Fraction(3, 2)-maker
+        cross = min(post, d-Fraction(5, 2)-taker)
+        yield d, post if mode != "taker" else cross, cross if mode != "maker" else None
+
+
+def _entries(env, mode, bump=0):
+    bump = fw._band_number(bump)
+    r = fw._band_number(env.customer_demand.large_probability)
+    for d, limit, cross in _thresholds(env, mode):
+        if bump <= limit:
+            passive = cross is None or bump > cross
+            yield d, passive, r if passive else Fraction(1)
+
+
+def _moments(env, mode, clip=2, *, bump=0):
+    """Independent binomial expansion of the conditional payments in §8, in tick-lots."""
+    n = min(clip, 2)
+    bump = fw._band_number(bump)
+    half = Fraction(1, 2)
+    tick, lot = map(fw._band_number, (env.grid.tick, env.grid.lot))
+    b, t = (fw._band_number(x)/tick+bump for x in (env.maker_fee, env.taker_fee))
+    c = fw._band_number(env.new_cost)/(tick*lot)
+    J = fw._band_number(env.news_move)/tick
+    a = fw._band_number(env.informed_probability)
+    reach = ((0, half/2), (1, half/2), (2, half)) if mode == "maker" else ((2, 1),)
+    raw, entered = [Fraction(0)]*4, Fraction(0)
+    for d, post, hit in _entries(env, mode, bump):
         entered += hit/2
-        raw += (1-hit)/2*np.array([-c, c*c, -c**3, c**4])
-        g = d+(.5-b if post else -.5-t)+(.5-b if mode == "maker" else -.5-t)
-        for i, w in enumerate((.25, .5, .25)):
-            a = env.informed_probability
-            signed = .5-a-(1-a)*i/2
-            reach = ((0, .25), (1, .25), (2, .5)) if mode == "maker" else ((2, 1.),)
+        for k in range(1, 5):
+            raw[k-1] += (1-hit)*(-c)**k/2
+        g = d+(half-b if post else -half-t)+(half-b if mode == "maker" else -half-t)
+        for i, w in enumerate((half/2, half, half/2)):
+            signed = half-a-(1-a)*i/2
             for u, p in reach:
                 q = n-min(n, i, u)
                 y = n*g-c*(1+(i > 0)+(q > 0))
                 x = q*J
                 for k in range(1, 5):
-                    raw[k-1] += hit*w*p/2*(y**k+math.fsum(
-                        math.comb(k,j)*y**(k-j)*x**j*(signed if j%2 else .5)
+                    raw[k-1] += hit*w*p/2*(y**k+sum(
+                        math.comb(k,j)*y**(k-j)*x**j*(signed if j%2 else half)
                         for j in range(1, k+1)))
     m, m2, m3, m4 = raw
     V = m2-m*m
     return (m, V, m3-3*m*m2+2*m**3, m4-4*m*m3+6*m*m*m2-3*m**4-3*V*V), entered
 
 
-def _occupancy(r, mode):
-    one, two = {"maker": (7*r/48, 23*r/48), "taker": (1/12, 5/24),
-                "mixed": ((1+r)/12, 5/24+r/6)}[mode]
+def _occupancy(env, mode, clip=2):
+    """Integrate residence until early disposal, then for two slots on the residual."""
+    filled = posted = Fraction(0)
+    for _, post, hit in _entries(env, mode):
+        filled += hit/2
+        posted += post*hit/2
+    first = 2*filled
+    if mode == "mixed":
+        effect = (fw._band_number(env.observation_delay)+fw._band_number(env.effect_delay))
+        first -= posted*(1-effect/fw._band_number(env.customer_demand.slot))
+    unchanged = Fraction(7, 16) if mode == "maker" else Fraction(1, 4)
+    full = (first+2*filled*unchanged)/6
+    split = filled*(Fraction(7, 16) if mode == "maker" else Fraction(1, 2))/3
+    one, two = (full, 0) if clip == 1 else (split, full)
     return {-2: two/2, -1: one/2, 0: 1-one-two, 1: one/2, 2: two/2}
 
 
-def _gamma(r, mode, n):
-    return {"maker": 7*r/160, "taker": 1/16, "mixed": (1+r)/16}[mode]/(2*n-1)
+def _news_exposure(env, mode, filled, clip=2):
+    """Expected residual times signed shock in units of J, including missed entries."""
+    if clip == 1:
+        quarters = (4, 1, 1) if mode == "maker" else (4, 0, 0)
+    else:
+        quarters = (8, 5, 3) if mode == "maker" else (8, 4, 0)
+    return filled*sum(fw._band_number(p)*q*(Fraction(1, 2)-fw._band_number(env.informed_chance(volume)))
+                      for (volume, p), q in zip(env.size_law, quarters))/4
+
+
+def _convexity(env, mode, n, clip=2):
+    if not env.news_move:
+        return dict(status="unavailable", reason="reference variance is zero")
+    filled = sum((hit/2 for _, _, hit in _entries(env, mode)), Fraction(0))
+    gamma = (4*_news_exposure(env, mode, filled, clip)*fw._band_number(env.grid.lot)
+             / (fw._band_number(env.news_move)*(2*fw._band_number(n)-1)))
+    return dict(status="exact", beta=0., gamma=float(gamma))
 
 
 def experiment(env, mode):
@@ -265,10 +331,9 @@ def experiment(env, mode):
     if isinstance(law, fw.TurnoverSession):
         model = fw.TurnoverRound(env.decision)
         states = model.states(env)
-        r = law.large_probability
-        options = dict(calendar_inventory=_occupancy(r, mode), inventory_extrema=2,
-                       convexity_at=lambda h: dict(status="exact", beta=0.,
-                                                   gamma=_gamma(r, mode, h/env.decision)),
+        calendar = {env.grid.shares(q): p for q, p in _occupancy(env, mode).items() if p}
+        options = dict(calendar_inventory=calendar, inventory_extrema=max(calendar),
+                       convexity_at=lambda h: _convexity(env, mode, h/env.decision),
                        roi_options={d: dict(max_enumeration_ops=10, max_lattice_bins=1048576,
                                             wrap_tolerance=1e-14) for d in (1, 30)})
         start = "flat at the opening appointment before side or size, no credit or live ticket"
@@ -283,9 +348,10 @@ def experiment(env, mode):
         count = 64
     bound = env.grid.units(2)
     capital = fw.position_capital("perpetual", -bound, bound, env.capital_mark, env.initial_margin)
+    unit = env.grid.cash_unit if isinstance(env.customer_demand, fw.TurnoverSession) else 1.
     trial = dict(initial=0, starting_state=start, horizon_seconds=8*env.decision,
                  cash_unit="currency", tilt_unit="1/currency",
-                 tilts=(-.02, -.015, -.01, -.005, .005, .01, .015, .02),
+                 tilts=tuple(x/unit for x in (-.02, -.015, -.01, -.005, .005, .01, .015, .02)),
                  paths=count, seed=190061)
     return dict(kind="finite", model=model, states=states, initial=0, capital=capital,
                 profile_options=options, supplement=supplement, trial=trial)
@@ -295,24 +361,48 @@ def _change(env, **changes):
     inputs = dict(large_probability=env.customer_demand.large_probability, move=env.news_move,
                   toxicity=env.informed_probability, slot=env.customer_demand.slot,
                   maker=env.maker_fee, taker=env.taker_fee, message=env.new_cost)
-    bump = changes.pop("fee", 0.)
-    return fw.turnover_preset(env.name, **{**inputs, **changes,
-                                           "maker": env.maker_fee+bump, "taker": env.taker_fee+bump})
+    bump = fw._band_number(changes.pop("fee", 0))
+    for key in ("maker", "taker"):
+        inputs[key] = float(fw._band_number(inputs[key])+bump)
+    return fw.turnover_preset(env.name, **{**inputs, **changes})
+
+
+def _fee_cells(env, mode):
+    """Evaluate each attained right endpoint before extrapolating back to the open left."""
+    ends = {b for _, limit, cross in _thresholds(env, mode)
+            for b in (limit, cross) if b is not None and b > 0}
+    lo = Fraction(0)
+    for hi in sorted(ends):
+        (m, *_), filled = _moments(env, mode, bump=hi)
+        yield lo, hi, m+4*filled*(hi-lo), m, filled
+        lo = hi
+
+
+def _show(x, *boundaries):
+    """Preserve a strict distinction when a rounded root looks like a boundary."""
+    try:
+        shown = f"{float(x):.8g}"
+        if x and abs(float(x)) < sys.float_info.min:
+            return str(x)
+        if any(x != b and shown == f"{float(b):.8g}" for b in boundaries):
+            return str(x)
+        return shown
+    except OverflowError:
+        return str(x)
 
 
 def _fee_limits(env, mode):
-    """Report discontinuities separately from interior zeroes of each affine piece."""
-    ends = {"maker": (3/8, 11/8), "mixed": (1/4, 3/8, 11/8), "taker": (1/4,)}[mode]
-    pieces, lo = [], 0.
-    for hi in ends:
-        (y, *_), filled = _moments(_change(env, fee=hi), mode)
-        left = y+4*filled*(hi-lo)
-        root = hi+y/(4*filled)
-        if lo < root <= hi:
-            pieces.append(f"zero +{root:.8g}")
-        pieces.append(f"({lo:g},{hi:g}] {left:.8g}→{y:.8g}")
-        lo = hi
-    return ", ".join(pieces)+", then idle"
+    pieces = []
+    cells = tuple(_fee_cells(env, mode))
+    ends = [hi for _, hi, *_ in cells]
+    labels = {x: _show(x, *ends) for x in [0, *ends]}
+    for lo, hi, left, y, filled in cells:
+        label = labels[hi]
+        if filled and left > 0 >= y:
+            root = hi+y/(4*filled)
+            pieces.append("zero +"+(label if root == hi else _show(root, lo, hi)))
+        pieces.append(f"({labels[lo]},{label}] {_show(left)}→{_show(y)}")
+    return ", ".join(pieces)+", then idle" if pieces else "idle at every positive surcharge"
 
 
 def supplement(env, mode, algorithm, profile):
@@ -324,28 +414,75 @@ def supplement(env, mode, algorithm, profile):
                 "Volatility sensitivity": idle, "Toxicity sensitivity": idle, "Flow sensitivity": idle,
                 "Fee sensitivity": idle, "Interval sensitivity": idle, "Latency class": "none"}
     (m, V, *_), F = _moments(env, mode)
-    A = env.decision
-    if not (m > 0 and math.isclose(m, profile["edge"]*A, rel_tol=1e-10)
-            and math.isclose(V, profile["variance"]*A, rel_tol=1e-10)):
+    tick = fw._band_number(env.grid.tick)
+    A, unit = fw._band_number(env.decision), tick*fw._band_number(env.grid.lot)
+    if not (math.isclose(m*unit, profile["edge"]*float(A), rel_tol=1e-10)
+            and math.isclose(V*unit**2, profile["variance"]*float(A), rel_tol=1e-10)):
         raise ArithmeticError("paid turnover service and conditional moments disagree")
-    def mean(**kw):
-        return _moments(_change(env, **kw), mode)[0][0]
-    gain = m-mean(move=0.)
-    loss = mean(toxicity=0.)-mean(toxicity=1.)
-    a = env.informed_probability
-    root = a+m/loss
-    end = f"zero at {root:.8g}" if root <= 1 else f"zero outside [0,1] at {root:.8g}"
+    J = fw._band_number(env.news_move)/tick
+    slope = _news_exposure(env, mode, F)
+    gain = J*slope
+    loss = F*J*(Fraction(13, 16) if mode=="maker" else Fraction(3, 4))
+    a = fw._band_number(env.informed_probability)
+    end = "no zero on [0,1]" if m else "zero throughout [0,1]"
+    if loss:
+        root = a+m/loss
+        end = ("zero at " if 0 <= root <= 1 else "zero outside [0,1] at ")+_show(root, 0, 1, a)
+    shock = "no zero for J≥0" if m or slope else "zero for every J≥0"
+    if slope:
+        root = J-m/slope
+        if root >= 0:
+            lo, hi = math.floor(root), math.ceil(root)
+            try:
+                move = float(hi*tick)
+                supported = (math.isfinite(move) and fw._band_number(move) == hi*tick
+                             and fw.TurnoverRound.reportable(replace(env, news_move=move), env.capital_mark))
+            except (ArithmeticError, ValueError):
+                supported = False
+            if not supported:
+                shock = "zero outside supported mark precision"
+            elif lo == hi:
+                shock = f"zero at J={lo}"
+            else:
+                shock = f"zero at J={_show(root, J, lo, hi)} between ticks {lo} and {hi}"
+    def elasticity(x):
+        return "E="+_show(x/m) if m else "E undefined at zero edge"
+
+    if J:
+        rms = elasticity(gain)
+    else:
+        # Convert to currency per second before rounding a near-cancelling slope.
+        rate = slope*unit/A
+        right = Decimal(2).sqrt()*Decimal(rate.numerator)/Decimal(rate.denominator) if rate else Decimal(0)
+        rms = f"E undefined at zero, right slope {right:.8g}/s"
+    toxicity = (elasticity(-a*loss) if a else
+                f"E undefined at zero, right slope {_show(-loss*unit/A)}/s")
     m1 = _moments(env, mode, 1)[0][0]
+    best = max(0, m1, m)
+    choices = [str(n) for n, y in enumerate((0, m1, m)) if y == best]
+    optimum = " and ".join(choices)+(" lot" if choices == ["1"] else " lots")
+    backward = _show(2*(m-m1)/m) if m else "undefined"
+    forward = "Δμ=E⁺=0" if m else "Δμ=0, E⁺ undefined"
+    fee = fw._band_number(env.taker_fee)/tick
+    fees = elasticity(-4*F*fee)+f", slope {_show(-4*F*unit/A)}/s"
+    if not fee:
+        fees = "E undefined at zero taker fee"
+    elif any(limit == 0 or cross == 0 for _, limit, cross in _thresholds(env, mode)):
+        fees = "E undefined at an admission or role boundary"
+    flow = "E=1, zero only at 0 visits/s" if m else "E undefined, zero at every rate"
+    slack = Fraction(1, 8)-fw._band_number(env.effect_delay)/A
+    latency = "min, positive through 300 s on aligned rational timers" if m > 0 else "none"
     return {**resources,
-            "Capacity": (f"1→2 Δμ={(m-m1)/A:.8g}/s, E⁻={2*(m-m1)/m:.8g}, "
-                         "2→3 Δμ=E⁺=0, maximum at 2 lots"),
-            "Volatility sensitivity": f"RMS E={gain/m:.8g}, μ(0)={(m-gain)/A:.8g}/s, no zero for J≥0",
-            "Toxicity sensitivity": f"E={-a*loss/m:.8g}, {end}",
-            "Flow sensitivity": "E=1, zero only at 0 visits/s",
-            "Fee sensitivity": (f"E={-4*F*env.taker_fee/m:.8g}, slope {-4*F/A:.8g}/s, "
-                                "m in tick-lots "+_fee_limits(env, mode)),
-            "Interval sensitivity": f"E undefined at {A:g} s, both limits μ/12={m/(12*A):.8g}/s",
-            "Latency class": "min, positive through 300 s on aligned rational timers"}
+            "Capacity": (f"1→2 Δμ={_show((m-m1)*unit/A)}/s, E⁻={backward}, "
+                         f"2→3 {forward}, maximum at {optimum}"),
+            "Volatility sensitivity": f"RMS {rms}, μ(0)={_show((m-gain)*unit/A)}/s, {shock}",
+            "Toxicity sensitivity": f"{toxicity}, {end}",
+            "Flow sensitivity": flow,
+            "Fee sensitivity": fees+", m in tick-lots "+_fee_limits(env, mode),
+            "Interval sensitivity": (f"E undefined at {_show(A)} s, both limits μ"
+                                     f"×{slack}={_show(m*unit*slack/A)}/s"),
+            "Latency class": latency}
+
 
 def definitions():
     tables = {}
@@ -354,15 +491,14 @@ def definitions():
         scaling = ("As n=T/A grows, mean +Θ(nmU/C), SD +Θ(√(nV)U/C), skew +Θ(n⁻½), excess +Θ(n⁻¹), "
                    "−log loss +Θ(Tι). Outer quantile offsets ±Θ(SD), median o(SD) about mean, "
                    "ES05 offset −Θ(SD). Idle 0 with standardized moments undefined.")
-        gamma = {"maker": "7r/160", "taker": "1/16", "mixed": "(1+r)/16"}[mode]
-        spread = {"maker": "+2F", "taker": "−2F", "mixed": "−1"}[mode]
+        spread = {"maker": "+nF", "taker": "−nF", "mixed": "−n Pr(filled opening IOC)"}[mode]
         ratio = {"maker": "r", "taker": "1", "mixed": "1+r"}[mode]
         tables[mode] = {
             "Edge rate": ("mU/A with m from §8, F entry probability.",
                           "Signed Θ(D(a*−a)U/A), D=−∂m/∂a. Idle zero.", "exact"),
-            "Sources of edge": ("Spread "+spread+", basis E[2d I], inventory mark B=E[QX], "
-                                "fees −2E[I(f₀+f₁)], messages −cE[N]. Other channels zero. Scale U/A.",
-                                "Spread signed Θ(F), basis +Θ(F), mark +Θ(FJ) locally, fees −Θ(F), "
+            "Sources of edge": ("For n acquired lots on a hit, spread "+spread+", basis E[nd I], inventory mark B=E[IQX], "
+                                "fees −nE[I(f₀+f₁)], messages −cE[N]. Other channels zero. Scale U/A.",
+                                "Spread signed Θ(F) near presets, basis +Θ(F), mark +Θ(FJ) locally, fees −Θ(F), "
                                 "messages −Θ(cE[N]) in tick-lots. Idle zero.", "exact"),
             "Variance rate": ("VU²/A where V=E[Y²]−m².", "Positive Θ(U²/A) locally. Idle zero.", "exact"),
             "Sharpe rate": ("m/√(AV).", "Signed Θ(D(a*−a)/√(AV)). Idle undefined.", "exact"),
@@ -376,7 +512,7 @@ def definitions():
                                   "Positive Θ(m/(UV)) in that limit. Idle infinite.", "numeric"),
             "Tail class": ("Bounded per visit including between appointments.",
                            "Extrema ±Θ(nU) at fixed visit inputs. Idle constant.", "exact"),
-            "Decision-horizon convexity": ("β=0, Γ=("+gamma+") z₀/tick.",
+            "Decision-horizon convexity": ("For J>0, β=0, Γ=4B z₀/(J² tick).",
                                             "Positive Θ(("+ratio+")z₀/tick). Idle zero.", "exact"),
             "Relaxation-horizon convexity": ("Evaluate only at a positive finite e-fold time.",
                                               "Undefined at zero relaxation in every row.", "exact"),
@@ -436,10 +572,13 @@ def _outside_blind(env):
 def claims():
     markets = additional_markets()
     points = [dict(name=n, mode=m) for n in markets for m in fw.MODE_NAMES]
+    grids = [dict(p, grid=g) for p in points[3:6]
+             for g in ((.5, 2.), (.1, .3), (2., 3.))]
 
     def market(p):
         keys = ("fee", "move", "large_probability", "toxicity", "slot")
-        return _change(markets[p["name"]], **{k: p[k] for k in keys if k in p})
+        e = _change(markets[p["name"]], **{k: p[k] for k in keys if k in p})
+        return fw.service_grid(e, *p["grid"]) if "grid" in p else e
 
     @lru_cache(None)
     def measured(e, mode, clip):
@@ -450,18 +589,35 @@ def claims():
         return measured(market(p), p["mode"], p.get("clip", 2))
 
     def cash(p):
+        if "channel" in p:
+            n = min(2, p.get("clip", 2))
+            return n*math.fsum(hit*(int(post)+int(p["mode"] == "maker")-1)/2
+                               for _, post, hit in _entries(market(p), p["mode"]))
         return _moments(market(p), p["mode"], p.get("clip", 2))[0][p.get("j", 0)]
 
     def realized(p):
+        e, j = market(p), p.get("j", 0)
         k = live(p)
-        return k.cumulants()[p.get("j", 0)]*market(p).decision
+        if "channel" in p:
+            return k.mean_channels()["spread"]*e.decision/e.grid.cash_unit
+        return k.cumulants()[j]*e.decision/e.grid.cash_unit**(j+1)
+
+    def fee_cash(p):
+        base = p["initial_fee"]
+        e = _change(markets[p["name"]], fee=base)
+        bump = p["fee"]-base
+        for lo, hi, left, _, filled in _fee_cells(e, p["mode"]):
+            if lo < bump <= hi:
+                return left-4*filled*(bump-lo)
+        return 0.
 
     @lru_cache(None)
-    def calendar(e, mode):
+    def calendar(e, mode, clip):
         model = fw.TurnoverRound(e.decision)
-        duration = dict.fromkeys(range(-2, 3), 0.)
+        duration = dict.fromkeys((e.grid.shares(q) for q in range(-2, 3)), 0.)
+        decision = partial(policy, clip=clip)
         for outcome, w in e.customer_demand.outcomes(e):
-            _, _, seconds, q = model.settle(e, mode, policy, *outcome)
+            _, _, seconds, q = model.settle(e, mode, decision, *outcome)
             if q:
                 raise ArithmeticError("residual at renewal")
             for pos, dt in seconds.items():
@@ -485,20 +641,35 @@ def claims():
         {}, {"toxicity": 0.}, {"toxicity": .5}, {"toxicity": 1.},
         {"move": 0.}, {"move": 8.}, {"slot": 8.}, {"slot": 24.},
         *({"fee": b} for b in (-.125, .25, .25+1/1024, 3/8, .5, 11/8, 1.5)))]
+    shifted = [dict(p, fee=b, clip=n) for p in points[3:6] for b in (.25, .3125, .5, 1.5) for n in (1, 2)]
     return {
-        "cash": dict(points=changes, formula=cash, reference=realized),
-        "cumulants": dict(points=[dict(p, j=j) for p in points for j in (1,2,3)],
-                          formula=cash, reference=realized),
-        "calendar": dict(points=[dict(p, q=q) for p in points for q in range(-2, 3)],
-                         formula=lambda p: _occupancy(r(p), p["mode"])[p["q"]],
-                         reference=lambda p: calendar(market(p), p["mode"])[p["q"]]),
-        "clip": dict(points=[dict(p, clip=j) for p in points for j in (1,3)],
+        "cash": dict(points=changes+grids+[dict(p, channel="spread") for p in shifted],
                      formula=cash, reference=realized),
+        "cumulants": dict(points=[dict(p, j=j) for p in points+grids for j in (1,2,3)],
+                          formula=cash, reference=realized),
+        "calendar": dict(points=[dict(p, q=q) for p in points+shifted+grids for q in range(-2, 3)],
+                         formula=lambda p: _occupancy(market(p), p["mode"], p.get("clip", 2))[p["q"]],
+                         reference=lambda p: calendar(market(p), p["mode"], p.get("clip", 2))[market(p).grid.shares(p["q"])]),
+        "clip": dict(points=[dict(p, clip=j) for p in points for j in (1,3)]
+                     + [dict(name="Variable opening flow", mode=m, clip=j, move=J, toxicity=.5)
+                        for m in fw.MODE_NAMES for J in ((17,18,19) if m == "maker" else (11,12,13))
+                        for j in (1,2)]
+                     + [dict(name="Variable opening flow", mode=m, clip=j, move=16,
+                             large_probability=r, toxicity=a)
+                        for m,r,a in (("maker", .25, 1081/2048), ("taker", .25, 111/256),
+                                      ("mixed", 1., 113/256)) for j in (1,2)],
+                     formula=cash, reference=realized),
+        "fees": dict(points=[dict(p, initial_fee=b, fee=x) for p in points[3:6]
+                             for b in (1/64, 1/8, 1/4)
+                             for x in (1/4, 1/4+1/1024, 3/8, 3/8+1/1024, 11/8, 11/8+1/1024)
+                             if x > b], formula=fee_cash, reference=realized),
         "frontier": dict(points=[dict(p, k=k, large_probability=x) for p in points[:3] for k in (1,2)
                                  for x in (.01, .03, .031, .35, .36, .55, .56, .99)],
                          formula=scaled, reference=lambda p: live(p).weight@live(p).gain**p["k"]),
-        "curvature": dict(points=[dict(p, n=n) for p in points for n in (1,2,8)],
-                          formula=lambda p: _gamma(r(p), p["mode"], p["n"]),
+        "curvature": dict(points=[dict(p, n=n, **change) for p in points for n in (1,2,8)
+                                  for change in ({}, {"toxicity": .5}, {"move": 8.})]
+                          + [dict(p, n=1) for p in shifted+grids],
+                          formula=lambda p: _convexity(market(p), p["mode"], p["n"], p.get("clip", 2))["gamma"],
                           reference=lambda p: fw.joint_convexity(
                               live(p), p["n"]*market(p).decision, 0)["gamma"]),
         "shortfall": dict(points=[dict(points[0], large_probability=x) for x in (.95, .97, 63/64, 1.)],
@@ -509,6 +680,9 @@ def verification_cases():
     extra = additional_markets()
     evaluations = {m: {} for m in fw.MODE_NAMES}
     times = {m: [] for m in fw.MODE_NAMES}
+    # Different future draws can deliver the very same immutable report.
+    # Retain every timed call but store each identical input only once.
+    reports = {}
     for name, env in fw.profile_markets(extra).items():
         for mode in fw.MODE_NAMES:
             case = evaluations[mode][name] = experiment(env, mode)
@@ -516,7 +690,7 @@ def verification_cases():
             times[mode].append((model.observe(0, env), env))
             if name in extra:
                 def record(view, e, role):
-                    times[role].append((view, e))
+                    times[role].append((reports.setdefault(view, view), e))
                     return policy(view, e, role)
                 for outcome, _ in env.customer_demand.outcomes(env):
                     model.settle(env, mode, record, *outcome, lag=env.customer_demand.slot/2)

@@ -50,7 +50,7 @@ def size_orders(state, env, mode, terms=DEFAULT_TERMS):
 def policy(state, env, mode, *, terms=DEFAULT_TERMS):
     """Route all live tickets to the funded P1 perpetual in a portfolio."""
     if isinstance(state, fw.PortfolioObservation):
-        view = state.books.get("P1")
+        view = state.decision_book("P1")
         if view is None or view.image is None or view.image.account is None:
             return ()
         return tuple(fw.RoutedIntent("P1", x) for x in size_orders(view, env, mode, terms))
@@ -219,24 +219,35 @@ def persistent_flow_claim():
     import math
     def formula(point):
         r,w,j,f,c = (point[key] for key in ("p","w","jump","fee","cost"))
-        weights = (r*r*(1-r),(1-r)**2,r*(1-r),r*r)
-        mass = [v/sum(weights) for v in weights]
-        holding = sum(i*p for i,p in enumerate(mass))
+        if point["base"] == 2:
+            weights = (r*r*(1-r),(1-r)**2,r*(1-r),r*r)
+            mass = [v/sum(weights) for v in weights]
+            holding = sum(i*p for i,p in enumerate(mass))
+            tickets = 2-mass[3]
+            mean_square = sum(i*i*p for i,p in enumerate(mass))
+        else:
+            m = min(3,point["base"])
+            holding = m/(2-r)
+            tickets = (3-2*r)/(2-r)
+            mean_square = m*holding
         volume = 2*(1-r)*holding
-        tickets = 2-mass[3]
         net = math.ceil(w/2+f)-f
-        results = (net*volume-j*holding-c*tickets,volume,tickets,
-                   sum(i*i*p for i,p in enumerate(mass)))
+        results = (net*volume-j*holding-c*tickets,volume,tickets,mean_square)
         return results[point["metric"]]
 
+    @lru_cache(None)
+    def sweep(base, r, w, jump, fee, cost):
+        quote = partial(policy, terms=SizeTerms(base_lots=base))
+        return fw.inventory_full_sweep(quote, r, w, jump, fee, cost)
+
     def reference(point):
-        return fw.inventory_full_sweep(policy,point["p"],point["w"],point["jump"],
-                                       point["fee"],point["cost"])[point["metric"]]
+        args = (point[key] for key in ("p","w","jump","fee","cost"))
+        return sweep(point["base"], *args)[point["metric"]]
 
     return {"persistent-full-sweep":dict(formula=formula,reference=reference,
-            points=[dict(p=r,w=w,jump=j,fee=f,cost=c,metric=k)
-                    for r in (.15,.5,.85) for k in range(4)
-                    for w,j,f,c in ((4.,1.,.125,.05),(6.,2.,.25,.1),(8.,1.,.5,.15))])}
+            points=[dict(p=r,w=w,jump=j,fee=f,cost=c,metric=k,base=b)
+                    for b in (1,2,3,6) for r in (.15,.5,.85) for k in range(4)
+                    for w,j,f,c in ((4.,1.,.125,.05),(6.,2.,.25,.1),(8.,1.,.5,.15),(3.5,1.,.125,.05))])}
 
 
 def size_service_cumulants_claim():

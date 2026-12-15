@@ -1,8 +1,10 @@
 """E10. Spend one tick for price priority against surviving same-side depth."""
 
 from dataclasses import dataclass, replace
+from decimal import Decimal, localcontext
 from fractions import Fraction
 from functools import lru_cache, partial
+from numbers import Real
 from pathlib import Path
 import math
 import sys
@@ -25,7 +27,8 @@ class BackstopTerms:
             raise ValueError("positive whole-lot ticket required")
         if type(self.removed_lots) is not int or self.removed_lots < 0:
             raise ValueError("withdrawal stress must be a nonnegative lot count")
-        if not 0 < self.floor_ratio < math.inf:
+        if (not isinstance(self.floor_ratio, Real) or isinstance(self.floor_ratio, bool)
+                or not 0 < self.floor_ratio < math.inf):
             raise ValueError("positive finite concession required")
 
 
@@ -37,30 +40,36 @@ def policy(state, env, mode, *, terms=DEFAULT_TERMS):
     if mode not in fw.MODE_NAMES:
         raise ValueError("unknown mode")
     routed = isinstance(state, fw.PortfolioObservation)
-    view = state.books.get("P1") if routed else state
-    if view is None or view.orders or view.image is None:
+    view = state.decision_book("P1") if routed else state
+    image = fw.new_cohort_image(view, env)
+    if (image is None or not fw.current_mesh_image(image.source, view.time, env)
+            or image.best_two_levels() is None
+            or not isinstance(image.oracle, Real) or isinstance(image.oracle, bool)
+            or not math.isfinite(image.oracle) or not isinstance(view.inventory, Real)
+            or isinstance(view.inventory, bool) or not math.isfinite(view.inventory)):
         return ()
-    image = view.image
     account = image.account
     grid = env.grid
-    if (account is None or account.stopped or image.own_displayed or image.touch is None
-            or image.oracle is None or not math.isfinite(image.oracle)
-            or account.source != image.source or not 0 <= image.source <= view.time
-            or float(Fraction(str(image.source))+Fraction(str(env.observation_delay))) > view.time):
+    lot = Fraction(str(grid.lot))
+    position = Fraction(str(view.inventory))/lot
+    if position not in (-1, 0, 1) or lot > Fraction(str(env.size_benchmark)):
         return ()
-    if view.inventory not in (-grid.lot, 0., grid.lot) or grid.lot > env.size_benchmark:
+    try:
+        single = grid.units(1)
+    except (ValueError, OverflowError):
         return ()
-    position = int(view.inventory/grid.lot)
+    position = int(position)
     slots = min(env.max_messages, env.max_orders)
-    if view.time < account.message_reset:
+    if Fraction(str(view.time)) < Fraction(str(account.message_reset)):
         slots = min(slots, account.message_slots)
     if slots < 1:
         return ()
     expiry = float(Fraction(str(env.effect_at(view.time))) + Fraction(str(env.decision)))
     maker, taker = env.trading_fee("maker"), env.trading_fee("taker")
-    if account.tier_eligible and account.fee_until is not None and expiry < account.fee_until:
+    if account.tier_eligible and Fraction(str(expiry)) < Fraction(str(account.fee_until)):
         maker = account.maker_fee
-    if maker.fraction or taker.fraction or taker.per_share < max(0., maker.per_share):
+    if (maker.fraction or taker.fraction
+            or Fraction(str(taker.per_share)) < max(0, Fraction(str(maker.per_share)))):
         return ()
 
     book = image.touch
@@ -73,11 +82,13 @@ def policy(state, env, mode, *, terms=DEFAULT_TERMS):
     for side, old, depth, contra in ((1, book.bid, book.bid_lots, book.ask),
                                      (-1, book.ask, book.ask_lots, book.bid)):
         lots = min(terms.base_lots, 1-side*position, depth-terms.removed_lots)
-        # A reversal must settle to the same lot after a full fill or two partials.
-        if lots == 2 and Fraction(str(grid.units(2))) != 2*Fraction(str(grid.lot)):
-            lots = 1
         if lots < 1:
             continue
+        # A reversal must settle to the same lot after a full fill or two partials.
+        try:
+            size = single if lots == 1 else grid.units(2)
+        except (ValueError, OverflowError):
+            lots, size = 1, single
         # One vacant tick is the only passive improvement on a two-tick spread.
         # At width one a qualifying IOC reservation backs a maker off to the old touch.
         lead = old + side*int(width > 1)
@@ -97,7 +108,7 @@ def policy(state, env, mode, *, terms=DEFAULT_TERMS):
             continue
         limit = contra if immediate and mode != "maker" else lead
         if grid.admits(lots, limit):
-            intent = fw.QuoteIntent(side, reservation, grid.units(lots), good_through=expiry)
+            intent = fw.QuoteIntent(side, reservation, size, good_through=expiry)
             choices.append((surplus, depth, side, intent))
     if width <= 2 or slots == 1:
         choices = [max(choices)] if choices else []
@@ -130,6 +141,11 @@ class BackstopProfile(fw.InventoryProfile):
         extra = {"Toxic flow": 10104000, "Jump-prone": 10107000}.get(env.name)
         self.balance_spot = extra is not None and not self.inactive
         self.extra_seeds = range(extra, extra+72) if self.balance_spot else ()
+        if env.name == "Slow block":
+            # Complete clearings give a zero-mean spot gain on earlier lots.
+            # Use the same two-hour samples and constraint in all three modes.
+            self.balance_spot = True
+            self.extra_seeds = range(10110000, 10111512)
         if self.inactive:
             self.options.update(
                 tail=dict(lower="bounded", upper="bounded", constant_wealth_path=True,
@@ -188,11 +204,32 @@ class BackstopProfile(fw.InventoryProfile):
             return dict(kind="finite", model=fw.InactivePerpetualAccount(env.decision), states=(0,),
                         initial=0, capital=self.capital, profile_options=self.options,
                         trial=trial(12*env.decision, 9700000, 128))
-        cycle, short, hour = ((11107000, 11108000, 11109000) if self.balance_spot else
-                              (9500000, 9400000, 840001))
+        if env.name == "Slow block":
+            cycle, short, hour = ((11710000, 11711000, 11712000) if self.mode == "maker" else
+                                  (11910000, 11911000, 11912000))
+        elif self.balance_spot:
+            cycle, short, hour = 11107000, 11108000, 11109000
+        else:
+            cycle, short, hour = 9500000, 9400000, 840001
         return self.projection_experiment(trial(env.funding_period, cycle, 24),
                                           trial(12*env.decision, short, 128),
                                           trial(env.funding_period, hour, 24))
+
+
+def service_limits(cells, env, mode):
+    """Separate the fee experiment from the physical execution bounds in §8."""
+    large = env.name == "Large-tick" and mode in ("mixed", "taker")
+    rebate = env.name == "Rebate venue" and mode == "taker"
+    if large or rebate:
+        cells["Latency class"] = "min · no finite upper break at whole meshes with fixed delays (§8)"
+        region = ("positive through 14.8145, negative on [14.9475,275/18), idle from 275/18"
+                  if large else "positive through 4.9968, negative on [5.049,5.625), idle from 5.625")
+        cells["Fee sensitivity"] = "paired test " + cells["Fee sensitivity"] + " · §8 " + region
+    elif env.name == "Rebate venue" and mode == "mixed":
+        cells["Fee sensitivity"] += " · follows maker from 5.625 (§8)"
+    elif env.name == "Slow block":
+        cells["Fee sensitivity"] += " · trading possible at any finite fee factor (§8)"
+    return cells
 
 
 def supplemental_cells(env, mode, actual_policy, profile):
@@ -206,7 +243,7 @@ def supplemental_cells(env, mode, actual_policy, profile):
     cells.update({"Time per event": "≤2 depth tests, ≤4 price comparisons, ≤2 tickets",
                   "Memory": "1 position, ≤2 unreconciled orders, 2 visible best levels",
                   "Offline cost": "3 policy parameters, 0 fitted coefficients, 0 control solves"})
-    return cells
+    return service_limits(cells, env, mode)
 
 
 def prepare_jobs(jobs, pool):
@@ -242,28 +279,57 @@ def evaluate_inventory_case(job):
 
 # The following identities are for the one-second FIFO verification market.
 # Executions, simulated paths and the fitted preset profiles all belong to fw.
-def visit_statistics(mode, h, x, y, c=1/256, J=1):
-    """Mean, variance, opportunity probability and shock coefficients from §8."""
-    b = 0. if mode == "taker" else (1-x)*h
+def visit_terms(mode, h, x, y, c):
+    """Ordinary and displaced opportunities before the clip binds."""
+    h, x, y, c = map(Fraction, (h, x, y, c))
+    b = 0 if mode == "taker" else (1-x)*h
     d = x*y if mode == "maker" else x
     F, r = b+d, (1-x)*(1-h)
     if not F:
         raise ValueError("an active visit is required")
-    g, G = 63/32, 95/32 if mode == "maker" else 31/16
+    g, G = Fraction(63,32), Fraction(95,32) if mode == "maker" else Fraction(31,16)
     a = b*(g-2*c) + d*G - x*c
     p, w = b*h*c, (b+x-d)*c
-    second = (2/3)*(b*(g*g-(2+h)*c*(g-c)+3*(1-h)*c)
-                    + d*G*(G-2*c) + x*c*c + 9*r + J*J)
+    return b, d, F, r, g, G, a, p, w
+
+
+def visit_statistics(mode, h, x, y, c=1/256, J=1):
+    """Mean, variance, opportunity probability and shock coefficients from §8."""
+    h, x, c = map(Fraction, (h, x, c))
+    b, d, F, r, g, G, a, p, w = visit_terms(mode, h, x, y, c)
+    second = 2*(b*(g*g-(2+h)*c*(g-c)+3*(1-h)*c)
+                + d*G*(G-2*c) + x*c*c + 9*r + J*J)/3
     variance = second + 2*a*p/(9*F) + a*a*(2-12*F)/(27*F)
     Q = (F*(18*r+6*b*(1-h)*c+p*(g+c/2)-c*w)
          + 2*a*a/3-w*w+a*p+3*w*p-2*p*p-b*d*(g-G)**2)
     return 2*a/3, variance, F, -(4*a+6*p)/(9*F), 8*Q/(9*F*F), 8/(9*F)-2
 
 
+def ticket_breaks(clip, visits=None):
+    """Select probes using the mean occupied fraction at the start of each visit."""
+    for h,x,y,z,J in ((.5,.5,.75,0.,1), (.25,.25,.125,.25,2), (.75,.875,.5,.5,1)):
+        for mode in fw.MODE_NAMES:
+            b, d, F, _, g, G, *_ = visit_terms(mode, h, x, y, 0)
+            s = Fraction(x)/2 if clip >= 2 and mode != "maker" else 0
+            D = 3*F/2-s
+            held = F/D
+            if visits is not None:
+                # This only locates test prices. Both methods below check the transient.
+                last = (1-D)**visits if visits <= 512 else 0
+                held *= 1-(1-last)/(visits*D)
+            cut = float((b*g+d*G+held*s*Fraction(31,16)/(1-held/2))/(2*b+Fraction(x)))
+            for c in (math.nextafter(cut, 0.), cut, math.nextafter(cut, math.inf)):
+                point = dict(mode=mode, h=h, x=x, y=y, c=c)
+                if visits is None:
+                    yield dict(point, J=J, vacancy=z, metric=0)
+                else:
+                    yield dict(point, clip=clip, visits=visits)
+
+
 def frontier_claims():
     def formula(point):
         k = point.pop("metric")
-        z = point.pop("vacancy")
+        z = Fraction(point.pop("vacancy"))
         m, V, F = visit_statistics(**point)[:3]
         rate = (1-z)*m
         variance = (1-z)*(V+z*m*m)+2*z*point["J"]**2/3
@@ -272,6 +338,7 @@ def frontier_claims():
 
     @lru_cache(None)
     def measured(mode, h, x, y, c, J, vacancy):
+        h, x, y, vacancy = map(Fraction, (h, x, y, vacancy))
         law = fw.backstop_service(policy, mode, h, x, y, cost=c, noise=J, vacancy=vacancy)
         m, V = law.cumulants(2)
         stats = law.inventory_stats()
@@ -289,31 +356,100 @@ def frontier_claims():
                (.9, .75, .3, .2, 3, .85)]
     points = [dict(mode=m, h=h, x=x, y=y, c=c, J=j, vacancy=z, metric=i)
               for h,x,y,c,j,z in inputs for m in fw.MODE_NAMES for i in range(5)]
+    points.extend(ticket_breaks(1))
     return {"backstop-frontier": dict(formula=formula, reference=reference, points=points)}
 
 
 def capacity_claims():
     def formula(point):
         n, N = point.pop("clip"), point.pop("visits")
-        s = point["x"]/2 if n >= 2 and point["mode"] != "maker" else 0.
-        m, _, F = visit_statistics(**point)[:3]
-        a, decay = 1.5*m, 1.5*F-s
-        operating = m + F*s*(31/16-a/(3*F))/decay
-        return N*operating+(a-operating)*(1-(1-decay)**N)/decay
+        s = Fraction(point["x"])/2 if n >= 2 and point["mode"] != "maker" else 0
+        _, _, F, _, _, _, a, _, _ = visit_terms(**point)
+        D = 3*F/2-s
+        operating = a+F*(s*Fraction(31,16)-a/2)/D
+        offset = (a-operating)/D
+        base = N*operating+offset
+        if N <= 512:
+            return base-offset*(1-D)**N
+        # Since |1-D| < 1, bound the entire omitted power before rounding.
+        bound = abs(offset*(1-D)**512)
+        if float(base-bound) != float(base+bound):
+            raise ArithmeticError("finite visit correction unresolved")
+        return float(base)
 
     @lru_cache(None)
     def measured(mode, h, x, y, c, clip):
         quote = partial(policy, terms=replace(DEFAULT_TERMS, base_lots=clip))
-        return fw.backstop_service(quote, mode, h, x, y, cost=c)
+        return fw.backstop_service(quote, mode, Fraction(h), Fraction(x), Fraction(y),
+                                   cost=c, vacancy=0)
 
     def reference(point):
         N = point.pop("visits")
-        return measured(**point).finite_mean(N, initial=1)
+        law = measured(**point)
+        if N <= 512:
+            return law.finite_mean(N, initial=1)
+        # Keep all three signed states, including flat for a two-lot taker.
+        transition, cash = law._paid_series(1)
+        matrix = np.eye(4, dtype=object)
+        matrix[:3,:3], matrix[:3,3] = transition, cash.sum(axis=1)
+        with localcontext() as ctx:
+            ctx.prec = 80
+            for k, v in np.ndenumerate(matrix):
+                matrix[k] = Decimal(v.numerator)/v.denominator
+            return float(fw._repeat_product(matrix, N, np.matmul)[1,3])
 
+    horizons = (1,2,63,86400,2592000)
     points = [dict(mode=m, h=h, x=x, y=y, c=c, clip=n, visits=N)
               for h,x,y,c in ((.5,.5,.75,1/256), (.75,.2,.15,.03), (.15,.85,.5,.25))
-              for m in fw.MODE_NAMES for n in (1,2,3) for N in (1,2,63,86400,2592000)]
+              for m in fw.MODE_NAMES for n in (1,2,3) for N in horizons]
+    for n in (1,2,3):
+        for N in horizons:
+            points.extend(ticket_breaks(n, N))
     return {"backstop-capacity": dict(formula=formula, reference=reference, points=points)}
+
+
+def reversal_claims():
+    """Stationary clip-two moments, including the charge on a missed service."""
+    def formula(point):
+        k, J, z = (point.pop(key) for key in ("metric", "J", "vacancy"))
+        z = Fraction(z)
+        b, d, F, r, g, G, a, p, w = visit_terms(**point)
+        h, c, U = Fraction(point["h"]), Fraction(point["c"]), Fraction(31,16)
+        s = 0 if point["mode"] == "maker" else Fraction(point["x"])/2
+        D = 3*F/2-s
+        held = F/D
+        mean = a+held*(s*U-a/2)
+        flat_gain = (1-held)*(p-w)+held*((a+w)/2-s*(U-c))
+        L = b*(g-c)**2+d*(G-c)**2
+        flat_second = L+c*(w-p)-p*(2*g-3*c)
+        held_second = L/2+9*r+3*b*(1-h)*c+c*w/2+s*U*(3*U-2*c)
+        second = (1-held)*flat_second+held*(held_second+J*J)
+        variance = second-mean**2+2*(a/2-s*U)*(flat_gain-(1-held)*mean)/D
+        return ((1-z)*mean, (1-z)*(variance+z*mean**2)+z*held*J*J, held)[k]
+
+    @lru_cache(None)
+    def measured(mode, h, x, y, c, J, vacancy):
+        h, x, y, vacancy = map(Fraction, (h, x, y, vacancy))
+        quote = partial(policy, terms=replace(DEFAULT_TERMS, base_lots=2))
+        law = fw.backstop_service(quote, mode, h, x, y, cost=c, noise=J, vacancy=vacancy)
+        if mode == "taker":
+            # A reversal keeps the account invested. Only stationary moments are tested.
+            law = law._closed_subkernel([0, 2])
+        return (*law.cumulants(2), law.inventory_stats()["rms"]**2)
+
+    def reference(point):
+        k = point.pop("metric")
+        return measured(**point)[k]
+
+    inputs = [(.5, .5, .75, c, j, 0.) for j in (0, 1) for c in (1/256, .5, 1.25)]
+    for j, root in ((0, .02703022889), (0, .88273597007), (1, .90976591000)):
+        inputs.extend((.5, .5, .75, root+dc, j, 0.) for dc in (-1e-7, 0., 1e-7))
+    inputs.extend(((.25, .15, .55, .001, 0, .3), (.75, .65, .35, .01, 2, .01),
+                   (.9, .75, .3, .2, 3, .85)))
+    points = [dict(mode=m, h=h, x=x, y=y, c=c, J=j, vacancy=z, metric=k)
+              for h,x,y,c,j,z in inputs for m in fw.MODE_NAMES for k in range(3)]
+    points.extend(ticket_breaks(2))
+    return {"backstop-reversal": dict(formula=formula, reference=reference, points=points)}
 
 
 def shock_claims():
@@ -405,12 +541,13 @@ def protection_claims():
         # selected objective concerns submitted service under the stress.
         i, width, depth, S, clip, mode = (point[k] for k in
                                          ("i","width","depth","oracle","clip","mode"))
+        S = Fraction(str(S))
         ranked = []
         for side, old, size, opposite in ((1,97,depth,97+width),(-1,97+width,7,97)):
             passive = old+side if width > 1 else old
-            residual = side*(S-passive)-1/32
-            immediate = width <= 2 and side*(S-opposite)-1/16 >= .75
-            if not immediate and (width == 1 or mode == "taker" or residual < .75):
+            residual = side*(S-passive)-Fraction(1,32)
+            immediate = width <= 2 and side*(S-opposite)-Fraction(1,16) >= Fraction(3,4)
+            if not immediate and (width == 1 or mode == "taker" or residual < Fraction(3,4)):
                 continue
             for n in range(1, clip+1):
                 if not all(abs(i+side*l) <= 1 and l <= size-4 for l in range(1,n+1)):
@@ -472,6 +609,8 @@ def profile_definitions():
                  "The fixed-visit comparison is bounded.")
         if mode == "taker":
             tails += " No trade at outside widths above two ticks gives constant wealth."
+        physical = ("Large-tick and Rebate venue" if mode == "taker" else
+                    "Large-tick" if mode == "mixed" else "")
         rows = {
             "Edge rate": ("Λ′(0). In §6, μ=2a/3 with "+fills+".",
                           "At fixed turnover, +Θ((2b+x)(c*−c)) below the ticket break, "
@@ -505,6 +644,8 @@ def profile_definitions():
             "Capacity": ("dₙ=μₙ−μₙ₋₁ with μ₀=0. Left and right lot elasticities 1 and d₂/μ₁ for μ₁≠0.",
                          "Right sign follows d₂/μ₁, Θ(|d₂/μ₁|) off zeros. Zero marginal above two lots. "+capacity, "numeric"),
             "Latency class": ("Supremum of Δ with positive edge at fixed physical clocks.",
+                              (f"On {physical} at baseline fees and fixed delays, μ is +Θ(wz₀/Δ) on the mesh from baseline. "
+                               if physical else "") +
                               "At a finite upper break Δ* the scale is +Θ(Δ*). A verified profitable point "
                               "sets a lower bound. None without an eligible order.", "numeric"),
             "Time per event": ("Handle a report or inspect both old touches and rank at most two choices.",
@@ -540,7 +681,9 @@ def profile_definitions():
                  "An unresolved ticket can suppress Θ(z₀) submitted shares.")):
             rows[label+" sensitivity"] = (
                 "Vary "+axis+". Paired ±⅛ and ±¼ changes estimate x∂ₓμ/μ and bracket opposite signs.",
-                effect+" Changed eligibility and fills can reverse the total sign. Near a smooth simple zero x*≠0 "
+                effect+(f" On {physical}, just below inactivity, μ is −Θ(wz₀(s*−s)u_fT/(2u_g Δ))."
+                        if physical and label == "Fee" else "")+
+                " Changed eligibility and fills can reverse the total sign. Near a smooth simple zero x*≠0 "
                 "elasticity ∼x/(x−x*) of order Θ(|x*|/|x−x*|).", "numeric")
         definitions[mode] = rows
     return definitions
@@ -551,7 +694,7 @@ def verification_cases():
         name: dict(BackstopProfile(env, mode, policy).experiment(), supplement=supplemental_cells)
         for name, env in fw.profile_markets().items()} for mode in fw.MODE_NAMES}
     claims = {**protection_claims(), **frontier_claims(), **capacity_claims(),
-              **shock_claims(), **preference_claims()}
+              **reversal_claims(), **shock_claims(), **preference_claims()}
     return dict(definitions=profile_definitions(), evaluations=evaluations, unavailable={},
                 timing=timing_cases(), claims=claims)
 

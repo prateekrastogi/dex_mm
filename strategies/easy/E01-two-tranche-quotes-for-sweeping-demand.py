@@ -50,15 +50,14 @@ def ladder_orders(state, env, mode, terms=DEFAULT_TERMS):
     if isinstance(state, fw.BookObservation):
         mark, touch, expiry = state.reference, state.outside, None
     else:
-        image = state.image
-        account = image.account
-        if (state.orders or image.own_displayed or image.perp_mark is None
-                or (account is not None and account.stopped)):
+        image = fw.new_cohort_image(state, env)
+        if image is None or image.perp_mark is None or not isfinite(image.perp_mark):
             return ()
+        account = image.account
         mark, touch = image.perp_mark, image.touch
         arrival = env.effect_at(state.time)
-        expiry = arrival + env.decision
-        if (account is not None and account.tier_eligible and account.fee_until is not None
+        expiry = float(Fraction(str(arrival)) + Fraction(str(env.decision)))
+        if (account.tier_eligible and account.fee_until is not None
                 and expiry < account.fee_until):
             maker_fee = account.maker_fee
     # Exact ratios preserve decimal inputs through the final fee-inclusive tick test.
@@ -105,7 +104,7 @@ def ladder_orders(state, env, mode, terms=DEFAULT_TERMS):
 def policy(state, env, mode):
     """Shared entry point for single-book, portfolio and one-visit evaluation."""
     if isinstance(state, fw.PortfolioObservation):
-        primary = state.books.get("P1")
+        primary = state.decision_book("P1")
         if primary is None:
             return ()
         return tuple(fw.RoutedIntent("P1", order) for order in ladder_orders(primary, env, mode))
@@ -133,9 +132,28 @@ def service_claims():
         touch = fw.Touch(d["mark_tick"]-4, d["mark_tick"]+4, 1, 1)
         side = d["side"]
         state = fw.BookObservation(side*grid.lot, touch, mark, env.decision)
+        if "reset" in d:
+            # A sweep at the reset is still eligible to trade, at the base fee.
+            period = d["reset"]/2
+            env = replace(env, decision=.1, observation_delay=.1, effect_delay=.1, snapshot_interval=.1,
+                          reward_period=period, tier_period=period, message_window=2.)
+            source = d["source"]
+            clock = fw.IncentiveClock(env, False, True, previous_volume=16*grid.lot, epoch=1)
+            account = fw.PrivateAccountImage(source, None, False, True, clock.epoch, 0.,
+                clock.previous_volume, clock.fee("maker"), clock.fee("taker"), d["reset"],
+                env.max_messages, env.message_window)
+            image = fw.MarketImage(source, touch, None, None, mark, mark,
+                                   ((touch.bid,1),), ((touch.ask,1),), (), account=account)
+            state = fw.PathObservation(d["timer"], image, state.inventory, (), (), (), ())
         book = fw._PathQueueBook(touch, 3, 64)
         intents = ladder_orders(state, env, "maker", LadderTerms(cap_lots=3))
+        if any(order.good_through != d.get("reset") for order in intents):
+            raise ArithmeticError("incorrect inclusive tranche deadline")
         fees = env.trading_fee("maker"), env.trading_fee("taker")
+        if "reset" in d:
+            clock.advance(d["reset"])
+            if clock.fee("maker") != fees[0] or account.maker_fee == fees[0]:
+                raise ArithmeticError("expected a change to the base fee on the last eligible sweep")
         for owner, intent in enumerate(intents, 1):
             order = fw.mode_order("maker", intent.side, intent.reservation, intent.size, touch, grid, *fees)
             book.join(order.side, order.limit, owner, order.lots)
@@ -145,6 +163,24 @@ def service_claims():
                 earned.append(side*(d["mark_tick"]-tick)*lots*d["tick"]*d["lot"])
         book.sweep(-side, 2, None, False, record, lambda owner, count: count)
         return math.fsum(earned)
+
+    def protected_pair_gain(d):
+        # At k=3 the older best supplies one lot, then the next tick is two
+        # ticks from the mark. The two windows have opposite directions.
+        fee = d["taker_ratio"]
+        second = fee <= .1
+        gross = 10 if second else 6
+        messages = 4 if d["mode"] == "taker" else (6 if second else 7)
+        return d["tick"]*d["lot"]*(gross - (4 if second else 2)*fee - .005*messages)
+
+    def executed_pair_gain(d):
+        env = fw.paired_depth_preset(tick=d["tick"], lot=d["lot"], price=d["price"],
+                                     taker_ratio=d["taker_ratio"])
+        run = fw.paired_depth_service(env, d["mode"], policy, .125, 1.)
+        gains = [math.fsum(r["cash"]) for r in run["rows"] if r["size"] == 3]
+        if len(gains) != 2 or not run["regenerates_inventory"] or gains[0] != gains[1]:
+            raise ArithmeticError("dislocated pair must finish flat and agree under reflection")
+        return gains[0]
 
     def service_value(d, visits):
         U=d["tick"]*d["lot"]
@@ -402,8 +438,16 @@ def service_claims():
     return {
        "decimal-tranches":dict(points=[dict(tick=tick, lot=lot, origin=origin, mark_tick=k, side=side)
                                       for tick, lot, origin, k in ((.1,.1,0.,12),(.03,.07,.01,15),(.125,.125,-.0125,17))
-                                      for side in (1,-1)],
+                                      for side in (1,-1)] + [
+                                   dict(tick=1., lot=1., origin=0., mark_tick=100, side=side,
+                                        source=source, timer=timer, reset=reset)
+                                   for source,timer,reset in ((.5,.6,.8), (.9,1.,1.2), (.7,.8,1.))
+                                   for side in (1,-1)],
                                formula=lambda d:3*d["tick"]*d["lot"], reference=decimal_tranche_cash),
+       "protected-pair":dict(points=[dict(tick=tick, lot=lot, price=price, taker_ratio=fee, mode=mode)
+                                    for tick, lot, price in ((.01,.1,1.), (.07,.3,7.), (.1,1.,10.))
+                                    for fee in (.099999999,.1,.100000001) for mode in ("taker","mixed")],
+                             formula=protected_pair_gain, reference=executed_pair_gain),
        "predictable-spot-exposure":dict(symbolic=predictable_spot_identity),
        "exposure-destination-weights":dict(points=[dict(d,q=q) for d,q in zip(points,(1.,-.5,2.))],
                                            formula=lambda d:-.25*d["lot"]*d["tick"], reference=balanced_fill_mark),
@@ -922,11 +966,14 @@ def timing_cases():
         # tick, and a second protected IOC admitted on the original public image.
         env = fw.paired_depth_preset()
         center = env.grid.price_index(env.capital_mark, "nearest")
+        account = fw.PrivateAccountImage(0., None, False, False, 0, 0., 0.,
+                                         env.trading_fee("maker"), env.trading_fee("taker"),
+                                         None, env.max_messages, env.message_window)
         for shift in (-5, 0, 5):
             bid, ask = center+shift-2, center+shift+2
             touch = fw.Touch(bid, ask, 1, 1)
             image = fw.MarketImage(0., touch, None, None, env.capital_mark, env.capital_mark,
-                                   ((bid,1), (bid-1,3)), ((ask,1), (ask+1,3)), ())
+                                   ((bid,1), (bid-1,3)), ((ask,1), (ask+1,3)), (), account=account)
             for lots in (-2, -1, 0, 1, 2):
                 primary = fw.PathObservation(env.observation_delay, image, lots*env.grid.lot, (), (), (), ())
                 view = fw.PortfolioObservation(primary.time, {"P1": primary}, (), (), None)

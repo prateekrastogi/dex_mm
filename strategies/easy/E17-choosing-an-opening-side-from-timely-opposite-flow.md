@@ -24,7 +24,7 @@ Start flat. Observe one complete pair before opening. The evaluator then carries
 
 | Symbol | Meaning | Domain | Unit | Setting |
 |---|---|---|---|---|
-| $b_0$ | Gross ordinary concession per leg | positive integer inside the spread | ticks | 2 |
+| $b_0$ | Gross ordinary concession per leg | fixed at the largest integer inside the spread | ticks | 2 |
 | $n_0$ | Requested clip | positive integer | lots | 1 |
 
 Choose the opening side, quantity, protected limit and role. Maximize long-run Sharpe over positive-edge modes of this fixed rule. With a single funded signed lot, never add while a prior instruction could fill. Terminal wealth includes any unsettled position at the common mark. Operating credit and initial margin .2 on notional 100 give $C=20U$ on the three active markets. [T §1.5] [C10 pp. 234–235]
@@ -40,28 +40,29 @@ This valuation forecasts the common mark through the next service cutoff. The gr
 ## 5. Algorithm
 
 ~~~text
-on start: set position to zero, ticket empty, register invalid (0)
-on opening image delivery: keep register until first timer or delivery + h/2
-    after the timer or timeout, reset to fresh (3) before the first group
-on each dated external group of one lot:
-    slot 1 and fresh: set register to 2d where d = minus aggressor side
-    slot 2 or 3 and register equals twice aggressor side:
-        set register to aggressor side at slot 2 or its negative at slot 3
-    otherwise, or on gaps, bad dates or wrong sizes: set register to 0
-on own receipt: apply each fill once, release unused reservation at final status
-on first timer after opening delivery, including equality:
-    skip visit if lag from delivery exceeds h/2, previous pair incomplete or account not flat
-    otherwise take B = register (±1), schedule callbacks one and two slots later, try B
-on callback: try only the confirmed reducing side, even after a missed match
-on attempt: require current slot image, matching account date and fees
-    require active account, one message left, no live or displayed own order
-    require six ticks between confirmed outside touches and a lot on each
-    apply mode, reserve any ticket, pay c, expire after next customer cutoff
-on book or trade update: keep the dated image, never recount individual matches
-on funding: zero transfer
+start flat with empty ticket and register 0. Clear the register on any feed gap.
+On opening delivery use the first timer through delivery + h/2 inclusive.
+    Require the whole quarter-slot grid and the three dated windows
+    for this original timer lag. Skip entry on failure or timeout.
+    At the timer, if flat and register is ±1, try that side.
+    Reserve both reduction calls at this same lag from their deliveries.
+    After attempt or timeout reset to fresh (3), before slot 1.
+On slots 1, 2, 3 update the register even on skipped visits.
+    Require one external group of one lot at the expected source time in slot 1.
+    If fresh store minus twice its aggressor side. Require its opposite
+    once at slot 2 or 3. Keep its sign at 2 or negate it at 3.
+    Process empty deliveries too. Set 0 on any inconsistency.
+On own receipt count each fill once. Free unused capacity at final status.
+On slots 1 and 2 at the reserved lag, reduce only confirmed inventory.
+Before any order check the current delivery and deadline, matching active
+    ledger and fixed fees, one ticket left until the next slot, no own orders,
+    grid mark, allowed displacement, six-tick spread and two full levels per side.
+    Reserve capacity, pay c and expire after the customer cutoff.
+On other updates retain the dated image. Funding is zero.
+
 ~~~
 
-The companion reads the previous two grouped reports together at the opening. Its evaluator substitutes either history with the same score and calculates the next score from the actual delivered groups. Feed and effect each take $h/4$. Effect precedes a simultaneous sweep. The dealer keeps scoring skipped visits. A one-lot instruction cannot split on this grid. Stop new entries on an unreconciled residual. Time per event and memory are $\Theta(1)$, with no offline policy solve. [arXiv:1806.05849 pp. 5–9]
+Feed and effect each take $h/4$. Effect precedes a simultaneous sweep. Apply the [scheduler](../framework/environment.md#dates-for-scheduled-orders) before dispatch. In a stream call `policy(scored_opening(view, register, law), env, mode)` at the opening and `update_score(register, groups, source, law)` on each delivery, including the opening reset. Use the expected publication date for `source`. The adapter represents the score by equivalent dated groups. A one-lot fill cannot split. Stop new entries on any residual. Event work and storage are $\Theta(1)$ with no precomputation. [arXiv:1806.05849 pp. 5–9]
 
 ## 6. Modes
 
@@ -75,7 +76,7 @@ The mode frontier uses mean $m_i$ and long-run variance $V_i$ per visit from §8
 
 ## 7. Profile
 
-[Calculator conventions](../framework/metrics.md#timing-the-second-customer) apply. Each return starts before the first observation. Rates use seconds. A lot is $z_0$ shares and $U=z_0$ times the tick size. $X$ denotes the common price change over the indicated regression. Idle modes earn zero and have undefined Sharpe. These illustrative results assume access to continuing credit.
+[Calculator conventions](../framework/metrics.md#timing-the-second-customer) apply. Each return starts before the first observation. Rates use seconds. A lot is $z_0$ shares and $U=z_0$ times the tick size. $X$ denotes the common price change over the indicated regression. Idle modes earn zero and have undefined Sharpe. Loss exponents refer to completed visits. These illustrations assume continuing credit.
 
 <!-- profile:begin -->
 
@@ -84,7 +85,7 @@ The mode frontier uses mean $m_i$ and long-run variance $V_i$ per visit from §8
 | Metric | Expression | Scaling law | Status | Common | Calm small-tick | Large-tick | Toxic flow | Jump-prone | Slow block | Rebate venue | Funding carry | Rare displacement | Frequent displacement | Costly immediacy |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Edge rate | mU/A with m from the four outcomes in §8. | Signed Θ((c*−c)U/A) at fixed arrival mix, zero at rest. | exact | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0.0083175208 | 0.010685632 | 0.017302799 |
-| Sources of edge | Equation in §8. Add spread, basis, signed fees and fill mark. Subtract cN_c. Mean inventory mark, funding and rewards zero. | Basis +Θ(D[q_s+b]), fill mark −Θ(PL[1−K]), spread signed Θ(F) off its zero, fees −Θ(b f_T) or zero at f_M=0. Tickets −Θ(cN_c). Multiply by U/A. Idle zero. | exact | spread 0, fees 0, fair_value_basis 0, fill_mark 0, inventory_mark 0, funding 0, rewards 0, messages 0 | spread 0, fees 0, fair_value_basis 0, fill_mark 0, inventory_mark 0, funding 0, rewards 0, messages 0 | spread 0, fees 0, fair_value_basis 0, fill_mark 0, inventory_mark 0, funding 0, rewards 0, messages 0 | spread 0, fees 0, fair_value_basis 0, fill_mark 0, inventory_mark 0, funding 0, rewards 0, messages 0 | spread 0, fees 0, fair_value_basis 0, fill_mark 0, inventory_mark 0, funding 0, rewards 0, messages 0 | spread 0, fees 0, fair_value_basis 0, fill_mark 0, inventory_mark 0, funding 0, rewards 0, messages 0 | spread 0, fees 0, fair_value_basis 0, fill_mark 0, inventory_mark 0, funding 0, rewards 0, messages 0 | spread 0, fees 0, fair_value_basis 0, fill_mark 0, inventory_mark 0, funding 0, rewards 0, messages 0 | spread 0.016304479, fees 0, fair_value_basis 0.00034796875, fill_mark -0.0081260156, inventory_mark 2.0232701e-19, funding 0, rewards 0, messages -0.00020891154 | spread -0.00071833333, fees 0, fair_value_basis 0.0167025, fill_mark -0.00511875, inventory_mark 1.3417544e-18, funding 0, rewards 0, messages -0.00017978516 | spread 0.0050766667, fees 0, fair_value_basis 0.018558333, fill_mark -0.0061425, inventory_mark -2.4208337e-19, funding 0, rewards 0, messages -0.00018970052 |
+| Sources of edge | Equation in §8. Add spread, basis, signed fees and fill mark. Subtract cN_c. Mean inventory mark, funding and rewards zero. | Basis +Θ(D[q_s+b]), fill mark −Θ(PL[1−K]), spread signed Θ(F) off its zero, fees −Θ(b f_T) or zero at f_M=0. Tickets −Θ(cN_c). Multiply by U/A. Idle zero. | exact | spread 0, fees 0, fair_value_basis 0, fill_mark 0, inventory_mark 0, funding 0, rewards 0, messages 0 | spread 0, fees 0, fair_value_basis 0, fill_mark 0, inventory_mark 0, funding 0, rewards 0, messages 0 | spread 0, fees 0, fair_value_basis 0, fill_mark 0, inventory_mark 0, funding 0, rewards 0, messages 0 | spread 0, fees 0, fair_value_basis 0, fill_mark 0, inventory_mark 0, funding 0, rewards 0, messages 0 | spread 0, fees 0, fair_value_basis 0, fill_mark 0, inventory_mark 0, funding 0, rewards 0, messages 0 | spread 0, fees 0, fair_value_basis 0, fill_mark 0, inventory_mark 0, funding 0, rewards 0, messages 0 | spread 0, fees 0, fair_value_basis 0, fill_mark 0, inventory_mark 0, funding 0, rewards 0, messages 0 | spread 0, fees 0, fair_value_basis 0, fill_mark 0, inventory_mark 0, funding 0, rewards 0, messages 0 | spread 0.016304479, fees 0, fair_value_basis 0.00034796875, fill_mark -0.0081260156, inventory_mark 0, funding 0, rewards 0, messages -0.00020891154 | spread -0.00071833333, fees 0, fair_value_basis 0.0167025, fill_mark -0.00511875, inventory_mark 0, funding 0, rewards 0, messages -0.00017978516 | spread 0.0050766667, fees 0, fair_value_basis 0.018558333, fill_mark -0.0061425, inventory_mark 0, funding 0, rewards 0, messages -0.00018970052 |
 | Variance rate | VU²/A including twice the adjacent covariance. | Positive Θ(FU²/A) at fixed nonzero news and bounded payoffs. Idle zero. | exact | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0.089883268 | 0.17654637 | 0.37806772 |
 | Sharpe rate | m/√(AV). | Signed Θ((c*−c)/√A) near the ticket break. Idle undefined. | exact | undefined | undefined | undefined | undefined | undefined | undefined | undefined | undefined | 0.027743067 | 0.025431431 | 0.028140485 |
 | Signed skew time | sgn(c₃)c₃²/c₂³ by the cycle tilt. | Negative on Rare, positive otherwise Θ(A) locally. Idle undefined. | numeric | undefined | undefined | undefined | undefined | undefined | undefined | undefined | undefined | -48.57112 | 186.76318 | 260.64144 |
@@ -114,7 +115,7 @@ The mode frontier uses mean $m_i$ and long-run variance $V_i$ per visit from §8
 | Metric | Expression | Scaling law | Status | Common | Calm small-tick | Large-tick | Toxic flow | Jump-prone | Slow block | Rebate venue | Funding carry | Rare displacement | Frequent displacement | Costly immediacy |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Edge rate | mU/A with m from the four outcomes in §8. | Signed Θ((c*−c)U/A) at fixed arrival mix, zero at rest. | exact | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0.00035603841 | 0.017089844 | 0.0093098958 |
-| Sources of edge | Equation in §8. Add spread, basis, signed fees and fill mark. Subtract cN_c. Mean inventory mark, funding and rewards zero. | Spread −Θ(b), basis +Θ(Db), fees −Θ(b f_T), fill mark zero. Tickets −Θ(cN_c). Multiply by U/A. Idle zero. | exact | spread 0, fees 0, fair_value_basis 0, fill_mark 0, inventory_mark 0, funding 0, rewards 0, messages 0 | spread 0, fees 0, fair_value_basis 0, fill_mark 0, inventory_mark 0, funding 0, rewards 0, messages 0 | spread 0, fees 0, fair_value_basis 0, fill_mark 0, inventory_mark 0, funding 0, rewards 0, messages 0 | spread 0, fees 0, fair_value_basis 0, fill_mark 0, inventory_mark 0, funding 0, rewards 0, messages 0 | spread 0, fees 0, fair_value_basis 0, fill_mark 0, inventory_mark 0, funding 0, rewards 0, messages 0 | spread 0, fees 0, fair_value_basis 0, fill_mark 0, inventory_mark 0, funding 0, rewards 0, messages 0 | spread 0, fees 0, fair_value_basis 0, fill_mark 0, inventory_mark 0, funding 0, rewards 0, messages 0 | spread 0, fees 0, fair_value_basis 0, fill_mark 0, inventory_mark 0, funding 0, rewards 0, messages 0 | spread -0.000390625, fees -3.2552083e-05, fair_value_basis 0.00078125, fill_mark 0, inventory_mark -4.6509167e-23, funding 0, rewards 0, messages -2.0345052e-06 | spread -0.01875, fees -0.0015625, fair_value_basis 0.0375, fill_mark 0, inventory_mark 1.5265567e-20, funding 0, rewards 0, messages -9.765625e-05 | spread -0.0125, fees -0.019791667, fair_value_basis 0.041666667, fill_mark 0, inventory_mark 1.9081958e-20, funding 0, rewards 0, messages -6.5104167e-05 |
+| Sources of edge | Equation in §8. Add spread, basis, signed fees and fill mark. Subtract cN_c. Mean inventory mark, funding and rewards zero. | Spread −Θ(b), basis +Θ(Db), fees −Θ(b f_T), fill mark zero. Tickets −Θ(cN_c). Multiply by U/A. Idle zero. | exact | spread 0, fees 0, fair_value_basis 0, fill_mark 0, inventory_mark 0, funding 0, rewards 0, messages 0 | spread 0, fees 0, fair_value_basis 0, fill_mark 0, inventory_mark 0, funding 0, rewards 0, messages 0 | spread 0, fees 0, fair_value_basis 0, fill_mark 0, inventory_mark 0, funding 0, rewards 0, messages 0 | spread 0, fees 0, fair_value_basis 0, fill_mark 0, inventory_mark 0, funding 0, rewards 0, messages 0 | spread 0, fees 0, fair_value_basis 0, fill_mark 0, inventory_mark 0, funding 0, rewards 0, messages 0 | spread 0, fees 0, fair_value_basis 0, fill_mark 0, inventory_mark 0, funding 0, rewards 0, messages 0 | spread 0, fees 0, fair_value_basis 0, fill_mark 0, inventory_mark 0, funding 0, rewards 0, messages 0 | spread 0, fees 0, fair_value_basis 0, fill_mark 0, inventory_mark 0, funding 0, rewards 0, messages 0 | spread -0.000390625, fees -3.2552083e-05, fair_value_basis 0.00078125, fill_mark 0, inventory_mark 0, funding 0, rewards 0, messages -2.0345052e-06 | spread -0.01875, fees -0.0015625, fair_value_basis 0.0375, fill_mark 0, inventory_mark 0, funding 0, rewards 0, messages -9.765625e-05 | spread -0.0125, fees -0.019791667, fair_value_basis 0.041666667, fill_mark 0, inventory_mark 0, funding 0, rewards 0, messages -6.5104167e-05 |
 | Variance rate | VU²/A including twice the adjacent covariance. | Positive Θ(FU²/A) at fixed nonzero news and bounded payoffs. Idle zero. | exact | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0.0020620818 | 0.15841255 | 0.13536936 |
 | Sharpe rate | m/√(AV). | Signed Θ((c*−c)/√A) near the ticket break. Idle undefined. | exact | undefined | undefined | undefined | undefined | undefined | undefined | undefined | undefined | 0.0078405027 | 0.042938147 | 0.025303735 |
 | Signed skew time | sgn(c₃)c₃²/c₂³ by the cycle tilt. | Positive Θ(A) locally. Idle undefined. | numeric | undefined | undefined | undefined | undefined | undefined | undefined | undefined | undefined | 17875.128 | 307.29358 | 503.04726 |
@@ -144,7 +145,7 @@ The mode frontier uses mean $m_i$ and long-run variance $V_i$ per visit from §8
 | Metric | Expression | Scaling law | Status | Common | Calm small-tick | Large-tick | Toxic flow | Jump-prone | Slow block | Rebate venue | Funding carry | Rare displacement | Frequent displacement | Costly immediacy |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Edge rate | mU/A with m from the four outcomes in §8. | Signed Θ((c*−c)U/A) at fixed arrival mix, zero at rest. | exact | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0.0084929826 | 0.019107799 | 0.013410911 |
-| Sources of edge | Equation in §8. Add spread, basis, signed fees and fill mark. Subtract cN_c. Mean inventory mark, funding and rewards zero. | Basis +Θ(D[q_s+b]), fill mark −Θ(PL[1−K]), spread signed Θ(F) off its zero, fees −Θ(b f_T) or zero at f_M=0. Tickets −Θ(cN_c). Multiply by U/A. Idle zero. | exact | spread 0, fees 0, fair_value_basis 0, fill_mark 0, inventory_mark 0, funding 0, rewards 0, messages 0 | spread 0, fees 0, fair_value_basis 0, fill_mark 0, inventory_mark 0, funding 0, rewards 0, messages 0 | spread 0, fees 0, fair_value_basis 0, fill_mark 0, inventory_mark 0, funding 0, rewards 0, messages 0 | spread 0, fees 0, fair_value_basis 0, fill_mark 0, inventory_mark 0, funding 0, rewards 0, messages 0 | spread 0, fees 0, fair_value_basis 0, fill_mark 0, inventory_mark 0, funding 0, rewards 0, messages 0 | spread 0, fees 0, fair_value_basis 0, fill_mark 0, inventory_mark 0, funding 0, rewards 0, messages 0 | spread 0, fees 0, fair_value_basis 0, fill_mark 0, inventory_mark 0, funding 0, rewards 0, messages 0 | spread 0, fees 0, fair_value_basis 0, fill_mark 0, inventory_mark 0, funding 0, rewards 0, messages 0 | spread 0.016015625, fees -3.2552083e-05, fair_value_basis 0.00078125, fill_mark -0.0080620313, inventory_mark 2.0068737e-19, funding 0, rewards 0, messages -0.00020930908 | spread -0.014583333, fees -0.0015625, fair_value_basis 0.0375, fill_mark -0.0020475, inventory_mark 5.5196733e-19, funding 0, rewards 0, messages -0.00019886719 | spread -0.0041666667, fees -0.019791667, fair_value_basis 0.041666667, fill_mark -0.004095, inventory_mark -1.4230696e-19, funding 0, rewards 0, messages -0.00020242188 |
+| Sources of edge | Equation in §8. Add spread, basis, signed fees and fill mark. Subtract cN_c. Mean inventory mark, funding and rewards zero. | Basis +Θ(D[q_s+b]), fill mark −Θ(PL[1−K]), spread signed Θ(F) off its zero, fees −Θ(b f_T) or zero at f_M=0. Tickets −Θ(cN_c). Multiply by U/A. Idle zero. | exact | spread 0, fees 0, fair_value_basis 0, fill_mark 0, inventory_mark 0, funding 0, rewards 0, messages 0 | spread 0, fees 0, fair_value_basis 0, fill_mark 0, inventory_mark 0, funding 0, rewards 0, messages 0 | spread 0, fees 0, fair_value_basis 0, fill_mark 0, inventory_mark 0, funding 0, rewards 0, messages 0 | spread 0, fees 0, fair_value_basis 0, fill_mark 0, inventory_mark 0, funding 0, rewards 0, messages 0 | spread 0, fees 0, fair_value_basis 0, fill_mark 0, inventory_mark 0, funding 0, rewards 0, messages 0 | spread 0, fees 0, fair_value_basis 0, fill_mark 0, inventory_mark 0, funding 0, rewards 0, messages 0 | spread 0, fees 0, fair_value_basis 0, fill_mark 0, inventory_mark 0, funding 0, rewards 0, messages 0 | spread 0, fees 0, fair_value_basis 0, fill_mark 0, inventory_mark 0, funding 0, rewards 0, messages 0 | spread 0.016015625, fees -3.2552083e-05, fair_value_basis 0.00078125, fill_mark -0.0080620313, inventory_mark 0, funding 0, rewards 0, messages -0.00020930908 | spread -0.014583333, fees -0.0015625, fair_value_basis 0.0375, fill_mark -0.0020475, inventory_mark 0, funding 0, rewards 0, messages -0.00019886719 | spread -0.0041666667, fees -0.019791667, fair_value_basis 0.041666667, fill_mark -0.004095, inventory_mark 0, funding 0, rewards 0, messages -0.00020242187 |
 | Variance rate | VU²/A including twice the adjacent covariance. | Positive Θ(FU²/A) at fixed nonzero news and bounded payoffs. Idle zero. | exact | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0.089574586 | 0.2025442 | 0.26936943 |
 | Sharpe rate | m/√(AV). | Signed Θ((c*−c)/√A) near the ticket break. Idle undefined. | exact | undefined | undefined | undefined | undefined | undefined | undefined | undefined | undefined | 0.028377088 | 0.042457143 | 0.025839502 |
 | Signed skew time | sgn(c₃)c₃²/c₂³ by the cycle tilt. | Negative on Rare, positive otherwise Θ(A) locally. Idle undefined. | numeric | undefined | undefined | undefined | undefined | undefined | undefined | undefined | undefined | -53.825169 | 91.215942 | 40.433853 |
@@ -193,9 +194,9 @@ V=\operatorname{Var}(Y)+S_l^2(2r-1)^2(2a-1)^2[1-(2a-1)^2]/2.
 $$
 Here $Y$ denotes net gain in tick-lots. The [signed-state calculation](../framework/metrics.md#persistence-inventory-and-both-regression-horizons) derives the residence law, spectral gap and regression coefficients. The [finite transform](../framework/metrics.md#finite-gains-and-directional-information) gives the higher cumulants, tail rates and ROI. On Rare, taker has no losing **completed** pair. Its pending placement still permits a temporary loss.
 
-Changing independent news leaves $m$ fixed. Vary $L$ on multiples of nine so the compensating shocks stay on-grid. The affine continuation has slope $-P(1-K)$. An equal fee increase preserves both the gross post and the crossing inequality, giving slope $-2F$. Requested size saturates at one. Scale pair frequency by dilating the service calendar and its aligned delays together. Holding the market clock fixed instead gives the [timer multiplier](../framework/metrics.md#which-service-windows-can-trade). The two experiments have different elasticities.
+Changing independent news leaves $m$ fixed. With amplitude $J$ the centered news on an open lot adds $FJ^2/2$ to $V$. At zero amplitude the right slope of edge is zero and the elasticity is undefined. The timing shock still moves the mark. On these presets vary $L$ in steps of nine ticks. In general use the product of the coprime numerator and denominator of $a/(1-a)$ to keep both compensating shocks on-grid. Mean gain has slope $-P(1-K)$ in the paid loss. On a rescaled grid [interpolate between the actual debits](../framework/metrics.md#cash-at-and-just-beyond-break-even) at successive admissible shocks. An equal increase in both execution fees preserves the gross post and the crossing inequality, giving slope $-2F$. [Ticket charges](../framework/metrics.md#how-execution-and-ticket-costs-change-the-preferred-mode) also affect the lag covariance. Requested size saturates at one. Scale pair frequency by dilating the service calendar and its aligned delays together. Holding the market clock fixed instead gives the [timer multiplier](../framework/metrics.md#which-service-windows-can-trade). The two experiments have different elasticities.
 
-All nine active eight-visit simulations from the empty state passed on 65,536 paths each, seed 170061. The mean and eight transforms at $\pm.005,\pm.01,\pm.015,\pm.02$ per currency were within .98 standard errors. Seven formula families passed 174 comparisons. The [independent return checks](../framework/metrics.md#independent-checks-on-the-return-tails) include all 90 active quantiles.
+All nine active eight-visit simulations from the empty state passed on 65,536 paths each, seed 170061. The mean and eight transforms at $\pm.005,\pm.01,\pm.015,\pm.02$ per currency were within .98 standard errors. Seven formula families passed 462 comparisons, including checks on both sides of a [curvature zero](../framework/metrics.md#persistence-inventory-and-both-regression-horizons) and [fee thresholds on decimal grids](../framework/metrics.md#cash-at-and-just-beyond-break-even). The [independent return checks](../framework/metrics.md#independent-checks-on-the-return-tails) include all 90 active quantiles.
 
 ## 9. Calibration interface
 
@@ -205,23 +206,23 @@ Read fees, clock, lot and quota from the contract. Calibrate off the live decisi
 
 Above $c_*=c+m/N_c$ the mode loses. Suspend entry on a broken feed, clock, price grid, margin or renewal condition. Keep pending exposure reserved until final status and reduce only against confirmed inventory in the selected mode. A price floor, stopped wallet or missing late customer invalidates the distribution. The unusually large compensating mark is an explicit model risk.
 
-On CPython 3.9.6, Darwin arm64, 54,000 entry calls and 36,720 nonempty reductions had 99.9th percentiles .153 and .053 ms or less. A 12.651 ms wall call exceeded 10 ms despite under .285 ms thread time. Other tests reached 24.167 ms wall time on a reduction and 12.273 ms of garbage collection with growing traces. Keep buffers bounded. Drop late entries and halt new service on a missed reduction. Verification used under 0.5 GB for the return run. There is no hard scheduling guarantee.
+On CPython 3.9.6, Darwin arm64, 54,000 entry calls and 36,720 nonempty reductions had 99.9th percentiles .153 and .053 ms or less. A 12.651 ms wall call exceeded 10 ms despite under .285 ms thread time. Other tests reached 24.167 ms wall time on a reduction and 12.273 ms of garbage collection with growing traces. A [tier audit](../framework/easy-audit.md#decision-deadlines) over both release cutoffs reached 17.841 ms for taker. The repeat peaked at 6.298 ms over all modes. Keep buffers bounded. Drop late entries and halt new service on a missed reduction. Verification used under 0.5 GB for the return run. There is no hard scheduling guarantee.
 
 ## 11. Neighbours and when to choose it
 
-At equal capital minimize $R=E[(4-Y)^+]$ in the first scored service. This includes missed opportunity. Hold the Rare settings except $.92\le r\le.98$ and $0<x<1$. The [rival calculation](../framework/metrics.md#an-opening-choice-with-one-ticket) grants free messages, either execution role and even the true orientation after opening. A blind choice costs at least $B_0=3.65(1-x)$. A side nominated before the observation visit, with unrestricted history for deferral, costs at least $B_g=(1-x)[3+(1.35r+5.25(1-r))/4]$.
+At equal capital minimize $R=E[(4-Y)^+]$ on the first scored visit. Use Rare displacement with $.92\le r\le.98$, $0<x<1$. The [paid rival minima](../framework/metrics.md#an-opening-choice-with-one-ticket) grant both roles, reveal $H$ after the opening decision and allow terminal marking. $B_0$ requires all opening inputs together to leave $H$ fair given $j$. $B_g$ fixes the side before the observation visit.
 
 | Neighbour | Difference | Preferred region |
 |---|---|---|
-| E02 | Tracks the paid basis and exit age. It cannot change its initial side from the previous pair's delay. | $m>0,\ R<B_0$ |
-| M16 | May defer a nominated clip for unusable depth. Even a gate learning the previous orientation cannot substitute the other side. | $m>0,\ R<B_g$ |
-| E09 | Charges for the innovation in a sign. The previous closing sign alone is independent of orientation. | $m>0,\ R<B_0$ |
+| E02 | Uses invoice and age after entry. The one-ticket quota forces a choice. Grant either side without timing. | $m>0,\ R<B_0$ |
+| M16 | May defer a nominated clip even with the previous orientation disclosed. It cannot substitute the other side. | $m>0,\ R<B_g$ |
+| E09 | Its sign law is absent. Grant any use of the last sign alone. Adding its date recovers $B$. | $m>0,\ R<B_0$ |
 
-For mixed, averaging the three news atoms gives
+For mixed, averaging over news gives
 $$
 2R=(1-x)[4+3c+(1-K)(9+c)+K(.5-c/2)]+x[4+c+(.5+2c)/4].
 $$
-At $x=1/64$ and $r=.92,.94,.98$, mixed costs $3.23639,3.18270,3.07530$ versus floors $3.36213,3.34294,3.30455$. Maker also passes at $3.25741,3.20336,3.09526$. Taker costs $3.96979$ and fails this test. Independent displacement gives its timing score no cash advantage.
+At $x=1/64$ and $r=.92,.94,.98$, mixed costs $3.23639,3.18270,3.07530$ against $B_g=3.40463,3.38541,3.34696$ and $B_0=3.61667$. Maker passes at $3.25741,3.20336,3.09526$. Taker fails at $3.96979$. At $r=.94$ a rival choosing direction from the preceding cutoff move and current displacement beats mixed at $3.00469$.
 
 ## 12. Provenance
 

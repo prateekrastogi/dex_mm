@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Tier and class | Easy, A |
-| Signature | Ordinary and larger impatient orders buy different marginal lots at two visible prices<br>Delivered same-contract mark with separate marginal concessions for first and additional shares<br>Two executable levels, own confirmed quantity and committed shares<br>Offer two fixed tranches per side with distinct fee-inclusive limits, and enforce both marginal limits on an immediate sweep<br>Count both live tranches against the same hard position bound<br>One linear perpetual on one book<br>A large incoming order can reach the second price only after exhausting the better level |
+| Signature | Ordinary and larger impatient orders buy different marginal lots at two visible prices<br>Delivered same-contract mark with separate marginal concessions for first and additional shares<br>Delivered contract mark and outside touch, confirmed inventory and committed shares<br>Offer two fixed tranches per side with distinct fee-inclusive limits, and enforce both marginal limits on an immediate sweep<br>Count both live tranches against the same hard position bound<br>One linear perpetual on one book<br>A large incoming order can reach the second price only after exhausting the better level |
 | Requires | A linear perpetual P1, delivered contract mark, price–time matching, post-only and protected IOC orders, dated execution reports and native expiry. Uses the price, dislocation, marked flow, book, execution, margin and settlement modules. |
 | Classes | Common fitted skew negative in all modes<br>Common decision-horizon curvature estimate negative in all modes<br>Fixed-horizon tails exponential on active books and bounded for idle Calm taker<br>Common maker and mixed reach min, taker at least s<br>Capacity limited by residual sweep depth and signed headroom |
 | Sources | [T §2.2] [T §2.3] [T §2.5] [T §4.2] [T §16.1] [G2 pp. 23–24] [H4 pp. 71–73] [arXiv:2405.18594 pp. 7–11, 13–14] |
@@ -27,7 +27,7 @@ In sixteenths of $\Delta$, publish/decide/match at 0/4/8, visit at 9 and 10, pur
 
 ## 3. Formal problem
 
-Maximize FIFO reach at fixed concessions. Submit each side’s longest eligible prefix under §5’s message and collateral constraints. Fair value $F$ is the delivered P1 mark through expiry. Observe touch, tariffs and own reports. The three policy variables in shares are confirmed inventory $q$ and unresolved buys/sales $B^+,B^-$. Quote only at $B^+=B^-=0$. The account reconciles partial and terminal reports by at most four order IDs. Venue inputs are $(w,\tau,z_0,\Delta,Q_*)$, half-spread, tick, lot, interval and funded share cap. [T §2.2] [T §2.6] [T §14.1]
+Maximize FIFO reach at fixed concessions. Propose each side’s longest eligible prefix under the position cap. Apply the message quota in submission order. The venue tests collateral separately for each ticket, so a rejected inner ticket can leave an accepted outer order. Fair value $F$ is the delivered P1 mark through expiry. Observe touch, tariffs and own reports. The three policy variables in shares are confirmed inventory $q$ and unresolved buys/sales $B^+,B^-$. Quote only at $B^+=B^-=0$. The account reconciles partial and terminal reports by at most four order IDs. Venue inputs are $(w,\tau,z_0,\Delta,Q_*)$, half-spread, tick, lot, interval and funded share cap. [T §2.2] [T §2.6] [T §14.1]
 
 | Symbol | Meaning | Domain | Units | Default |
 |---|---|---|---|---:|
@@ -55,10 +55,11 @@ Book delivery: replace mark and touch. Outside trade alone: retain snapshot.
 Fill receipt: add signed executed shares to q. Set the order’s commitment to the reported remainder.
 Terminal report: release that order’s remaining commitment.
 Funding: reconcile cash to fills effective before the cutoff.
-Timer: skip if mark missing, account stopped, prior order unresolved or own liquidity displayed.
+Timer: require a delivered touch, finite mark and active private account dated to the same image.
+    Skip if a prior order is unresolved or own liquidity is displayed.
     For buy then sell, inner then outer, apply §4 and §6.
         Stop the side on zero size or an ineligible inner order. Omit an ineligible outer order.
-        Set expiry = venue effect time (rounded up to a block boundary if batched) + Δ.
+        Use decimal addition for expiry = venue effect time (next eligible block if batched) + Δ.
         Drop over-quota instructions. Otherwise record the commitment and debit the placement charge.
         Enqueue if the venue reserves the lots. Track a risk rejection until its report.
 Effect: process simultaneous dealer instructions in submission order on a continuous book.
@@ -81,19 +82,21 @@ One delivered touch prices the cohort. Unilateral fills stay within $H_ez_0$ per
 | Taker | 0 | 0 | $10-4t-4a$ | $14-4t-4a$ |
 | Mixed | $A'$ | $A'+2(2-f)$ | $10-4t-6a$ | $14-4t-6a$ |
 
-For $\pi=((1-h)(1-p),(1-h)p,h/2,h/2)$, write $m_i=E_\pi x_i$, $v_i=\mathrm{Var}_\pi x_i$. At equal capital and horizon, mode $i$ leads when $m_i\sqrt{v_j}\ge m_j\sqrt{v_i}$ for every positive-variance pair. Equality ties.
+For $\pi=((1-h)(1-p),(1-h)p,h/2,h/2)$, let $X_i$ take the four entries in mode $i$’s row with those probabilities. Write $m_i=E_\pi X_i$, $v_i=\mathrm{Var}_\pi X_i$. At equal capital and horizon, mode $i$ leads when $m_i\sqrt{v_j}\ge m_j\sqrt{v_i}$ for every positive-variance pair. Equality ties.
 
-**Calm.** At decision times the arrival and expiry phases leave the refreshed touch below IOC eligibility ($1.55w<1.66w$). Taker stays flat. Maker and mixed coincide (five paired 120-second paths, 1,041 passive lots, Sharpe 0.522404 per $\sqrt{\mathrm{s}}$). Relaxation regressions use independent seeds. Fees or delays can change eligibility. [T §2.5] [Book clock](../framework/environment.md)
+**Calm.** From flat, the [refreshed touch](../framework/environment.md#execution-of-the-first-protected-ioc) and mark arrive together. The best possible concession is $1.5w+\tau/2-w=.55w$. Either first IOC requires $.5w+.16w=.66w$. Taker therefore submits nothing and stays flat at every admissible decision interval. Delay alone cannot remove this gap. Lower fees can (§8). Maker and mixed coincide on the baseline clock (five paired 120-second paths, 1,041 passive lots, Sharpe 0.522404 per $\sqrt{\mathrm{s}}$). Relaxation regressions use independent seeds. [T §2.5]
+
+For the other six presets, the [second-hour comparisons](../framework/metrics.md#do-the-e01-mode-rankings-survive-longer-cash-windows) distinguish a fitted lead from a lead supported across several holding horizons.
 
 **Common.** Under open credit, scaling placement charges by $s\ge0$ preserves orders. Gain $G+sM$ combines nonmessage gain and baseline message cash. Variance rate $v_G+2sv_{GM}+s^2v_M$ includes serial covariance. Switches tie. [T §14.1] [T §20.1] [T §20.5]
 
 | Projection | Winner below switch | Switch to taker | Taker edge reaches zero |
 |---|---|---:|---:|
 | 4 s | Maker | 12.2235 (raw marks 12.2302) | 63.7331 |
-| 12 s | Mixed | 12.6458 | 63.7114 |
-| 20 s | Mixed | 12.5398 | 63.6879 |
+| 12 s | Mixed | 12.6458 (raw marks 12.6467) | 63.7114 |
+| 20 s | Mixed | 12.5398 (raw marks 12.5399) | 63.6879 |
 
-All fits prefer profitable taker at $12.646<s<63.687$. Independent 300-second paths leave baseline maker/mixed unresolved. Maker–taker/mixed–taker crossings at three path-cluster SE are 11.87 (9.98–13.75)/11.84 (9.34–14.35). Reproduce four-second coefficients with `--placement-rates` at $s=0,1,2$.
+Taker has positive edge and leads on [all six fits](../framework/easy-audit.md#how-grouping-payments-changes-the-e01-switch) for $12.647<s<63.687$. On [300-second windows within eight independent days per mode](../framework/metrics.md#do-the-e01-mode-rankings-survive-longer-cash-windows), the baseline maker–mixed gap is unresolved. Maker–taker and mixed–taker crossings with three whole-day standard errors are 11.87 (9.98–13.75) and 11.84 (9.34–14.35). Reproduce four-second coefficients with `--placement-rates` at $s=0,1,2$.
 
 | Mode | Edge $10^{-6}(a-bs)$, $(a,b)$ | Variance rate $10^{-7}(c-ds+es^2)$, $(c,d,e)$ |
 |---|---|---|
@@ -113,7 +116,7 @@ Open credit pays fees and messages. A hard wallet checks margin and pending fill
 | Mixed | 8 / 6 | −240.0% → −71.5% |
 | Taker | 0 / 0 | All eight pairs identical |
 
-From flat before delivery, record inventory, commitments, fee tier, dislocation and basis signs every $4\Delta$. Retain basis reversals. Bin cash/price at $wz_0/2,w/2$, date fees, rewards and funding in hourly products, and weight inventory by holding seconds. [Distribution conventions](../framework/metrics.md)
+From flat before delivery, record inventory, commitments, fee tier, dislocation and basis signs every $4\Delta$. Active fits retain basis reversals. For Calm taker, inventory alone identifies the sole recurrent state $q=0$ after opening. Wealth is constant, the relaxation time is zero and there is no second regression horizon. Bin cash and price at $wz_0/2,w/2$, date fees, rewards and funding in hourly products, and weight inventory by holding seconds. [Distribution conventions](../framework/metrics.md)
 
 | Physical check | Fit and samples | Maximum discrepancies in standard errors (SE), wealth mean and four transforms |
 |---|---|---|
@@ -128,7 +131,7 @@ From flat before delivery, record inventory, commitments, fee tier, dislocation 
 | 64 physical days, two independent 32-day panels | 0.1408 (panels 0.1716/0.1021) | 8.275 | 8.018 |
 | 4 s fit | 0.1410 | 8.242 | 7.951 |
 
-ES bounds cover integration error. Physical 95% pointwise rank bounds are [8.2284, 8.3392] for the median, upper-only for Q01 and lower-only for Q99. Zero losses in 64 days yield a 4.57% one-sided 95% upper bound. Maker one-/thirty-day SD rises from 0.1410/0.7724 at 4 s to 0.1467/0.8037 at 20 s. Raw marks raise Common daily SD ≤0.000085 and shift one-/thirty-day ES05 ≤0.0212/0.1161 of capital. [T §20.5]
+ES bounds cover integration error. The [physical 95% pointwise intervals](../framework/metrics.md#do-the-e01-mode-rankings-survive-longer-cash-windows) use ranks 22 and 43 for the median, giving [8.2283, 8.3392] rounded outwards. Q01 and Q05 have only upper limits, Q95 and Q99 only lower limits. Zero losses in 64 days give a one-sided 95% upper bound $1-.05^{1/64}<4.573\%$. Maker one-/thirty-day SD rises from 0.1410/0.7724 at 4 s to 0.1467/0.8037 at 20 s. Raw marks raise Common daily SD ≤0.000085 and shift one-/thirty-day ES05 ≤0.0212/0.1161 of capital. [T §20.5]
 
 Common one-second gamma (path-cluster SE), maker/taker/mixed, is −368.71 (40.33), −212.16 (52.00), −390.02 (35.60). Settled-hour taker gives −148.79 (61.25), 2.43 SE below zero. Relaxation gammas and both horizons’ betas include zero at three SE. [T §20.6] [Convexity](../framework/metrics.md#finite-horizon-distribution-inventory-and-convexity)
 
@@ -239,14 +242,17 @@ $$
 All four derivatives on 23 active fits matched 32-point contours at two radii within $7.21\times10^{-7}$ relative error. Calm taker earns zero identically. Fixed-start mean and four signed tilts passed across 24 cases within 2.924 SE after retries (1,472 independent validation seeds). [T §11.3] [T §14.1] [T §20.1] [arXiv:2301.00224 pp. 5–6, 19–20]
 
 <!-- claim:decimal-tranches -->
-With two free slots and zero fees, exact one- and two-tick concessions ahead of the book earn $3\tau z_0$ per two-lot sweep. [T §2.2] [T §2.5]
+With two free slots and zero execution fees, exact one- and two-tick concessions ahead of the book earn $3\tau z_0$ per two-lot sweep. This includes a sweep at [inclusive expiry](../framework/environment.md#fee-changes-at-inclusive-expiry) when an earlier rebate has just reset to zero. Both sides were checked at expiry times .8, 1 and 1.2 seconds. [T §2.2] [T §2.5] [T §18.4]
+
+<!-- claim:protected-pair -->
+With $k=3$ and $w=1.8\tau$, each second IOC needs $1.9+t\le2$ to fill one tick behind the touch. At $t=.1$ both windows fill twice, earning $10-4t$ before tickets in units of $U$. Just above .1 only the first lots fill, earning $6-2t$. Taker sends four tickets either way. Mixed sends six at equality and seven just above it because holding one lot leaves room for another passive order in the second window. [T §2.3] [T §2.5]
 
 <!-- claim:service-ce -->
 **Ordinary pair.** Let $(A,B,G)=z_0(\tau-f_M,2\tau-f_M,3\tau-f_M)$, $c=c_{\rm new}$. Each visit fills inside. Only large visits ($I\sim\mathrm{Bernoulli}(p)$) clear older depth and fill outside, giving $Y=2A-4c+2BI$. Payment $x$ with probability $r$ has certainty equivalent $b_r(x)=-\gamma^{-1}\log(1-r+re^{-\gamma x})$, $\gamma>0$. Compare $V/C$, where $V=2A-4c+b_p(2B)$. [T §11.1] [T §14.1]
 
 <!-- claim:service-bound -->
 <!-- claim:opposite-ioc -->
-Allow E08/E20 free tickets and any feasible clip at one price per side before both visits. Mean gain is bounded by $D=2\max((1+p)A,2pG,0)$. [T §2.5] [T §11.1]
+Allow E08 and E20 one free ticket per side before both visits, either a post or an IOC, with any feasible clip. Mean gain is bounded by $D=2\max((1+p)A,2pG,0)$. [T §2.5] [T §11.1]
 
 | Orders from flat | Maximum proceeds or cost |
 |---|---|
@@ -279,16 +285,16 @@ At §11’s inputs the first visit gives $V_1=A-4c+b_p(B)=1.176047>D/2=1.091250$
 Doubling the flat inner clip saves two tickets and costs one tick per side on large visits, mean increment $2(c-pU)$.
 
 <!-- claim:service-frontier -->
-Ordinary maker/mixed cycles spend eight tickets. Dislocations fill four IOC lots and mixed pays two additional passive tickets. Flat iid cycles of length $L=2\Delta$ give Sharpe $m_i/\sqrt{Lv_i}$. For positive means, $m_i^2E[x_j^2]-m_j^2E[x_i^2]=0$ is cubic in $h$. At $p=1/8$ and §2’s tariff, maker, mixed and taker lead successively on $0<h<1$. Exact roots tie, rounded switches are 0.273032 and 0.999866. [T §14.1] [Service experiment](../framework/environment.md#illustrative-verification-contracts)
+Ordinary maker/mixed cycles spend eight tickets. Dislocations fill four IOC lots and mixed pays two additional passive tickets. Flat iid cycles of length $L=2\Delta$ give Sharpe $m_i/\sqrt{Lv_i}$. For positive means, $m_i^2E[X_j^2]-m_j^2E[X_i^2]=0$ has degree at most three in $h$. At $p=1/8$ and §2’s tariff, maker, mixed and taker lead successively on $0<h<1$. Exact roots tie, rounded switches are 0.273032 and 0.999866. [T §14.1] [Service experiment](../framework/environment.md#illustrative-verification-contracts)
 
 <!-- claim:service-cumulants -->
-For scaling S take $p=h=\epsilon\downarrow0$, $a>0$, maker/mixed $x_0>0$, mixed/taker $x_2,x_3>x_0$. With $d_i=x_i-x_0$, expansion of $\log E\exp[v(X/U-x_0)]$ gives
+For one mode, write $X=X_i$, $m=E X$ and $x_0,\ldots,x_3$ for its four entries from left to right in §6. Cash gain is $UX$. For scaling S take $p=h=\epsilon\downarrow0$, $a>0$, maker/mixed $x_0>0$, mixed/taker $x_2,x_3>x_0$. With $d_i=x_i-x_0$ and $b_j=d_1^j+(d_2^j+d_3^j)/2$, expand $\log E\exp[v(X-x_0)]$ at zero. The ordinary large branch has mass $\epsilon-\epsilon^2$ and each dislocation has mass $\epsilon/2$. Thus
 $$
-c_j=\frac{U^j}{L}\left[\mathbf1_{j=1}x_0+\epsilon\big(d_1^j+(d_2^j+d_3^j)/2\big)+O(\epsilon^2)\right],\quad 1\le j\le4.
+c_j=\frac{U^j}{L}\left[\mathbf1_{j=1}x_0+\epsilon b_j+O(\epsilon^2)\right],\quad 1\le j\le4.
 $$
 For fixed $n=T/L$, nonbaseline mass $O(n\epsilon)$ eventually leaves all five quantiles at baseline. Maker needs $k=\lfloor nx_0/(x_0+8a)\rfloor+1$ negative cycles to lose. Exactly $k$ suffice with ordinary-small outcomes elsewhere. Thus strict loss probability is $\Theta(\epsilon^k)$ and signed ES05 falls below baseline ROI by $\Theta(n\epsilon U/C)$. [T §11.2] [T §20.5]
 
-Set $d=8a$, $r=-U\theta$. Under maker’s minimizing tilt large gains decay fastest. Balancing $x_0(1-\epsilon)^2e^{-rx_0}\sim d\epsilon e^{rd}$ gives $L\iota=[x_0/(x_0+d)]\log(1/\epsilon)+O(1)$ and $\epsilon e^{R^*Ud}\to1$. Each §2 service fill earns more than eight tickets. Prefill costs peak at two tickets for taker and eight for mixed (four empty-window, four next-opening). Both peaks occur. Thus maximum running drawdowns are $2c,8c$ despite nonnegative cycle gains. Maker loses $8c$ per consecutive dislocated cycle. Bounded intracycle moves preserve its adjustment exponent. [T §14.1] [T §20.5] [T §11.2]
+Set $d=8a$, $r=-U\theta$. Under maker’s minimizing tilt large gains decay fastest. Balancing $x_0(1-\epsilon)^2e^{-rx_0}\sim d\epsilon e^{rd}$ gives $L\iota=[x_0/(x_0+d)]\log(1/\epsilon)+O(1)$ and $\epsilon e^{R^*Ud}\to1$. Debit tickets at decision. In mixed, the two ordinary visits together earn at least $2(1-f)U>8c$ before further charges. Each dislocated window earns at least $(5-2t)U>8c$ on its IOC pair since $t<1/2$. Between those gains the largest debit is $8c$ (four empty-window tickets and four at the next opening). Taker trades only in dislocations and pays $2c$ before each pair. All fills earn positive marked cash. Both maximum running drawdowns, $8c$ for mixed and $2c$ for taker, occur with positive probability. Maker loses $8c$ per consecutive dislocated cycle. Bounded intracycle moves preserve its adjustment exponent. [T §14.1] [T §20.5] [T §11.2]
 
 <!-- claim:predictable-spot-exposure -->
 <!-- claim:exposure-destination-weights -->
@@ -329,7 +335,7 @@ The same preference holds with all three modes active. In an ordinary cycle the 
 | Neighbour | Difference | Preferred region |
 |---|---|---|
 | E08 | One price for both lots. Two inside lots earn CE 2.152893 after tickets. | $V>D$ on completed pairs. Also $0<u<1,\ 0<j/\tau\le.04$ below. |
-| E20 | Reserves size for later demand. Buying one at 102 and offering three at 103 earns mean 1.6525 at final mark 100. | $V>D$ without the later premium. At $C=30.04$, §8 gives $0.001117<\eta<0.014786$ (inward rounded). At $\eta=.01$, E01 earns $2.341079>V-4c=2.315574>D+9U\eta=2.2725$. Reserving two earns 0.039889. |
+| E20 | Reserves size for later demand. In the broader §8 rival menu, buying one at 102 and offering three at 103 earns mean 1.6525 at final mark 100. | $V>D$ without the later premium. At $C=30.04$, §8 gives $0.001117<\eta<0.014786$ (inward rounded). At $\eta=.01$, E01 earns $2.341079>V-4c=2.315574>D+9U\eta=2.2725$. Reserving two earns 0.039889. |
 | M04 | One gap lot needs touch clearance to serve small orders. | $V>D_{\rm gap}=1.84$. CE 0.566140 (both gaps passive), 0.910000 (one IOC, opposite gap), 1.820000 (clear/quote both, either size). |
 
 Two lots per cleared gap beat E01 at 2.396140. This needs four tickets, two prices per side and more than M04’s one-lot reserve. [T §2.5] [T §11.1] [FIFO calculator](../framework/profile.py)

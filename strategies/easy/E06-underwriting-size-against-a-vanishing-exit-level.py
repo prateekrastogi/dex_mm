@@ -32,12 +32,10 @@ DEFAULT_TERMS = ExitTerms()
 
 
 def covered_lots(levels, side, threshold):
-    """side is the dealer's entry side. threshold is the last permitted exit tick."""
-    if len(levels) < 2:
+    """Stress a validated one- or two-level prefix on the exit side."""
+    if len(levels) == 1:
         return 0
-    (first, a), (second, b) = levels[:2]
-    if side*(first-second) <= 0 or min(a, b) <= 0:
-        raise ValueError("expected two occupied levels in execution order")
+    (first, a), (second, b) = levels
     # Remove the larger raw quantity, removing the better tick on a tie.
     tick, lots = (first, a) if a < b else (second, b)
     return lots if side*(tick-threshold) >= 0 else 0
@@ -46,17 +44,20 @@ def covered_lots(levels, side, threshold):
 def policy(state, env, mode, *, terms=DEFAULT_TERMS):
     """Use the delivered P1 index, confirmed lots and an owner-free book."""
     routed = isinstance(state, fw.PortfolioObservation)
-    view = state.books.get("P1") if routed else state
-    if view is None or view.image is None or view.image.account is None:
+    view = state.decision_book("P1") if routed else state
+    if not isinstance(view, fw.PathObservation):
         return ()
 
     def quantities(i, cap, book):
         image = book.image
+        depth = image.best_two_levels()
+        if depth is None:
+            return 0, 0
         center = Fraction(str(image.oracle))
         allowance = Fraction(str(terms.exit_ratio)) * Fraction(str(env.half_spread))
         fee = env.trading_fee("taker")
         sizes = []
-        for side, levels in ((1, image.bids), (-1, image.asks)):
+        for side, levels in zip((1, -1), depth):
             threshold = env.grid.fee_bound(-side, center - side*allowance, fee)
             cover = min(cap, covered_lots(levels, side, threshold))
             sizes.append(min(terms.base_lots, max(0, cover - side*i)))
@@ -150,7 +151,22 @@ class ExitProfile(fw.InventoryProfile):
                                           trial(env.funding_period, 836001, 24))
 
 
-def supplement_limits(cells):
+def opening_fee_scale(env):
+    """Last possible taker opening, accounting for both price tests (§8)."""
+    w = env.half_spread
+    lo = 1 + DEFAULT_TERMS.band_ratio
+    hi = DEFAULT_TERMS.exit_ratio - 1
+    mid = (lo + hi)/2
+    gap = min(abs(abs(env.dislocation)/w + b - mid) for b in (-1, 1))
+    return ((hi - lo)/2 - max(0., gap - env.grid.tick/(2*w))) * w/env.taker_fee
+
+
+def supplement_limits(cells, env, mode):
+    if mode == "taker" and env.name != "Common" and not env.batch_interval:
+        cutoff = opening_fee_scale(env)
+        cells["Fee sensitivity"] += (f" · joint entry and exit s_open≈{fw.number(cutoff)}"
+                                     " · positive for 0≤s<s_open, idle for s≥s_open (§8)")
+        cells["Latency class"] = "min, no finite upper break on mesh at fixed delays (§8)"
     cells.update({"Time per event": "≤2 surviving-price tests, ≤2 mode-order evaluations",
                   "Memory": "1 signed balance, ≤2 unresolved tickets, 2 levels per side",
                   "Offline cost": "4 policy parameters, 0 fitted coefficients, 0 control solves"})
@@ -158,7 +174,7 @@ def supplement_limits(cells):
 
 
 def supplemental_cells(env, mode, actual_policy, profile):
-    return supplement_limits(intervention_panel(env, mode, actual_policy).run())
+    return supplement_limits(intervention_panel(env, mode, actual_policy).run(), env, mode)
 
 
 def evaluate_inventory_case(job):
@@ -174,20 +190,27 @@ def evaluate_inventory_case(job):
 
 
 
+PASSIVE_CAPTURE = 2 - Fraction(.03)
+AGGRESSIVE_CAPTURE = 2 - Fraction(.07)
+
+
 def visit_terms(mode, p, r):
     """Success mass F, conditional per-lot concession mean g and variance S."""
+    p, r = Fraction(p), Fraction(r)
     if mode == "maker":
         F = 1-p+p*r
         t = p*r/F
-        return F, 1.97+t, t*(1-t)
+        return F, PASSIVE_CAPTURE+t, t*(1-t)
     if mode == "taker":
-        return p, 1.93, 0.
-    return 1., 1.97-.04*p, .04**2*p*(1-p)
+        return p, AGGRESSIVE_CAPTURE, 0
+    difference = PASSIVE_CAPTURE-AGGRESSIVE_CAPTURE
+    return Fraction(1), PASSIVE_CAPTURE-difference*p, difference**2*p*(1-p)
 
 
 def visit_rates(mode, p, r, J, c):
     """Closed forms at equal weights on both depth shapes."""
     F, g, S = visit_terms(mode, p, r)
+    c = Fraction(c)
     if mode == "taker":
         mu = F*(12*g-7*c)/10
         residual = F*(1168*g*g-1296*c*g+378*c*c)/500 - mu*mu
@@ -200,14 +223,15 @@ def visit_rates(mode, p, r, J, c):
 def frontier_claims():
     @lru_cache(None)
     def measured(mode, h, p, r, J, c):
-        kernel = fw.exit_depth_service(policy, mode, h, p, r, J, c)
+        # Rational branch masses retain each fee and ticket until the final sum.
+        kernel = fw.exit_depth_service(policy, mode, Fraction(h), Fraction(p), Fraction(r), J, c)
         mu, v = kernel.cumulants(2)
         stats = kernel.inventory_stats()
         return mu, stats["rms"], stats["relaxation_seconds"], v, mu/math.sqrt(v)
 
     def formula(point):
-        h, mode, c = point["h"], point["mode"], point["c"]
-        p, r = point["p"], point["r"]
+        mode = point["mode"]
+        h, p, r, c = (Fraction(point[k]) for k in ("h", "p", "r", "c"))
         F, g, _ = visit_terms(mode, p, r)
         live = (2-h*h)/(3-h)
         mu = (4-2*h)/(3-h)*F*g - (p if mode == "taker" else 2)*live*c
@@ -226,20 +250,27 @@ def frontier_claims():
                                 (.5,.75,.5,2,.1), (.5,.99,0.,1,.07), (.5,.875,1.,6,0.),
                                 (.125,.2,0.,2,.15), (.4,.75,.5,1,.03), (.9,.9,1.,4,.12))
               for mode in fw.MODE_NAMES for k in range(5 if h == .5 else 3)]
+    for p, r in ((.125, 0.), (.5, .5), (.875, 1.)):
+        for mode in fw.MODE_NAMES:
+            F, g, _ = visit_terms(mode, p, r)
+            cut = float(12*F*g/(7*F if mode == "taker" else 14))
+            for c in (math.nextafter(cut, 0.), cut, math.nextafter(cut, math.inf)):
+                checks.append(dict(mode=mode, h=.5, p=p, r=r, J=3, c=c, metric=0))
     return {"exit-frontier": dict(formula=formula, reference=reference, points=checks)}
 
 
 def capacity_claims():
     def formula(point):
         mode, p, n, c = (point[k] for k in ("mode", "p", "n", "c"))
+        p, c = Fraction(p), Fraction(c)
         F, g, _ = visit_terms(mode, p, point["r"])
         A = F*g
         if mode == "taker":
-            first = .75*p*(g-c)
+            first = 3*p*(g-c)/4
             third = p*(4*g+c)/55
         else:
-            first = .75*A-1.5*c
-            third = 0. if mode == "maker" else p*(1.93-.2*A+.4*c)/(10+p)
+            first = 3*(A-2*c)/4
+            third = 0 if mode == "maker" else p*(AGGRESSIVE_CAPTURE+(2*c-A)/5)/(10+p)
         if n == 1:
             return first
         second = visit_rates(mode, p, point["r"], 3, c)[0]
@@ -377,13 +408,18 @@ def size_claims():
     def actual(point):
         a, b = point["depth"]
         d = point["distance"]
-        view = exit_observation(env, point["i"], ((100-d,a), (99-d,b)), ((100+d,a), (101+d,b)))
+        # Published levels may use unsigned feed integers. The sell-side
+        # tick difference is negative even when both ticks are positive.
+        tick = np.uint8 if point["unsigned"] else int
+        view = exit_observation(env, point["i"], ((tick(100-d),a), (tick(99-d),b)),
+                                ((tick(100+d),a), (tick(101+d),b)))
         orders = policy(view, env, "maker", terms=ExitTerms(base_lots=point["n"]))
         return sum(env.grid.lot_count(o.size) for o in orders if o.side == point["side"])
 
-    tests = [dict(i=q, side=e, n=n, distance=d, depth=depth)
+    tests = [dict(i=q, side=e, n=n, distance=d, depth=depth, unsigned=unsigned)
              for q in range(-2,3) for e in (-1,1) for n in range(1,6)
-             for d in (4,8,9,10) for depth in ((2,2), (3,1), (1,3), (3,3))]
+             for d in (4,8,9,10) for depth in ((2,2), (3,1), (1,3), (3,3))
+             for unsigned in (False, True)]
     return {"exit-size": dict(formula=maximum, reference=actual, points=tests)}
 
 
@@ -439,7 +475,8 @@ def profile_definitions():
                           "In §6 the third-lot gain is +Θ(p) and larger clips add zero."),"numeric"),
             "Latency class": ("Supremum of profitable decision intervals holding the other clocks fixed. "
                               "A supported grid point gives a lower bound.",
-                              "At a finite last crossing Δ*, +Θ(Δ*). The true cutoff can exceed the last tested interval.","numeric"),
+                              ("On the six continuous isolated markets μ is +Θ(wz₀/Δ) along the mesh from baseline. "
+                               if taker else "") + "At a finite last crossing Δ*, +Θ(Δ*). The grid gives a lower bound.","numeric"),
             "Time per event": ("Inspect the first two levels per side and reconcile the outstanding pair.",
                                "+Θ(1) with fixed precision and ticket count.","exact"),
             "Memory": ("Confirmed quantity, unresolved pair and fixed snapshot prefix.",
@@ -469,10 +506,37 @@ def profile_definitions():
                 ("Interval","Δ, keeping good-through at effect plus Δ","Dilation of all service clocks gives μ∝1/Δ. Varying Δ alone changes eligibility.")):
             rows[label+" sensitivity"] = (
                 "Scale "+axis+". Estimate x∂ₓμ/μ with paired ±⅛ and ±¼ differences, bracketing supported sign changes.",
-                direct+" Inventory and orders can reverse total signs. At a smooth simple zero x*≠0 the signed "
+                direct+(" On the six continuous isolated books the joint fee ceiling gives a linear approach to zero from below in s."
+                        if taker and label == "Fee" else "")+
+                " Inventory and orders can reverse total signs. At a smooth simple zero x*≠0 the signed "
                 "elasticity is asymptotic to x/(x−x*) of order Θ(|x*|/|x−x*|).","numeric")
         results[mode] = rows
     return results
+
+
+def opening_claims():
+    markets = {name: env for name, env in fw.profile_markets().items()
+               if name != "Common" and not env.batch_interval}
+
+    def reference(point):
+        # Search for positive length in currency units, at both basis signs.
+        env = markets[point["market"]]
+        w = env.half_spread
+        tick = env.grid.tick
+        low, high = 0., DEFAULT_TERMS.exit_ratio*w
+        for _ in range(60):
+            fee = (low + high)/2
+            entry = (1 + DEFAULT_TERMS.band_ratio)*w + fee
+            exit_limit = (DEFAULT_TERMS.exit_ratio - 1)*w - fee
+            if any(max(entry, center - tick/2) < min(exit_limit, center + tick/2)
+                   for center in (abs(env.dislocation) - w, abs(env.dislocation) + w)):
+                low = fee
+            else:
+                high = fee
+        return low/env.taker_fee
+
+    return {"exit-opening": dict(formula=lambda p: opening_fee_scale(markets[p["market"]]),
+                                 reference=reference, points=[dict(market=n) for n in markets])}
 
 
 def verification_cases():
@@ -480,7 +544,7 @@ def verification_cases():
         name: dict(ExitProfile(env, mode, policy).experiment(), supplement=supplemental_cells)
         for name, env in fw.profile_markets().items()} for mode in fw.MODE_NAMES}
     claims = {**size_claims(), **frontier_claims(), **capacity_claims(),
-              **shock_claims(), **preference_claims()}
+              **shock_claims(), **preference_claims(), **opening_claims()}
     return dict(definitions=profile_definitions(), evaluations=evaluations, unavailable={},
                 timing=timing_cases(), claims=claims)
 

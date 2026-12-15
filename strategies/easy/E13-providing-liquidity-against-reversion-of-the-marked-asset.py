@@ -6,7 +6,6 @@ from fractions import Fraction
 from functools import lru_cache, partial
 import json
 import math
-from numbers import Integral, Real
 from pathlib import Path
 import sys
 
@@ -16,48 +15,45 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from strategies.framework import profile as fw
 
 
-def _finite(x):
-    return isinstance(x, Real) and not isinstance(x, bool) and math.isfinite(x)
-
-
-@lru_cache(maxsize=64,typed=True)
-def _ratio(x):
-    return Fraction(str(x))
+_number = fw._band_input
+_ratio = fw._band_number
 
 
 def policy(state, env, mode, *, clip=1, speed=None):
     """One decision per publication. Unconfirmed tickets occupy their original capacity."""
     if mode not in fw.MODE_NAMES:
         raise ValueError("unknown execution mode")
-    if type(clip) is not int or clip < 1 or (speed is not None and (not _finite(speed) or speed < 0)):
+    if type(clip) is not int or clip < 1 or (speed is not None and (not _number(speed) or speed < 0)):
         raise ValueError("positive whole clip and nonnegative reversion speed required")
     routed = isinstance(state, fw.PortfolioObservation)
-    view = state.books.get("P1") if routed else state
+    view = state.decision_book("P1", exact_dates=True) if routed else state
     law = env.anchor_session
-    if law is None or view is None or view.orders or view.image is None:
+    if (law is None or not isinstance(view, fw.PathObservation)
+            or not isinstance(view.image, fw.MarketImage)
+            or env.grid.price_origin or env.batch_interval or env.matching != "continuous"
+            or not all(map(_number,(env.kappa,env.half_spread))) or min(env.kappa,env.half_spread) <= 0):
         return ()
     image = view.image
-    account, touch, mark = image.account, image.touch, image.perp_mark
-    if (not isinstance(account, fw.PrivateAccountImage) or account.stopped or account.tier_eligible
-            or account.fee_until is not None or not isinstance(touch, fw.Touch) or image.own_displayed
-            or any(not isinstance(n, Integral) or isinstance(n, bool) for n in (touch.bid,touch.ask))
-            or not all(map(_finite, (mark, view.inventory, image.source, view.time, account.source,
-                                     account.message_reset, env.kappa, env.half_spread)))
-            or not 0 <= image.source == account.source < account.message_reset
-            or not isinstance(account.message_slots, Integral) or isinstance(account.message_slots, bool)
-            or not 0 <= account.message_slots <= env.max_messages
-            or (account.maker_fee, account.taker_fee) != (env.trading_fee("maker"), env.trading_fee("taker"))
-            or min(env.kappa,env.half_spread) <= 0 or env.batch_interval or env.matching != "continuous"
-            or not image.bids or image.bids[0] != (touch.bid,touch.bid_lots)
-            or not image.asks or image.asks[0] != (touch.ask,touch.ask_lots)):
+    if (not fw.renewed_fixed_book(image, env)
+            or not all(map(_number,(image.source,view.time)))):
         return ()
-    elapsed = _ratio(view.time) - _ratio(image.source) - _ratio(env.observation_delay)
-    cutoff = float(_ratio(image.source) + 3*_ratio(law.period)/4)
+    touch, mark = image.touch, image.perp_mark
+    tick = _ratio(env.grid.tick)
+    deviation = _ratio(law.center)-_ratio(mark)
+    if (abs(deviation) != law.distance*tick or touch.ask-touch.bid not in (2, 8)
+            or (touch.ask+touch.bid)*tick != 2*_ratio(mark)):
+        return ()
+    source = _ratio(image.source)
+    elapsed = _ratio(view.time) - source - _ratio(env.observation_delay)
+    cutoff = source + 3*_ratio(law.period)/4
     if not 0 <= elapsed < _ratio(env.decision):
         return ()
     # During delivery the published mark is fixed. Only the next update can revalue the lot.
-    reduction = 2*_ratio(law.flip) if speed is None else _ratio(-math.expm1(-speed*law.period))
-    change = reduction*(_ratio(law.center)-_ratio(mark))
+    if speed is None:
+        reduction = 2*_ratio(law.flip)
+    else:
+        reduction = _ratio(-math.expm1(-float(fw._grid_scalar(speed))*law.period))
+    change = reduction*deviation
     width = 1/(_ratio(env.kappa)*_ratio(env.half_spread))
 
     def sizes(q, cap, observation):
@@ -106,76 +102,98 @@ def experiment(env,mode):
                 profile_options=options,supplement=supplement,trial=trial)
 
 
-def _terms(env,mode):
-    """Probability and anchor-valued proceeds conditional on room to trade, by width."""
+def _ticket(env):
+    """Actual per-ticket debit in units of one tick on one lot."""
+    return Fraction(env.new_cost)/(_ratio(env.grid.tick)*_ratio(env.grid.lot))
+
+
+def _terms(env,mode,shift=0):
+    """Eligible fill and anchor proceeds by width. Shift both fees in ticks."""
     law = env.anchor_session
-    for b,w in law.widths():
-        cross = mode != "maker" and b+env.taker_fee <= 3.5
+    tick = _ratio(env.grid.tick)
+    maker = _ratio(env.maker_fee)/tick+shift
+    taker = _ratio(env.taker_fee)/tick+shift
+    x,a,j = map(_ratio,(law.narrow,law.arrival,law.inclusion))
+    passive = j*a*(1-_ratio(env.informed_probability))
+    for b,w in ((1,x),(4,1-x)):
+        cross = mode != "maker" and b+taker <= Fraction(7,2)
         if cross:
-            f = law.inclusion
-            gain = law.distance-b-env.taker_fee
+            f = j
+            gain = law.distance-b-Fraction(env.taker_fee)/tick-shift
         else:
-            k = min(b-1,math.floor(_ratio(3.5)-_ratio(env.maker_fee)))
-            f = (law.inclusion*law.arrival*(1-env.informed_probability)
-                 if mode != "taker" and k > -b else 0.)
-            gain = law.distance-k-env.maker_fee
+            k = min(b-1,math.floor(Fraction(7,2)-maker))
+            f = passive if mode != "taker" and k > -b else 0
+            gain = law.distance-k-Fraction(env.maker_fee)/tick-shift
         yield w,f,gain,cross
 
 
-def _totals(env,mode):
-    terms = tuple(_terms(env,mode))
+def _totals(env,mode,shift=0):
+    terms = tuple(_terms(env,mode,shift))
     F = sum(w*f for w,f,_,_ in terms)
     G = sum(w*f*g for w,f,g,_ in terms)
     x = sum(w for w,_,_,cross in terms if cross)
     return F,G,x
 
 
-def _edge(env,mode):
-    """Mean per visit in the 4.5-tick forecast cell, at any nonnegative common fee bump."""
-    F,G,x = _totals(env,mode)
-    u,c = env.anchor_session.flip,env.new_cost
-    if F == 0:
-        return 0. if mode == "taker" else -2*c
+def _edge(env,mode,shift=0):
+    """Mean per visit at the frozen 4.5-tick forecast, starting flat."""
+    F,G,x = _totals(env,mode,shift)
+    u,c = _ratio(env.anchor_session.flip),_ticket(env)
+    if not F:
+        return -c*x if mode=="taker" else -2*c
     h = u/(3*u+(1-2*u)*F)
     return 2*h*(G-c*x) if mode=="taker" else 2*h*G-c*(1+h)
 
 
-def _risk_and_clip(env,mode):
+def _risk_and_clip(env,mode,clip=1):
     """Eliminate the endpoint term in long-run variance only. Evaluate the two-lot marginal."""
     law = env.anchor_session
-    u,c = law.flip,env.new_cost
+    u,c = _ratio(law.flip),_ticket(env)
     F,G,x = _totals(env,mode)
+    taking = mode=="taker"
+    if not F:
+        return (x*(1-x)*c*c if taking else 0),0
+    if not u:
+        # The first fill aligns forever. Only the opposite post can cost a ticket.
+        return 0,0
     h = u/(3*u+(1-2*u)*F)
     m = _edge(env,mode)
-    taking = mode=="taker"
-    H = (m-G+c*(x if taking else 2))/F
+    r0 = G-c*(x if taking else 2)
+    t = x*_ratio(law.inclusion)/F
+    gain = law.distance-1-Fraction(env.taker_fee)/_ratio(env.grid.tick)
+    extra = h*t*(m-r0+F*gain)/(1-h*t)
+    if clip >= 2:
+        m += extra
+    else:
+        t = 0
+    opposed = h/(1-h*t)
+    flat = opposed*(1-t)
+    H = (m-r0)/F
     d = ((0 if taking else -c)-m)/u
-    v = {-1:H-(1-u)*d,0:0.,1:H+u*d}
-    V = u*(1-u)*d*d*(1-h)
-    for z,pi in ((-1,h),(0,h),(1,1-2*h)):
+    v = {-1:H-(1-u)*d,0:0,1:H+u*d}
+    V = u*(1-u)*d*d*(1-flat)
+    for z,pi in ((-1,opposed),(0,flat),(1,1-opposed-flat)):
         for w,f,g,cross in _terms(env,mode):
-            f = f if z < 1 else 0.
+            f = f if z < 1 else 0
             count = int(cross and z < 1) if taking else 2-abs(z)
-            for lot,mass in ((0,1-f),(1,f)):
+            fill = 2 if clip >= 2 and z == -1 and cross else 1
+            for lot,mass in ((0,1-f),(fill,f)):
                 if mass:
                     after = z+lot
                     r = lot*g-c*count-m+(1-u)*v[after]+u*v[-after]-v[z]
                     V += pi*w*mass*r*r
-    t = x*law.inclusion/F
-    extra = h*t*F*(H+law.distance-1-env.taker_fee)/(1-h*t)
     return V,extra
 
 
 def _fee_intervals(env,mode):
     """Reprice through all tick crossings. Each right boundary belongs to its left cell."""
     parts = []
-    lo = 0.
-    for hi in (.375,1.375,2.25,2.375,3.375,4.375,5.375,6.375):
-        e = replace(env,maker_fee=env.maker_fee+hi,taker_fee=env.taker_fee+hi)
-        m = _edge(e,mode)
-        f = _totals(e,mode)[0]
-        u = e.anchor_session.flip
-        slope = 2*f*u/(3*u+(1-2*u)*f)
+    lo = 0
+    for hi in map(_ratio,(.375,1.375,2.25,2.375,3.375,4.375,5.375,6.375)):
+        m = _edge(env,mode,hi)
+        f = _totals(env,mode,hi)[0]
+        u = _ratio(env.anchor_session.flip)
+        slope = 2*f*u/(3*u+(1-2*u)*f) if f else 0
         if slope and m+slope*(hi-lo)>0:
             end = min(hi,hi+m/slope)
             if parts and parts[-1][1]==lo and parts[-1][2]:
@@ -183,8 +201,11 @@ def _fee_intervals(env,mode):
             else:
                 parts.append((lo,end,m>0))
         lo = hi
-    return " ∪ ".join(("[" if lo==0 else "(")+f"{lo:.8g},{hi:.8g}"+("]" if closed else ")")
-                      for lo,hi,closed in parts)
+    labels = {x:f"{float(x):.8g}" for lo,hi,_ in parts for x in (lo,hi)}
+    if len(set(labels.values())) < len(labels):
+        labels = {x:str(x) for x in labels}
+    return " ∪ ".join(("[" if lo==0 else "(")+f"{labels[lo]},{labels[hi]}"+("]" if closed else ")")
+                      for lo,hi,closed in parts) or "none"
 
 
 def supplement(env,mode,algorithm,profile):
@@ -197,20 +218,22 @@ def supplement(env,mode,algorithm,profile):
         return {**resources,"Capacity":"no eligible lots, zero increment, undefined elasticity",
                 "Volatility sensitivity":idle,"Toxicity sensitivity":idle,"Flow sensitivity":idle,
                 "Fee sensitivity":idle,"Interval sensitivity":idle,"Latency class":"none"}
-    u,a,j,L = law.flip,law.arrival,law.inclusion,law.period
-    xi,c = env.informed_probability,env.new_cost
+    u,a,j,L = map(_ratio,(law.flip,law.arrival,law.inclusion,law.period))
+    xi,c = _ratio(env.informed_probability),_ticket(env)
+    taker_ticks = Fraction(env.taker_fee)/_ratio(env.grid.tick)
+    U = env.grid.cash_unit
     F,G,x = _totals(env,mode)
     m = _edge(env,mode)
     V,extra = _risk_and_clip(env,mode)
-    if not (m>0 and math.isclose(m,L*profile["edge"],rel_tol=1e-10)
-            and math.isclose(V,L*profile["variance"],rel_tol=1e-10)):
+    if not (m>0 and math.isclose(m*U,L*profile["edge"],rel_tol=1e-10)
+            and math.isclose(V*U**2,L*profile["variance"],rel_tol=1e-10)):
         raise ArithmeticError("anchor rates disagree with the execution ledger")
     D = 3*u+(1-2*u)*F
     h = u/D
     # Multiplying m by D leaves an affine function of a(1-xi), or of u separately.
     taker = mode=="taker"
-    charges = 0. if taker else c
-    Gp = G-x*j*(law.distance-1-env.taker_fee)
+    charges = 0 if taker else c
+    Gp = G-x*j*(law.distance-1-taker_ticks)
     Fp = F-x*j
     slope = 2*u*Gp-(1-2*u)*Fp*(charges+m)
     flow = slope/(D*m)
@@ -220,16 +243,21 @@ def supplement(env,mode,algorithm,profile):
     a_break = "none"
     xi_break = "none"
     if loss>0 and m*D<=loss:
-        a_break = f"{max(0.,a*(1-m*D/loss)):.8g}"
-        xi_break = f"{min(1.,xi+(1-xi)*m*D/loss):.8g}"
-    toxicity = -xi*flow/(1-xi) if flow else 0.
+        a_break = f"{float(a*(1-m*D/loss)):.8g}"
+        xi_break = f"{float(xi+(1-xi)*m*D/loss):.8g}"
+    if xi:
+        toxicity = f"E={float(-xi*flow/(1-xi) if flow else 0.):.8g}"
+    else:
+        right = -slope*U/(D*L) if Fp else 0.
+        toxicity = f"E undefined at zero, right slope {right:.8g}/s"
+    side = "left " if a==1 else ""
     return {**resources,
-            "Capacity":f"1→2 Δμ={extra/L:.8g}/s, E={extra/m:.8g}, plateau at {2 if x else 1} lot(s)",
-            "Volatility sensitivity":f"E={vol:.8g}, RMS break {2*law.distance*math.sqrt(u_zero):.8g} ticks",
-            "Toxicity sensitivity":f"E={toxicity:.8g}, ξ break {xi_break}",
-            "Flow sensitivity":f"E={flow:.8g}, a break {a_break}",
-            "Fee sensitivity":f"E={-env.taker_fee*2*h*F/m:.8g}, positive for added ticks {_fee_intervals(env,mode)}",
-            "Interval sensitivity":f"at {L:g} s E undefined, both limits μ/4={m/(4*L):.8g}/s",
+            "Capacity":f"1→2 Δμ={extra*U/L:.8g}/s, E={float(extra/m):.8g}, plateau at {2 if x else 1} lot(s)",
+            "Volatility sensitivity":f"E={float(vol):.8g}, RMS break {2*law.distance*math.sqrt(u_zero):.8g} ticks",
+            "Toxicity sensitivity":f"{toxicity}, ξ break {xi_break}",
+            "Flow sensitivity":f"{side}E={float(flow):.8g}, a break {a_break}",
+            "Fee sensitivity":f"E={float(-taker_ticks*2*h*F/m):.8g}, positive for added ticks {_fee_intervals(env,mode)}",
+            "Interval sensitivity":f"at {float(L):g} s E undefined, both limits μ/4={m*U/(4*L):.8g}/s",
             "Latency class":"min, positive through 300 s on rational timers"}
 
 
@@ -308,24 +336,51 @@ def claims():
 
     def data(p):
         env = markets[p["market"]]
-        d = p.get("fee",0.)
-        law = replace(env.anchor_session,**{k:p[k] for k in ("arrival","flip") if k in p})
-        return replace(env,anchor_session=law,maker_fee=env.maker_fee+d,taker_fee=env.taker_fee+d,
+        if "tick" in p:
+            env = fw.service_grid(env,p["tick"],p["lot"])
+        shift = _ratio(p.get("fee",0))*_ratio(env.grid.tick)
+        law = replace(env.anchor_session,**{k:p[k] for k in
+                      ("arrival","flip","narrow","inclusion") if k in p})
+        return replace(env,anchor_session=law,maker_fee=float(_ratio(env.maker_fee)+shift),
+                       taker_fee=float(_ratio(env.taker_fee)+shift),
+                       new_cost=p.get("ticket",env.new_cost),
                        informed_probability=p.get("xi",env.informed_probability))
 
     @lru_cache(None)
     def measured(env,mode,clip):
-        # For the volatility intervention quote the original estimate throughout.
+        # Freeze the forecast when changing the physical switch probability.
         algo = partial(policy,clip=clip,speed=math.log(10)/env.decision)
         k = _kernel(env,mode,algo)
+        if env.grid == fw.Grid(1.):
+            # Every mass in these small tests lies on a known rational lattice.
+            # Recover it from the shared matcher and retain the actual debits.
+            law = env.anchor_session
+            scale = math.prod(_ratio(p).denominator for p in (
+                law.inclusion,law.arrival,env.informed_probability,law.flip,law.narrow))
+            masses = [Fraction(round(w*scale),scale) for w in k.weight]
+            if scale > 2**38 or any(p <= 0 or abs(p-Fraction(w)) > Fraction(1,2**42)
+                                    for p,w in zip(masses,k.weight)):
+                raise ArithmeticError("unresolved anchor probability")
+            totals = [0]*k.n
+            for i,p in zip(k.source,masses):
+                totals[i] += p
+            if any(p != 1 for p in totals):
+                raise ArithmeticError("incomplete anchor mass")
+            k = fw.AdditiveKernel(k.n,k.source,k.destination,masses,k.reward,k.move,
+                                  labels=k.labels,block_seconds=k.block_seconds,
+                                  inventory=k.inventory,endpoint_only=True)
         _,live = k._reachable_kernel([0])
-        if clip==2 and mode=="taker":
-            live = live._closed_subkernel(np.flatnonzero(live.inventory))
+        # Only stationary moments discard a geometric wait for the first fill.
+        if not live.irreducible:
+            common = set.intersection(*(set(live._reach([i],live._out)) for i in range(live.n)))
+            if not common:
+                raise ArithmeticError("no unique operating class")
+            live = live._closed_subkernel(np.array(sorted(common)))
         return live
 
     def rate(p,order,clip=1):
         env = data(p)
-        return measured(env,p["mode"],clip).cumulants(order)[-1]*env.decision
+        return measured(env,p["mode"],clip).cumulants(order)[-1]*env.decision/env.grid.cash_unit**order
 
     def duration(p):
         env = data(p)
@@ -345,16 +400,39 @@ def claims():
         return fw.joint_convexity(k,k.block_seconds,k.stationary())["gamma"]
 
     changes = [dict(p,**change) for p in points for change in (
-        {},{"arrival":.55},{"arrival":1.},{"xi":.32},{"xi":.83},{"flip":.18},{"flip":.49},
+        {},{"arrival":.55},{"arrival":1.},{"xi":0.},{"xi":.32},{"xi":.83},{"flip":.18},{"flip":.49},
         *({"fee":fee} for fee in (.125,.375,.37501,1.375,2.25,2.25001,2.375,3.375,
                                    3.37501,4.375,5.375,6.375,6.37501)))]
+    scaled = points + [dict(p,tick=tick,lot=lot) for p in points
+                       for tick,lot in ((.1,.7),(.003,.01),(.01,10.))]
+    limits = [dict(p,**change) for p in points for change in (
+        {"inclusion":0.},{"arrival":0.},{"xi":1.},{"narrow":0.},{"narrow":1.},
+        {"flip":0.},{"flip":0.,"inclusion":0.})]
+    def double(env,mode):
+        return _edge(env,mode)+_risk_and_clip(env,mode)[1]
+
+    single,reverse = [],[]
+    for p in points:
+        env,mode = data(p),p["mode"]
+        for group,mean in ((single,_edge),(reverse,double)):
+            gross = mean(replace(env,new_cost=0),mode)
+            after = mean(replace(env,new_cost=1),mode)
+            c = float(gross/(gross-after))
+            group.extend(dict(p,ticket=z) for z in
+                         (math.nextafter(c,0.),c,math.nextafter(c,math.inf)))
+    # Exactly zero at 3/8, positive again after retreating a tick.
+    gap = dict(market="Wide quotes",mode="maker",narrow=109/128,arrival=.75,
+               xi=.125,inclusion=3/8,ticket=63/128)
+    single.extend(dict(gap,fee=z) for z in (.374,.375,.376))
     return {
-        "cash":dict(points=changes,formula=lambda p:_edge(data(p),p["mode"]),
-                    reference=lambda p:rate(p,1)),
-        "variance":dict(points=points,formula=lambda p:_risk_and_clip(data(p),p["mode"])[0],
+        "cash":dict(points=changes+scaled[len(points):]+limits+single,
+                    formula=lambda p:_edge(data(p),p["mode"]),reference=lambda p:rate(p,1)),
+        "variance":dict(points=scaled+limits+single,formula=lambda p:_risk_and_clip(data(p),p["mode"])[0],
                         reference=lambda p:rate(p,2)),
-        "clip":dict(points=points,formula=lambda p:(_edge(data(p),p["mode"])
-                    +_risk_and_clip(data(p),p["mode"])[1]),reference=lambda p:rate(p,1,2)),
+        "reversal":dict(points=scaled+limits+reverse,formula=lambda p:_risk_and_clip(data(p),p["mode"],2)[0],
+                        reference=lambda p:rate(p,2,2)),
+        "clip":dict(points=scaled+limits+reverse,formula=lambda p:double(data(p),p["mode"]),
+                    reference=lambda p:rate(p,1,2)),
         "relaxation":dict(points=points,formula=duration,
                           reference=lambda p:measured(data(p),p["mode"],1).relaxation()),
         "curvature":dict(points=points,formula=curvature,reference=projection),

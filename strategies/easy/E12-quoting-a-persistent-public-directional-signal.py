@@ -3,7 +3,6 @@
 from fractions import Fraction
 from functools import lru_cache, partial
 import math
-from numbers import Integral, Real
 from pathlib import Path
 import sys
 
@@ -13,43 +12,50 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from strategies.framework import profile as fw
 
 
-def _finite(x):
-    return isinstance(x, Real) and not isinstance(x, bool) and math.isfinite(x)
+def _positive(x):
+    return (isinstance(x, Fraction) or fw._reported_number(x)) and x > 0
+
+
+def _fixed_fee(fee):
+    return (isinstance(fee, fw.Fee) and fw._reported_number(fee.per_share)
+            and fw._reported_number(fee.fraction) and fee.fraction == 0)
 
 
 def policy(state, env, mode, *, horizon=2., clip=1):
     """P1 only. A stale flag can predict less even if the underlying sign never changed."""
     if mode not in fw.MODE_NAMES:
         raise ValueError("unknown mode")
-    if type(clip) is not int or clip < 1 or not _finite(horizon) or horizon <= 0:
+    if type(clip) is not int or clip < 1 or not _positive(horizon):
         raise ValueError("positive whole-lot clip and finite positive horizon required")
+    if env.matching != "continuous" or env.batch_interval:
+        return ()
     routed = isinstance(state, fw.PortfolioObservation)
-    view = state.books.get("P1") if routed else state
-    if view is None or view.orders or view.image is None:
+    view = state.decision_book("P1") if routed else state
+    image = fw.new_cohort_image(view, env)
+    if (image is None or not fw._integer(image.direction) or image.direction not in (-1, 1)
+            or not fw.current_mesh_image(image.source, view.time, env)
+            or image.best_two_levels() is None or not fw._reported_number(image.perp_mark)
+            or not all(map(_positive, (env.signal_rate, env.drift_amplitude,
+                                       env.kappa, env.half_spread)))):
         return ()
-    image = view.image
-    account, book, sign = image.account, image.touch, image.direction
-    if (not isinstance(sign, Integral) or isinstance(sign, bool) or sign not in (-1, 1)
-            or not isinstance(book, fw.Touch) or image.own_displayed
-            or any(not isinstance(p, Integral) or isinstance(p, bool) for p in (book.bid, book.ask))
-            or not isinstance(account, fw.PrivateAccountImage) or account.stopped
-            or not all(map(_finite, (image.source, view.time, image.perp_mark, view.inventory,
-                                     account.source, account.message_reset, env.signal_rate,
-                                     env.drift_amplitude, env.kappa, env.half_spread)))
-            or account.source != image.source or not 0 <= image.source <= view.time
-            or account.message_reset <= image.source
-            or (account.tier_eligible and (not isinstance(account.maker_fee, fw.Fee)
-                or not _finite(account.fee_until) or account.fee_until <= image.source))
-            or not isinstance(account.message_slots, Integral) or isinstance(account.message_slots, bool)
-            or not 0 <= account.message_slots <= env.max_messages
-            or min(env.signal_rate, env.drift_amplitude, env.kappa, env.half_spread) <= 0
-            or not image.bids or image.bids[0] != (book.bid, book.bid_lots)
-            or not image.asks or image.asks[0] != (book.ask, book.ask_lots)):
+    account = image.account
+    if (not _fixed_fee(account.maker_fee) or not _fixed_fee(account.taker_fee)
+            or not fw._reported_number(env.taker_fee) or env.taker_fee < 0
+            or not fw._reported_number(env.maker_fee)
+            or fw._band_number(account.maker_fee.per_share) > fw._band_number(env.maker_fee)
+            or fw._band_number(account.taker_fee.per_share) != fw._band_number(env.taker_fee)
+            or (not account.tier_eligible and (account.fee_until is not None
+                or fw._band_number(account.maker_fee.per_share) != fw._band_number(env.maker_fee)))):
         return ()
-    delay = float(Fraction(str(env.effect_at(view.time))) - Fraction(str(image.source)))
-    shift = math.exp(-2*env.signal_rate*delay)*fw.expected_signal_move(
-        sign, env.drift_amplitude, env.signal_rate, horizon)
-    ratio = 1/(Fraction(str(env.kappa))*Fraction(str(env.half_spread)))
+
+    # Compute the drift integral in binary64 from the published decimal inputs.
+    rate, drift, H = (float(fw._band_number(x)) for x in
+                      (env.signal_rate, env.drift_amplitude, horizon))
+    delay = float(fw._band_number(env.effect_at(view.time)) - fw._band_number(image.source))
+    shift = math.exp(-2*rate*delay)*fw.expected_signal_move(int(image.direction), drift, rate, H)
+    if not math.isfinite(shift):
+        return ()
+    ratio = 1/(fw._band_number(env.kappa)*fw._band_number(env.half_spread))
 
     def quantities(q, cap, snapshot):
         return min(clip, cap-q), min(clip, cap+q)
@@ -172,17 +178,19 @@ def evaluate_inventory_case(job):
 
 def service_statistics(mode, near, followup, forecast, cost, jump=5):
     """Closed forms for the comparison in §6. Cash and time units are ticks and visits."""
-    d, c = forecast, cost
+    # Keep the supplied binary amounts through the final subtraction at a fee tie.
+    near, followup, d, c = map(Fraction, (near, followup, forecast, cost))
+    immediate = -Fraction(5, 4)
     h = int(mode != "taker")
-    F = k = second = 0.
+    F = k = second = 0
     weighted = []
     for b, w in ((1, near), (4, 1-near)):
         if b == 1 and mode != "maker":
-            f, a = 1., -1.25
+            f, a = 1, immediate
         elif mode == "taker":
-            f, a = 0., 0.
+            f, a = 0, 0
         else:
-            f, a = followup, .875-b
+            f, a = followup, Fraction(7, 8)-b
         n = 2 if h else int(b == 1)
         j = n-h
         weighted.append((w, f, a, n, j))
@@ -193,12 +201,25 @@ def service_statistics(mode, near, followup, forecast, cost, jump=5):
     mean = 2*k/3
     v = -k/(3*F)
     variance = second - mean**2 - 2*k*(d-c*h)/9 + 2*k*k/(27*F)
-    ioc = near if mode != "maker" else 0.
-    reversal = ioc*(3*F*(d-1.25)-k)/(3*(3*F-ioc))
+    ioc = near if mode != "maker" else 0
+    # A second lot can execute only on an inward, narrow-book IOC.
+    held2 = 2*F/(3*F-ioc)
+    v2 = (ioc*(d+immediate)-k)/(3*F-ioc)
+    mean2 = k+F*v2
+    variance2 = 0
+    for w, f, a, n, j in weighted:
+        # Average the squared corrected gain over the final signed mark.
+        flat = f*((a+d-c*n+v2-mean2)**2+jump**2-d**2)+(1-f)*(c*n+mean2)**2
+        aligned = (d-c*h-mean2)**2+jump**2-d**2
+        opposed = f*(a-c*j-v2-mean2)**2+(1-f)*((d+c*j+mean2)**2+jump**2-d**2)
+        variance2 += w*((1-held2)*flat+held2*(aligned+opposed)/2)
+    variance2 += held2*ioc/2*((d+2*immediate-c-mean2)**2+jump**2-d**2
+                             -(immediate-c-v2-mean2)**2)
+    ten_visits = 10*mean2-v2*held2*(1-(1-(3*F-ioc)/2)**10)
 
     # The coefficient of J² in the third cumulant uses the corrected
     # increment times the terminal holding indicator.
-    ri = 0.
+    ri = 0
     g = .1
     u = 1.25 if mode == "maker" else 1.15
     t = math.exp(g*c)
@@ -210,7 +231,8 @@ def service_statistics(mode, near, followup, forecast, cost, jump=5):
         trade = math.exp(-g*a)
         flat += w*t**n*(1-f+f*trade*(phi-skew)*u)
         held += w*(t**h*(phi-skew)+t**j*((1-f)*(phi+skew)+f*trade/u))/2
-    return dict(mean=mean, variance=variance, reversal=mean+reversal, bound=max(flat, held),
+    return dict(mean=mean, variance=variance, reversal=mean2, bound=max(flat, held),
+                double_variance=variance2, double_ten=ten_visits,
                 relaxation=-4/math.log1p(-F/2), third=2*ri/F-4*F*d/3, fourth=8/(9*F)-2)
 
 
@@ -227,8 +249,11 @@ def claims():
 
     @lru_cache(None)
     def fifo(mode, near, followup, forecast, cost, jump=5, clip=1):
-        return fw.directional_service(partial(policy, clip=clip), mode, near, followup,
-                                      forecast=forecast, cost=cost, jump=jump)
+        # Form the complements and joint masses before rounding. The venue
+        # still charges cost on the actual tickets and computes the live shift.
+        return fw.directional_service(partial(policy, clip=clip), mode, Fraction(near),
+                                      Fraction(followup), forecast=Fraction(forecast),
+                                      cost=cost, jump=jump)
 
     def formula(pt):
         metric = pt.pop("metric")
@@ -241,13 +266,16 @@ def claims():
             factor = 1.25 if pt["mode"] == "maker" else 1.15
             vector = np.array([factor, 1., factor])
             return max((k.matrix(-.1) @ vector)/vector)
-        if metric == "reversal":
+        if metric in ("reversal", "double_variance", "double_ten"):
             double = fifo(**pt, clip=2)
-            if pt["mode"] == "taker":
-                # Positive near probability. After a geometric first wait
-                # each fill reverses, so only ±1 contribute to mean rate.
+            if metric == "double_ten":
+                return double.finite_mean(40, initial=1)
+            # If every aligned fill is an IOC, the first opening ends the
+            # geometric wait from flat. Only ±1 contribute to long-run rates.
+            if pt["mode"] == "taker" or (pt["mode"] == "mixed" and
+                                        (pt["near"] == 1 or pt["followup"] == 0)):
                 double = double._closed_subkernel(np.flatnonzero(double.inventory))
-            return 4*double.cumulants(1)[0]
+            return 4*double.cumulants(2)[int(metric == "double_variance")]
         if metric == "relaxation":
             return k.relaxation()
         if metric in ("mean", "variance"):
@@ -267,9 +295,25 @@ def claims():
                                                         (.8, .25, .5, 3.), (.5, .5, 2., .5))],
                              formula=increment, reference=integrated)}
     for label, metrics in (("frontier", ("mean", "variance", "relaxation")),
-                           ("capacity", ("reversal",)), ("shocks", ("third", "fourth")),
+                           ("capacity", ("reversal", "double_variance", "double_ten")), ("shocks", ("third", "fourth")),
                            ("preference", ("bound",))):
         group = inputs+vertices if label == "preference" else inputs
+        if label == "capacity":
+            group = inputs + [dict(mode="mixed", near=x, followup=p, forecast=4.65, cost=.01)
+                              for x,p in ((1.,.45),(.75,0.),(.4,0.))]
+        if label in ("frontier", "capacity"):
+            # Test the nearest ticket price and both adjacent prices. Include
+            # the first ten visits from flat even when all later fills reverse.
+            extra = [dict(mode=m, near=x, followup=.5, forecast=d) for m in fw.MODE_NAMES
+                     for x, d in ((.25, 4.375), (.5, 4.6875), (.75, 4.84375))]
+            breaks = []
+            for point in group + extra:
+                gross = service_statistics(**dict(point, cost=0))[metrics[0]]
+                net = service_statistics(**dict(point, cost=1))[metrics[0]]
+                fee = float(gross/(gross-net))
+                for c in (math.nextafter(fee, 0.), fee, math.nextafter(fee, math.inf)):
+                    breaks.append(dict(point, cost=c))
+            group = group + breaks
         checks[label] = dict(points=[dict(pt, metric=k) for pt in group for k in metrics],
                              formula=formula, reference=reference)
     return checks

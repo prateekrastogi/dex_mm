@@ -6,8 +6,9 @@ import argparse
 import math
 import numpy as np
 import time
+from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
-from decimal import Decimal, ROUND_CEILING, ROUND_FLOOR
+from decimal import Decimal, DecimalException, ROUND_CEILING, ROUND_FLOOR, localcontext
 from fractions import Fraction
 from functools import lru_cache
 from heapq import heapify, heappop, heappush
@@ -26,6 +27,17 @@ def _decimal(value):
     return Decimal(str(value))
 
 
+def _grid_scalar(value):
+    """Use signed integer arithmetic and the published decimal of a short float."""
+    if isinstance(value, np.timedelta64):
+        raise ValueError("a duration cannot specify a grid unit")
+    if isinstance(value, np.integer):
+        return int(value)
+    if isinstance(value, (np.float16, np.float32)):
+        return float(str(value))
+    return value
+
+
 def _add_units(quantity, change):
     """Apply a signed asset movement in the same decimal units on both ledgers."""
     return float(_decimal(quantity) + _decimal(change))
@@ -42,8 +54,12 @@ def _side(value):
     return value
 
 
+def _integer(value):
+    return isinstance(value, (int, np.integer)) and not isinstance(value, (bool, np.timedelta64))
+
+
 def _count(value):
-    if isinstance(value, (bool, np.bool_)) or not isinstance(value, (int, np.integer)) or value < 0:
+    if not _integer(value) or value < 0:
         raise ValueError("expected a nonnegative integer lot count")
     return int(value)
 
@@ -71,6 +87,8 @@ class Grid:
     minimum_notional: float = 0.0
 
     def __post_init__(self):
+        for field in ("tick", "lot", "price_origin", "minimum_size", "minimum_notional"):
+            object.__setattr__(self, field, _grid_scalar(getattr(self, field)))
         if self.tick <= 0 or self.lot <= 0 or min(self.minimum_size, self.minimum_notional) < 0:
             raise ValueError("invalid order grid")
 
@@ -78,7 +96,40 @@ class Grid:
         return float(_decimal(self.price_origin) + int(tick_index) * _decimal(self.tick))
 
     def units(self, lots):
-        return float(_decimal(self.lot) * _count(lots))
+        return self.shares(_count(lots))
+
+    def shares(self, lots):
+        """Signed position in shares. Order sizes still use nonnegative units()."""
+        if not _integer(lots):
+            raise ValueError("expected a signed integer lot count")
+        exact = _decimal(self.lot) * int(lots)
+        size = float(exact)
+        if not isfinite(size) or _decimal(size) != exact:
+            raise ValueError("lot quantity cannot round-trip through the share ledger")
+        return size
+
+    @property
+    def cash_unit(self):
+        """Cash gained by one lot on a one-tick price increase."""
+        return float(_decimal(self.tick) * _decimal(self.lot))
+
+    def in_ticks(self, distance):
+        """Price difference or fee per share, without index rounding or origin."""
+        return float(_decimal(distance) / _decimal(self.tick))
+
+    def in_tick_lots(self, cash):
+        return float(_decimal(cash) / (_decimal(self.tick) * _decimal(self.lot)))
+
+    def can_report_lots(self, maximum):
+        """Sufficient precision for every partial fill and signed holding through maximum."""
+        step = _decimal(self.lot).normalize()
+        peak = float(step * maximum)
+        return isfinite(peak) and ulp(peak) < float(Decimal(1).scaleb(step.as_tuple().exponent))
+
+    def can_report_half_ticks(self, bound):
+        """Sufficient float precision through the largest absolute price on a visit."""
+        half = (_decimal(self.tick)/2).normalize()
+        return isfinite(float(bound)) and ulp(float(bound)) < float(Decimal(1).scaleb(half.as_tuple().exponent))
 
     def lot_count(self, size):
         return max(0, int((_decimal(size) / _decimal(self.lot)).to_integral_value(rounding=ROUND_FLOOR)))
@@ -90,12 +141,16 @@ class Grid:
             return int((relative - Decimal("0.5")).to_integral_value(rounding=ROUND_CEILING))
         return int(relative.to_integral_value(rounding={"floor": ROUND_FLOOR, "ceil": ROUND_CEILING}[rounding]))
 
-    @lru_cache(maxsize=256)
     def _all_in_grid(self, side, fee):
-        """Intercept and step of the fee-inclusive price as a function of tick index."""
-        slope = 1 + side * Fraction(_decimal(fee.fraction))
-        base = slope * Fraction(_decimal(self.price_origin)) + side * Fraction(_decimal(fee.per_share))
-        return base, slope * Fraction(_decimal(self.tick))
+        """Key on the same decimal strings used in the fee comparison."""
+        return self._fee_line(int(side), str(self.price_origin), str(self.tick),
+                              str(fee.per_share), str(fee.fraction))
+
+    @staticmethod
+    @lru_cache(maxsize=256)
+    def _fee_line(side, origin, tick, charge, fraction):
+        slope = 1 + side * Fraction(fraction)
+        return slope * Fraction(origin) + side * Fraction(charge), slope * Fraction(tick)
 
     def fee_bound(self, side, reservation, fee):
         side = _side(side)
@@ -323,31 +378,88 @@ class ContinuingCustomer:
     displacement: float
 
     def __post_init__(self):
-        if not isfinite(self.slot) or self.slot < .001:
+        for name in ("slot", "continuation", "displacement"):
+            x = getattr(self, name)
+            if not _reported_number(x):
+                raise ValueError("finite continuation inputs required")
+            object.__setattr__(self, name, _grid_scalar(x))
+        for name in ("first_lots", "second_lots"):
+            object.__setattr__(self, name, _count(getattr(self, name)))
+        if self.slot < .001:
             raise ValueError("slot must be at least one millisecond")
-        if min(_count(self.first_lots), _count(self.second_lots)) < 1:
+        if min(self.first_lots, self.second_lots) < 1:
             raise ValueError("both early orders need positive lot counts")
-        if not 0 <= self.continuation <= 1 or not isfinite(self.displacement) or self.displacement < 0:
+        if not 0 <= self.continuation <= 1 or self.displacement < 0:
             raise ValueError("invalid continuation probability or quote displacement")
 
-    def buy_probability(self, signed_lots):
+    def buy_probability(self, signed_lots, *, exact=False):
         total = self.first_lots + self.second_lots
-        return .5 * (1 + self.continuation * signed_lots / total)
+        rho = _band_number(self.continuation) if exact else self.continuation
+        return (1 + rho * _grid_scalar(signed_lots) / total) / 2
+
+
+class _ServiceClock:
+    """Exact dated appointments shared by the scheduled FIFO services."""
+
+    def at(self, slot):
+        return float(_decimal(self.slot)*_decimal(slot))
+
+    def supports_visit(self, source, phase=0):
+        """Can the timestamp representation distinguish this visit's quarter slots?"""
+        step = _decimal(self.slot)/4
+        origin = _decimal(source)-4*phase*step
+        count = 4*self.slots
+        if origin < 0:
+            return False
+        if step == int(step) and origin == int(origin) and origin+count*step <= 2**53:
+            return True
+        previous = -1.
+        for k in range(count+1):
+            when = origin+k*step
+            stamp = float(when)
+            if stamp <= previous or _decimal(stamp) != when:
+                return False
+            previous = stamp
+        return True
+
+    def in_window(self, source, now, env):
+        """Use the feed and matcher timestamps, including equality at either boundary."""
+        t = _decimal(source)
+        delivery = float(t + _decimal(env.observation_delay))
+        end = t + _decimal(self.slot)
+        return (0 <= float(t) < delivery <= now <= float(end - _decimal(env.effect_delay))
+                and env.effect_at(now) <= float(end))
+
+    def supports_lag(self, env, lag, phases, origin=0):
+        """Reserve every callback with the same original lag, before risking a fill."""
+        if (not _reported_number(lag) or lag < 0
+                or _band_number(lag) + _band_number(env.effect_delay) > 3*_band_number(self.slot)/4):
+            return False
+        def at(k):
+            return _add_units(origin, self.at(k)) if origin else self.at(k)
+        return all(self.in_window(at(k), _add_units(at(k+.25), lag), env) for k in phases)
+
+    def _check_clock(self, visits=1):
+        if any(not self.supports_visit(self.at(i*self.slots)) for i in range(visits)):
+            raise ValueError("calendar timestamps must preserve the quarter-slot grid")
 
 
 @dataclass(frozen=True)
-class ContinuationSession(ContinuingCustomer):
+class ContinuationSession(ContinuingCustomer, _ServiceClock):
     """Two service windows around the follow-on. The second admits reductions only."""
     arrival: float
     exit_admission: float
 
     def __post_init__(self):
         super().__post_init__()
+        for name in ("arrival", "exit_admission"):
+            value = getattr(self, name)
+            if not _reported_number(value):
+                raise ValueError("finite service probabilities required")
+            object.__setattr__(self, name, _grid_scalar(value))
         if not (0 <= self.arrival <= 1 and 0 < self.exit_admission <= 1):
             raise ValueError("invalid customer probability or exit admission")
-
-    def at(self, slot):
-        return float(_decimal(self.slot)*_decimal(slot))
+        self._check_clock()
 
 
 class ScheduledSweep(NamedTuple):
@@ -373,7 +485,7 @@ class _TimedCustomerFlow:
         # Take the actual contra queue once. A dealer can intercept part or all
         # of the incoming order before it removes any outside touch liquidity.
         outside=d.book.outside()
-        mid=outside.midpoint(d.env.grid)
+        mid=outside.midpoint(d.env.grid, exact=d.exact_mark)
         first=outside.ask if side==1 else outside.bid
         remaining=d.sweep_volume(side,lots,None,False,d.outer_execution(side,mid))
         if remaining:
@@ -463,7 +575,7 @@ class _TimedCustomerFlow:
         for side,tick in ((1,target.bid),(-1,target.ask)):
             size=max(0,d.env.size_at_depth-d.book.external(side,tick))
             if size:
-                mid=d.book.outside().midpoint(d.env.grid)
+                mid=d.book.outside().midpoint(d.env.grid, exact=d.exact_mark)
                 rest=d.sweep_volume(side,size,tick,False,d.outer_execution(side,mid))
                 if rest:
                     d.book.join(side,tick,0,rest)
@@ -528,6 +640,10 @@ class SignSession(TradeSignResponse):
             raise ValueError("arrival and displacement masses must be probabilities")
         if _count(self.far_ticks) <= 1:
             raise ValueError("far displacement must exceed one tick")
+        object.__setattr__(self, "far_ticks", int(self.far_ticks))
+
+    def innovation(self, side, last, multiple=1):
+        return float(_count(multiple)*_decimal(self.impact)*(int(side)-_decimal(self.persistence)*int(last)))
 
     def displacements(self):
         x = self.displaced
@@ -535,7 +651,7 @@ class SignSession(TradeSignResponse):
 
 
 @dataclass(frozen=True)
-class VacancySession:
+class VacancySession(_ServiceClock):
     """Renewal clock, cause of inside removal and subsequent protected demand."""
     period: float
     cancellation: float
@@ -547,6 +663,12 @@ class VacancySession:
             raise ValueError("a vacancy visit needs a legal decision interval")
         if not all(0 <= p <= 1 for p in (self.cancellation, self.near, self.arrival)):
             raise ValueError("vacancy probabilities must lie in [0,1]")
+
+    slots = 1
+
+    @property
+    def slot(self):
+        return self.period
 
     def openings(self):
         h, x = self.cancellation, self.near
@@ -574,7 +696,7 @@ class DisplayedSupplyResponse:
 
 
 @dataclass(frozen=True)
-class AnchorSession:
+class AnchorSession(_ServiceClock):
     """Public level in price units, half excursion in ticks and probabilities per visit."""
     period: float
     center: float
@@ -584,10 +706,22 @@ class AnchorSession:
     arrival: float
     inclusion: float
 
+    slots = 1
+
+    @property
+    def slot(self):
+        return self.period
+
     def __post_init__(self):
-        if not isfinite(self.period) or self.period < .001 or not isfinite(self.center):
+        for name in ("period", "center", "flip", "narrow", "arrival", "inclusion"):
+            value = getattr(self, name)
+            if not _reported_number(value):
+                raise ValueError("anchor parameters must be finite numbers")
+            object.__setattr__(self, name, _grid_scalar(value))
+        object.__setattr__(self, "distance", _count(self.distance))
+        if self.period < .001:
             raise ValueError("finite anchor and legal update period required")
-        if not _count(self.distance) or not 0 <= self.flip < .5:
+        if not self.distance or not 0 <= self.flip < .5:
             raise ValueError("use a positive tick excursion and nonnegative persistence")
         if not all(0 <= p <= 1 for p in (self.narrow,self.arrival,self.inclusion)):
             raise ValueError("anchor probabilities must lie in [0,1]")
@@ -658,6 +792,23 @@ class Market:
     anchor_session: Optional[AnchorSession] = None
 
     def __post_init__(self):
+        object.__setattr__(self, "size_benchmark", _grid_scalar(self.size_benchmark))
+        if self.anchor_session is not None or isinstance(
+                self.customer_demand, (ContinuationSession, TurnoverSession, CapacitySession)):
+            # The clock, cash debits and probability masses must use the
+            # same published decimals as the policy, also on replacement.
+            for name in ("decision", "snapshot_interval", "message_window", "effect_delay",
+                         "observation_delay", "informed_probability", "maker_fee", "taker_fee",
+                         "new_cost", "half_spread", "capital_mark", "size_benchmark", "news_move", "kappa"):
+                value = getattr(self, name)
+                if (name in ("decision", "kappa") or name == "informed_probability" and
+                        isinstance(self.customer_demand, (TurnoverSession, CapacitySession))) and isinstance(value, Fraction):
+                    continue
+                if not _reported_number(value):
+                    raise ValueError("scheduled market requires finite numerical inputs")
+                object.__setattr__(self, name, _grid_scalar(value))
+            for name in ("max_messages", "max_orders", "size_at_depth"):
+                object.__setattr__(self, name, _count(getattr(self, name)))
         if self.anchor_session is not None:
             if not isinstance(self.anchor_session,AnchorSession) or any((
                     self.vacancy_session, self.customer_demand, self.trade_sign_response,
@@ -951,10 +1102,20 @@ class Touch:
     ask_lots: int
 
     def __post_init__(self):
-        if self.bid >= self.ask or min(_count(self.bid_lots), _count(self.ask_lots)) < 1:
+        # Subtracting unsigned ticks or adding narrow lot counts can wrap.
+        # Convert at the feed boundary, before any spread or size arithmetic.
+        for name in ("bid", "ask", "bid_lots", "ask_lots"):
+            value = getattr(self, name)
+            if not _integer(value):
+                raise ValueError("outside touch requires integer ticks and lots")
+            if isinstance(value, np.integer):
+                object.__setattr__(self, name, int(value))
+        if self.bid >= self.ask or min(self.bid_lots, self.ask_lots) < 1:
             raise ValueError("outside touch must have positive depth and spread")
 
-    def midpoint(self, grid):
+    def midpoint(self, grid, *, exact=False):
+        if exact:
+            return _decimal(grid.price_origin) + (self.bid+self.ask)*_decimal(grid.tick)/2
         return .5*(grid.price(self.bid)+grid.price(self.ask))
 
     def weighted_mid(self, grid):
@@ -1287,10 +1448,31 @@ def hawkes_reach(distance, half_spread, kappa):
     return exp(-kappa*(distance+half_spread))
 
 
-def fill_attribution(old_position, signed_size, execution_price, midpoint, mark, mark_move, fee_per_share):
+def _notional_parts(quantity, price):
+    """Keep the rounding residual when a large grid principal will be offset at the mark."""
+    exact = _decimal(quantity)*_decimal(price)
+    value = float(exact)
+    return value, float(exact - Decimal.from_float(value))
+
+
+def fill_attribution(old_position, signed_size, execution_price, midpoint, mark, mark_move, fee_per_share,
+                     *, decimal_bill=False):
     """Elementary same-event wealth increments; positive entries add to wealth."""
-    return {"spread": signed_size*(midpoint-execution_price),
-            "fair_value_basis": signed_size*(mark-midpoint),
+    if decimal_bill:
+        # A declared decimal bill settles the actual matched quantity at the
+        # printed price and fee. Retain that unit through split executions.
+        old_position, signed_size, execution_price, midpoint, mark, mark_move, fee_per_share = map(
+            _band_number, (old_position, signed_size, execution_price, midpoint, mark, mark_move, fee_per_share))
+    if isinstance(midpoint, Decimal):
+        # For a scheduled visit subtract grid prices before conversion to
+        # binary cash. Reflected executions can have identical concessions.
+        spread = float(_decimal(signed_size)*(midpoint-_decimal(execution_price)))
+        basis = float(_decimal(signed_size)*(_decimal(mark)-midpoint))
+    else:
+        spread = signed_size*(midpoint-execution_price)
+        basis = signed_size*(mark-midpoint)
+    return {"spread": spread,
+            "fair_value_basis": basis,
             "inventory_mark": old_position*mark_move,
             "fill_mark": signed_size*mark_move,
             "fees": -abs(signed_size)*fee_per_share}
@@ -1369,6 +1551,11 @@ class MarketAccount:
         self.cash_residual = math.fsum((old, residual, *amounts, -total))
         self.cash = total
 
+    def grid_equity(self, mark, *, relative_to=0.):
+        """Include the starting balance in the sum to preserve small gains."""
+        return math.fsum((self.cash, self.cash_residual, -relative_to,
+                          *_notional_parts(self.quantity, mark)))
+
     def trading_equity(self,mark):
         return self.cash+self.quantity*mark
 
@@ -1444,7 +1631,7 @@ class MarketAccount:
             self.priority_stake.release(order_id)
         return self.holds.pop(order_id, None)
 
-    def fill(self, order_id, price_tick, lots, fee, midpoint, mark, mark_move=0.):
+    def fill(self, order_id, price_tick, lots, fee, midpoint, mark, mark_move=0., *, decimal_bill=False):
         hold = self.holds[order_id]
         side = hold.order.side
         size = self.grid.units(lots)
@@ -1459,8 +1646,12 @@ class MarketAccount:
         if not _covers(hold.fee_bound.at(price),actual_fee):
             raise ValueError("effective fee exceeds the admission schedule bound")
         signed = size*side
-        pieces = fill_attribution(self.quantity,signed,price,midpoint,mark,mark_move,actual_fee)
-        self.add_cash(-signed*price, -size*actual_fee)
+        pieces = fill_attribution(self.quantity,signed,price,midpoint,mark,mark_move,actual_fee,
+                                  decimal_bill=decimal_bill)
+        if isinstance(midpoint, Decimal):
+            self.add_cash(*_notional_parts(-signed, price), -size*actual_fee)
+        else:
+            self.add_cash(-signed*price, -size*actual_fee)
         self.quantity = _add_units(self.quantity, signed)
         if lots==hold.remaining:
             del self.holds[order_id]
@@ -1670,10 +1861,24 @@ class MessageWindow:
     window: int = -1
     used: int = 0
 
+    def bounds(self, now):
+        """Identify the window from its published reset, also used for admission."""
+        step = _decimal(self.duration)
+        index = int((_decimal(now)/step).to_integral_value(rounding=ROUND_FLOOR))
+        reset = float((index+1)*step)
+        # A boundary can round down when the clock publishes it. The quota
+        # renews at that timestamp, including a message submitted at equality.
+        if reset <= now:
+            index += 1
+            reset = float((index+1)*step)
+            if reset <= now:
+                raise ValueError("message window cannot advance at this precision")
+        return index, reset
+
     def admit(self, now, weight=1):
         if self.duration<=0 or _count(self.allowance)<1 or _count(weight)<1:
             raise ValueError("invalid message allowance, duration or weight")
-        window = int((_decimal(now)/_decimal(self.duration)).to_integral_value(rounding=ROUND_FLOOR))
+        window, _ = self.bounds(now)
         if window<self.window:
             raise ValueError("message clock cannot move backwards")
         if window!=self.window:
@@ -1693,7 +1898,11 @@ def preset_account(market, asset, product, *, check_wallet=True, reserves=0.):
         lower, upper, q = -cap, cap, 0.
     else:
         raise ValueError("unknown instrument")
-    total = position_capital(product, lower, upper, market.capital_mark, market.initial_margin, reserves)
+    terms = lower, upper, market.capital_mark, market.initial_margin, reserves
+    if isinstance(market.customer_demand, (TurnoverSession, CapacitySession)):
+        # Set the opening balance in the same decimal units as the payments.
+        terms = tuple(map(_band_number, terms))
+    total = float(position_capital(product, *terms))
     return MarketAccount(asset,product,market.grid,lower,upper,q,total-q*market.capital_mark,
                          market.initial_margin,market.maintenance_margin,market.max_orders,check_wallet)
 
@@ -1786,6 +1995,16 @@ def _per_channel(x, n, channels, label):
     return _values(arr, (n, channels), label)
 
 
+def _net_block_cash(seconds, source, drift, gain):
+    """Combine each boundary payment with its preceding holding accrual once."""
+    if seconds is None or not np.any(drift):
+        return gain
+    B = Fraction(seconds)
+    holding = [B*Fraction(float(a)) for a in drift]
+    return np.fromiter((float(holding[i]+Fraction(float(v))) for i,v in zip(source,gain)),
+                       dtype=float, count=len(gain))
+
+
 class AdditiveKernel:
     def __init__(self, n_states, source, destination, weight, reward, price_move=None,
                  *, block_seconds=None, labels=("wealth",), drift=None, price_drift=None,
@@ -1820,6 +2039,17 @@ class AdditiveKernel:
         self.move = (np.zeros(len(w)) if price_move is None
                      else _values(price_move, w.shape, "price_move"))[keep]
         self.gain = self.reward.sum(axis=1)
+        # Explicit rational branch weights designate an enumerated cash law.
+        # Keep its channel payments through clock composition and simulation.
+        self._exact_atoms = None
+        if (self.block_seconds is not None and len(w)
+                and all(isinstance(p, Fraction) for p in weight)):
+            amounts = np.asarray(reward, dtype=object).reshape(len(w), len(self.labels))
+            if any((p > 0) != ok or p < 0 for p, ok in zip(weight, keep)):
+                raise ValueError("unrepresentable block probability")
+            self._exact_atoms = tuple((p, tuple(map(Fraction, row)))
+                                      for p, row in zip(weight, amounts) if p > 0)
+            self.gain = np.array([float(sum(row)) for _, row in self._exact_atoms])
         self.sampled_gain_bounds = None
         if sampled_gain_bounds is not None:
             bounds = _values(sampled_gain_bounds, (len(w), 2), "sampled_gain_bounds")[keep]
@@ -1828,6 +2058,8 @@ class AdditiveKernel:
             self.sampled_gain_bounds = bounds
         self.drift = _per_channel(drift, self.n, len(self.labels), "drift")
         self.wealth_drift = self.drift.sum(axis=1)
+        if self._exact_atoms:
+            self.wealth_drift = np.array([math.fsum(row) for row in self.drift])
         self.price_drift = (np.zeros(self.n) if price_drift is None
                             else _values(price_drift, (self.n,), "price_drift"))
         cov = np.zeros((self.n, 2, 2)) if covariance is None else np.asarray(covariance)
@@ -1871,6 +2103,18 @@ class AdditiveKernel:
                     self.row_weight[i] = total
             self.weight /= self.row_weight[self.source]
             self.row_weight.fill(1.)
+        # A fixed payment and its holding cost can cancel to within one
+        # rounding step. Preserve the binary inputs until the final sum.
+        self._fixed_step = None
+        if self._exact_atoms:
+            _, steps, _ = _exact_block_cash(self, self.block_seconds)
+            self._block_cash = np.array([float(x) for x in steps])
+        else:
+            self._block_cash = _net_block_cash(self.block_seconds, self.source, self.wealth_drift, self.gain)
+        if self.block_seconds is not None and self.cov[0,0,0] == 0 and _normal_law(self):
+            self._fixed_step = (steps[0] if self._exact_atoms else
+                                Fraction(self.block_seconds)*Fraction(float(self.wealth_drift[0]))
+                                + Fraction(float(self.gain[0])))
         self._out = [[] for _ in range(self.n)]
         self._incoming = [[] for _ in range(self.n)]
         for i,j in zip(self.source, self.destination):
@@ -1908,10 +2152,13 @@ class AdditiveKernel:
         if len(ids) == self.n:
             return self
         selected = np.isin(self.source, ids)
+        weight, reward = self.weight[selected], self.reward[selected]
+        if self._exact_atoms:
+            weight, reward = zip(*(self._exact_atoms[i] for i in np.flatnonzero(selected)))
         projected = AdditiveKernel(
             len(ids), np.searchsorted(ids, self.source[selected]),
-            np.searchsorted(ids, self.destination[selected]), self.weight[selected],
-            self.reward[selected], self.move[selected], labels=self.labels,
+            np.searchsorted(ids, self.destination[selected]), weight,
+            reward, self.move[selected], labels=self.labels,
             block_seconds=self.block_seconds, endpoint_only=self.endpoint_only, drift=self.drift[ids],
             price_drift=self.price_drift[ids], covariance=self.cov[ids],
             inventory=None if self.inventory is None else self.inventory[ids],
@@ -1960,13 +2207,16 @@ class AdditiveKernel:
         z, v = theta, phi
         if not (np.isfinite(z) and np.isfinite(v)):
             raise ValueError("tilts must be finite")
-        g = (z*self.wealth_drift + v*self.price_drift
-             + .5*(z*z*self.cov[:,0,0]+2*z*v*self.cov[:,0,1]+v*v*self.cov[:,1,1]))
+        other = v*self.price_drift + .5*(z*z*self.cov[:,0,0]+2*z*v*self.cov[:,0,1]+v*v*self.cov[:,1,1])
+        g = z*self.wealth_drift + other
         d = self.wealth_drift+z*self.cov[:,0,0]+v*self.cov[:,0,1]
-        mark = z*self.gain+v*self.move
+        mark = z*self._block_cash+v*self.move
         if self.block_seconds is not None:
-            mark = mark + self.block_seconds*g[self.source]
+            mark = mark + self.block_seconds*other[self.source]
         return g, d, mark
+
+    def _block_slope(self, theta, phi):
+        return self._block_cash + self.block_seconds*(theta*self.cov[:,0,0]+phi*self.cov[:,0,1])[self.source]
 
     def _tilted(self, theta, phi, derivative=False):
         g, d, mark = self._parts(theta,phi)
@@ -1977,7 +2227,7 @@ class AdditiveKernel:
                 edge = self.weight*np.exp(mark)
                 mat = self._aggregate(edge)
                 if derivative:
-                    first = self._aggregate(edge*(self.gain+self.block_seconds*d[self.source]))
+                    first = self._aggregate(edge*self._block_slope(theta, phi))
         return (mat, first) if derivative else mat
 
     def _continuous(self, g, d, mark, ids, derivative):
@@ -2015,7 +2265,7 @@ class AdditiveKernel:
         with np.errstate(over="raise",invalid="raise",under="ignore"):
             edges = np.exp(logs-scale)
             mat = self._aggregate(edges)
-            first = (self._aggregate(edges*(self.gain + self.block_seconds*d[self.source]))
+            first = (self._aggregate(edges*self._block_slope(theta, phi))
                      if derivative else None)
         return mat, first, scale
 
@@ -2026,6 +2276,10 @@ class AdditiveKernel:
             raise ValueError("spectral_rate requires a real tilt")
         if theta == 0:
             return 0.
+        if self._fixed_step is not None:
+            if not np.isfinite(theta):
+                raise ValueError("tilts must be finite")
+            return float(theta)*float(self._fixed_step/Fraction(self.block_seconds))
         if self.block_seconds is None:
             return float(np.linalg.eigvals(self.matrix(float(theta))).real.max())
         mat, _, scale = self._scaled_block(float(theta),0.,False)
@@ -2043,6 +2297,10 @@ class AdditiveKernel:
             raise ValueError("intra-block marks were not observed; supply a whole-block horizon")
         steps = math.floor(ratio)
         return steps,horizon-steps*self.block_seconds
+
+    def _fixed_cash(self, horizon):
+        steps, residual = self._block_time(horizon)
+        return steps*self._fixed_step + _partial_cash(self, horizon, steps, residual)
 
     def zero_cash_increments(self):
         """Every realized cash increment is exactly zero under this kernel."""
@@ -2066,6 +2324,13 @@ class AdditiveKernel:
         if T == 0:
             value = 0. if log else 1.
             return (value,0.) if derivative else value
+        if self._fixed_step is not None and price_tilt == 0:
+            if not np.isfinite(theta):
+                raise ValueError("tilts must be finite")
+            cash = float(self._fixed_cash(T))
+            with np.errstate(over="raise", invalid="raise", under="ignore"):
+                value = theta*cash if log else np.exp(theta*cash)
+            return (value, cash if log else cash*value) if derivative else value
         if theta == 0 and price_tilt == 0:
             value = 0. if log else 1.
             return (value, self.finite_mean(T,initial)) if derivative else value
@@ -2111,7 +2376,7 @@ class AdditiveKernel:
             np.add.at(kernel,(cs,cd),edges)
             if derivative:
                 first=np.zeros_like(kernel)
-                np.add.at(first,(cs,cd),edges*(self.gain[mask]+self.block_seconds*d[self.source[mask]]))
+                np.add.at(first,(cs,cd),edges*self._block_slope(theta,price_tilt)[mask])
             radius = max(abs(np.linalg.eigvals(kernel)))
             if radius == 0 and np.iscomplexobj(kernel):
                 # A signed Fourier kernel can be nilpotent at a particular tilt.
@@ -2153,6 +2418,12 @@ class AdditiveKernel:
         return (value,deriv) if derivative else value
 
     def _reward_rates(self):
+        if self.block_seconds is not None and np.any(self.drift):
+            cash = np.zeros_like(self.drift)
+            for col in range(len(self.labels)):
+                net = _net_block_cash(self.block_seconds, self.source, self.drift[:,col], self.reward[:,col])
+                np.add.at(cash[:,col], self.source, self.weight*net)
+            return cash/self.block_seconds
         cash = np.zeros_like(self.drift)
         np.add.at(cash, self.source, self.weight[:,None]*self.reward)
         return self.drift + cash/(self.block_seconds or 1.)
@@ -2166,6 +2437,12 @@ class AdditiveKernel:
             raise ValueError("invalid initial state")
         if T == 0:
             return 0.
+        if self._fixed_step is not None:
+            return float(self._fixed_cash(T))
+        if self._exact_atoms:
+            if self.n == 1 or T == self.block_seconds:
+                return float(self._single_block_cumulants(1, T, initial)[0])
+            return float(self._finite_paid_cumulants(T, _start(self, initial), 1)[0])
         n = self.n
         _dense_budget(n+1)
         H = np.zeros((n+1,n+1))
@@ -2182,6 +2459,11 @@ class AdditiveKernel:
 
     def stationary(self):
         self._unique_class()
+        if self._exact_atoms and self.n > 1:
+            pi = np.array(self._block_inverse()[0], dtype=float)
+            if (pi <= 0).any():
+                raise FloatingPointError("stationary mass outside floating point range")
+            return pi
         Q = self.matrix().copy()
         if self.block_seconds is not None:
             Q -= np.eye(self.n)
@@ -2195,6 +2477,18 @@ class AdditiveKernel:
         return pi/pi.sum()
 
     def mean_channels(self):
+        if self._exact_atoms:
+            pi = (Fraction(1),) if self.n == 1 else self._block_inverse()[0]
+            dt = Fraction(self.block_seconds)
+            total = [sum(p*Fraction(d) for p,d in zip(pi, row)) for row in self.drift.T]
+            mass = [0]*self.n
+            for i,(p,_) in zip(self.source, self._exact_atoms):
+                mass[i] += p
+            for i,(p,row) in zip(self.source, self._exact_atoms):
+                weight = pi[i]*p/(mass[i]*dt)
+                for j,amount in enumerate(row):
+                    total[j] += weight*amount
+            return dict(zip(self.labels, map(float, total)))
         return dict(zip(self.labels, _checked_product(self.stationary(), self._reward_rates())))
 
     def relaxation(self):
@@ -2202,7 +2496,13 @@ class AdditiveKernel:
         self._unique_class()
         if self.n == 1:
             return 0.
-        eig = np.linalg.eigvals(self.matrix())
+        matrix = self.matrix()
+        if self.block_seconds is not None and (np.all(matrix == matrix[:1])
+                                               or np.all(matrix == matrix[:, :1])):
+            # State-independent or uniform redraw. No nonzero mode survives
+            # one step, even if row sums differ by rounding in aggregation.
+            return 0.
+        eig = np.linalg.eigvals(matrix)
         if self.block_seconds is None:
             keep = np.delete(eig, np.argmin(abs(eig)))
             gap = -float(max(keep.real))
@@ -2223,6 +2523,33 @@ class AdditiveKernel:
                 "bound":np.max(abs(self.inventory),axis=0),
                 "relaxation_seconds":self.relaxation(), "stationary":pi}
 
+    def _block_first_moment(self):
+        # Opposite shocks can cancel after a channel sum has already lost a
+        # smaller fee or profit. Rebuild affected entries before rounding.
+        if self._exact_atoms:
+            _, paid, _ = _exact_block_cash(self, self.block_seconds)
+            totals = {}
+            for i,j,(p,_),cash in zip(self.source, self.destination, self._exact_atoms, paid):
+                totals[i,j] = totals.get((i,j), 0) + p*cash
+            first = np.zeros((self.n, self.n))
+            for pair, amount in totals.items():
+                first[pair] = float(amount)
+            return first
+        first = self._aggregate(self.weight*self._block_cash)
+        dt = self.block_seconds
+        scale = np.abs(self.reward).sum(axis=1) + dt*np.abs(self.drift).sum(axis=1)[self.source]
+        gross = self._aggregate(self.weight*scale)
+        small = np.abs(first) < math.sqrt(np.finfo(float).eps)*gross
+        if np.any(small):
+            totals = {}
+            for k in np.flatnonzero(small[self.source, self.destination]):
+                i, j = self.source[k], self.destination[k]
+                cash = sum(map(Fraction, self.reward[k])) + Fraction(dt)*sum(map(Fraction, self.drift[i]))
+                totals[i,j] = totals.get((i,j), 0) + Fraction(self.weight[k])*cash
+            for pair, amount in totals.items():
+                first[pair] = float(amount)
+        return first
+
     def _jets(self, order):
         matrices = [self.matrix()]
         if self.block_seconds is None:
@@ -2236,32 +2563,226 @@ class AdditiveKernel:
                     mat[np.diag_indices(self.n)] += self.cov[:,0,0]/2
                 matrices.append(mat)
         else:
-            mean = self.gain+self.block_seconds*self.wealth_drift[self.source]
+            mean = self._block_cash
             var = self.block_seconds*self.cov[self.source,0,0]
             prev, current = np.zeros_like(mean), np.ones_like(mean)
             for k in range(1,order+1):
                 prev, current = current, (mean*current+var*prev)/k
-                matrices.append(self._aggregate(self.weight*current))
+                matrices.append(self._block_first_moment() if k == 1
+                                else self._aggregate(self.weight*current))
         return matrices
 
+    def _paid_series(self, order):
+        """Coefficients of the enumerated block transform through the requested order."""
+        _dense_budget(self.n, order+1)
+        series = np.zeros((order+1, self.n, self.n), dtype=object)
+        dt = Fraction(self.block_seconds)
+        var = [dt*Fraction(x) for x in self.cov[:,0,0]]
+        _, steps, _ = _exact_block_cash(self, self.block_seconds)
+        for i,j,(mass,_),y in zip(self.source, self.destination, self._exact_atoms, steps):
+            prev, cur = 0, mass
+            series[0,i,j] += mass
+            for k in range(1,order+1):
+                prev, cur = cur, (y*cur+var[i]*prev)/k
+                series[k,i,j] += cur
+        return series / series[0].sum(axis=1)[None,:,None]
+
+    def _block_inverse(self, transition=None):
+        """Inverse of I - P + 1 e0'. Its first row is the stationary law."""
+        self._unique_class()
+        if transition is None:
+            transition = self._paid_series(0)[0]
+        eye = np.eye(self.n, dtype=object)
+        rows = np.hstack((eye-transition, eye))
+        rows[:,0] += 1
+        for i in range(self.n):
+            pivot = next(j for j in range(i, self.n) if rows[j,i])
+            rows[[i,pivot]] = rows[[pivot,i]]
+            rows[i] /= Fraction(rows[i,i])
+            for j in range(self.n):
+                if j != i and rows[j,i]:
+                    rows[j] -= rows[j,i]*rows[i]
+        return rows[:,self.n:]
+
+    def _paid_cumulants(self, order):
+        # Solve the same coefficient equations as _eigen_cumulants, anchoring
+        # the right eigenvector at state zero instead of its stationary mean.
+        series = self._paid_series(order)
+        solve = self._block_inverse(series[0])
+        h = [np.ones(self.n, dtype=object)]
+        root = [1]
+        for k in range(1,order+1):
+            b = sum(series[j] @ h[k-j] for j in range(1,k+1))
+            b -= sum(root[j]*h[k-j] for j in range(1,k))
+            root.append(solve[0] @ b)
+            if k < order:
+                h.append(solve @ (b-root[k]))
+        return _log_derivatives(root, Fraction(self.block_seconds))
+
+    def _finite_paid_cumulants(self, horizon, initial, order=4):
+        """Propagate the vector of cash coefficients for the specified starting law."""
+        steps, part = self._block_time(horizon)
+        series = self._paid_series(order)
+        width = order+1
+        v = np.zeros((width,self.n), dtype=object)
+        v[0] = [Fraction(x) for x in initial]
+        v[0] /= sum(v[0])
+        def product(a, b):
+            return np.array([sum(a[k-j] @ b[j] for j in range(k+1))
+                             for k in range(width)], dtype=object)
+
+        # When the next vector difference vanishes, multiplying by the
+        # same transfer keeps it zero. Newton's polynomial is then exact.
+        diffs = [v]
+        for t in range(1,steps+1):
+            v = product(v, series)
+            if t == steps:
+                break
+            diffs = [v] + diffs[:width]
+            for j in range(1,len(diffs)):
+                diffs[j] = diffs[j-1] - diffs[j]
+            if len(diffs) > width and not diffs[width].any():
+                v = sum(comb(steps-t+j-1,j)*diffs[j] for j in range(width))
+                break
+            if t == 2*width:
+                # A persistent phase can retain a geometric transient.
+                # Power the remaining truncated transform without extrapolation.
+                v = product(v, _repeat_product(series, steps-t, product))
+                break
+        if part:
+            dt = Fraction(horizon)-steps*Fraction(self.block_seconds)
+            for i in range(self.n):
+                mean = dt*sum(map(Fraction, self.drift[i]))
+                variance = dt*Fraction(self.cov[i,0,0])
+                prev, cur = 0, 1
+                start = v[:,i].copy()
+                for k in range(1,width):
+                    prev, cur = cur, (mean*cur+variance*prev)/k
+                    v[k:,i] += cur*start[:-k]
+        return _log_derivatives(v.sum(axis=1), 1)
+
+    def _single_block_cumulants(self, order, horizon=None, initial=0):
+        """One given row for a single step, or repeated steps in a one-state chain."""
+        dt = Fraction(self.block_seconds)
+        raw = [0]*(order+1)
+        atoms = self._exact_atoms or zip(self.weight, self.reward)
+        if self.n > 1:
+            if horizon != self.block_seconds:
+                raise ValueError("independent steps require a single state")
+            atoms = (self._exact_atoms[i] for i in np.flatnonzero(self.source == initial))
+        for probability, channels in atoms:
+            moment, amount = Fraction(probability), sum(map(Fraction, channels))
+            raw[0] += moment
+            for j in range(1, order+1):
+                moment *= amount
+                raw[j] += moment
+        # The row was normalized in floating point. Normalize its exact
+        # stored weights together before calculating the centered moments.
+        for j in range(1, order+1):
+            raw[j] /= raw[0]
+        # Per second use 1/dt independent payments. At a finite horizon
+        # count only completed blocks, with holding drift over the remainder.
+        count, elapsed = 1/dt, 1
+        if horizon is not None:
+            count, remaining = self._block_time(horizon)
+            elapsed = Fraction(horizon) if remaining else count*dt
+        rates = [raw[1]*count + elapsed*sum(map(Fraction, self.drift[initial]))]
+        if order >= 2:
+            variance = raw[2]-raw[1]**2
+            rates.append(variance*count + elapsed*Fraction(self.cov[initial,0,0]))
+        if order >= 3:
+            rates.append((raw[3]-3*raw[1]*raw[2]+2*raw[1]**3)*count)
+        if order >= 4:
+            central = raw[4]-4*raw[1]*raw[3]+6*raw[1]**2*raw[2]-3*raw[1]**4
+            rates.append((central-3*variance**2)*count)
+        return rates
+
     def cumulants(self, order=4):
-        """First one to four clock-time cumulant rates by eigenpair perturbation."""
+        """First one to four clock-time cumulants by direct moments or eigenpair perturbation."""
         if order not in (1,2,3,4):
             raise ValueError("order must be between 1 and 4")
+        if self.n == 1 and self.block_seconds is not None:
+            return np.array(self._single_block_cumulants(order), dtype=float)
+        if self._exact_atoms:
+            return self._paid_cumulants(order)
+        if _normal_law(self):
+            # The same conditional cash law in every state makes the
+            # one-step transform a scalar times the transition matrix.
+            self._unique_class()
+            rate = self.wealth_drift[0]
+            if self._fixed_step is not None:
+                rate = float(self._fixed_step/Fraction(self.block_seconds))
+            elif self.block_seconds is not None:
+                rate += self.gain[0]/self.block_seconds
+            if not isfinite(rate):
+                raise FloatingPointError("cumulants cannot be represented")
+            return np.array([rate, self.cov[0,0,0], 0., 0.])[:order]
         return _eigen_cumulants(self._jets(order), self.stationary(), self.block_seconds)
+
+    def _paid_rate(self):
+        """Bound the tilted radius by the row ratios for a positive test vector."""
+        def decimal(x):
+            return Decimal(x.numerator)/Decimal(x.denominator)
+        _, cash, _ = _exact_block_cash(self, self.block_seconds)
+        atoms = {}
+        totals = [0]*self.n
+        for i,j,(p,_),y in zip(self.source, self.destination, self._exact_atoms, cash):
+            atoms[i,j,y] = atoms.get((i,j,y),0)+p
+            totals[i] += p
+        values = {y: decimal(y) for y in set(cash)}
+        edges = [(i,j,y,decimal(p/totals[i])) for (i,j,y),p in atoms.items()]
+        dt = Decimal(self.block_seconds)
+
+        def evaluate(theta):
+            arg = Decimal(float(theta))
+            shift = max(arg*y for y in values.values())
+            factors = {y:(arg*v-shift).exp() for y,v in values.items()}
+            if self.n == 1:
+                mass = sum(p*factors[y] for i,j,y,p in edges)
+                return (shift+mass.ln())/dt
+            mat = np.zeros((self.n,self.n),dtype=object)
+            for i,j,y,p in edges:
+                mat[i,j] += p*factors[y]
+            v = np.full(self.n, Decimal(1), dtype=object)
+            # Accelerate the test vector only. Always enclose the radius
+            # of the original matrix, even when the chain is periodic.
+            for step in range(256):
+                w = mat @ v
+                ratios = w/v
+                lo, hi = min(ratios), max(ratios)
+                if lo <= 0:
+                    break
+                if hi-lo <= hi*Decimal('1e-68'):
+                    return (shift+((lo+hi)/2).ln())/dt
+                if step == 0:
+                    power = mat.copy()
+                    # The geometric mean is the radius on a single cycle,
+                    # even with large offsetting changes in endpoint value.
+                    shift_rate = (sum(r.ln() for r in ratios)/self.n).exp()
+                    power[np.diag_indices(self.n)] += shift_rate
+                else:
+                    power = power @ power
+                    power /= max(power.flat)
+                v = power.sum(axis=1)
+                if min(v) <= 0:
+                    break
+            raise FloatingPointError("unable to enclose tilted radius")
+        return evaluate
 
     def _downside(self):
         """Classify repeated arbitrarily deep downside or a provable path lower bound."""
+        if self._fixed_step is not None:
+            return "unbounded" if self._fixed_step < 0 else "monotone"
         if (self.cov[:,0,0] > 0).any():
             return "unbounded"
-        cost = self.gain.copy()
+        cost = self._block_cash
         if self.block_seconds is None:
             if (self.wealth_drift < 0).any():
                 return "unbounded"
-        else:
-            cost += self.block_seconds*self.wealth_drift[self.source]
         if np.all(cost >= 0):
             return "monotone"
+        if np.any((self.source == self.destination) & (cost < 0)):
+            return "unbounded"  # A negative self-loop can always repeat.
         # A negative closed walk can be repeated; without one, potentials give
         # a finite lower bound to the sum over every finite path.
         d = np.zeros(self.n)
@@ -2317,12 +2838,28 @@ class AdditiveKernel:
             return result(None,np.inf,"bounded loss depth; strict terminal boundary needs initial-state analysis")
         if situation == "uncertain":
             return result(None,None,"near-zero cycle cost is numerically unresolved")
+        if self._fixed_step is not None:
+            return result(0.,0.,"negative fixed block payment")
         mu, var = self.cumulants(2)
+        if self._exact_atoms and not self.cov[:,0,0].any():
+            # Exact drift sign. Retain precision when a cash atom or the
+            # spectral minimum is close to zero relative to paid amounts.
+            with localcontext() as context:
+                context.prec = 80
+                return _cash_exponents(mu, var, 0., self.n, self._paid_rate())
         with np.errstate(over="raise",invalid="raise"):
             absolute_flow = np.bincount(self.source, self.weight*abs(self.gain),
                                         minlength=self.n)/(self.block_seconds or 1.)
             scale = float(_checked_product(self.stationary(), abs(self.wealth_drift)+absolute_flow))
         return _cash_exponents(mu, var, scale, self.n, self.spectral_rate)
+
+
+def _log_derivatives(root, duration):
+    """Convert ordinary transform coefficients to log derivatives per unit time."""
+    coeff = [0, root[1]]
+    for k in range(2, len(root)):
+        coeff.append(root[k]-sum(j*coeff[j]*root[k-j] for j in range(1,k))/k)
+    return np.asarray([math.factorial(k)*v/duration for k,v in enumerate(coeff[1:], 1)], dtype=float)
 
 
 def _eigen_cumulants(K, pi, block_seconds):
@@ -2388,7 +2925,7 @@ def _cash_exponents(mu, var, scale, n, spectral_rate):
         ratio = (np.sqrt(5.)-1)/2
         left, right = b-ratio*(b-a), a+ratio*(b-a)
         fl,fr = f(left), f(right)
-        for _ in range(96):
+        for _ in range(192):
             if fl <= fr:
                 b,right,fr = right,left,fl
                 left = b-ratio*(b-a)
@@ -2412,8 +2949,8 @@ def _cash_exponents(mu, var, scale, n, spectral_rate):
                 lo=mid
             if hi-lo < 1e-12*max(abs(hi),np.finfo(float).tiny):
                 break
-        return dict(result(loss,(lo+hi)/2,"interior light-tailed roots"), minimizing_tilt=-xmin)
-    except (FloatingPointError,np.linalg.LinAlgError,OverflowError):
+        return dict(result(float(loss),(lo+hi)/2,"interior light-tailed roots"), minimizing_tilt=-xmin)
+    except (FloatingPointError,np.linalg.LinAlgError,OverflowError,DecimalException):
         return result(None,None,"tilted arithmetic exceeded usable range")
 
 
@@ -2462,12 +2999,13 @@ class _BranchSampler:
             hi = np.where(higher, hi, mid)
         return self.order[lo]
 
-    def accrue(self, kernel, states, elapsed, rng):
+    def accrue(self, kernel, states, elapsed, rng, *, full_block=False):
         """Conditional Gaussian pair, including zero/singular covariance exactly."""
         z1, z2 = rng.standard_normal((2, len(states)))
         root = np.sqrt(elapsed)
-        wealth = (kernel.wealth_drift[states]*elapsed
-                  + self.wealth_sd[states]*root*z1)
+        wealth = self.wealth_sd[states]*root*z1
+        if not full_block:
+            wealth += kernel.wealth_drift[states]*elapsed
         price = (kernel.price_drift[states]*elapsed + self.price_sd[states]*root
                  * (self.correlation[states]*z1 + self.orthogonal[states]*z2))
         return wealth, price
@@ -2489,6 +3027,12 @@ def _initial_condition(kernel, initial):
     return p/p.sum()
 
 
+def _cash_integers(amounts):
+    """Represent signed payments in a common unit before adding or comparing."""
+    den = math.lcm(*(x.denominator for x in amounts))
+    return den, [x.numerator * (den // x.denominator) for x in amounts]
+
+
 def _run_batch(kernel, table, horizon, initial, count, rng):
     state = (np.full(count, initial, dtype=np.intp) if isinstance(initial, int)
              else rng.choice(kernel.n, count, p=initial))
@@ -2498,16 +3042,35 @@ def _run_batch(kernel, table, horizon, initial, count, rng):
         # Brownian accrual uses old inventory. All realized marks take effect at
         # the boundary, including those that leave the phase unchanged.
         steps, remainder = kernel._block_time(horizon)
+        # Exact payments can be close to zero only after several blocks.
+        # Choose a width safe even when all sampled gains have the same sign.
+        exact = kernel._exact_atoms is not None and kernel._fixed_step is None and not np.any(kernel.cov[:,0,0])
+        if exact:
+            _, cash, terminal = _exact_block_cash(kernel, horizon)
+            den, units = _cash_integers(cash + terminal)
+            bound = max(map(abs, units[:-kernel.n]))*max(1, steps) + max(map(abs, units[-kernel.n:]))
+            dtype = np.int64 if bound <= np.iinfo(np.int64).max else object
+            payments = np.asarray(units[:-kernel.n], dtype=dtype)
+            terminal_units = np.asarray(units[-kernel.n:], dtype=dtype)
+            total = np.zeros(count, dtype=dtype)
         for _ in range(steps):
-            dw, ds = table.accrue(kernel, state, kernel.block_seconds, rng)
+            dw, ds = table.accrue(kernel, state, kernel.block_seconds, rng, full_block=True)
             edge = table.branches(state, rng)
-            wealth += dw + kernel.gain[edge]
+            if exact:
+                total += payments[edge]
+            elif kernel._fixed_step is None:
+                wealth += dw + kernel._block_cash[edge]
             price += ds + kernel.move[edge]
             state = kernel.destination[edge]
         if remainder:
             dw, ds = table.accrue(kernel, state, remainder, rng)
             wealth += dw
             price += ds
+        if exact:
+            total += terminal_units[state]
+            wealth[:] = np.fromiter((int(x)/den for x in total), dtype=float, count=count)
+        elif kernel._fixed_step is not None:
+            wealth.fill(float(kernel._fixed_cash(horizon)))
     else:
         active = np.arange(count, dtype=np.intp)
         remaining = np.full(count, horizon)
@@ -2906,6 +3469,118 @@ def validate_worked():
     return sim
 
 
+def verify_observation_clock():
+    """A shared decision clock admits delayed feeds and rejects future reports."""
+    for period, n in ((.1, 3), (2/3, 7), (1/3, 9)):
+        window = MessageWindow(period, 1)
+        reset = float(n*_decimal(period))
+        early = math.nextafter(reset, -math.inf)
+        if (window.bounds(early) != (n-1,reset) or not window.admit(early)
+                or window.admit(early) or window.bounds(reset) != (n,float((n+1)*_decimal(period)))
+                or not window.admit(reset) or window.admit(math.nextafter(reset,math.inf))):
+            raise ArithmeticError("message capacity did not renew exactly at the published boundary")
+    delayed = replace(market_preset("Common"), snapshot_interval=.1,
+                      observation_delay=math.nextafter(.1, math.inf))
+    if (current_mesh_image(0., .2, delayed) or not current_mesh_image(.1, .2, delayed)
+            or current_mesh_image(.1, math.nextafter(.2, 0.), delayed)):
+        raise ArithmeticError("the selected snapshot disagrees with the delivery queue")
+    env = replace(market_preset("Common"), observation_delay=.1)
+    for source, now in ((.2, .3), (.7, .8), (1.1, 1.2)):
+        ledger = PrivateAccountImage(source, 100., False, False, 0, 0., 0.,
+                                     env.trading_fee("maker"), env.trading_fee("taker"),
+                                     None, env.max_messages, 2.)
+        image = MarketImage(source, Touch(99, 101, 1, 1), None, None, 100., 100.,
+                            ((99, 1),), ((101, 1),), (), account=ledger)
+        for side, price in (("bids", 99), ("asks", 101)):
+            def changed(levels):
+                return image._replace(**{side: levels}).best_two_levels()
+            for invalid in ((), ((price, 2),), ((price, 1), (price, 1)),
+                            ((price, 1), (100, 2)), ((price, 1), (2*price-100, 0))):
+                if changed(invalid) is not None:
+                    raise ArithmeticError("inconsistent outside depth passed the two-level check")
+            pair = changed(((np.uint8(price), 1), (np.uint8(2*price-100), 2)))
+            first, second = pair[0 if side == "bids" else 1]
+            if first[0] - second[0] != 100-price:
+                raise ArithmeticError("outside depth lost its signed price priority")
+        fill = OrderNotice(source, 1, "maker_fill", 1, 99, 1, 0)
+        narrow = fill._replace(side=np.uint8(1), tick=np.uint8(99),
+                               fill_lots=np.uint8(1), remaining=np.uint8(0))
+        sweep = TouchDepletion(source, np.uint8(1))
+        signed = delivered_fill(narrow, now, env)
+        if (signed != fill or -signed.side != -1 or signed.remaining - signed.fill_lots != -1
+                or -delivered_depletion_side(sweep, now, env) != -1):
+            raise ArithmeticError("an unsigned report changed the side or remaining exposure")
+        book = PathObservation(now, image, env.grid.lot, (), (fill,), (), (), last_fill=fill)
+        portfolio = PortfolioObservation(now, {"P1": book}, (), (), None)
+        early = math.nextafter(now, -math.inf)
+        if (portfolio.decision_book("P1") is not book or new_cohort_image(book, env) is not image
+                or not delivered_fill(fill, now, env)):
+            raise ArithmeticError("a delivered ledger or execution was dropped at equality")
+        if (portfolio._replace(time=early).decision_book("P1") is not None
+                or new_cohort_image(book._replace(time=early), env) is not None
+                or delivered_fill(fill, early, env)
+                or delivered_depletion_side(sweep, early, env) is not None
+                or delivered_depletion_side(sweep._replace(taker_side=True), now, env) is not None
+                or delivered_fill(fill._replace(status="expired"), now, env)):
+            raise ArithmeticError("a mismatched clock or undelivered execution was admitted")
+        for invalid in (book._replace(orders=None), book._replace(inventory=float("nan")),
+                        book._replace(image=image._replace(own_displayed=None)),
+                        book._replace(image=image._replace(perp_mark=True))):
+            if fixed_band_orders(invalid, env, "maker", 3, .5, lambda *_: (1, 1)):
+                raise ArithmeticError("an incomplete report or unusable value admitted a quote")
+        for account in (None, ledger._replace(source=now), ledger._replace(stopped=True),
+                        ledger._replace(stopped=None), ledger._replace(tier_eligible=None),
+                        ledger._replace(message_reset=source), ledger._replace(message_reset=float('nan')),
+                        ledger._replace(message_slots=True), ledger._replace(message_slots=-1),
+                        ledger._replace(message_slots=env.max_messages+1),
+                        ledger._replace(tier_eligible=True), ledger._replace(tier_eligible=True, fee_until=source),
+                        ledger._replace(tier_eligible=True, fee_until=2., maker_fee=None)):
+            if new_cohort_image(book._replace(image=image._replace(account=account)), env) is not None:
+                raise ArithmeticError("an unavailable or inconsistent account admitted a new order")
+
+
+def verify_service_clock():
+    """Check the dated appointment grid and two distinct forms of rounding at a cutoff."""
+    for law, slot in ((ContinuationSession(20., 9, 1, .875, 8., .875, .875), 1/18),
+                      (PairedSession(30., 1, .9, .94, 9., .75), 1/38),
+                      (RecoverySession(24., 16, 5, 5, .875, 6.), 1/3),
+                      (TurnoverSession(20., .25), 1/3),
+                      (CapacitySession(20., 3, .25, 1/16, 15/16), 1/3)):
+        try:
+            replace(law, slot=slot)
+        except ValueError as exc:
+            if "quarter-slot" not in str(exc):
+                raise
+        else:
+            raise ArithmeticError("a rounded service calendar permitted entry")
+        fractional = replace(law, slot=.004)
+        if not fractional.supports_visit(fractional.at(law.slots*21599)):
+            raise ArithmeticError("a millisecond delivery grid was lost at a later visit")
+
+    # Decimal subtraction of the rounded callback gives an apparent overrun.
+    # Both tickets actually reach the matcher at their inclusive deadlines.
+    env = replace(recovery_preset("check", long_probability=.25, slot=1.),
+                  effect_delay=.6010929262432151)
+    if not env.customer_demand.supports_lag(env, .1489070737567849, (1, 3)):
+        raise ArithmeticError("a valid reduction at the cutoff was dropped")
+
+    # No slack remains even when a positive lag rounds away at dispatch.
+    env = replace(continuation_preset("check", arrival=.875), effect_delay=15.)
+    law = env.customer_demand
+    if (not law.supports_lag(env, 0., (2, 4))
+            or law.supports_lag(env, math.nextafter(0., 1.), (2, 4))):
+        raise ArithmeticError("reservation lost a positive lag at the service deadline")
+
+    # The first two calls fit but the last effect rounds past the cutoff.
+    env = replace(capacity_preset("check", distance=4, regular=.25),
+                  effect_delay=10.217893381640712)
+    law = env.customer_demand
+    lag = 4.782106618359288
+    if (not law.supports_lag(env, lag, (0, 2)) or law.supports_lag(env, lag, (0, 2, 4))
+            or not law.supports_lag(env, 4.78, (0, 2, 4))):
+        raise ArithmeticError("the last service reservation used the wrong effect date")
+
+
 def verify_policy_execution():
     """A fee-adjusted limit meets a displaced book in a single reduced batch.
 
@@ -2914,6 +3589,19 @@ def verify_policy_execution():
     contra depth for the one-lot IOC, even when the outside event arrives first.
     """
     from dataclasses import replace
+
+    if _integer(np.timedelta64(1, "ns")) or _reported_number(np.timedelta64(0, "s")):
+        raise ArithmeticError("market quantities cannot be NumPy duration objects")
+    decimal_grid = Grid(np.uint8(64), np.float32(.1), minimum_size=np.float16(.1))
+    small = replace(market_preset("Common"), grid=decimal_grid, size_benchmark=np.float16(.1),
+                    half_spread=128., depth_imbalance=0)
+    touch = small.outside_book(6400., 0., 1)
+    if ((touch.bid, touch.ask) != (98, 102) or small.size_benchmark != .1
+            or decimal_grid.lot != .1 or not decimal_grid.admits(1, 98)):
+        raise ArithmeticError("grid representation changed the spread or the one-lot minimum")
+    narrow = Touch(np.uint8(96), np.uint8(104), np.uint8(200), np.uint8(200))
+    if narrow.weighted_mid(Grid(1.)) != 100. or narrow.bid - narrow.ask != -8:
+        raise ArithmeticError("narrow outside levels changed tick or size arithmetic")
 
     def reservations(snapshot, env, mode):
         return Reservations(snapshot.reference, snapshot.reference, 1., 1.)
@@ -3000,9 +3688,13 @@ def _start(kernel, initial):
 def _means(k, T, p):
     n = k.n
     a = np.column_stack((k.wealth_drift, k.price_drift))
-    y = np.column_stack((k.gain, k.move))
+    y = np.column_stack((k._block_cash, k.move))
     local = np.zeros_like(a)
     np.add.at(local, k.source, k.weight[:, None] * y)
+    if k.block_seconds is not None:
+        # Full-step cash already includes the old phase's holding drift.
+        # A partial final step accrues both components of a separately.
+        local[:,1] += k.block_seconds*k.price_drift
     if k.irreducible:
         P = k.matrix()
         pi = k.stationary()
@@ -3018,7 +3710,7 @@ def _means(k, T, p):
                 return T * mu + _checked_product(p, h) - _checked_product(_checked_product(p, _matrix_exponential(T * P)), h)
         else:
             N, part = k._block_time(T)
-            step = k.block_seconds * a + local
+            step = local
             mu = _checked_product(pi, step)
             Q = np.eye(n) - P
             Q[-1, :] = pi
@@ -3032,9 +3724,8 @@ def _means(k, T, p):
     if k.block_seconds is None:
         A[:n, n:] = a + local
         return _checked_product(p, _matrix_exponential(T * A)[:n, n:])
-    B = k.block_seconds
     N, part = k._block_time(T)
-    A[:n, n:] = B * a + local
+    A[:n, n:] = local
     A[n:, n:] = np.eye(2)
     op = _checked_power(A, N)
     return _checked_product(p, op[:n, n:] + _checked_product(part * op[:n, :n], a))
@@ -3167,6 +3858,26 @@ class PeriodicKernel:
         if isinstance(start_step, (bool, np.bool_)) or not isinstance(start_step, (int, np.integer)):
             raise ValueError("start_step must be an integer clock offset")
         self.start_step = int(start_step) % self.period
+        self._fixed_cycle = None
+        if all(k._fixed_step is not None for k in self.kernels.values()):
+            self._fixed_cycle = sum(length*self.kernels[key]._fixed_step for key,length in self.runs)
+
+        self._independent_atoms = self.n == 1 and all(k._exact_atoms for k in self.kernels.values())
+
+    def _calendar_cumulants(self, horizon, steps, residual, end):
+        """Singleton phases. Add paid cumulants before rounding offsetting visits."""
+        total = self._ordered(steps, np.zeros(4, dtype=object),
+                lambda k: np.array(k._single_block_cumulants(4, k.block_seconds), dtype=object),
+                lambda x,y:x+y, lambda x,n:x*n, 256)
+        if residual:
+            total[0] += _partial_cash(end, horizon, steps, residual)
+            total[1] += (Fraction(horizon)-steps*Fraction(self.block_seconds))*Fraction(end.cov[0,0,0])
+        return np.array(total, dtype=float)
+
+    def _fixed_cash(self, horizon, steps, residual, end):
+        total = self._ordered(steps, Fraction(0), lambda k:k._fixed_step,
+                              lambda a,b:a+b, lambda value,n:value*n, 64)
+        return total + _partial_cash(end, horizon, steps, residual)
 
     def _clock(self, horizon, initial):
         if isinstance(initial, str):
@@ -3238,6 +3949,10 @@ class PeriodicKernel:
             raise ValueError("a real tilt requires nonnegative real terminal weights")
         if log and not real:
             raise ValueError("a complex transform has no unwrapped real logarithm")
+        if self._fixed_cycle is not None and price_tilt == 0 and np.all(weights == 1):
+            cash = float(self._fixed_cash(horizon, steps, residual, end))
+            with np.errstate(over="raise", invalid="raise", under="ignore"):
+                return theta*cash if log else np.exp(theta*cash)
         if price_tilt == 0 and np.all(weights == 1):
             if theta == 0 or all(k.zero_cash_increments() for k in self.kernels.values()):
                 return 0. if log else 1.
@@ -3355,13 +4070,20 @@ class PeriodicKernel:
         rates = _checked_product(pi, cycle[ids, 2*n:-1])/duration
         absolute_rate = _checked_product(pi, cycle[ids, -1])/duration
         mean = math.fsum(rates)
+        if self._fixed_cycle is not None:
+            mean = float(self._fixed_cycle/(self.period*Fraction(self.block_seconds)))
+            if width == 1:
+                rates[0] = mean
         if abs(occupation.sum()-1.) > 1.e-10:
             raise FloatingPointError("cycle residence times do not sum to its duration")
         occupation /= occupation.sum()
         # Center cash before taking fourth powers to avoid cancellation of
         # large powers of the deterministic mean earned during a long cycle.
         def jets(k):
-            cash = k.gain + k.block_seconds*(k.wealth_drift[k.source]-mean)
+            cash = k._block_cash - k.block_seconds*mean
+            if self._fixed_cycle is not None:
+                # The total centered gain over a whole cycle is zero.
+                cash.fill(0.)
             variance = k.block_seconds*k.cov[k.source,0,0]
             coeff = [np.ones_like(cash), cash]
             for degree in range(2,5):
@@ -3391,9 +4113,17 @@ class PeriodicKernel:
                                      for key,length in self.runs)/self.period
             cumulants[2:] = 0.
 
+        if self._independent_atoms:
+            cumulants = self._calendar_cumulants(duration, self.period, 0., self.first)/duration
+            mean = cumulants[0]
+
         def spectral_rate(theta):
             if theta == 0.:
                 return 0.
+            if self._fixed_cycle is not None:
+                if not np.isfinite(theta):
+                    raise ValueError("tilts must be finite")
+                return theta*mean
             def tilted(k):
                 mat, _, shift = k._scaled_block(theta, 0., False)
                 # Keep the complex eigenbranch near one when a cycle earns
@@ -3451,8 +4181,9 @@ class PeriodicKernel:
         def marked(k):
             value = identity.copy()
             value[:n, :n] = k.matrix()
-            local = np.column_stack((k.wealth_drift, k.price_drift)) * k.block_seconds
-            np.add.at(local, k.source, k.weight[:, None] * np.column_stack((k.gain, k.move)))
+            local = np.zeros((n,2))
+            local[:,1] = k.block_seconds*k.price_drift
+            np.add.at(local, k.source, k.weight[:, None] * np.column_stack((k._block_cash, k.move)))
             value[:n, n:] = local
             return value
         op = self._ordered(steps, identity, marked, _checked_product, _checked_power, identity.nbytes)
@@ -3460,7 +4191,12 @@ class PeriodicKernel:
         return _checked_product(p, op[:n, n:] + _checked_product(op[:n, :n], remaining))
 
     def finite_mean(self, horizon, initial=0):
-        return float(self._means(*self._clock(horizon, initial))[0])
+        clock = self._clock(horizon, initial)
+        if self._fixed_cycle is not None:
+            return float(self._fixed_cash(horizon, *clock[1:]))
+        if self._independent_atoms:
+            return self._calendar_cumulants(float(horizon), *clock[1:])[0]
+        return float(self._means(*clock)[0])
 
     def moments(self, horizon, initial=0):
         """Finite centered joint cash/price moments on the declared clock."""
@@ -3469,20 +4205,25 @@ class PeriodicKernel:
         if horizon == 0:
             return finite_moments(self.first, 0., initial)
         means = self._means(p, steps, residual, end)
+        if self._fixed_cycle is not None:
+            means[0] = float(self._fixed_cash(horizon, steps, residual, end))
         center = means / horizon
         B = self.block_seconds
         scale = np.zeros(2)
+        def centered_step(k):
+            cash = k._block_cash - B*center[0]
+            price = k.move + B*(k.price_drift[k.source]-center[1])
+            if self._fixed_cycle is not None:
+                cash.fill(0.)
+            return np.column_stack((cash,price))
         for k in self.kernels.values():
-            gain = np.column_stack((k.gain, k.move))
-            drift = np.column_stack((k.wealth_drift, k.price_drift)) - center
             # Characteristic one-step size is only a change of numerical units.
-            scale = np.maximum(scale, np.max(abs(gain + B*drift[k.source]), axis=0))
+            scale = np.maximum(scale, np.max(abs(centered_step(k)), axis=0))
             scale = np.maximum(scale, np.sqrt(B*np.diagonal(k.cov, axis1=1, axis2=2)).max(axis=0))
         scale = np.where(scale > 0, scale * np.sqrt(max(1., horizon/B)), 1.)
 
         def marked(k):
-            drift = np.column_stack((k.wealth_drift, k.price_drift)) - center
-            means_step = (np.column_stack((k.gain, k.move)) + B*drift[k.source]) / scale
+            means_step = centered_step(k) / scale
             cov = B * k.cov[k.source] / (scale[:, None] * scale)
             return {key: k._aggregate(k.weight * value) for key, value in _coeff(means_step, cov).items()}
 
@@ -3493,10 +4234,46 @@ class PeriodicKernel:
                            len(_KEYS)*self.n**2*8)
         if residual:
             a = (np.column_stack((end.wealth_drift, end.price_drift)) - center) / scale
+            if self._fixed_cycle is not None:
+                a[:,0] = 0.
             terminal = _coeff(residual*a, residual*end.cov/(scale[:, None]*scale))
             op = {key: sum(op[l] * terminal[r][None, :] for l, r in _SPLITS[key])
                   for key in _KEYS}
-        return _finish_finite_moments(op, p, means, scale)
+        out = _finish_finite_moments(op, p, means, scale)
+        if self._independent_atoms:
+            _cash_marginal(out, self._calendar_cumulants(horizon, steps, residual, end))
+        return out
+
+
+def _independent_moments(k, horizon):
+    """Exact one-state joint moments for independent enumerated payments."""
+    n, part = k._block_time(horizon)
+    elapsed = Fraction(horizon) if part else n*Fraction(k.block_seconds)
+    atoms = [(p, sum(channels), Fraction(float(x)))
+             for (p, channels), x in zip(k._exact_atoms, k.move)]
+    mass = sum(p for p,y,x in atoms)
+    my = sum(p*y for p,y,x in atoms)/mass
+    mx = sum(p*x for p,y,x in atoms)/mass
+
+    def price(j):
+        return sum(p*(x-mx)**j for p,y,x in atoms)/mass
+
+    def joint(j):
+        return n*sum(p*(y-my)*(x-mx)**j for p,y,x in atoms)/mass
+
+    # The mixed second and third cumulants add over independent visits.
+    # Continuous covariance accrues during the final incomplete step too.
+    m = k._single_block_cumulants(4, horizon)
+    v = price(2)
+    variance = n*v+elapsed*Fraction(k.cov[0,1,1])
+    central = {(0,0): 1., (1,0): 0., (0,1): 0.,
+               (2,0): float(m[1]), (3,0): float(m[2]), (4,0): float(m[3]+3*m[1]**2),
+               (1,1): float(joint(1)+elapsed*Fraction(k.cov[0,0,1])),
+               (1,2): float(joint(2)), (0,2): float(variance), (0,3): float(n*price(3)),
+               (0,4): float(n*(price(4)-3*v**2)+3*variance**2)}
+    means = np.array([m[0], n*mx+elapsed*Fraction(k.price_drift[0])], dtype=float)
+    return dict(means=means, central=central, cumulants=np.array(m,dtype=float),
+                numeric_residual=np.zeros(2))
 
 
 def finite_moments(kernel, horizon, initial=0):
@@ -3513,9 +4290,25 @@ def finite_moments(kernel, horizon, initial=0):
     if T == 0:
         return {'means': np.zeros(2), 'central': {key: float(key == (0, 0)) for key in _KEYS},
                 'cumulants': np.zeros(4), 'numeric_residual': np.zeros(2)}
+    if k.n == 1 and k._exact_atoms:
+        return _independent_moments(k, T)
     means = _means(k, T, p)
     a = np.column_stack((k.wealth_drift, k.price_drift)) - means / T
-    marks = np.column_stack((k.gain, k.move))
+    marks = np.column_stack((k._block_cash, k.move))
+    normal = _normal_law(k)
+    if normal:
+        # Remove deterministic cash before taking powers. Keep all the
+        # diffusion and its joint covariance with the price process.
+        means[0] = T*k.wealth_drift[0]
+        if k._fixed_step is not None:
+            means[0] = float(k._fixed_cash(T))
+        elif k.block_seconds is not None:
+            count, _ = k._block_time(T)
+            means[0] += count*k.gain[0]
+        a[:,0] = 0.
+        marks[:,0] = 0.
+    elif k.block_seconds is not None:
+        a[:,0] = -means[0]/T
     local2 = np.zeros_like(a)
     np.add.at(local2, k.source, k.weight[:, None] * marks**2)
     local2 /= k.block_seconds or 1.
@@ -3525,6 +4318,11 @@ def finite_moments(kernel, horizon, initial=0):
     tau = min(T, k.relaxation()) if k.irreducible else T
     scale = (np.sqrt(T * local2.max(axis=0)) + np.sqrt(T * tau) * abs(a).max(axis=0)
            + (np.max(abs(marks), axis=0) if len(marks) else 0))
+    if k._exact_atoms and not normal:
+        # A tiny net step may include a large accrual offset at settlement.
+        # A final partial period retains that accrual without the payment.
+        _, remaining = k._block_time(T)
+        scale[0] += remaining*np.max(abs(k.wealth_drift))
     scale = np.where(scale > 0, scale, 1.)
     a = a / scale
     marks = marks / scale
@@ -3546,10 +4344,27 @@ def finite_moments(kernel, horizon, initial=0):
         n, part = k._block_time(T)
         result = _semigroup(K, n, False)
         if part:
+            if not normal:
+                a[:,0] += k.wealth_drift/scale[0]
             end = _coeff(part * a, part * cov)
             result = {key: sum(result[l] * end[r][None, :] for l, r in _SPLITS[key])
                     for key in _KEYS}
-    return _finish_finite_moments(result, p, means, scale)
+    out = _finish_finite_moments(result, p, means, scale)
+    if k._exact_atoms:
+        if T == B and np.count_nonzero(p) == 1:
+            _cash_marginal(out, k._single_block_cumulants(4, T, int(np.argmax(p))))
+        else:
+            start = k._block_inverse()[0] if isinstance(initial, str) else p
+            _cash_marginal(out, k._finite_paid_cumulants(T, start))
+    return out
+
+
+def _cash_marginal(out, cumulants):
+    """Retain the joint projection for price terms and use the independent cash law."""
+    out['cumulants'] = np.asarray(cumulants, dtype=float)
+    m, v, c3, c4 = out['cumulants']
+    out['means'][0] = m
+    out['central'].update({(2, 0): v, (3, 0): c3, (4, 0): c4+3*v*v})
 
 
 def _finish_finite_moments(result, p, means, scale):
@@ -3713,13 +4528,25 @@ def _normal_outputs(mean, sd, capital):
                 es05=(mean - sd * nd.pdf(nd.inv_cdf(.05)) / .05) / capital)
 
 
+def _partial_cash(k, horizon, steps, residual):
+    """State-independent holding cash after the last completed cutoff."""
+    if not residual:
+        return Fraction(0)
+    remaining = Fraction(float(horizon)) - steps*Fraction(k.block_seconds)
+    return remaining*(sum(map(Fraction, k.drift[0])) if k._exact_atoms else Fraction(float(k.wealth_drift[0])))
+
+
 def _exact_block_cash(k, T):
     """Exact binary-rational model cash, with holding and boundary terms distinct."""
     N, remainder = k._block_time(T)
     B = Fraction.from_float(k.block_seconds)
     part = Fraction.from_float(float(T)) - N * B if remainder else Fraction(0)
-    drift = [Fraction.from_float(float(v)) for v in k.wealth_drift]
-    marks = [Fraction.from_float(float(v)) for v in k.gain]
+    if k._exact_atoms:
+        drift = [sum(map(Fraction, row)) for row in k.drift]
+        marks = [sum(row) for _, row in k._exact_atoms]
+    else:
+        drift = [Fraction.from_float(float(v)) for v in k.wealth_drift]
+        marks = [Fraction.from_float(float(v)) for v in k.gain]
     return N, [B * drift[i] + v for i, v in zip(k.source, marks)], [part * a for a in drift]
 
 
@@ -3730,6 +4557,12 @@ def _normal_law(k):
         return bool(np.all(k.gain == 0) and np.all(k.wealth_drift == k.wealth_drift[0]))
     if np.any(k.wealth_drift != k.wealth_drift[0]):
         return False
+    if k._exact_atoms:
+        drift = sum(map(Fraction, k.drift[0]))
+        if any(sum(map(Fraction, row)) != drift for row in k.drift[1:]):
+            return False
+        first = sum(k._exact_atoms[0][1])
+        return all(sum(row) == first for _, row in k._exact_atoms)
     return bool(np.all(k.gain == k.gain[0]))
 
 
@@ -3741,6 +4574,11 @@ def _finite_block_law(k, T, p, max_ops):
     if N * len(k.weight) > max_ops:
         return None
     _, steps, terminal = _exact_block_cash(k, T)
+    return _enumerate_block_cash(k, N, p, steps, terminal, max_ops)
+
+
+def _enumerate_block_cash(k, N, p, steps, terminal, max_ops):
+    """Convolve exact one-step cash. Convert each total only after the last payment."""
     tables = [({Fraction(0): float(prob)} if prob else {}) for prob in p]
     ops = 0
     for _ in range(N):
@@ -3827,7 +4665,6 @@ def _interval(k, T, p, mean, sd, tol=1e-9, base_tilt=0., *, log_mgf=None):
 def _block_atoms(k, T, p, tilt, log_norm):
     # An atom requires all holding intervals with positive length to be noiseless.
     # Allow a final boundary jump into a diffusing phase if its holding time is zero.
-    B = k.block_seconds
     steps, rem = k._block_time(T)
     zero = k.cov[:, 0, 0] == 0
     ids = np.flatnonzero(zero)
@@ -3837,7 +4674,7 @@ def _block_atoms(k, T, p, tilt, log_norm):
         live = probs > 0
         return list(values[live]), list(np.exp(np.log(probs[live]) + tilt * values[live] - log_norm))
     internal = zero[k.source] & zero[k.destination]
-    costs = B * k.wealth_drift[k.source] + k.gain
+    costs = k._block_cash
     base = costs[internal][0] if internal.any() else 0.
     if not np.any(p[ids]):
         return [], []
@@ -3962,8 +4799,8 @@ def _infer_tick(values):
     values = [x if isinstance(x, Fraction) else Fraction.from_float(float(x)) for x in values if x]
     if not values:
         return None
-    den = math.lcm(*(x.denominator for x in values))
-    numerator = math.gcd(*(abs(x.numerator) * (den // x.denominator) for x in values))
+    den, units = _cash_integers(values)
+    numerator = math.gcd(*units)
     return Fraction(numerator, den)
 
 
@@ -4364,8 +5201,7 @@ def _half_block_outputs(k, T, p, capital, budget):
     if N < 2 or N * len(k.weight) > budget:
         return None
     _, cash, terminal = _exact_block_cash(k, T)
-    den = max(x.denominator for x in cash + terminal)
-    integers = [x.numerator * (den // x.denominator) for x in cash + terminal]
+    den, integers = _cash_integers(cash + terminal)
     step, tail = integers[:len(cash)], integers[len(cash):]
     # Aggregate indistinguishable branches before extending a partial path.
     branches = [{} for _ in p]
@@ -4660,7 +5496,7 @@ def _zero_path_log(k, T, p, *, require_nonpositive):
             raise FloatingPointError("zero-cash survival is numerically unresolved")
         return min(0., T * shift + math.log(mass))
     N, remainder = k._block_time(T)
-    if require_nonpositive and np.any((k.gain + k.block_seconds * k.wealth_drift[k.source])[usable] > 0):
+    if require_nonpositive and np.any(k._block_cash[usable] > 0):
         return None
     if require_nonpositive and remainder and np.any(k.wealth_drift[ids] > 0):
         return None
@@ -4711,7 +5547,7 @@ def _periodic_cash_support(kernel, steps, residual, end):
     bounds = {}
     def phase(k):
         if id(k) not in bounds:
-            if np.any(k.wealth_drift):
+            if k._exact_atoms or np.any(k.wealth_drift):
                 _, values, _ = _exact_block_cash(k, k.block_seconds)
                 bounds[id(k)] = min(values), max(values)
             else:
@@ -4871,7 +5707,7 @@ def _periodic_maximum_atom(kernel,p,steps,residual,end):
     identity=np.full((n,n),-np.inf)
     np.fill_diagonal(identity,0.)
     def marked(k):
-        if np.any(k.wealth_drift):
+        if k._exact_atoms or np.any(k.wealth_drift):
             _,cash,_=_exact_block_cash(k,k.block_seconds)
             maximum=max(cash)
             at=np.array([v==maximum for v in cash])
@@ -5084,15 +5920,33 @@ def _conditional_cash_kernel(k, p, mixtures):
         raise ValueError("initial law violates the cash partition")
     # For each gain y, require L P_y = A_y L. This includes zero probabilities.
     atoms = {}
-    for src, dst, gain, mass in zip(k.source, k.destination, k.gain, k.weight):
+    gains, masses, dtype = k.gain, k.weight, float
+    exact_partition = False
+    if k._exact_atoms:
+        # Group by the payment before rounding. Two indistinguishable
+        # printed gains may give different signs after the next payment.
+        _, gains, _ = _exact_block_cash(k, k.block_seconds)
+        masses = (w for w, _ in k._exact_atoms)
+        dtype = object
+        exact_partition = all(isinstance(w, (int, Fraction)) for row in mixtures for w in row)
+        L = np.array([[Fraction(w) for w in row] for row in mixtures], dtype=object)
+        L = L / L.sum(axis=1)[:, None]
+    for src, dst, gain, mass in zip(k.source, k.destination, gains, masses):
         i = group[src]
         if (i, gain) not in atoms:
-            atoms[i, gain] = np.zeros(k.n)
+            atoms[i, gain] = np.zeros(k.n, dtype=dtype)
         atoms[i, gain][dst] += L[i, src]*mass
     edges = []
     for (i, gain), row in atoms.items():
-        reduced = np.bincount(group, weights=row, minlength=len(L))
-        if not np.allclose(reduced @ L, row, rtol=1e-13, atol=0.):
+        reduced = np.zeros(len(L), dtype=dtype)
+        np.add.at(reduced, group, row)
+        restored = reduced @ L
+        if exact_partition:
+            valid = np.array_equal(restored, row)
+        else:
+            valid = (np.array_equal(restored != 0, row != 0) and
+                     np.allclose(np.asarray(restored, float), np.asarray(row, float), rtol=1e-13, atol=0.))
+        if not valid:
             raise ValueError("a cash observation changes a conditional state mixture")
         edges.extend((i, j, w, gain) for j, w in enumerate(reduced) if w)
     return AdditiveKernel(len(L), *zip(*edges), block_seconds=k.block_seconds), start
@@ -5120,7 +5974,8 @@ def roi_horizon(kernel, horizon, capital, *, initial=0, samples=None, atoms=None
     if max_fourier_bins < 256:
         raise ValueError("Fourier grid needs at least 256 cells")
     automatic_atoms = atoms is None
-    m = finite_moments(k, T, p)
+    start = initial if k._exact_atoms and cash_mixtures is None and isinstance(initial, str) else p
+    m = finite_moments(k, T, start)
     mean, var, k3, k4 = m['cumulants']
     sd = math.sqrt(var)
     ans = {'horizon_seconds': T, 'capital': C, 'mean': float(mean / C), 'sd': sd / C,
@@ -5302,7 +6157,7 @@ def compile_policy(model, states, env, mode, policy):
             weights.append(branch.weight)
             rewards.append(branch.cash)
             moves.append(branch.price_move)
-    cash = np.asarray(rewards,dtype=float).reshape(len(rewards),len(model.channels))
+    cash = np.asarray(rewards).reshape(len(rewards), len(model.channels))
     return AdditiveKernel(len(states), sources, destinations, weights, cash, moves,
                           labels=model.channels, block_seconds=model.block_seconds,
                           drift=drifts, price_drift=price_drifts, covariance=covariances,
@@ -5654,6 +6509,60 @@ class MarketImage(NamedTuple):
     last_signed_sweep: Optional[tuple] = None
     removal: Optional[InsideRemoval] = None
 
+    def best_two_levels(self):
+        """Return occupied bid and ask prefixes, or None for a contradictory image."""
+        touch = self.touch
+        if not isinstance(touch, Touch):
+            return None
+        result = []
+        for side, levels, price, size in ((1, self.bids, touch.bid, touch.bid_lots),
+                                          (-1, self.asks, touch.ask, touch.ask_lots)):
+            if not isinstance(levels, tuple) or not levels:
+                return None
+            prefix = []
+            for row in levels[:2]:
+                if (not isinstance(row, tuple) or len(row) != 2
+                        or not _integer(row[0]) or not _integer(row[1]) or row[1] <= 0):
+                    return None
+                tick, lots = int(row[0]), int(row[1])
+                if not prefix and (tick, lots) != (price, size):
+                    return None
+                if prefix and side * (price - tick) <= 0:
+                    return None
+                prefix.append((tick, lots))
+            result.append(tuple(prefix))
+        return tuple(result)
+
+
+def fixed_share_fee(fee, quoted=None):
+    """Validate a per-share quote and, when specified, its published amount."""
+    return (isinstance(fee, Fee) and _band_input(fee.fraction) and not fee.fraction
+            and _band_input(fee.per_share)
+            and (quoted is None or _band_number(fee.per_share) == _band_number(quoted)))
+
+
+def renewed_fixed_book(image, env, *, touch_only=False):
+    """Check a fresh FIFO ladder with fixed charges and no incentive programmes."""
+    account = image.account
+    if (not isinstance(account, PrivateAccountImage)
+            or not isinstance(account.tier_eligible, (bool,np.bool_)) or account.tier_eligible
+            or not isinstance(account.reward_eligible, (bool,np.bool_)) or account.reward_eligible
+            or account.fee_until is not None or not _reported_number(image.perp_mark)):
+        return False
+    if (not fixed_share_fee(account.maker_fee, env.maker_fee)
+            or not fixed_share_fee(account.taker_fee, env.taker_fee)):
+        return False
+    levels = image.best_two_levels()
+    if levels is None:
+        return False
+    for side, rows in zip((1,-1), levels):
+        if touch_only:
+            rows = rows[:1]
+        if any(lots != env.size_at_depth or tick != rows[0][0]-side*i
+               for i,(tick,lots) in enumerate(rows)):
+            return False
+    return True
+
 
 def visible_disposal_score(image, side, clip_lots, cap_ticks):
     """Capped outside-depth shortfall and guaranteed prefix lots at image.source.
@@ -5709,10 +6618,144 @@ class PathObservation(NamedTuple):
     last_fill: Optional[OrderNotice] = None
     last_depletion: Optional[TouchDepletion] = None
     prior_marks: tuple = ()
+    previous: Optional["TurnoverWindow"] = None
+    lag: Optional[float] = None
 
 
+@lru_cache(maxsize=128, typed=True)
 def _band_number(value):
+    """Reuse exact price, size and date ratios on the fixed-band order path."""
     return value if isinstance(value, Fraction) else Fraction(str(value))
+
+
+def _reported_number(value):
+    return (_integer(value) or isinstance(value, (float, np.floating))) and isfinite(value)
+
+
+def _band_input(value):
+    """An exact ratio or a finite numerical feed value."""
+    return isinstance(value, Fraction) or _reported_number(value)
+
+
+def _report_date(value, exact):
+    if exact and isinstance(value, Fraction):
+        return value
+    return _decimal(value) if _reported_number(value) else None
+
+
+def _delivery_time(source, env):
+    return float(_decimal(source) + _decimal(env.observation_delay))
+
+
+def _delivered(source, now, env):
+    """Use the publication clock of the shared delivery queue."""
+    return (_reported_number(source) and source >= 0 and _reported_number(now)
+            and _decimal(_delivery_time(source, env)) <= _decimal(now))
+
+
+def _mesh_index(source, step):
+    """Invert the rounded publication clock, rejecting off-mesh sources."""
+    if not _reported_number(source) or source < 0:
+        return None
+    date = _decimal(source)
+    index = round(date/step)
+    return index if _decimal(float(index*step)) == date else None
+
+
+def current_mesh_image(source, now, env, *, history=0):
+    """A delivered publication, with the following delivery still in transit."""
+    if (not _reported_number(env.snapshot_interval) or env.snapshot_interval <= 0
+            or not _delivered(source, now, env)):
+        return False
+    step = _decimal(env.snapshot_interval)
+    index = _mesh_index(source, step)
+    return (index is not None and index >= history
+            and _decimal(now) < _decimal(_delivery_time(float((index+1)*step), env)))
+
+
+def delivered_fill(report, now, env):
+    """Return the reconciled fill with full-width integers, or None if invalid."""
+    if (not isinstance(report, OrderNotice) or report.status not in ("maker_fill", "taker_fill")
+            or not _reported_number(report.fee_cash) or not _delivered(report.source, now, env)):
+        return None
+    fields = report.identifier, report.side, report.tick, report.fill_lots, report.remaining
+    if (not all(map(_integer, fields)) or report.identifier <= 0 or report.side not in (-1, 1)
+            or report.fill_lots <= 0 or report.remaining < 0):
+        return None
+    if all(type(value) is int for value in fields):
+        return report
+    return report._replace(identifier=int(report.identifier), side=int(report.side),
+                           tick=int(report.tick), fill_lots=int(report.fill_lots),
+                           remaining=int(report.remaining))
+
+
+def delivered_depletion_side(event, now, env):
+    """Return the aggressor sign in signed arithmetic, or None for an unusable event."""
+    if (isinstance(event, TouchDepletion) and _integer(event.taker_side)
+            and event.taker_side in (-1, 1) and _delivered(event.source, now, env)):
+        return int(event.taker_side)
+    return None
+
+
+def delivered_account_image(state, env, *, exact_dates=False):
+    """A synchronized active account can support cancellation with orders still live."""
+    if not isinstance(state, PathObservation) or not isinstance(state.orders, tuple):
+        return None
+    image = state.image
+    if not isinstance(image, MarketImage) or not active_account(image, env, exact_dates=exact_dates):
+        return None
+    if exact_dates:
+        if (_report_date(state.time, True) is None or
+                _band_number(state.time) < _band_number(image.source) + _band_number(env.observation_delay)):
+            return None
+    elif not _delivered(image.source, state.time, env):
+        return None
+    return image
+
+
+def active_account(image, env, *, exact_dates=False):
+    """Check ledger dates and allowances independently of the publication clock."""
+    account = image.account
+    if (not isinstance(account, PrivateAccountImage)
+            or not isinstance(account.stopped, (bool, np.bool_)) or account.stopped
+            or not isinstance(account.tier_eligible, (bool, np.bool_))
+            or not _integer(account.message_slots) or not 0 <= account.message_slots <= env.max_messages):
+        return False
+    source = _report_date(image.source, exact_dates)
+    reset = _report_date(account.message_reset, exact_dates)
+    if (source is None or source < 0 or _report_date(account.source, exact_dates) != source
+            or reset is None or reset <= source):
+        return False
+    if account.tier_eligible:
+        end = _report_date(account.fee_until, exact_dates)
+        return isinstance(account.maker_fee, Fee) and end is not None and end > source
+    return True
+
+
+def new_cohort_image(state, env, *, exact_dates=False):
+    """Return a delivered book and matching active ledger with no previous commitments."""
+    image = delivered_account_image(state, env, exact_dates=exact_dates)
+    if (image is None or state.orders or not isinstance(image.own_displayed, tuple)
+            or image.own_displayed or not isinstance(image.touch, Touch)):
+        return None
+    return image
+
+
+def current_band_image(view, env, *, history=0):
+    """Current mark, outside book and fixed per-share terms for a fresh cohort."""
+    image = new_cohort_image(view, env)
+    if (image is None or not current_mesh_image(image.source, view.time, env, history=history)
+            or image.best_two_levels() is None or not _band_input(image.perp_mark)
+            or not _reported_number(view.inventory)
+            or not _reported_number(env.half_spread) or env.half_spread <= 0):
+        return None
+    account = image.account
+    if (not fixed_share_fee(account.taker_fee, env.taker_fee)
+            or not fixed_share_fee(account.maker_fee, None if account.tier_eligible else env.maker_fee)
+            or (not account.tier_eligible and account.fee_until is not None)
+            or _band_number(account.maker_fee.per_share) > _band_number(env.maker_fee)):
+        return None
+    return image
 
 
 def fixed_band_orders(state, env, mode, cap_lots, band_ratio, quantities, *, use_oracle=False,
@@ -5729,13 +6772,13 @@ def fixed_band_orders(state, env, mode, cap_lots, band_ratio, quantities, *, use
     """
     if mode not in MODE_NAMES:
         raise ValueError("unknown mode")
-    if state is None:
+    if not isinstance(state, (BookObservation, PathObservation)) or not _reported_number(state.inventory):
         return ()
     grid = env.grid
     lot = _band_number(grid.lot)
     q = _band_number(state.inventory) / lot
     cap = min(cap_lots, grid.lot_count(env.size_benchmark))
-    if q.denominator != 1 or abs(q) > cap or not cap:
+    if q.denominator != 1 or abs(q) > cap or not cap or not grid.can_report_lots(2*cap):
         return ()
     q = int(q)
     expiry = good_through
@@ -5747,32 +6790,37 @@ def fixed_band_orders(state, env, mode, cap_lots, band_ratio, quantities, *, use
         # and any marketable quantity handled by that experiment's batch law.
         if good_through is not None:
             raise ValueError("absolute expiry requires a dated book observation")
+        if not isinstance(state.outside, Touch):
+            return ()
         mark, touch = state.reference, state.outside
     else:
-        image = state.image
-        if image is None or state.orders or image.own_displayed:
-            return ()
-        if (image.source < 0 or float(_band_number(image.source) + _band_number(env.observation_delay)) > state.time):
+        image = new_cohort_image(state, env, exact_dates=expiry is not None)
+        if image is None:
             return ()
         account = image.account
-        if account is not None and (account.stopped or account.source != image.source):
-            return ()
         mark = image.oracle if use_oracle else image.perp_mark
         touch = image.touch
-        arrival = env.effect_at(state.time)
         if expiry is not None:
-            if not isfinite(expiry) or expiry < arrival:
+            # Compare the exact effect date before encoding an inclusive deadline.
+            deadline = _band_number(expiry)
+            arrival = _band_number(state.time) + _band_number(env.effect_delay)
+            if env.batch_interval:
+                batch = _band_number(env.batch_interval)
+                arrival = math.ceil(arrival/batch)*batch
+            expiry = float(deadline)
+            if not isfinite(expiry) or _band_number(expiry) != deadline or arrival > deadline:
                 return ()
         else:
+            arrival = env.effect_at(state.time)
             if not _count(lifetime_steps):
                 raise ValueError("quote lifetime must be a positive number of decisions")
             expiry = float(_band_number(arrival) + lifetime_steps * _band_number(env.decision))
-        if account is not None:
-            if state.time < account.message_reset:
-                slots = min(slots, account.message_slots)
-            if account.tier_eligible and account.fee_until is not None and expiry < account.fee_until:
-                maker_fee = account.maker_fee
-    if mark is None or not isfinite(mark) or touch is None or slots < 1:
+        date = _band_number if good_through is not None else _decimal
+        if date(state.time) < date(account.message_reset):
+            slots = min(slots, account.message_slots)
+        if account.tier_eligible and date(expiry) < date(account.fee_until):
+            maker_fee = account.maker_fee
+    if not _band_input(mark) or slots < 1:
         return ()
     center = _band_number(mark) + _band_number(center_shift)
     width = _band_number(env.half_spread) * _band_number(band_ratio)
@@ -5853,6 +6901,9 @@ class _PathQueueBook:
         while not self.external(side,tick):
             tick -= side
         return tick
+
+    def normalization_shift(self):
+        return sum(self.outside_best(side)-self.anchors[side] for side in (1, -1))
 
     def outside(self):
         bid,ask = self.outside_best(1),self.outside_best(-1)
@@ -6109,8 +7160,8 @@ class _MarketDriver:
         if self.trade_sign_response is not None and (env.name=="Common" or env.batch_interval):
             raise ValueError("use a separate continuous FIFO scenario for trade-sign innovations")
         self.timed_flow=None
-        self.exact_mark = product=="perpetual" and isinstance(
-            env.customer_demand, (RecoverySession, TurnoverSession, CapacitySession))
+        self.exact_mark = (isinstance(self.trade_sign_response, SignSession) or
+                           product=="perpetual" and isinstance(env.customer_demand, _ServiceClock))
         if product=="perpetual" and isinstance(env.customer_demand,(PairedCustomer,SweepRecoveryCustomer,ContinuingCustomer)):
             if self.trade_sign_response is not None:
                 raise ValueError("scheduled sweeps require a separate market from trade-sign innovations")
@@ -6186,6 +7237,7 @@ class _MarketDriver:
         self.last_fill = None
         self.last_depletion = None
         self.channel_residuals = {}
+        self.decimal_bills = isinstance(env.customer_demand, (TurnoverSession, CapacitySession))
         self.flows = dict.fromkeys(("spread","fees","fair_value_basis","fill_mark","inventory_mark",
                                    "funding","rewards","messages","liquidation_penalty"),0.)
         if self.priority is not None:
@@ -6237,7 +7289,7 @@ class _MarketDriver:
             return
         self.tape_seq += 1
         timestamp = value.source
-        heappush(self.tape,(float(_decimal(timestamp)+_decimal(self.env.observation_delay)),
+        heappush(self.tape,(_delivery_time(timestamp, self.env),
                             self.tape_seq,value))
 
     def notice(self, identifier, status, order, tick=None, fill=0, remaining=0, source=None, fee_cash=0.):
@@ -6264,11 +7316,17 @@ class _MarketDriver:
                 # Process every delivered publication, including unchanged marks
                 # between decisions. Repeating a source time adds no increment.
                 old = self.image
-                if old is not None and v.source != old.source:
-                    if (old.perp_mark is not None and v.perp_mark is not None
-                            and (v.source - old.source == self.env.snapshot_interval
-                                 or _decimal(v.source) - _decimal(old.source)
-                                 == _decimal(self.env.snapshot_interval))):
+                if old is not None:
+                    step = self.fixed_steps.get("mesh") or _decimal(self.env.snapshot_interval)
+                    index = _mesh_index(v.source, step)
+                    previous = _mesh_index(old.source, step)
+                    if (index is None or previous is None or not _band_input(old.perp_mark)
+                            or not _band_input(v.perp_mark)):
+                        self.prior_marks = ()
+                    elif index == previous:
+                        if _band_number(v.perp_mark) != _band_number(old.perp_mark):
+                            self.prior_marks = ()
+                    elif index == previous + 1:
                         self.prior_marks = (*self.prior_marks[-1:], old.perp_mark)
                     else:
                         self.prior_marks = ()
@@ -6428,7 +7486,8 @@ class _MarketDriver:
         hold = self.account.holds[owner]
         order = hold.order
         role = "maker" if order.kind=="post_only" else "taker"
-        pieces = self.account.fill(owner,tick,n,self.incentives.fee(role),midpoint,self.mark())
+        pieces = self.account.fill(owner,tick,n,self.incentives.fee(role),midpoint,self.mark(),
+                                   decimal_bill=self.decimal_bills)
         for k,v in pieces.items():
             self.add_flow(k, v)
         self.min_q=min(self.min_q,self.account.quantity)
@@ -6443,7 +7502,7 @@ class _MarketDriver:
         remain=hold.remaining-n
         if not remain:
             self.resting.pop(owner,None)
-        self.notice(owner,role+"_fill",order,tick,n,remain,fee_cash=-pieces["fees"])
+        self.notice(owner,role+"_fill",order,tick,n,remain,fee_cash=float(-pieces["fees"]))
 
     def outer_execution(self, sign, mid):
         def execute(owner,tick,n):
@@ -6454,7 +7513,7 @@ class _MarketDriver:
 
     def move_anchors(self,bid,ask):
         side=1 if bid>self.book.anchors[1] else -1
-        mid=self.book.outside().midpoint(self.env.grid)
+        mid=self.book.outside().midpoint(self.env.grid, exact=self.exact_mark)
         self.book.reanchor(bid,ask,self.outer_execution(side,mid),self.reducible)
 
     def normalize_book(self):
@@ -6462,8 +7521,7 @@ class _MarketDriver:
             # Removing an external ask widens that side only. The price
             # projection can still move the unaffected book at its own clock.
             return
-        bid,ask=self.book.outside_best(1),self.book.outside_best(-1)
-        shift=(bid-self.book.anchors[1])+(ask-self.book.anchors[-1])
+        shift = self.book.normalization_shift()
         if shift:
             self.move_anchors(self.book.anchors[1]+shift,self.book.anchors[-1]+shift)
 
@@ -6509,7 +7567,7 @@ class _MarketDriver:
         if hold is None:
             return
         order=hold.order
-        mid=self.book.outside().midpoint(self.env.grid)
+        mid=self.book.outside().midpoint(self.env.grid, exact=self.exact_mark)
         first=self.book.best(-order.side)
         if kind=="post_only":
             crossed=order.side*(order.limit-first)>=0
@@ -6536,7 +7594,10 @@ class _MarketDriver:
             self.publish(PublicTrade(self.now,order.side,tick,n))
         self.sweep_volume(order.side,remaining,order.limit,True,trade)
         self.end_order(identifier,"ioc_done")
-        self.normalize_book()
+        # A protected customer sees the remaining depth before the refresh.
+        # CapacityRound.finish_window normalizes after matching and expiry.
+        if not isinstance(self.env.customer_demand, CapacitySession):
+            self.normalize_book()
 
     def whole_order_possible(self,side,lots,limit):
         # Test the exact current contra queue without mutating the account.
@@ -6566,7 +7627,7 @@ class _MarketDriver:
         if not self.whole_order_possible(side, lots, limit):
             self.record("whole_no_match", side, lots, limit)
             return False
-        mid = self.book.outside().midpoint(grid)
+        mid = self.book.outside().midpoint(grid, exact=self.exact_mark)
         remaining = self.book.sweep(side, lots, limit, False,
                                     self.outer_execution(side, mid), self.reducible)
         if remaining:
@@ -6646,9 +7707,12 @@ class _MarketDriver:
         previous_spot=self.spot
         self.spot = (_add_units(self.spot, change) if self.rival_law is not None or self.exact_mark
                      else self.spot + change)
-        actual_move=self.spot-previous_spot
+        actual_move = _add_units(self.spot,-previous_spot) if self.exact_mark else self.spot-previous_spot
+        position = self.account.quantity
+        if self.decimal_bills:
+            prior_position, position, actual_move = map(_band_number, (prior_position, position, actual_move))
         self.add_flow("inventory_mark", prior_position*actual_move)
-        self.add_flow("fill_mark", (self.account.quantity-prior_position)*actual_move)
+        self.add_flow("fill_mark", (position-prior_position)*actual_move)
         if self.on_spot_move is not None:
             self.on_spot_move(change)
 
@@ -6668,7 +7732,9 @@ class _MarketDriver:
         if self.trade_sign_response is not None:
             last_side = self.last_signed_sweep[1] if self.last_signed_sweep is not None else 0
             law = self.trade_sign_response
-            self.sweep_mark_move(prev, impact_multiple*law.impact*(side-law.persistence*last_side))
+            move = (law.innovation(side, last_side, impact_multiple) if isinstance(law, SignSession)
+                    else impact_multiple*law.impact*(side-law.persistence*last_side))
+            self.sweep_mark_move(prev, move)
             self.last_signed_sweep = (self.now,side,lots)
         elif informed:
             self.sweep_mark_move(prev, side*self.env.informed_move)
@@ -6942,10 +8008,8 @@ class _MarketDriver:
         if not self.has_account:
             return None
         c=self.incentives
-        step=_decimal(self.env.message_window)
-        current=int(_decimal(self.now)//step)
+        current,reset=self.window.bounds(self.now)
         spent=self.window.used if self.window.window==current else 0
-        reset=float((current+1)*step)
         fee_until=float((c.epoch+1)*_decimal(self.env.tier_period)) if c.tier_enabled else None
         # Spot equity at a latent mark would disclose that mark when q != 0.
         # Perpetual collateral uses the published legal mark and excludes
@@ -6985,10 +8049,19 @@ class _MarketDriver:
         self.expire_to(self.now,True)
         self.settle_liquidation()
 
+    def paid_channels(self, channels):
+        """Keep the compensated part of each bill in enumerated settlements."""
+        return tuple(Fraction(self.flows[key]) + Fraction(self.channel_residuals[key])
+                     if self.channel_residuals.get(key) else self.flows[key]
+                     for key in channels)
+
     def add_flow(self, name, amount):
         if not amount:
             return
         old = self.flows[name]
+        if self.decimal_bills:
+            self.flows[name] = _band_number(old) + _band_number(amount)
+            return
         residual = self.channel_residuals.get(name, 0.)
         value = math.fsum((old, residual, amount))
         self.channel_residuals[name] = math.fsum((old, residual, amount, -value))
@@ -7446,6 +8519,17 @@ class PortfolioObservation(NamedTuple):
     pending_transfers: tuple
     spot_quote: object
 
+    def decision_book(self, name, *, exact_dates=False):
+        """Use the same decision time on each leg, even when feed ages differ."""
+        now = _report_date(self.time, exact_dates)
+        if not isinstance(self.books, Mapping) or now is None or now < 0:
+            return None
+        view = self.books.get(name)
+        if (not isinstance(view, PathObservation) or not isinstance(view.image, MarketImage)
+                or _report_date(view.time, exact_dates) != now):
+            return None
+        return view
+
 
 class _PortfolioDriver:
     def __init__(self,env,universe,seed,wallet,path_cap,level_cap,trace,depth_levels,lead_lag,funded_books,observed_books,book_law):
@@ -7856,6 +8940,8 @@ def portfolio_path(env, mode, policy, horizon, seed, *, books=("A1","A2","B1","P
 
     The policy receives PortfolioObservation. Each book maps to its own
     delayed PathObservation or None when there is no accessible image.
+    Use decision_book(name) for a leg at this timer. The common clock is
+    the decision time. Each delivered image retains its own source time.
     spot_quote is its latest delivered private common-wallet statement with a
     source timestamp, opening bid cap, all committed cash and remaining bid
     authority. A new statement is issued on the snapshot mesh. Current
@@ -8323,6 +9409,39 @@ def isolated_spot_moments(env, price_tilts=0.):
     return variance, exponent
 
 
+def isolated_index_margin(env):
+    """One-lot conditional margin M at a half-spread reserve of 0.5 (E05 and E07).
+
+    Require aligned signs to authorize the price at any tick phase and all
+    other eligible prices to have nonnegative conditional gain. Inventory
+    admission, the probability of sending and settlement are policy specific.
+    """
+    mesh, dt = env.snapshot_interval, env.decision
+    h = env.observation_delay + env.effect_delay
+    w, lot = env.half_spread, env.grid.lot
+    if (env.name == "Common" or env.batch_interval or env.passive_priority
+            or env.observation_delay != mesh or env.effect_delay != mesh
+            or mesh <= 0 or dt < 4*mesh or Decimal(str(dt)) % Decimal(str(mesh))
+            or env.message_window > dt or env.funding_slope < 0
+            or min(env.max_orders, env.max_messages) < 1
+            or env.grid.lot_count(env.size_benchmark) < 1
+            or env.grid.minimum_notional or env.grid.minimum_size > lot
+            or env.size_at_depth <= abs(env.depth_imbalance)
+            or env.sigma <= 0 or env.reversion <= 0 or env.taker_fee < 0):
+        raise ValueError("requires the isolated continuous taker with a refreshed one-lot touch")
+    v = h*isolated_spot_moments(env)[0]/w**2
+    f, u, D = env.taker_fee/w, env.grid.tick/(2*w), abs(env.dislocation)/w
+    g = D-u-f
+    p = ((1+math.exp(-env.reversion*h))/2)**2
+    cost = env.new_cost/(lot*w) + (1-p)*(math.sqrt(.25+v)-.5)/2
+    if g <= .5 or (D+u-f >= 2.5 and p*(.25-math.sqrt(v)/2) < cost):
+        raise ValueError("either aligned signs do not suffice or other tickets may lose")
+    margin = p*g/2-cost
+    if margin <= 0:
+        raise ValueError("aligned tickets have no positive lower margin")
+    return margin
+
+
 def balance_exposure(controls, destinations):
     """Fit positive weights to zero conditional moments, retaining destination counts."""
     controls = np.asarray(controls, dtype=float)
@@ -8623,22 +9742,44 @@ def observations_on_grid(rows, step):
     return rows[::stride]
 
 
+def _exposure_controls(env, sheets):
+    """Zero-mean spot gains, plus the variance identity on continuous books."""
+    if env.batch_interval:
+        if (env.name == "Common" or env.matching != "sequential batch" or env.batch_interval <= 0
+                or any((env.customer_demand, env.trade_sign_response, env.hedge_depth_recovery,
+                        env.displayed_supply, env.vacancy_session, env.anchor_session))):
+            raise ValueError("requires an isolated sequential batch with symmetric spot shocks")
+    else:
+        speed, _ = isolated_spot_moments(env)
+    moments = []
+    for rows, _ in sheets:
+        G = np.diff(rows[:,INVENTORY_COL["inventory_mark"]] - rows[:,INVENTORY_COL["basis_cash"]])
+        if env.batch_interval:
+            blocks = rows[:,0] / env.batch_interval
+            if not np.allclose(blocks, np.rint(blocks), rtol=0., atol=1.e-10):
+                raise ValueError("spot calibration requires complete clearing intervals")
+            # Earlier fills change exposure to later orders at the same time.
+            # Integrated holding seconds cannot recover this variance.
+            moments.append(G[:,None])
+        else:
+            V = speed*np.diff(rows[:,INVENTORY_COL["integrated_q2"]])
+            moments.append(np.column_stack((G,G*G-V)))
+    return moments
+
+
 def fitted_weights(env, sheets, states, *, opening_step=None):
-    """Match two predictable-exposure moments at each source, preserving destination masses."""
-    speed,_ = isolated_spot_moments(env)
+    """Match predictable-exposure moments at each source, preserving destination masses."""
+    moments = _exposure_controls(env, sheets)
     ids = {key:i for i,key in enumerate(states)}
-    moments,src,dst,lengths=[],[],[],[]
+    src,dst,lengths=[],[],[]
     for rows,keys in sheets:
-        G = np.diff(rows[:,INVENTORY_COL["inventory_mark"]]-rows[:,INVENTORY_COL["basis_cash"]])
-        V = speed*np.diff(rows[:,INVENTORY_COL["integrated_q2"]])
-        moments.append(np.column_stack((G,G*G-V)))
         src.extend(ids[key] for key in keys[:-1])
         dst.extend(ids[key] for key in keys[1:])
-        lengths.append(len(G))
+        lengths.append(len(rows)-1)
     F = np.vstack(moments)
     src,dst = np.asarray(src),np.asarray(dst)
     start_constraints = None
-    if opening_step is not None:
+    if opening_step is not None and not env.batch_interval:
         # These samples share the true flat account at time zero. There is a
         # distinct moment for every signed holding in a step. At the outer
         # tilts a single sample can dominate a raw cash or exposure transform.
@@ -8759,16 +9900,9 @@ def measured_cycles(env, records, capital, *, calibrate=False):
         for src,paid,move,w in zip(states,channels,moves,pair_weights):
             grid.add(src,"operating",paid,move,weight=w)
     if calibrate:
-        # The weights depend on both estimated exposure moments. Delete both
-        # hours of a path and re-solve to measure that extra dependence.
+        # Delete both hours of a path and refit the same exposure constraints.
         sample = np.asarray(observations)
-        speed,_ = isolated_spot_moments(env)
-        controls = []
-        for endpoints,_ in sheets:
-            G = np.diff(endpoints[:,INVENTORY_COL["inventory_mark"]] - endpoints[:,INVENTORY_COL["basis_cash"]])
-            V = speed*np.diff(endpoints[:,INVENTORY_COL["integrated_q2"]])
-            controls.append(np.column_stack((G,G*G-V)))
-        controls = np.stack(controls)
+        controls = np.stack(_exposure_controls(env, sheets))
         replicates = {d: [] for d in (1,30)}
         indices = np.arange(len(sample))
         for omit in indices:
@@ -9555,6 +10689,15 @@ def policy_profile(kernel, decision_seconds, capital, *, initial=0, roi_options=
         channels = stats["channels"]
         inventory = stats["inventory"]
         tails = _cash_exponents(c1,c2,stats["absolute_rate"],kernel.n,stats["spectral_rate"])
+        if not sampled and kernel._fixed_cycle is not None:
+            if kernel._fixed_cycle:
+                exponent = 0. if kernel._fixed_cycle < 0 else np.inf
+                tails = dict(loss_rate=exponent, drawdown_rate=exponent, status="fixed gain per cycle")
+            else:
+                # At zero net gain, losses may depend on the terminal phase.
+                flat = all(k._fixed_step == 0 for k in kernel.kernels.values())
+                tails = dict(loss_rate=np.inf if flat else None, drawdown_rate=np.inf,
+                             status="fixed zero cycle gain" if flat else "terminal phase determines loss")
         if sampled:
             tails["status"] += " (periodic projection; phase and tail sampling uncertainty)"
     else:
@@ -9570,7 +10713,7 @@ def policy_profile(kernel, decision_seconds, capital, *, initial=0, roi_options=
         tails = recurrent.exponents()
         if len(recurrent_ids) != kernel.n and tails["status"] == "monotone":
             prefix = ~np.isin(kernel.source, recurrent_ids)
-            cash = kernel.gain[prefix] + kernel.block_seconds * kernel.wealth_drift[kernel.source[prefix]]
+            cash = kernel._block_cash[prefix]
             if np.any(cash < 0) or np.any(kernel.cov[kernel.source[prefix], 0, 0] > 0):
                 # A one-off negative mark followed by zero gains can keep the
                 # terminal book down even though the recurrent gains are nonnegative.
@@ -9669,6 +10812,39 @@ def local_sensitivity(edge_at, value, step, *, lower=-np.inf, upper=np.inf):
         estimates.append(dict(step=delta,left=left,right=right,slope=slope,
                               elasticity=value*slope/mu if mu!=0 and value!=0 else None))
     return dict(value=value,edge=mu,estimates=estimates)
+
+
+def paid_jump_break(grid, target, step=1):
+    """Interpolate a target one-lot loss between payable whole-tick moves.
+
+    The ledger posts the binary price change times the lot. The target is
+    exact in tick-lots. Return None if the enclosing payments are unresolved.
+    """
+    if not _integer(step) or step <= 0 or target < 0:
+        raise ValueError("use a nonnegative loss and a positive whole-tick step")
+    target = Fraction(target)
+    tick = _band_number(grid.tick)
+    unit = tick*_band_number(grid.lot)
+    center = round(target/step)*step
+    # On a distinguishable grid the adjacent moves bracket the target.
+    # Check this using actual postings before interpolating.
+    points = []
+    for n in range(max(0, center-step), center+step+1, step):
+        try:
+            move = float(n*tick)
+        except OverflowError:
+            return None
+        charge = move*grid.lot
+        if not isfinite(charge) or _band_number(move) != n*tick:
+            return None
+        points.append((n, Fraction(float(charge))/unit))
+    for (lo, left), (hi, right) in zip(points, points[1:]):
+        if left >= right:
+            return None
+    for (lo, left), (hi, right) in zip(points, points[1:]):
+        if left <= target <= right:
+            return lo+step*(target-left)/(right-left)
+    return None
 
 
 def edge_boundaries(edge_at, grid, *, continuous, xtol):
@@ -9773,6 +10949,15 @@ def roi_cell(r):
     diagnostic = r.get("diagnostics", {})
     tail = diagnostic.get("loss_tail", {})
     loss = "bounded" if p is None and "log_rare_side_bounds" in tail else number(p)
+    if p is not None:
+        # A one-sided strict-loss estimate can lag the central quantiles on
+        # coarse grids. Compare at display precision so a rounded tie is safe.
+        reported = float(loss)
+        for level, value in r["quantiles"].items():
+            if (reported < level and value < 0) or (reported > level and value >= 0):
+                raise ArithmeticError(
+                    f"strict loss {loss} conflicts with quantile {level} = {value}. "
+                    "Refine the terminal distribution before reporting it.")
     if p is not None and r.get("log_loss_probability") is not None:
         if p == 0 and np.isfinite(r["log_loss_probability"]):
             loss = f"exp({number(r['log_loss_probability'])})"
@@ -10013,11 +11198,15 @@ def paired_depth_preset(*, tick=1., lot=1., price=100., maker_ratio=.03, taker_r
     book is supplied by paired_depth_service. Fractional-tick half-spreads
     here do not prescribe a fractional physical bid or ask.
     """
+    # A rounded product can move the second IOC across an inclusive fee limit.
+    tick_price = _decimal(tick)
+    cash_unit = tick_price * _decimal(lot)
     return replace(market_preset("Common"),name="Paired depth service",decision=decision,
                    capital_mark=price,grid=Grid(tick,lot,minimum_size=lot),
-                   half_spread=half_spread_ratio*tick,size_benchmark=2*lot,
-                   maker_fee=maker_ratio*tick,taker_fee=taker_ratio*tick,
-                   new_cost=message_ratio*tick*lot,cancel_cost=0.,initial_margin=.15,
+                   half_spread=float(_decimal(half_spread_ratio)*tick_price),size_benchmark=2*lot,
+                   maker_fee=float(_decimal(maker_ratio)*tick_price),
+                   taker_fee=float(_decimal(taker_ratio)*tick_price),
+                   new_cost=float(_decimal(message_ratio)*cash_unit),cancel_cost=0.,initial_margin=.15,
                    funding_base=0.,funding_slope=0.,funding_cap=0.,sigma=0.,
                    informed_move=0.,drift_amplitude=0.,news_rate=0.,liquidation_rate=0.,
                    observation_delay=decision/4,effect_delay=decision/4,snapshot_interval=decision/4)
@@ -10108,24 +11297,32 @@ class SignRound:
         if not isinstance(law, SignSession) or not (self.block_seconds == law.period ==
                 env.decision == env.snapshot_interval == env.message_window):
             raise ValueError("one decision and one book per scheduled sign session required")
+        grid = env.grid
+        tick = _band_number(grid.tick)
         if (env.effect_delay != law.period/4 or env.observation_delay or env.batch_interval
-                or env.matching != "continuous" or env.size_benchmark != env.grid.lot
-                or env.grid.minimum_notional or env.size_at_depth < 3 or env.depth_imbalance
+                or env.matching != "continuous" or env.size_benchmark != grid.lot
+                or grid.minimum_notional or grid.minimum_size > grid.lot
+                or not grid.can_report_lots(2) or env.size_at_depth != 6 or env.depth_imbalance
+                or _band_number(env.half_spread) != 3*tick
                 or env.size_law != ((1,1.),) or env.max_messages != 2 or env.max_orders != 2):
             raise ValueError("sign sessions require the one-lot FIFO visit and its fixed clocks")
+        # Check alignment before rounding an innovation to a reported amount.
+        g = _band_number(law.impact)
+        forecast = g*_band_number(law.persistence)
+        origin = _band_number(env.capital_mark)-_band_number(grid.price_origin)
         if (any((env.hit_intercept, env.sigma, env.news_rate, env.funding_cap,
                  env.liquidation_rate, env.drift_amplitude, env.passive_priority, env.displayed_supply))
                 or not isfinite(env.news_move) or env.news_move < 0
-                or any(_decimal(x) % _decimal(env.grid.tick) for x in
-                       (law.impact*(1-law.persistence), law.impact*(1+law.persistence), env.news_move))):
-            raise ValueError("only whole-tick sign moves and independent closing news are supported")
+                or any(v % tick for v in (origin-forecast, origin+forecast,
+                                          g-forecast, g+forecast, _band_number(env.news_move)))):
+            raise ValueError("signed openings and all mark increments must align with the trading grid")
         return tuple((q,s,d) for q in (0,-1,1) for s in (1,-1) for d,p in law.displacements() if p)
 
     def observe(self, state, env, *, mark=None):
         q,s,d = state
         law = env.trade_sign_response
         mark = env.capital_mark if mark is None else mark
-        mid_offset = d*env.grid.tick - law.impact*law.persistence*s
+        mid_offset = int(d)*_decimal(env.grid.tick) - _decimal(law.impact)*_decimal(law.persistence)*int(s)
         touch = env.outside_book(mark,mid_offset,1)
         image = MarketImage(0.,touch,None,None,mark,mark,((touch.bid,touch.bid_lots),),
                             ((touch.ask,touch.ask_lots),),(),last_signed_sweep=(0.,s,1))
@@ -10152,7 +11349,7 @@ class SignRound:
             wealth = path.account.equity(path.mark()) - initial
             if not math.isclose(wealth, math.fsum(cash), rel_tol=1.e-11, abs_tol=1.e-11):
                 raise ArithmeticError("signed sweep cash disagrees with marked wealth")
-            return round(path.account.quantity/env.grid.lot),cash,path.mark()-mark
+            return round(path.account.quantity/env.grid.lot),cash,_add_units(path.mark(),-mark)
 
         path.dispatch(decision,mode)
         sent = snapshot()
@@ -10180,7 +11377,7 @@ class SignRound:
                 amounts[self.channels.index("inventory_mark")] += q*env.grid.lot*news
                 for d,mass in law.displacements():
                     if mass:
-                        yield MarketBranch((q,e or state[1],d),p*mass/2,tuple(amounts),move+news)
+                        yield MarketBranch((q,e or state[1],d),p*mass/2,tuple(amounts),_add_units(move,news))
 
     def timing(self,env,mode,policy):
         return _quarter_effect_timing(self,env,mode,policy)
@@ -10265,8 +11462,13 @@ class RivalQuoteRound:
             touch = env.outside_book(mark,0,1)
         else:
             touch = env.customer_demand.touch(env.grid,mark,index,env.size_at_depth)
+        # The reduced cycle starts with all slots restored and no fee tier.
+        # Operating credit makes the equity amount irrelevant to admission.
+        account = PrivateAccountImage(0., None, False, False, 0, 0., 0.,
+                                      env.trading_fee("maker"), env.trading_fee("taker"),
+                                      None, env.max_messages, env.message_window)
         image = MarketImage(0.,touch,None,None,mark,mark,((touch.bid,touch.bid_lots),),
-                            ((touch.ask,touch.ask_lots),),())
+                            ((touch.ask,touch.ask_lots),),(),account=account)
         return PathObservation(0.,image,q*env.grid.lot,(),(),(),())
 
     def holding(self,state,env,decision):
@@ -10443,6 +11645,44 @@ def rival_quote_shortfalls(policy, hurdle, *, sweep_outcomes=False):
     return dict(E03=sum(candidate)/4, E10=backstop, M18=sum(unilateral)/4, E01=ladder)
 
 
+def service_grid(env, tick, lot):
+    """Express a unit-grid, scheduled FIFO preset in new price and share units.
+
+    Customer lot counts, event probabilities and all dates stay fixed. This
+    changes the units of the physical experiment, not the policy's decisions.
+    """
+    law = env.customer_demand
+    anchor = env.anchor_session
+    if env.grid != Grid(1.) or not isinstance(law or env.vacancy_session or anchor, _ServiceClock):
+        raise ValueError("expected a unit-grid scheduled service preset")
+    if not all(isfinite(x) and x > 0 for x in (tick, lot)):
+        raise ValueError("use finite positive price and size units")
+    grid = Grid(tick, lot, minimum_size=lot)
+    price, size = _decimal(grid.tick), _decimal(grid.lot)
+    def scaled(x, factor=price):
+        return float(_decimal(x)*factor)
+    kappa = env.kappa/grid.tick
+    if anchor is not None:
+        anchor = replace(anchor, center=scaled(anchor.center))
+    if isinstance(law, ContinuationSession) or anchor is not None:
+        # Admission uses 1/kappa in an exact price comparison. A rounded
+        # reciprocal can move an equality off the eligible side of the quote.
+        kappa = Fraction(str(env.kappa))/Fraction(price)
+    if isinstance(law, ContinuationSession):
+        law = replace(law, displacement=scaled(law.displacement))
+    elif isinstance(law, PairedSession):
+        law = replace(law, late_move=scaled(law.late_move))
+    elif isinstance(law, RecoverySession):
+        law = replace(law, continuation_move=scaled(law.continuation_move))
+    return replace(env, grid=grid, customer_demand=law, anchor_session=anchor,
+                   capital_mark=scaled(env.capital_mark), half_spread=scaled(env.half_spread),
+                   size_benchmark=scaled(env.size_benchmark, size), kappa=kappa,
+                   dislocation=scaled(env.dislocation), news_move=scaled(env.news_move),
+                   informed_move=scaled(env.informed_move),
+                   maker_fee=scaled(env.maker_fee), taker_fee=scaled(env.taker_fee),
+                   new_cost=scaled(env.new_cost, price*size), cancel_cost=scaled(env.cancel_cost, price*size))
+
+
 def _inventory_service_market(*, maker=.03,taker=.07,message=.001,decision=1.):
     base=paired_depth_preset(tick=1.,lot=1.,price=100.,maker_ratio=maker,taker_ratio=taker,
                 message_ratio=message,half_spread_ratio=2.,decision=decision)
@@ -10494,11 +11734,14 @@ class VacancyRound:
         if not isinstance(law,VacancySession) or not (law.period == self.block_seconds ==
                 env.decision == env.message_window == env.snapshot_interval):
             raise ValueError("one renewal, one decision and one message window required")
-        if (env.batch_interval or env.matching!="continuous" or env.observation_delay!=law.period/4
-                or env.effect_delay!=law.period/4 or env.size_at_depth<3 or env.depth_imbalance
+        law._check_clock()
+        if (env.batch_interval or env.matching!="continuous" or env.observation_delay!=law.at(.25)
+                or env.effect_delay!=law.at(.25) or env.size_at_depth<3 or env.depth_imbalance
                 or env.size_benchmark!=env.grid.lot or env.size_law!=((1,1.),)
                 or env.informed_by_size or env.grid.minimum_notional
-                or env.half_spread!=2*env.grid.tick or env.grid.minimum_size>env.grid.lot
+                or _decimal(env.half_spread)!=2*_decimal(env.grid.tick)
+                or env.grid.minimum_size>env.grid.lot or not env.grid.can_report_lots(2)
+                or (_decimal(env.capital_mark)-_decimal(env.grid.price_origin)) % _decimal(env.grid.tick)
                 or min(env.max_messages,env.max_orders)<1):
             raise ValueError("incompatible vacancy grid, FIFO depth or message clocks")
         if (any((env.sigma,env.hit_intercept,env.drift_amplitude,env.liquidation_rate,
@@ -10516,8 +11759,9 @@ class VacancyRound:
             raise ValueError("use a reachable opening and a tick-aligned mark")
         path = _MarketDriver(env,"perpetual",0,False,128,64,False)
         path.law["basis_amplitude"] = 0.
+        path.exact_mark = True
         path.spot = mark
-        path.account.quantity = path.confirmed_q = q*env.grid.lot
+        path.account.quantity = path.confirmed_q = env.grid.shares(q)
         path.account.add_cash(-path.account.quantity*mark)
         depth = env.size_at_depth
         touch = Touch(b-2,b+2,1 if e==1 else depth,1 if e==-1 else depth)
@@ -10536,7 +11780,7 @@ class VacancyRound:
         return self._opening(state,env,mark).observation()
 
     def holding(self,state,env,decision):
-        return (0.,)*len(self.channels),0.,np.zeros((2,2)),state[0]*env.grid.lot
+        return (0.,)*len(self.channels),0.,np.zeros((2,2)),env.grid.shares(state[0])
 
     def settle(self,state,env,mode,decision,arrival,*,informed=False,mark=None):
         """Snapshots at submission, effect and the customer, before independent news."""
@@ -10549,12 +11793,12 @@ class VacancyRound:
             gain = path.account.equity(path.mark())-equity
             if not math.isclose(gain,math.fsum(cash),rel_tol=1.e-11,abs_tol=1.e-11):
                 raise ArithmeticError("vacancy service cash disagrees with marked equity")
-            return round(path.account.quantity/env.grid.lot),cash,path.mark()-opening
+            return round(path.account.quantity/env.grid.lot),cash,_add_units(path.mark(),-opening)
 
         path.dispatch(decision,mode)
         sent = snapshot()
         path.now = env.effect_at(view.time)
-        deadline = float(3*_decimal(self.block_seconds)/4)
+        deadline = env.vacancy_session.at(.75)
         if path.now > deadline:
             if decision:
                 raise ValueError("the order would reach a later customer window")
@@ -10567,7 +11811,7 @@ class VacancyRound:
         if arrival:
             event = view.image.removal
             prior = path.account.quantity
-            mid = path.book.outside().midpoint(env.grid)
+            mid = path.book.outside().midpoint(env.grid, exact=True)
             execute = path.outer_execution(-event.side,mid)
             path.book.sweep(-event.side,1,event.tick,False,execute,path.reducible)
             if informed:
@@ -10586,9 +11830,9 @@ class VacancyRound:
                 q,cash,move = self.settle(state,env,mode,decision,arrival,informed=informed)[-1]
                 for jump in (-env.news_move,env.news_move):
                     amounts = list(cash)
-                    amounts[self.channels.index("inventory_mark")] += q*env.grid.lot*jump
+                    amounts[self.channels.index("inventory_mark")] += env.grid.shares(q)*jump
                     for event,prob in law.openings():
-                        yield MarketBranch((q,*event),mass*prob/2,tuple(amounts),move+jump)
+                        yield MarketBranch((q,*event),mass*prob/2,tuple(amounts),_add_units(move,jump))
 
     def timing(self,env,mode,policy):
         return _quarter_effect_timing(self,env,mode,policy)
@@ -10598,6 +11842,7 @@ def anchor_preset(name, *, narrow, arrival, informed, inclusion, message, flip=.
                   period=120., center=105., distance=5, maker=.125, taker=.25):
     """A perpetual with a fixed anchor and a marked price updated once per visit."""
     law = AnchorSession(period, center, distance, flip, narrow, arrival, inclusion)
+    period = law.period
     return replace(_inventory_service_market(maker=maker, taker=taker, message=message, decision=period),
                    name=name, anchor_session=law, kappa=1., size_benchmark=1., size_law=((1,1.),),
                    initial_margin=.2, maintenance_margin=.1, informed_probability=informed,
@@ -10616,10 +11861,13 @@ class AnchorRound:
         if not isinstance(law, AnchorSession) or not (law.period == self.block_seconds ==
                 env.decision == env.snapshot_interval == env.message_window):
             raise ValueError("anchor visits need one dated image and quota per decision")
+        law._check_clock()
         if (env.batch_interval or env.matching != "continuous" or env.size_benchmark != env.grid.lot
-                or env.effect_delay != law.period/4 or env.observation_delay != law.period/4
+                or env.effect_delay != law.at(.25) or env.observation_delay != law.at(.25)
                 or env.grid.minimum_notional or env.grid.minimum_size > env.grid.lot
-                or env.half_spread != 2*env.grid.tick or _decimal(law.center) % _decimal(env.grid.tick)
+                or not env.grid.can_report_lots(2)
+                or _decimal(env.half_spread) != 2*_decimal(env.grid.tick)
+                or _decimal(law.center) % _decimal(env.grid.tick)
                 or env.grid.price_origin or env.size_at_depth < 3 or env.depth_imbalance
                 or env.size_law != ((1,1.),) or env.max_messages != 2 or env.max_orders != 2):
             raise ValueError("use the one-lot anchored FIFO contract and quarter-period delays")
@@ -10627,6 +11875,12 @@ class AnchorRound:
                 env.news_rate, env.liquidation_rate, env.funding_cap, env.drift_amplitude,
                 env.reversion, env.dislocation)):
             raise ValueError("no additional mark, demand or funding dynamics in an anchor visit")
+        # Absolute prices at either possible mark must survive publication.
+        anchor = env.grid.price_index(law.center, "nearest")
+        for mid in (anchor-law.distance, anchor+law.distance):
+            for level in range(mid-4, mid+5):
+                if _decimal(env.grid.price(level)) != _decimal(env.grid.tick)*level:
+                    raise ValueError("unrepresentable anchor mark or execution tick")
         return tuple((q, y, b) for q in (0,-1,1) for y in (1,-1) for b,p in law.widths() if p)
 
     def _opening(self, state, env):
@@ -10635,9 +11889,10 @@ class AnchorRound:
         mid = env.grid.price_index(law.center,"nearest") - y*law.distance
         path = _MarketDriver(env,"perpetual",0,False,128,64,False)
         path.law["basis_amplitude"] = 0.
+        path.exact_mark = True
         path.spot = env.grid.price(mid)
-        path.account.quantity = path.confirmed_q = q*env.grid.lot
-        path.account.add_cash(-path.account.quantity*path.spot)
+        path.account.quantity = path.confirmed_q = env.grid.shares(q)
+        path.account.add_cash(*_notional_parts(-path.account.quantity, path.spot))
         depth = env.size_at_depth
         path.book = _PathQueueBook(Touch(mid-b,mid+b,depth,depth),depth,64)
         path.publish_image()
@@ -10653,11 +11908,11 @@ class AnchorRound:
     def settle(self, state, env, mode, decision, customer, *, admitted=True):
         path = self._opening(state,env)
         path.observation()
-        start = path.account.equity(path.mark())
+        start = path.account.grid_equity(path.mark())
 
         def snapshot():
             cash = tuple(path.flows[k] for k in self.channels)
-            if not math.isclose(path.account.equity(path.mark())-start, math.fsum(cash),
+            if not math.isclose(path.account.grid_equity(path.mark(), relative_to=start), math.fsum(cash),
                                 rel_tol=1.e-11, abs_tol=1.e-11):
                 raise ArithmeticError("anchor cash does not match marked holdings")
             return round(path.account.quantity/env.grid.lot),cash,0.
@@ -10672,10 +11927,10 @@ class AnchorRound:
             for _,_,identifier in path.messages.pop(path.now,()):
                 path.end_order(identifier,"rejected")
         effect = snapshot()
-        path.now = float(3*_decimal(self.block_seconds)/4)
+        path.now = env.anchor_session.at(.75)
         path.expire_to(path.now,False)
         if customer:
-            mid = path.book.outside().midpoint(env.grid)
+            mid = path.book.outside().midpoint(env.grid, exact=True)
             path.book.sweep(customer,1,None,False,path.outer_execution(customer,mid),path.reducible)
         path.expire_to(path.now,True)
         if path.messages or path.resting or path.account.holds:
@@ -10692,9 +11947,9 @@ class AnchorRound:
                     continue
                 q,cash,_ = self.settle(state,env,mode,decision,customer,admitted=admitted)[-1]
                 for following,r in ((-y,law.flip),(y,1-law.flip)):
-                    move = (y-following)*law.distance*env.grid.tick
+                    move = env.grid.price((y-following)*law.distance)
                     amounts = list(cash)
-                    amounts[self.channels.index("inventory_mark")] += q*env.grid.lot*move
+                    amounts[self.channels.index("inventory_mark")] += float(_decimal(env.grid.shares(q))*_decimal(move))
                     for width,w in law.widths():
                         if r*w:
                             yield MarketBranch((q,following,width),p*a*r*w,tuple(amounts),move)
@@ -10712,11 +11967,11 @@ def continuation_preset(name, *, arrival, informed=.125, exit_admission=.875,
     period = law.at(law.slots)
     base = _inventory_service_market(maker=maker,taker=taker,message=message,decision=period)
     return replace(base,name=name,customer_demand=law,half_spread=1.,kappa=.25,
-                   size_benchmark=1.,size_at_depth=max(12,first_lots+second_lots+1),
+                   size_benchmark=1.,size_at_depth=max(12,law.first_lots+law.second_lots+1),
                    size_law=((1,1.),),initial_margin=.2,maintenance_margin=.1,
                    informed_probability=informed,news_move=news,dislocation=0.,
                    signal_rate=0.,reversion=0.,observation_delay=law.at(.25),effect_delay=law.at(.25),
-                   snapshot_interval=slot,max_orders=1,max_messages=1,message_window=law.at(2))
+                   snapshot_interval=law.slot,max_orders=1,max_messages=1,message_window=law.at(2))
 
 
 class VisitOrders(NamedTuple):
@@ -10729,6 +11984,7 @@ class VisitOrders(NamedTuple):
 class ContinuationRound:
     """Condition on the first two completed trades. Carry only settled inventory at renewal."""
     block_seconds: float
+    exact_payments: bool = False
     channels = InactivePerpetualAccount.channels
 
     def states(self, env):
@@ -10745,6 +12001,16 @@ class ContinuationRound:
                 or any(not isfinite(x) or x<0 or _decimal(x)%_decimal(env.grid.tick)
                        for x in (law.displacement,env.capital_mark,env.news_move))):
             raise ValueError("use a deep, two-tick FIFO book and whole-tick moves")
+        tick = _decimal(env.grid.tick)
+        center = env.grid.price_index(env.capital_mark, "nearest")
+        displacement = env.grid.price_index(law.displacement, "nearest")
+        news = env.grid.price_index(env.news_move, "nearest")
+        for move in (-news, 0, news):
+            for offset in (-displacement, 0, displacement):
+                mid = center+move+offset
+                for level in (mid-1, mid, mid+1):
+                    if _decimal(env.grid.price(level)) != level*tick:
+                        raise ValueError("unrepresentable continuation mark or price")
         if any((env.sigma,env.informed_move,env.informed_by_size,env.hit_intercept,env.news_rate,
                 env.liquidation_rate,env.funding_cap,env.drift_amplitude,env.reversion,
                 env.dislocation,env.displayed_supply,env.passive_priority,env.hedge_depth_recovery)):
@@ -10766,8 +12032,8 @@ class ContinuationRound:
         q,s,t = state
         law = env.customer_demand
         path = _MarketDriver(env,"perpetual",0,False,128,64,False)
-        path.account.quantity = path.confirmed_q = q*env.grid.lot
-        path.account.add_cash(-path.account.quantity*path.mark())
+        path.account.quantity = path.confirmed_q = env.grid.shares(q)
+        path.account.add_cash(*_notional_parts(-path.account.quantity, path.mark()))
         path.now = law.slot
         path.timed_flow.sweep(path,s,law.first_lots)
         path.now = law.at(2)
@@ -10804,9 +12070,9 @@ class ContinuationRound:
             raise ValueError("a visit needs both entry orders and an offset policy")
         path, _ = self._opening(state,env)
         law = env.customer_demand
-        if not 0 <= lag <= law.slot/2:
+        if not law.supports_lag(env, lag, (2,4)):
             raise ValueError("both calls must arrive in time for service")
-        start = path.account.equity(path.mark())
+        start = path.account.grid_equity(path.mark())
         path.now = float(_decimal(path.now)+_decimal(lag))
         self._window(path,mode,decision.entry,True,law.at(3),customers)
         path.now = law.at(4)
@@ -10821,8 +12087,12 @@ class ContinuationRound:
         self._window(path,mode,close,admitted,law.at(5),(1,-1))
         if path.messages or path.resting or path.account.holds:
             raise ValueError("carry only settled lots across cycles")
-        cash = tuple(path.flows[k] for k in self.channels)
-        if not math.isclose(path.account.equity(path.mark())-start,math.fsum(cash),
+        path.now = law.at(5.25)
+        path.observation()
+        if path.known or path.confirmed_q != path.account.quantity:
+            raise ArithmeticError("unreconciled continuation receipts at renewal")
+        cash = path.paid_channels(self.channels)
+        if not math.isclose(path.account.grid_equity(path.mark(), relative_to=start),math.fsum(cash),
                             rel_tol=1.e-11,abs_tol=1.e-11):
             raise ArithmeticError("continuation wealth does not reconcile")
         return round(path.account.quantity/env.grid.lot),cash
@@ -10830,39 +12100,49 @@ class ContinuationRound:
     def branches(self, state, env, mode, decision):
         law = env.customer_demand
         _,s,t = state
-        buy = law.buy_probability(s*law.first_lots+t*law.second_lots)
+        buy = law.buy_probability(s*law.first_lots+t*law.second_lots,exact=self.exact_payments)
         a,xi,j = law.arrival,env.informed_probability,law.exit_admission
+        # Rational masses select the calculator's paid-cash checks. Long
+        # horizons use the numerical transform on the same branch support.
+        if self.exact_payments:
+            a,xi,j = map(_band_number,(a,xi,j))
         for child,p in ((1,buy),(-1,1-buy)):
             for customers,f in (((),1-a),((1,-1),a*(1-xi)),((child,),a*xi)):
-                for move,r in ((0.,.5),(env.news_move,.25),(-env.news_move,.25)):
+                for move,count in ((0.,2),(env.news_move,1),(-env.news_move,1)):
                     for accepted,b in ((True,j),(False,1-j)):
-                        if not p*f*r*b:
+                        if not p*f*b:
                             continue
                         q,cash = self.settle(state,env,mode,decision,child,customers,move,accepted)
+                        # News has four equally weighted outcomes including two zeros.
+                        # The following sign pair is another independent four-way draw.
+                        mass = p*f*count*b/16
                         for first in (1,-1):
                             for second in (1,-1):
-                                yield MarketBranch((q,first,second),p*f*r*b/4,cash,move)
+                                yield MarketBranch((q,first,second),mass,cash,move)
 
 
 @dataclass(frozen=True)
-class PairedSession(PairedCustomer):
+class PairedSession(PairedCustomer, _ServiceClock):
     """Two opposite external orders, an independent local book shift and dated news."""
     displacement_probability: float
 
     def __post_init__(self):
         super().__post_init__()
+        for name in ("slot", "alignment", "persistence", "late_move", "displacement_probability"):
+            value = getattr(self, name)
+            if not _reported_number(value):
+                raise ValueError("expected finite paired terms")
+            object.__setattr__(self, name, _grid_scalar(value))
         if self.slot < .004 or not 0 <= self.displacement_probability <= 1:
             raise ValueError("invalid paired slot or displacement probability")
-
-    def at(self, slot):
-        return float(_decimal(self.slot)*_decimal(slot))
+        self._check_clock(visits=2)
 
     def early_chance(self, orientation, side):
         a = Fraction(str(self.alignment))
         return a if _side(side)==_side(orientation) else 1-a
 
     def displacements(self):
-        x = self.displacement_probability
+        x = _band_number(self.displacement_probability)
         return tuple((w,p) for w,p in ((0,1-x),(1,x/2),(-1,x/2)) if p)
 
 
@@ -10923,7 +12203,8 @@ class PairedRound:
         if (env.batch_interval or env.matching!="continuous" or env.max_orders!=1 or env.max_messages!=1
                 or env.size_at_depth<=2 or env.depth_imbalance or law.lots!=1
                 or env.size_benchmark!=env.grid.lot or env.grid.minimum_size>env.grid.lot
-                or env.grid.minimum_notional or env.grid.price_origin or env.half_spread!=3*env.grid.tick):
+                or env.grid.minimum_notional or env.grid.price_origin
+                or _decimal(env.half_spread)!=3*_decimal(env.grid.tick)):
             raise ValueError("use a deep, six-tick FIFO book and a one-lot position cap")
         if any((env.sigma,env.informed_move,env.informed_by_size,env.hit_intercept,env.news_rate,
                 env.liquidation_rate,env.funding_cap,env.drift_amplitude,env.reversion,
@@ -10965,12 +12246,17 @@ class PairedRound:
             raise ValueError("a pair needs entry orders and an offset policy")
         law = env.customer_demand
         h,_,w = state
+        if orientation is not None and not _integer(orientation):
+            raise ValueError("expected an integer orientation")
         if state==self.cold:
             h = _side(orientation)
         elif orientation is not None and orientation!=h:
             raise ValueError("orientation disagrees with the physical state")
-        if not 0 <= lag <= law.slot/2 or news not in (0.,env.news_move,-env.news_move):
-            raise ValueError("invalid service lag or news")
+        if (not law.supports_lag(env, lag, (4,5,6))
+                or not _reported_number(news) or news not in (0.,env.news_move,-env.news_move)
+                or not isinstance(timely, (bool, np.bool_)) or not _integer(side)):
+            raise ValueError("invalid paired service lag, side, timeliness or news")
+        side = int(side)
         k = law.early_chance(h,side)
         path, view = self._opening(state,env)
         start = last = path.now
@@ -10986,7 +12272,9 @@ class PairedRound:
 
         def snapshot():
             t = float(_decimal(path.now)-_decimal(start))
-            cash = tuple(path.flows[key] for key in self.channels)
+            # A third ticket can leave part of its charge in the ledger's
+            # compensation term. Keep it until the final cash comparison.
+            cash = path.paid_channels(self.channels)
             prefixes.append((t,cash,path.mark()-path.initial_mark))
 
         for slot in (1,2,3):
@@ -11038,10 +12326,12 @@ class PairedRound:
 
     def branches(self, state, env, mode, decision, *, prefix=None):
         law = env.customer_demand
-        r = law.persistence
+        r = _band_number(law.persistence)
         duration = self.prefix if prefix is None else prefix
-        orientations = ((1,.5),(-1,.5)) if state==self.cold else ((state[0],1.),)
-        moves = ((0.,.5),(env.news_move,.25),(-env.news_move,.25)) if env.news_move else ((0.,1.),)
+        half = Fraction(1, 2)
+        orientations = ((1,half),(-1,half)) if state==self.cold else ((state[0],1),)
+        moves = ((0.,half),(env.news_move,half/2),(-env.news_move,half/2)) if env.news_move else ((0.,1),)
+        shifts = law.displacements()
         for h,p in orientations:
             for side in (1,-1):
                 k = law.early_chance(h,side)
@@ -11050,41 +12340,47 @@ class PairedRound:
                         result = self.settle(state,env,mode,decision,side,timely,news,orientation=h)
                         cash,move = (result.cash,result.move) if duration is None else result.prefix(duration)
                         for nxt,a in ((h,r),(-h,1-r)):
-                            for w,b in law.displacements():
+                            for w,b in shifts:
                                 if a:
-                                    yield MarketBranch((nxt,result.score,w),p*.5*float(t)*v*a*b,cash,move)
+                                    yield MarketBranch((nxt,result.score,w),p*half*t*v*a*b,cash,move)
 
 
 @dataclass(frozen=True)
-class TurnoverSession:
+class TurnoverSession(_ServiceClock):
     """One urgent transfer followed by two possible disposal windows."""
+    slots = 6
     slot: float
     large_probability: float
 
     def __post_init__(self):
-        if not (isfinite(self.slot) and self.slot >= .004 and 0 <= self.large_probability <= 1):
+        if (not _reported_number(self.slot) or _band_number(self.slot) < Fraction(1, 250)
+                or not _band_input(self.large_probability) or not 0 <= self.large_probability <= 1):
             raise ValueError("invalid turnover calendar or opening flow")
-
-    def at(self, slot):
-        return float(_decimal(self.slot)*_decimal(slot))
+        object.__setattr__(self, "slot", _grid_scalar(self.slot))
+        object.__setattr__(self, "large_probability", _grid_scalar(self.large_probability))
+        self._check_clock()
 
     def outcomes(self, env):
-        r = self.large_probability
+        r = _band_number(self.large_probability)
+        half = Fraction(1, 2)
         for side in (-1, 1):
             for distance in (2, 3):
                 for opening, p in ((1, 1-r), (4, r)):
                     for volume, w in env.size_law:
-                        bad = env.informed_chance(volume)
-                        for early, t in ((0, .25), (3, .25), (4, .5)):
-                            for news, b in ((0, .5), (-1, bad/2), (1, (1-bad)/2)):
+                        bad = _band_number(env.informed_chance(volume))
+                        for early, t in ((0, half/2), (3, half/2), (4, half)):
+                            for news, b in ((0, half), (-1, bad/2), (1, (1-bad)/2)):
                                 if p*b:
-                                    yield (side, distance, opening, volume, early, news), p*w*t*b/4
+                                    yield (side, distance, opening, volume, early, news), p*_band_number(w)*t*b/4
 
 
 def turnover_preset(name, *, large_probability, toxicity=.125, move=5., slot=20.,
                     maker=.125, taker=.25, message=1/16):
     """Balanced public trades can precede different mark risks at the same fresh book."""
     law = TurnoverSession(slot, large_probability)
+    if not _band_input(toxicity) or not 0 <= toxicity <= 1:
+        raise ValueError("invalid adverse probability")
+    toxicity = _band_number(toxicity)
     base = _inventory_service_market(maker=maker, taker=taker, message=message, decision=law.at(6))
     return replace(base, name=name, customer_demand=law, half_spread=.5, size_benchmark=2.,
                    size_at_depth=2, size_law=((2, .25), (4, .5), (8, .25)),
@@ -11095,10 +12391,209 @@ def turnover_preset(name, *, large_probability, toxicity=.125, move=5., slot=20.
                    max_orders=1, max_messages=1, message_window=law.slot)
 
 
+class TurnoverWindow(NamedTuple):
+    """Local record when reserving a callback, before receiving any execution reports."""
+    touch: Touch
+    mark: float
+    inventory: float
+    last_fill: Optional[OrderNotice]
+    ticket: Optional[KnownOrder]
+    customer_window: Optional[CustomerWindow] = None
+
+
 class TurnoverView(NamedTuple):
-    """Only the newly delivered bundle and the policy's own previous balance."""
     report: PathObservation
     balance: int
+    previous: Optional[TurnoverWindow] = None
+    lag: Optional[float] = None
+
+
+def _turnover_notice(note, maximum=2):
+    """Check a completed fill retained from a previous appointment."""
+    return (isinstance(note, OrderNotice) and _reported_number(note.source)
+            and all(_integer(n) for n in (note.identifier, note.side, note.tick, note.fill_lots, note.remaining))
+            and note.identifier > 0 and note.side in (-1, 1) and 1 <= note.fill_lots <= maximum
+            and not note.remaining and isinstance(note.status, str) and note.status in ("maker_fill", "taker_fill")
+            and _reported_number(note.fee_cash) and _reported_number(note.penalty_cash)
+            and not note.penalty_cash)
+
+
+def _same_receipt(actual, expected):
+    """Compare typed feed fields without NumPy narrowing the expected value."""
+    if expected is None:
+        return actual is None
+    if type(actual) is not type(expected):
+        return False
+    for field, x, y in zip(expected._fields, actual, expected):
+        if field in ("source", "fee_cash", "penalty_cash"):
+            if not _reported_number(x) or _grid_scalar(x) != _grid_scalar(y):
+                return False
+        elif _integer(y):
+            if not _integer(x) or int(x) != int(y):
+                return False
+        elif type(x) is not type(y) or x != y:
+            return False
+    return True
+
+
+@lru_cache(maxsize=128)
+def _turnover_slices(kind, side, lots, direction, customer, matched):
+    """Relative ticks and lots for the finite menu of completed windows.
+
+    The earlier touch was one tick wide with two older lots on both
+    sides. Any eligible IOC fits there. The customer acts before expiry.
+    Only these anonymous FIFO slices are invariant to price and time.
+    """
+    book = _PathQueueBook(Touch(0, 1, 2, 2), 2, 16)
+    prints = []
+    filled = 0
+
+    def execute(sign, amount, stage):
+        def record(owner, price, size):
+            nonlocal filled
+            prints.append((stage, sign, price, size))
+            if owner or stage == 0:
+                filled += size
+        book.sweep(sign, amount, None, stage == 0, record, lambda key, n: n)
+
+    def normalize():
+        shift = book.normalization_shift()
+        if shift:
+            book.reanchor(book.anchors[1]+shift, book.anchors[-1]+shift, None, None)
+
+    if kind == "ioc":
+        execute(side, lots, 0)
+        normalize()
+    elif kind == "post_only":
+        tick = int(side == -1)
+        book.join(side, tick, 1, lots)
+    execute(direction, customer, 1)
+    if kind == "post_only" and filled < lots:
+        book.delete(side, tick, 1)
+    normalize()
+    for sign in (1, -1):
+        execute(sign, matched, 2)
+        normalize()
+    return tuple(prints), filled
+
+
+def turnover_receipts(view, env, previous, expected, submitted, cutoff, pair, direction, customer, matched):
+    """Reconcile one delivered FIFO window with the actual submission and published groups.
+
+    The two later sweeps are outside trades. Customer prints can include
+    the dealer. No future customer or market state enters this check.
+    """
+    kind, side, n = (expected.kind, expected.side, expected.lots) if expected else (None, 0, 0)
+    slices, filled = _turnover_slices(kind, side, n, direction, customer, matched)
+    return _window_receipts(view, env, previous, expected, submitted, cutoff, slices, filled, pair)
+
+
+def capacity_receipts(view, env, expected, submitted, cutoff, urgent):
+    """Infer only prints observable at the protected price, never an unfilled arrival."""
+    old = view.previous
+    trades = view.trades
+    if not isinstance(trades, tuple) or len(trades) > 2:
+        return None
+    direction = int(old.customer_window.side)
+    n = expected.lots if expected else 0
+    take = expected and expected.kind == "ioc"
+    depth = 3
+    level = old.touch.ask-old.touch.bid if direction > 0 else 0
+    prints = []
+    filled = 0
+    if urgent:
+        # A missing five-lot print is compatible with an arrival only
+        # when the protected book would have failed the full-size test.
+        if take or n not in (0, 2):
+            return None
+        if trades:
+            if not n or not old.customer_window.arrival_probability:
+                return None
+            prints.append((1, direction, level, depth))
+            filled = n
+        elif n and old.customer_window.arrival_probability == 1:
+            return None
+    else:
+        if take:
+            prints.append((0, -direction, level-direction, n))
+            filled = n
+        if len(trades) <= len(prints) or not isinstance(trades[len(prints)], PublicTrade):
+            return None
+        size = trades[len(prints)].lots
+        r = env.customer_demand.regular
+        if not _integer(size) or not (size == 1 and r < 1 or size == depth and r > 0):
+            return None
+        prints.append((1, direction, level, int(size)))
+        if not take and size == depth:
+            filled = n
+    if filled and not take:
+        prints.append((1, direction, level, filled))
+    return _window_receipts(view, env, old, expected, submitted, cutoff, prints, filled)
+
+
+def _window_receipts(view, env, previous, expected, submitted, cutoff, slices, filled, pair=None):
+    """Check the retained ticket, FIFO prints, book changes, notices and resulting position."""
+    trades, events, notes = view.trades, view.book_events, view.notices
+    if (not all(isinstance(rows, tuple) for rows in (trades, events, notes))
+            or len(trades) > 12 or len(events) > 2 or len(notes) > 3):
+        return None
+    known = previous.ticket
+    if expected is None:
+        if known is not None:
+            return None
+    elif (not isinstance(known, KnownOrder) or not _integer(known.identifier) or known.identifier <= 0
+          or previous.last_fill and int(known.identifier) <= int(previous.last_fill.identifier)
+          or not _reported_number(known.submitted) or _grid_scalar(known.submitted) != submitted
+          or not _integer(known.remaining) or known.remaining != expected.lots
+          or known.status != "pending" or known.cancel_due is not None
+          or not isinstance(known.order, Instruction) or not _integer(known.order.side)
+          or not _integer(known.order.limit) or not _integer(known.order.lots)
+          or type(known.order.reduce_only) is not bool
+          or not _reported_number(known.order.good_through)
+          or _grid_scalar(known.order.good_through) != cutoff or known.order != expected):
+        return None
+    effect = env.effect_at(submitted)
+    bid = previous.touch.bid
+    kind, side, n = (expected.kind, expected.side, expected.lots) if expected else (None, 0, 0)
+    dates = effect, cutoff, pair
+    if len(trades) != len(slices):
+        return None
+    for trade, (stage, sign, offset, size) in zip(trades, slices):
+        if (not isinstance(trade, PublicTrade) or not _reported_number(trade.source)
+                or _grid_scalar(trade.source) != dates[stage]
+                or not _integer(trade.taker_side) or int(trade.taker_side) != sign
+                or not _integer(trade.tick) or int(trade.tick) != bid+offset
+                or not _integer(trade.lots) or int(trade.lots) != size):
+            return None
+    updates, notices = [], []
+    latest = previous.last_fill
+    position = _band_number(previous.inventory)
+    passive = 0
+    if expected:
+        key = int(known.identifier)
+        post = kind == "post_only"
+        tick = previous.touch.ask if (side == -1) == post else bid
+        if post:
+            if expected.limit != tick:
+                return None
+            passive = filled
+            updates.append(PublicBookEvent(effect, "add", side, tick, n))
+            notices.append(OrderNotice(effect, key, "live", side, None, 0, n))
+        if filled:
+            units = filled*_band_number(env.grid.lot)
+            position += side*units
+            fee = env.maker_fee if post else env.taker_fee
+            latest = OrderNotice(cutoff if post else effect, key, "maker_fill" if post else "taker_fill",
+                                 side, tick, filled, n-filled, float(units*_band_number(fee)))
+            notices.append(latest)
+        if post and filled < n:
+            notices.append(OrderNotice(cutoff, key, "expired", side, None, 0, 0))
+            updates.append(PublicBookEvent(cutoff, "cancel", side, tick, n-filled))
+    if (len(events) != len(updates) or len(notes) != len(notices)
+            or not all(map(_same_receipt, events, updates)) or not all(map(_same_receipt, notes, notices))
+            or not _same_receipt(view.last_fill, latest) or _band_number(view.inventory) != position):
+        return None
+    return filled, passive
 
 
 @dataclass(frozen=True)
@@ -11110,9 +12605,10 @@ class _ThreeWindowRound:
     def states(self, env):
         law = env.customer_demand
         if not isinstance(law, self.session) or not (
-                self.block_seconds == env.decision == law.at(6)
+                _band_number(self.block_seconds) == _band_number(env.decision) == _band_number(law.at(6))
                 and env.snapshot_interval == env.message_window == law.slot
-                and env.observation_delay == law.at(.25) and 0 < env.effect_delay <= law.at(.75)):
+                and env.observation_delay == law.at(.25)
+                and _reported_number(env.effect_delay) and .001 <= env.effect_delay <= law.at(.75)):
             raise ValueError("use the six-slot block service clock")
         if (env.batch_interval or env.matching != "continuous" or env.max_messages != 1
                 or env.max_orders != 1 or env.depth_imbalance or env.size_at_depth != self.capacity
@@ -11136,8 +12632,7 @@ class _ThreeWindowRound:
         return (0.,)*len(self.channels), 0., np.zeros((2, 2)), 0.
 
     def begin(self, env, decision, lag):
-        if (not callable(decision) or not isfinite(lag) or lag < 0
-                or _decimal(lag)+_decimal(env.effect_delay) > _decimal(env.customer_demand.at(.75))):
+        if not callable(decision) or not env.customer_demand.supports_lag(env, lag, (0, 2, 4)):
             raise ValueError("missing controller or late service callback")
         return _MarketDriver(env, "perpetual", 0, False, 128, 32, False)
 
@@ -11170,11 +12665,11 @@ class _ThreeWindowRound:
         path.observation()
         if path.known or path.confirmed_q != path.account.quantity:
             raise ArithmeticError("unreconciled terminal notices")
-        cash = tuple(path.flows[k] for k in self.channels)
+        cash = path.paid_channels(self.channels)
         if not math.isclose(path.account.equity(path.mark())-path.initial_nav, math.fsum(cash),
                             rel_tol=1.e-11, abs_tol=1.e-11):
             raise ArithmeticError("visit wealth does not reconcile")
-        return cash, path.mark()-path.initial_mark, path.inventory_seconds, path.account.quantity
+        return cash, _add_units(path.mark(), -path.initial_mark), path.inventory_seconds, path.account.quantity
 
     def branches(self, state, env, mode, decision):
         for outcome, p in env.customer_demand.outcomes(env):
@@ -11191,19 +12686,33 @@ class TurnoverRound(_ThreeWindowRound):
 
     def states(self, env):
         states = super().states(env)
+        if (not env.grid.can_report_lots(self.capacity)
+                or not self.reportable(env, env.capital_mark)):
+            raise ValueError("unsupported precision for a block or a possible closing price")
         if (env.size_law != ((2, .25), (4, .5), (8, .25))
-                or env.informed_by_size != ((4, (1+env.informed_probability)/2), (8, 1.))):
+                or not _band_input(env.informed_probability)
+                or env.informed_by_size != ((4, (1+_band_number(env.informed_probability))/2), (8, 1.))):
             raise ValueError("expected the balanced volume law")
         return states
 
+    @staticmethod
+    def reportable(env, mark):
+        # Include the displaced opening touch, the index and either news direction.
+        bound = abs(_decimal(mark)) + _decimal(env.news_move) + 4*_decimal(env.grid.tick)
+        return env.grid.can_report_half_ticks(bound)
+
     def settle(self, env, mode, decision, side, distance, opening, volume, early, news, *, lag=0.):
         law = env.customer_demand
+        outcome = side, distance, opening, volume, early, news
+        if not all(map(_integer, outcome)):
+            raise ValueError("expected integer turnover outcomes")
+        side, distance, opening, volume, early, news = map(int, outcome)
         if (distance not in (2, 3) or opening not in (1, 4) or volume not in (2, 4, 8)
                 or early not in (0, 3, 4) or news not in (-1, 0, 1)):
             raise ValueError("invalid turnover window or outcome")
         side = _side(side)
         path = self.begin(env, decision, lag)
-        balance = 0
+        balance, previous = 0, None
         for slot, customer, lots in ((0, -side, opening), (2, side, early), (4, side, 4)):
             if slot:
                 # Anonymous matched pairs strictly after the previous cutoff.
@@ -11217,12 +12726,16 @@ class TurnoverRound(_ThreeWindowRound):
             shift = -side*distance*env.grid.tick if slot == 0 else 0.
             quotes = env.outside_book(path.mark(), shift, 1)
             report = self.deliver(path, slot, quotes.bid, quotes.ask, lag)
-            balance, orders = decision(TurnoverView(report, balance), env, mode)
+            balance, orders = decision(TurnoverView(report, balance, previous, lag), env, mode)
             self.submit(path, mode, slot, orders)
+            # No newer notices have been delivered. The local pending record
+            # is exactly the ticket retained at dispatch, even after a fill.
+            previous = TurnoverWindow(report.image.touch, report.image.perp_mark, report.inventory,
+                                      report.last_fill, next(iter(path.known.values()), None))
             if lots:
                 # The signed expiry follows this customer and precedes any
                 # normalization. A quote behind two whole levels cannot fill.
-                mid = path.book.outside().midpoint(env.grid)
+                mid = path.book.outside().midpoint(env.grid, exact=True)
                 path.book.sweep(customer, lots, None, False, path.outer_execution(customer, mid),
                                 path.reducible)
                 path.publish(ScheduledSweep(path.now, customer, lots))
@@ -11231,8 +12744,9 @@ class TurnoverRound(_ThreeWindowRound):
 
 
 @dataclass(frozen=True)
-class CapacitySession:
+class CapacitySession(_ServiceClock):
     """An announced whole-order opportunity between ordinary acquisition and resale."""
+    slots = 6
     slot: float
     distance: int
     regular: float
@@ -11240,34 +12754,27 @@ class CapacitySession:
     high_probability: float
 
     def __post_init__(self):
-        if (not isfinite(self.slot) or self.slot < .004 or type(self.distance) is not int
-                or self.distance < 1 or not 0 <= self.regular <= 1
-                or not 0 <= self.low_probability <= self.high_probability <= 1):
+        probs = self.regular, self.low_probability, self.high_probability
+        if (not _reported_number(self.slot) or _band_number(self.slot) < Fraction(1, 250)
+                or not _integer(self.distance) or self.distance < 1 or not all(map(_band_input, probs))):
             raise ValueError("invalid appointment, displacement or customer probability")
-        if not self.supports_visit(0):
-            raise ValueError("calendar timestamps must preserve the quarter-slot grid")
-
-    def supports_visit(self, start):
-        """Check the whole calendar before taking on inventory at this origin."""
-        origin, step = _decimal(start), _decimal(self.slot)/4
-        if step == int(step) and origin == int(origin) and origin+24*step <= 2**53:
-            return True
-        for k in range(1, 25):
-            when = origin+k*step
-            if _decimal(float(when)) != when:
-                return False
-        return True
-
-    def at(self, slot):
-        return float(_decimal(self.slot)*_decimal(slot))
+        object.__setattr__(self, "slot", _grid_scalar(self.slot))
+        object.__setattr__(self, "distance", int(self.distance))
+        r, low, high = map(_band_number, probs)
+        if not 0 <= r <= 1 or not 0 <= low <= high <= 1:
+            raise ValueError("invalid customer probabilities")
+        object.__setattr__(self, "regular", r)
+        object.__setattr__(self, "low_probability", low)
+        object.__setattr__(self, "high_probability", high)
+        self._check_clock()
 
     def outcomes(self, env):
-        a = env.informed_probability
+        a = _band_number(env.informed_probability)
         for side in (-1, 1):
             for p in (self.low_probability, self.high_probability):
                 for lots, w in ((1, 1-self.regular), (5, self.regular)):
                     for arrive, b in ((False, 1-p), (True, p)):
-                        for news, t in ((0, .5), (-1, a/2), (1, (1-a)/2)):
+                        for news, t in ((0, Fraction(1, 2)), (-1, a/2), (1, (1-a)/2)):
                             if w*b*t:
                                 yield (side, p, lots, arrive, news), w*b*t/4
 
@@ -11277,7 +12784,7 @@ def capacity_preset(name, *, distance, regular, low=1/16, high=15/16,
     law = CapacitySession(slot, distance, regular, low, high)
     base = _inventory_service_market(maker=maker, taker=taker, message=message, decision=law.at(6))
     return replace(base, name=name, customer_demand=law, half_spread=.5, size_at_depth=3,
-                   size_law=((1, 1-regular), (5, regular)), informed_probability=toxicity,
+                   size_law=((1, 1-law.regular), (5, law.regular)), informed_probability=toxicity,
                    initial_margin=.2, maintenance_margin=.1, news_move=move, dislocation=0.,
                    signal_rate=0., reversion=0., observation_delay=law.at(.25),
                    effect_delay=law.at(.25), snapshot_interval=law.slot,
@@ -11292,18 +12799,32 @@ class CapacityRound(_ThreeWindowRound):
     def states(self, env):
         states = super().states(env)
         r = env.customer_demand.regular
-        if env.size_law != ((1, 1-r), (5, r)) or env.informed_by_size:
+        if not env.grid.can_report_lots(self.capacity) or not self.reportable(env, env.capital_mark):
+            raise ValueError("unsupported precision for a whole order or a possible closing price")
+        if (len(env.size_law) != 2 or env.informed_by_size
+                or any(not _integer(n) or n != count or not _band_input(p) or _band_number(p) != mass
+                       for (n, p), (count, mass) in zip(env.size_law, ((1, 1-r), (5, r))))):
             raise ValueError("inconsistent ordinary and whole-order demand")
         return states
 
+    @staticmethod
+    def reportable(env, mark):
+        distance = max(4, env.customer_demand.distance+1)
+        bound = abs(_decimal(mark)) + _decimal(env.news_move) + distance*_decimal(env.grid.tick)
+        return env.grid.can_report_half_ticks(bound)
+
     def settle(self, env, mode, decision, side, probability, lots, arrive, news, *, lag=0.):
         law = env.customer_demand
-        if (probability not in (law.low_probability, law.high_probability) or lots not in (1, 5)
-                or type(arrive) is not bool or news not in (-1, 0, 1)):
+        if (not all(map(_integer, (side, lots, news))) or type(arrive) is not bool
+                or not _band_input(probability) or lots not in (1, 5) or news not in (-1, 0, 1)):
             raise ValueError("invalid capacity service outcome")
-        side = _side(side)
+        side, lots, news = map(int, (side, lots, news))
+        probability = _band_number(probability)
+        if probability not in (law.low_probability, law.high_probability):
+            raise ValueError("unknown announced class")
         path = self.begin(env, decision, lag)
-        path.customer_window = CustomerWindow(0., law.at(3), probability, -side)
+        path.customer_window = CustomerWindow(0., law.at(3), probability, -_side(side))
+        previous = None
         for slot in (0, 2, 4):
             path.advance_price(law.at(slot))
             if slot == 4:
@@ -11313,8 +12834,11 @@ class CapacityRound(_ThreeWindowRound):
             extra = 3 if slot == 2 else 0
             bid, ask = touch.bid-extra, touch.ask+extra
             view = self.deliver(path, slot, bid, ask, lag)
-            orders = decision(view, env, mode)
+            orders = decision(view._replace(previous=previous, lag=lag), env, mode)
             self.submit(path, mode, slot, orders)
+            previous = TurnoverWindow(view.image.touch, view.image.perp_mark, view.inventory,
+                                      view.last_fill, next(iter(path.known.values()), None),
+                                      view.image.customer_window)
             if slot == 2:
                 path.customer_window = None
                 if arrive:
@@ -11325,44 +12849,51 @@ class CapacityRound(_ThreeWindowRound):
                 size = lots if slot == 0 else 6
                 # The protected ordinary order may leave an unfilled remainder.
                 limit = ask if sign > 0 else bid
-                mid = path.book.outside().midpoint(env.grid)
+                mid = path.book.outside().midpoint(env.grid, exact=True)
                 path.book.sweep(sign, size, limit, False, path.outer_execution(sign, mid), path.reducible)
             self.finish_window(path)
         return self.close(path)
 
 
 @dataclass(frozen=True)
-class RecoverySession(SweepRecoveryCustomer):
+class RecoverySession(SweepRecoveryCustomer, _ServiceClock):
     """Three marked sweep sizes at one displaced price, then a short or long follow-up."""
     long_probability: float = 1.
 
     def __post_init__(self):
+        for name in ("slot", "long_probability", "recovery_probability", "continuation_move",
+                     "early_probability", "retention"):
+            value = getattr(self, name)
+            if not _reported_number(value):
+                raise ValueError("expected finite recovery terms")
+            object.__setattr__(self, name, _grid_scalar(value))
         super().__post_init__()
         if (self.slot < .004 or not 0 <= self.long_probability <= 1
                 or self.early_probability or self.retention != 1):
             raise ValueError("use a surviving pulse and a valid follow-up probability")
-
-    def at(self, slot):
-        return float(_decimal(self.slot)*_decimal(slot))
+        self._check_clock()
 
     def outcomes(self, env):
+        r = _band_number(self.long_probability)
         for lots,mass in env.size_law:
-            bad = env.informed_chance(lots)
+            bad = _band_number(env.informed_chance(lots))
             for side in (-1,1):
-                for follow,p in ((1,1-self.long_probability),(self.follow_lots,self.long_probability)):
+                for follow,p in ((1,1-r),(self.follow_lots,r)):
                     for news,b in ((True,bad),(False,1-bad)):
-                        if mass*p*b:
-                            yield (side,lots,follow,news),mass*p*b/2
+                        weight = _band_number(mass)*p*b/2
+                        if weight:
+                            yield (side,lots,follow,news),weight
 
 
 def recovery_preset(name, *, long_probability, incidence=7/64, move=6., slot=24.,
                     maker=.125, taker=.25, message=1/16):
     """At one tick of spread a four-level sweep can leave several different news risks."""
+    a = _band_number(incidence)
     law = RecoverySession(slot,16,5,5,1-incidence,move,long_probability=long_probability)
     base = _inventory_service_market(maker=maker,taker=taker,message=message,decision=law.at(law.slots))
     return replace(base,name=name,customer_demand=law,half_spread=.5,size_benchmark=1.,
                    size_at_depth=4,size_law=((16,.25),(17,.25),(18,.5)),
-                   informed_probability=incidence,informed_by_size=((17,3*incidence),(18,7*incidence)),
+                   informed_probability=incidence,informed_by_size=((17,3*a),(18,7*a)),
                    initial_margin=.2,maintenance_margin=.1,news_move=0.,dislocation=0.,
                    signal_rate=0.,reversion=0.,observation_delay=law.at(.25),effect_delay=law.at(.25),
                    snapshot_interval=slot,max_orders=1,max_messages=1,message_window=slot)
@@ -11409,12 +12940,17 @@ class RecoveryRound:
 
     def settle(self, env, mode, decision, side, lots, follow, news, *, lag=0.):
         law = env.customer_demand
-        if (not callable(decision) or not isfinite(lag) or lag < 0
-                or _decimal(lag)+_decimal(env.effect_delay) > _decimal(law.at(.75))
+        if not all(_integer(v) for v in (side, lots, follow)):
+            raise ValueError("a sweep requires integer side and lot counts")
+        side,lots,follow = int(side),int(lots),int(follow)
+        if (not callable(decision) or not law.supports_lag(env, lag, (1, 3))
                 or lots not in dict(env.size_law) or follow not in (1,law.follow_lots)
                 or type(news) is not bool):
             raise ValueError("invalid recovery callback, timing or outcome")
-        path = _MarketDriver(env,"perpetual",0,False,256,64,False)
+        # A revision can consume every intervening price and leave a real
+        # hole at each. Allow both sides of the shift plus the local sweeps.
+        jump = int(_band_number(law.continuation_move)/_band_number(env.grid.tick)) if news else 0
+        path = _MarketDriver(env,"perpetual",0,False,256,64+2*jump,False)
         flow = path.timed_flow
         flow.side = _side(side)
         path.publish_image()
@@ -11450,7 +12986,7 @@ class RecoveryRound:
         path.observation()
         if path.account.quantity or path.confirmed_q or path.known:
             raise ValueError("unsettled recovery needs an inventory-carrying model")
-        cash = tuple(path.flows[k] for k in self.channels)
+        cash = path.paid_channels(self.channels)
         if not math.isclose(path.account.equity(path.mark())-path.initial_nav,math.fsum(cash),
                             rel_tol=1.e-11,abs_tol=1.e-11):
             raise ArithmeticError("recovery wealth does not reconcile")
@@ -11585,7 +13121,7 @@ def variance_window_law(env, budget):
     isolated_spot_moments(env)  # Require the same symmetric opportunity law.
     h, w = env.snapshot_interval, env.half_spread
     sd = env.sigma*sqrt(h)
-    if not (sd > 0 and 0 < budget*w <= 15*sd):
+    if not (_band_input(budget) and sd > 0 and 0 < budget*w <= 15*sd):
         raise ValueError("outside the two-increment quadrature range")
 
     def signed_counts(mean):
@@ -11617,12 +13153,30 @@ def variance_window_law(env, budget):
     weights = np.outer(mass, mass)
     shift = .5*np.add.outer(x*x, x*x)
     keep = (weights >= 1.e-23) & (shift > 0)
-    log_x = np.log(shift[keep])
-    log_p = np.log(weights[keep])-shift[keep]
-    # Integrating in polar coordinates reduces a disk probability to
-    # Pr(Poisson(shift) < Poisson(radius²/2)) on independent counts.
-    mix = np.array([np.exp(log_p+n*log_x-math.lgamma(n+1)).sum() for n in range(501)])
+    a, prob = shift[keep], weights[keep]
+    log_x = np.log(a)
+    log_p = np.log(prob)-a
+    # The Poisson mixture through n=500 suffices inside both disks.
+    # Outside the larger disk, retain the upper tail of the mixing count.
+    cutoff = 500
+    large = a >= cutoff
+    inside = np.zeros_like(a)
+    mix = np.empty(cutoff+1)
+    for n in range(cutoff+1):
+        row = np.exp(log_p+n*log_x-math.lgamma(n+1))
+        mix[n] = row.sum()
+        inside[large] += row[large]
     mix[0] += weights[shift == 0].sum()
+    # For a >= 500 subtraction is safe. Otherwise accumulate the tail
+    # directly from the first omitted probability with decreasing ratios.
+    tail = math.fsum(prob[large]-inside[large])
+    term = np.exp(log_p[~large]+(cutoff+1)*log_x[~large]-math.lgamma(cutoff+2))
+    rest = term.copy()
+    small = a[~large]
+    for n in range(cutoff+2, 2*cutoff+1):
+        term *= small/n
+        rest += term
+    tail += math.fsum(rest)
 
     def tails(lots):
         z = (float(budget)*w/(lots*sd))**2
@@ -11637,15 +13191,37 @@ def variance_window_law(env, budget):
     # would lose relative accuracy on the rare one-lot Calm observation.
     one = math.fsum(mix*np.where(upper < .5, lower-upper, beyond-above))
     two = math.fsum(mix*above)
-    return 1.-(one+two), one, two
+    zero = math.fsum(mix*upper) + tail
+    total = math.fsum((zero, one, two))
+    if min(zero, one, two) < 0 or not math.isclose(total, 1., rel_tol=1e-12):
+        raise ArithmeticError("invalid two-increment probability mass")
+    return zero/total, one/total, two/total
+
+
+def _service_payments(out, cost):
+    """Reconcile the matcher debit and retain the exact ticket tariff under operating credit."""
+    count = sum(snapshot[2] for snapshot in out["snapshots"])
+    paid = out["channels"].copy()
+    if float(-Fraction(float(cost))*count) != paid["messages"]:
+        raise ArithmeticError("ticket count and paid messages disagree")
+    paid["messages"] = -cost*count
+    return paid
+
+
+def variance_terms(mode, displaced, followup, cost):
+    """Validate the probability of a displaced pair, customer attendance and ticket cost."""
+    if (mode not in MODE_NAMES or not all(map(_band_input, (displaced, followup, cost)))
+            or not 0 <= displaced <= 1 or not 0 <= followup <= 1 or cost < 0):
+        raise ValueError("invalid variance service")
+    return tuple(v if isinstance(v, Fraction) else Fraction(float(v))
+                 for v in (displaced, followup, cost))
 
 
 def variance_service(policy, mode, displaced, followup, *, cost=.125):
     """Two FIFO visits, each preceded by two delivered same-contract mark changes."""
     from itertools import product
-    if not (mode in MODE_NAMES and 0 <= displaced <= 1 and 0 <= followup <= 1 and 0 <= cost < math.inf):
-        raise ValueError("invalid variance service")
-    env = replace(_inventory_service_market(maker=.125, taker=.375, message=cost),
+    displaced, followup, cost = variance_terms(mode, displaced, followup, cost)
+    env = replace(_inventory_service_market(maker=.125, taker=.375, message=float(cost)),
                   half_spread=4., size_benchmark=2., snapshot_interval=.125)
     branches = ((False, True, 1-displaced), (True, True, displaced*followup),
                 (True, False, displaced*(1-followup)))
@@ -11669,7 +13245,8 @@ def variance_service(policy, mode, displaced, followup, *, cost=.125):
                                               zero_basis=True, mark_excursion=sign*a)
                 if out["position"]:
                     raise ValueError("two visits must close through actual fills")
-                rows.append((mass/8, tuple(out["channels"].values())))
+                paid = _service_payments(out, cost)
+                rows.append((mass/8, tuple(paid.values())))
     weights, paid = zip(*rows)
     return AdditiveKernel(1, [0]*len(rows), [0]*len(rows), weights, paid,
                           labels=tuple(out["channels"]), block_seconds=2., inventory=(0.,),
@@ -11678,40 +13255,53 @@ def variance_service(policy, mode, displaced, followup, *, cost=.125):
 
 def variance_customer(policy, mode, excursion, customer, shock, *, cost=1/64, maker=.125):
     """One two-lot customer followed by a signed mark change, with no forced disposal."""
-    if not all(isfinite(v) for v in (excursion, shock, maker, cost)) or cost < 0:
+    if (mode not in MODE_NAMES or not _integer(customer)
+            or not all(map(_band_input, (excursion, shock, maker, cost))) or cost < 0):
         raise ValueError("invalid customer terms")
     env = replace(_inventory_service_market(maker=maker, taker=.375, message=cost),
                   half_spread=4., size_benchmark=2., snapshot_interval=.125)
-    side = _side(customer)
+    side = int(_side(customer))
     visit = (100., Touch(90, 110, 6, 6), side, 2, 100+2*side)
     return _inventory_service_path(env, mode, policy, (visit,), 100.+shock, zero_basis=True,
                                    mark_excursion=excursion)
 
 
+def concession_terms(mode, deep, at_mark, followup, jump, cost):
+    """Validate one visit and obtain exact gap and conditional probabilities."""
+    if (mode not in MODE_NAMES or type(jump) is not int or jump < 0
+            or not all(map(_band_input, (deep, at_mark, followup, cost))) or cost < 0):
+        raise ValueError("invalid local concession market")
+    deep, at_mark, followup = map(_band_number, (deep, at_mark, followup))
+    middle = 1-deep-at_mark
+    if not (0 < deep < 1 and at_mark >= 0 and middle >= 0 and 0 < followup <= 1):
+        raise ValueError("invalid local concession probabilities")
+    charge = cost if isinstance(cost, Fraction) else Fraction(float(cost))
+    return ((4, deep), (1, middle), (0, at_mark)), followup, charge
+
+
 def concession_service(policy, mode, deep, at_mark, followup, *, jump=3, cost=.125):
     """One signed FIFO displacement, then a fair mark shock on the remaining position."""
-    if (mode not in MODE_NAMES or not 0 < deep < 1 or not 0 <= at_mark <= 1-deep
-            or not 0 < followup <= 1 or type(jump) is not int or jump < 0
-            or not 0 <= cost < math.inf):
-        raise ValueError("invalid local concession market")
-    env = replace(_inventory_service_market(maker=.125, taker=.375, message=cost),
+    gaps, followup, cost = concession_terms(mode, deep, at_mark, followup, jump, cost)
+    env = replace(_inventory_service_market(maker=.125, taker=.375, message=float(cost)),
                   name="Local concession", size_benchmark=1., max_orders=1, max_messages=1)
     rows = []
-    for gap, weight in ((4, deep), (1, 1-deep-at_mark), (0, at_mark)):
+    for gap, weight in gaps:
         for side in (-1, 1):
             touch = Touch(96-gap, 100-gap, 6, 6) if side == 1 else Touch(100+gap, 104+gap, 6, 6)
             for customer, chance in ((-side, followup), (side, 1-followup)):
-                if not weight*chance:
+                mass = weight*chance/4
+                if not mass:
                     continue
                 visit = (100., touch, customer, 1, None)
                 for i in (-1, 0, 1):
                     out = _inventory_service_path(env, mode, policy, (visit,), 100.,
                                                   credit=True, initial_lots=i, zero_basis=True)
                     q = out["position"]
+                    channels = _service_payments(out, cost)
                     for move in (-jump, jump):
-                        paid = out["channels"].copy()
+                        paid = channels.copy()
                         paid["inventory_mark"] += q*move
-                        rows.append((i+1, int(q)+1, weight*chance/4,
+                        rows.append((i+1, int(q)+1, mass,
                                      tuple(paid.values()), move, tuple(paid)))
     src, dst, mass, channels, moves, names = zip(*rows)
     return AdditiveKernel(3, src, dst, mass, channels, moves, labels=names[0],
@@ -11946,11 +13536,14 @@ def inventory_full_sweep(policy, persistence, half_spread, jump, fee, message):
     """Stationary receipt moments on a persistent-sign, three-lot full FIFO sweep."""
     if not 0 < persistence < 1:
         raise ValueError("both customer signs must remain reachable")
+    if not isfinite(jump) or jump != int(jump):
+        raise ValueError("the translated book requires whole-tick mark changes")
     env = replace(_inventory_service_market(maker=fee,message=message), half_spread=half_spread)
     mark, lot = env.capital_mark, env.grid.lot
     touch = env.outside_book(mark, 0., 1)
-    # A full sweep leaves the position opposite the latest customer, or flat.
-    states = [(size*(-side),side) for size in range(4) for side in (-1,1)]
+    # A smaller clip or older depth at the same tick can leave inventory
+    # on either side of zero after the customer changes direction.
+    states = [(q,side) for q in range(-3,4) for side in (-1,1)]
     n = len(states)
     transition = np.zeros((n,n))
     moments = np.zeros((n,4))
@@ -11958,11 +13551,21 @@ def inventory_full_sweep(policy, persistence, half_spread, jump, fee, message):
         for side in (-1,1):
             probability = persistence if side==previous else 1-persistence
             out = _inventory_service_path(env,"maker",policy,[(mark,touch,side,3,None)],
-                                          mark+side*jump,initial_lots=q)
+                                          mark+side*jump,initial_lots=q,credit=True)
             next_q = round(out["position"]/lot)
             transition[i,states.index((next_q,side))] += probability
             _,_,sent,_ = out["snapshots"][0]
             moments[i] += probability*np.array([out["gain"],abs(next_q-q),sent,next_q**2])
+    # Only stationary means are requested here. The unique closed class
+    # must be reachable from every state that can follow a flat opening.
+    graph = [np.flatnonzero(row) for row in transition]
+    reachable = AdditiveKernel._reach([states.index((0,s)) for s in (-1,1)], graph)
+    closed = sorted(set.intersection(*(set(AdditiveKernel._reach([i], graph)) for i in reachable)))
+    if not closed:
+        raise ValueError("multiple stationary sweep laws are reachable from flat")
+    transition = transition[np.ix_(closed,closed)]
+    moments = moments[closed]
+    n = len(closed)
     balance = transition.T - np.eye(n)
     balance[-1] = 1.
     rhs = np.zeros(n)
@@ -12414,9 +14017,13 @@ def round_trip_service_path(env, mode, policy, service, opening, willingness, ad
         raise ValueError("service requires its continuous matching and quarter-window delays")
     orientation = -1 if reflected else 1
     anchor = grid.price_index(F, "nearest")
+    sixteenth = _decimal(period)/16
+
+    def at(offset):
+        return float(offset*sixteenth)
 
     def price(offset):
-        return F + orientation * offset * grid.tick
+        return float(_decimal(F) + orientation*_decimal(offset)*_decimal(grid.tick))
 
     def touch(pair):
         bid, ask = sorted(anchor + orientation * value for value in pair)
@@ -12448,17 +14055,20 @@ def round_trip_service_path(env, mode, policy, service, opening, willingness, ad
     fills, tickets, checkpoints = [], [], []
     previous_notices, previous_trades = (), ()
     latest_fill = None
+    # Keep exact decimal trade cash independent of the operating balance.
+    # A small signed subtraction error can reclassify an entire break-even atom.
+    trade_cash = Fraction(0)
+    message = _band_number(env.new_cost)
     for window, (seen, actual, oracle, visit) in enumerate(schedule):
-        start = window*period
-        decision = start + env.observation_delay
+        base = 16*window
+        start, decision, visit_time, purge_time, end = (at(base+s) for s in (0,4,9,11,16))
         admission = env.effect_at(decision)
-        visit_time, purge_time = start+9*period/16, start+11*period/16
-        if not decision < admission < visit_time < purge_time < start+period:
+        if not start < decision < admission < visit_time < purge_time < end:
             raise ValueError("invalid chronological service window")
         external = _PathQueueBook(touch(seen), 3, 64)
         private = PrivateAccountImage(start, account.equity(price(oracle)), False, False, 0,
                                       0., 0., env.trading_fee("maker"), env.trading_fee("taker"),
-                                      None, env.max_messages, start+period, False)
+                                      None, env.max_messages, end, False)
         image = MarketImage(start, external.outside(), None, None, price(oracle), price(oracle),
                             tuple(external.displayed_levels(1, 2)),
                             tuple(external.displayed_levels(-1, 2)), (), account=private)
@@ -12471,7 +14081,7 @@ def round_trip_service_path(env, mode, policy, service, opening, willingness, ad
         expiry = {}
 
         def fill(owner, at_tick, lots, role, now):
-            nonlocal latest_fill
+            nonlocal latest_fill, trade_cash
             order = account.holds[owner].order
             side = order.side
             fee = env.trading_fee(role)
@@ -12479,7 +14089,11 @@ def round_trip_service_path(env, mode, policy, service, opening, willingness, ad
             execution = grid.price(at_tick)
             account.fill(owner, at_tick, lots, fee, price(oracle), price(oracle))
             remaining = account.holds[owner].remaining if owner in account.holds else 0
-            charge = abs(signed)*fee.at(execution)
+            size = side*lots*_band_number(grid.lot)
+            px = _band_number(grid.price_origin) + at_tick*_band_number(grid.tick)
+            debit = abs(size)*(_band_number(fee.per_share) + px*_band_number(fee.fraction))
+            trade_cash -= size*px + debit
+            charge = float(debit)
             latest_fill = OrderNotice(now, owner, role+"_fill",
                                       side, at_tick, lots, remaining, charge)
             notices.append(latest_fill)
@@ -12558,16 +14172,14 @@ def round_trip_service_path(env, mode, policy, service, opening, willingness, ad
         previous_notices = tuple(notices)
         previous_trades = tuple(trades)
         mark = price((-5. if adverse else 1.5) if window == 1 else oracle)
-        gain = account.equity(mark)-capital
-        by_fills = math.fsum(q*(mark-execution)-charge for _, _, _, q, execution, charge, _ in fills)
-        by_fills -= len(tickets)*env.new_cost
-        if not np.isclose(gain, by_fills, rtol=1.e-12, atol=1.e-12*max(capital,1.)):
+        gain = trade_cash + _band_number(account.quantity)*_band_number(mark) - len(tickets)*message
+        if not np.isclose(account.equity(mark)-capital, float(gain), rtol=1.e-12, atol=1.e-12*max(capital,1.)):
             raise ArithmeticError("round-trip marked gain does not reconcile with the paid FIFO ledger")
-        checkpoints.append((start+period, mark, account.quantity, gain))
+        checkpoints.append((end, mark, account.quantity, float(gain)))
     return dict(capital=capital, checkpoints=tuple(checkpoints), fills=tuple(fills),
                 tickets=tuple(tickets), end_inventory=account.quantity,
                 deadline_gain=checkpoints[1][-1], end_gain=checkpoints[-1][-1],
-                elapsed=len(schedule)*period)
+                elapsed=end)
 
 
 def round_trip_service(env, mode, policy, service_probabilities, cheap=.5, low_limit=.5, stress=.02,
@@ -12802,6 +14414,54 @@ def worked_markdown():
     return "\n".join([*lines, "<!-- worked:end -->"])
 
 
+def verify_constant_cash():
+    """A fixed payment per block and the same payment at random times differ."""
+    for gain in (.000875, .025875, -.03125):
+        block = AdditiveKernel(1, [0,0], [0,0], [.25,.75], [gain,gain],
+                               price_move=[-1.,2.], block_seconds=120.)
+        np.testing.assert_array_equal(block.cumulants(), [gain/120., 0., 0., 0.])
+        for t in (60., 120., 86400., 2592000.):
+            result = finite_moments(block, t)
+            np.testing.assert_array_equal(result["cumulants"], [int(t//120)*gain, 0., 0., 0.])
+            if any(value for (i,_),value in result["central"].items() if i):
+                raise ArithmeticError("a fixed payment acquired a spurious mixed central moment")
+        poisson = AdditiveKernel(1, [0], [0], [1/120], [gain])
+        np.testing.assert_allclose(poisson.cumulants(), [gain**k/120 for k in range(1,5)],
+                                   rtol=1.e-12, atol=0.)
+
+    # In binary arithmetic rounding the accrual first would set all
+    # three completed payments to zero. A partial step earns no payment.
+    for drift, payment, cash in ((-.1,6.,-3*2.**-53),(.1,-6.,3*2.**-53),(-.125,7.5,0.)):
+        k = AdditiveKernel(1, [0], [0], [1.], [[payment,0.]], drift=[[drift,0.]],
+                           labels=("carry","fee"), inventory=[0.], block_seconds=60.)
+        cycle = PeriodicKernel({"minute": k}, [("minute", 1)])
+        np.testing.assert_equal(k.mean_channels()["carry"], cash/60)
+        np.testing.assert_equal(k.exponents()["loss_rate"], 0. if cash < 0 else np.inf)
+        for clock, evaluate in ((k, roi_horizon), (cycle, periodic_roi)):
+            np.testing.assert_equal(clock.finite(60.,2.**50,log=True), 2.**50*cash)
+            for t in (60., 65., 86400., 2592000.):
+                target = int(t//60)*cash + (t%60)*drift
+                roi = evaluate(clock,t,1.)
+                np.testing.assert_equal(roi["loss_probability"], float(target < 0))
+                np.testing.assert_equal(roi["mean"], target)
+        np.testing.assert_equal(simulate_paths(k,60.,8).wealth, np.full(8,cash))
+    # A paid one-lot pair and four misses lose a fraction of a tick-lot.
+    # The only other strict loss at five pairs is five misses.
+    fee = Fraction(15/76)
+    a = Fraction(15, 4)
+    pair = AdditiveKernel(1, [0]*3, [0]*3, [Fraction(1,4)]*2 + [Fraction(1,2)],
+                          [a-3*fee, 2*a-3*fee, -4*fee], block_seconds=2.)
+    np.testing.assert_equal(roi_horizon(pair, 10., 1.)["loss_probability"], 7/64)
+    draws = simulate_paths(pair, 10., 256, seed=2460).wealth
+    if not np.any(draws == float(a-19*fee)) or np.any(draws == 0):
+        raise ArithmeticError("multi-block simulation lost the signed paid balance")
+    prefix = AdditiveKernel(2, [0,1], [1,1], [1.,1.], [6.,0.], drift=[-.1,0.],
+                            block_seconds=60., inventory=[0.,1.])
+    result = policy_profile(prefix,60.,1.)
+    np.testing.assert_equal(result["roi"][1]["loss_probability"], 1.)
+    np.testing.assert_equal(result["tails"]["loss_rate"], None)
+
+
 def verify_periodic_cumulants():
     """A small fourth cumulant must survive a full repeated cycle."""
     # Splitting the zero outcome exercises rounding when many marks are pooled.
@@ -12841,6 +14501,25 @@ def verify_periodic_support():
                     case.operating_statistics(0)
             # From state 2 the disappearing path is inaccessible.
             np.testing.assert_equal(law.operating_statistics(2)["inventory"]["bound"], 2.)
+
+
+def verify_roi_resolution():
+    """Refinement must reconcile strict loss with a negative fifth percentile."""
+    step = AdditiveKernel(1, [0, 0], [0, 0], [.055, .945], [-.1, 1.], block_seconds=1.)
+    law = PeriodicKernel({"step": step}, [("step", 1)])
+    exact = periodic_roi(law, 1., 1.)
+    for bins in (256, 4096):
+        result = periodic_roi(law, 1., 1., max_enumeration_ops=0, max_fourier_bins=bins)
+        bounds = result["diagnostics"]
+        for interval, target in ((bounds["strict_loss_bounds"], exact["loss_probability"]),
+                                 (bounds["quantile_bounds_roi"][.05], exact["quantiles"][.05])):
+            if not interval[0] <= target <= interval[1]:
+                raise ArithmeticError("inversion interval misses exact cash law")
+        if bins == 256:
+            with np.testing.assert_raises_regex(ArithmeticError, "strict loss"):
+                roi_cell(result)
+        else:
+            roi_cell(result)
 
 
 def verify_periodic_cash():
@@ -12946,9 +14625,13 @@ def calculator_main():
         return
     values, derivatives, acceptance_sim = verify_acceptance()
     worked_sim = validate_worked()
+    verify_observation_clock()
+    verify_service_clock()
     verify_policy_execution()
+    verify_constant_cash()
     verify_periodic_cumulants()
     verify_periodic_support()
+    verify_roi_resolution()
     class_results = verify_class_examples()
     settings = sum(len(rows) for rows in class_results.values())
     print(f"Class examples: {len(class_results)} classes, {settings} closed-form checks passed.")

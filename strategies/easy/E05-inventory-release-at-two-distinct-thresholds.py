@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass, replace
 from decimal import Decimal
+from fractions import Fraction
 from functools import lru_cache, partial
 from pathlib import Path
 import math
@@ -49,10 +50,12 @@ def release_orders(state, env, mode, terms=DEFAULT_TERMS):
             return 0, 0
         last_side = 0
         if abs(i) == cap - 1:
-            last = getattr(view, "last_fill", None)
-            if (last is None or last.fill_lots < 1 or last.side not in (-1, 1)
-                    or not math.isfinite(last.source) or last.source < 0
-                    or float(Decimal(str(last.source)) + Decimal(str(env.observation_delay))) > view.time):
+            if not isinstance(view, fw.PathObservation):
+                return 0, 0
+            last = fw.delivered_fill(view.last_fill, view.time, env)
+            if (last is None or last.fill_lots + last.remaining > terms.base_lots
+                    or abs(i - last.side * last.fill_lots) > cap
+                    or abs(i + last.side * last.remaining) > cap):
                 return 0, 0
             last_side = last.side
         blocked = blocked_side(i, cap, last_side)
@@ -66,7 +69,7 @@ def release_orders(state, env, mode, terms=DEFAULT_TERMS):
 def policy(state, env, mode, *, terms=DEFAULT_TERMS):
     """Observe and fund P1 only. Reservations use the delivered spot index."""
     if isinstance(state, fw.PortfolioObservation):
-        book = state.books.get("P1")
+        book = state.decision_book("P1")
         if book is None or book.image is None or book.image.account is None:
             return ()
         return tuple(fw.RoutedIntent("P1", order) for order in release_orders(book, env, mode, terms))
@@ -96,9 +99,11 @@ def cached_supplement(env, mode, actual_policy):
 def supplement_limits(cells, env, mode):
     if mode == "taker" and env.name != "Common" and not env.batch_interval:
         terminal = release_taker_bound(replace(env, decision=600.))
-        if terminal > 0 and release_taker_bound(env) > 0:
-            cells["Latency class"] = (f"at least 600 s (min), edge lower bound ≈{fw.number(terminal)} currency/s "
-                                      "at 600 s · upper bound unresolved")
+        floor = release_gain_floor(env)
+        if floor > 0:
+            cells["Latency class"] = (f"min, no finite upper break on mesh · lower bound ≈{fw.number(floor)} "
+                                      "currency per decision from baseline · "
+                                      f"edge lower bound ≈{fw.number(terminal)} currency/s at 600 s")
     cells.update({"Time per event": "≤2 mode-order evaluations, ≤2 submitted tickets",
                   "Memory": "1 confirmed balance, 1 last-fill sign, ≤2 outstanding tickets",
                   "Offline cost": "3 policy parameters, 0 fitted coefficients, 0 control solves"})
@@ -109,15 +114,20 @@ def supplemental_cells(env, mode, actual_policy, profile):
     return cached_supplement(env, mode, actual_policy)
 
 
+# Retain the actual per-share fee until the ticket has also been paid.
+AGGRESSIVE_CAPTURE = 2 - Fraction(.07)
+
+
 def visit_moments(mode, p, r, c):
     """Conditional fill mass, net mean per two-sided visit, second fill moment, ticket debit."""
-    d = 0. if mode == "taker" else c
+    p, r, c = map(Fraction, (p, r, c))
+    d = 0 if mode == "taker" else c
     if mode == "maker":
-        hits = ((1-p, 1.875), (p*r, 2.875))
+        hits = ((1-p, Fraction(15, 8)), (p*r, Fraction(23, 8)))
     elif mode == "taker":
-        hits = ((p, 1.93-c),)
+        hits = ((p, AGGRESSIVE_CAPTURE-c),)
     else:
-        hits = ((1-p, 1.875), (p, 1.93))
+        hits = ((1-p, Fraction(15, 8)), (p, AGGRESSIVE_CAPTURE))
     f = sum(w for w,_ in hits)
     a = sum(w*z for w,z in hits)
     b = sum(w*z*z for w,z in hits)
@@ -128,7 +138,7 @@ def release_frontier_claim():
     """Check fee-inclusive Sharpe and occupation against full FIFO visits."""
     def formula(point):
         mode, p, r, j, c = (point[k] for k in ("mode","dislocation","followup","jump","cost"))
-        f, a, b, d = visit_moments(mode, p, r, c)
+        f, a, b, d = map(float, visit_moments(mode, p, r, c))
         mean = .75*a
         variance = .75*b - 9*(a+2*d)**2/16 - d*d/4 + 5*a*a/(32*f) + 1.5*j*j
         roots = np.roots((4., 0., -1., 1.))
@@ -137,7 +147,21 @@ def release_frontier_claim():
 
     @lru_cache(None)
     def measured(mode, dislocation, followup, jump, cost):
-        kernel = fw.inventory_release_service(policy, mode, dislocation, followup, jump, cost)
+        # Reprice exactly countable FIFO tickets. Under operating credit their
+        # price cannot change an order. Subtracting two rounded running bills
+        # at the test tariff would lose the sign near a break-even price.
+        base = .125
+        k = fw.inventory_release_service(policy, mode, dislocation, followup, jump, base)
+        messages = k.labels.index("messages")
+        paid = k.reward.astype(object)
+        for row in paid:
+            count = -row[messages] / base
+            if count not in (0, 1, 2):
+                raise ArithmeticError("unexpected FIFO ticket count")
+            row[messages] = -int(count) * Fraction(cost)
+        kernel = fw.AdditiveKernel(k.n, k.source, k.destination, tuple(map(Fraction, k.weight)),
+                                   paid, k.move, labels=k.labels, block_seconds=k.block_seconds,
+                                   inventory=k.inventory, endpoint_only=True)
         mean, variance = kernel.cumulants(2)
         inventory = kernel.inventory_stats()
         return mean, variance, mean/math.sqrt(variance), inventory["rms"], inventory["relaxation_seconds"]
@@ -150,6 +174,12 @@ def release_frontier_claim():
               for p,r,j,c in ((.5,.9,2,.125), (.99,.1,2,.125), (.5,.25,2,.125),
                               (.9,0.,1,.25), (.8,1.,3,.0625))
               for m in fw.MODE_NAMES for k in range(5)]
+    for p, r in ((.125, 0.), (.5, .5), (.875, 1.)):
+        for m in fw.MODE_NAMES:
+            gross = visit_moments(m, p, r, 0)[1]
+            cut = float(gross / (Fraction(p) if m == "taker" else 2))
+            for c in (math.nextafter(cut, 0.), cut, math.nextafter(cut, math.inf)):
+                points.append(dict(mode=m, dislocation=p, followup=r, jump=2, cost=c, metric=0))
     return {"inventory-release-frontier": dict(formula=formula, reference=reference, points=points)}
 
 
@@ -157,12 +187,13 @@ def release_capacity_claim():
     """Signed change in rate on switching from a firm one-lot clip to two."""
     def formula(point):
         mode, p, r, c = (point[k] for k in ("mode", "dislocation", "followup", "cost"))
+        p, c = Fraction(p), Fraction(c)
         _, a, _, _ = visit_moments(mode, p, r, c)
         if mode == "maker":
             return -a/12
         if mode == "taker":
-            return p*(7*1.93+c)/12
-        return (8*p*(1+p)*1.93-(1+4*p)*a)/(4*(3+4*p))
+            return p*(7*AGGRESSIVE_CAPTURE+c)/12
+        return (8*p*(1+p)*AGGRESSIVE_CAPTURE-(1+4*p)*a)/(4*(3+4*p))
 
     def reference(point):
         def edge(clip):
@@ -296,35 +327,32 @@ class ReleaseProfile(fw.InventoryProfile):
                                           trial(env.funding_period, 835001, 24))
 
 
-def release_taker_bound(env):
-    """Lower bound in settlement currency per second on the isolated P1 law in §8."""
+def release_taker_components(env):
+    """Lower trading gain per decision and upper funding debit per second in §8."""
     mesh, dt = env.snapshot_interval, env.decision
     h = env.observation_delay + env.effect_delay
     w, lot = env.half_spread, env.grid.lot
-    if (env.name == "Common" or env.batch_interval or env.passive_priority
-            or DEFAULT_TERMS != ReleaseTerms(2, 1, .5)
-            or env.observation_delay != mesh or env.effect_delay != mesh
-            or mesh <= 0 or dt < 4*mesh or Decimal(str(dt)) % Decimal(str(mesh))
-            or env.message_window > dt or env.funding_slope < 0
-            or min(env.max_orders, env.max_messages) < 1
-            or env.grid.lot_count(env.size_benchmark) < 2
-            or env.grid.minimum_notional or env.grid.minimum_size > lot
-            or env.size_at_depth <= abs(env.depth_imbalance)
-            or env.sigma <= 0 or env.reversion <= 0 or env.taker_fee < 0):
-        raise ValueError("requires the isolated continuous taker with a refreshed one-lot touch")
-    v = h*fw.isolated_spot_moments(env)[0]/w**2
-    f, u, D = env.taker_fee/w, env.grid.tick/(2*w), abs(env.dislocation)/w
-    g = D-u-f
-    p = ((1+math.exp(-env.reversion*h))/2)**2
-    cost = env.new_cost/(lot*w) + (1-p)*(math.sqrt(.25+v)-.5)/2
-    if g <= .5 or (D+u-f >= 2.5 and p*(.25-math.sqrt(v)/2) < cost):
-        raise ValueError("either aligned signs do not suffice or other tickets may lose")
-    margin = p*g/2-cost
-    if margin <= 0:
-        raise ValueError("aligned tickets have no positive lower margin")
+    if DEFAULT_TERMS != ReleaseTerms(2, 1, .5) or env.grid.lot_count(env.size_benchmark) < 2:
+        raise ValueError("requires the two-lot release policy with a one-lot ticket")
+    margin = fw.isolated_index_margin(env)
     probability = (-math.expm1(-env.reversion*(dt-h))/2)**2
     spread = env.funding_rate(w)-env.funding_rate(-w)
-    return lot*(w*probability*margin/dt - env.capital_mark*spread/env.funding_period)
+    return lot*w*probability*margin, lot*env.capital_mark*spread/env.funding_period
+
+
+def release_taker_bound(env):
+    """Lower rate in settlement currency per second at this decision interval."""
+    gain, debit = release_taker_components(env)
+    return gain/env.decision - debit
+
+
+def release_gain_floor(env):
+    """Lower gain per decision for all mesh spacings at least this long."""
+    gain, debit = release_taker_components(env)
+    mesh = env.snapshot_interval
+    if Decimal(str(env.funding_period)) % Decimal(str(mesh)):
+        raise ValueError("the settlement calendar must use whole mesh steps")
+    return gain - debit*mesh/(-math.expm1(-env.reversion*mesh))
 
 
 def release_taker_claim():
@@ -353,12 +381,17 @@ def release_taker_claim():
         payment = math.fsum(p*q*(capture if i == j == 0 else -downside)
                             for i,p in enumerate(stay) for j,q in enumerate(stay))
         funding = (e.funding_cash(2*lot,w)+e.funding_cash(-2*lot,-w))/2
-        return chance*(lot*payment-e.new_cost)/e.decision + funding/e.funding_period
+        gain = chance*(lot*payment-e.new_cost)
+        if point["uniform"]:
+            return gain + funding*(step/e.funding_period)/(2*odd)
+        return gain/e.decision + funding/e.funding_period
 
     return {"release-taker-bound": dict(
-        formula=lambda point: release_taker_bound(market(point)), reference=reference,
-        points=[dict(preset=name, interval=dt) for name,e in fw.profile_markets().items()
-                if name != "Common" and not e.batch_interval for dt in (e.decision, 16., 600.)])}
+        formula=lambda point: (release_gain_floor if point["uniform"] else release_taker_bound)(market(point)),
+        reference=reference,
+        points=[dict(preset=name, interval=dt, uniform=uniform) for name,e in fw.profile_markets().items()
+                if name != "Common" and not e.batch_interval for dt in (e.decision, 16., 600.)
+                for uniform in (False, True)])}
 
 
 def release_observation(env, i, side, direction=1):
@@ -510,7 +543,7 @@ def profile_definitions():
             "Latency class": ("Supremum of positive-edge decision intervals with feed, transit and venue clocks held fixed. "
                               "Grid positives are lower bounds.",
                               "At a finite last crossing Δ*, the scale is +Θ(Δ*). "+
-                              ("On the six isolated continuous books §8 certifies through 600 s on the stated mesh." if mode=="taker"
+                              ("On the six isolated continuous books §8 gives positive edge of order Θ(1/Δ) along the mesh at fixed delays." if mode=="taker"
                                else "A longer order lifetime also changes stale exposure."),"numeric"),
             "Time per event": ("Reconcile a receipt or compare two sides and their tick and fee bounds.",
                                "+Θ(1) operations with bounded precision and a fixed number of orders.","exact"),
@@ -535,7 +568,9 @@ def profile_definitions():
             "Volatility": ("Brownian σ, jumps unchanged", "Direct expected predictable revaluation is zero. Its variance contribution is +Θ(σ² E q²)."),
             "Toxicity": ("informed move magnitude j, size and incidence fixed", "At fixed executions the direct new-share loss is −Θ(j times informed shares/s)."),
             "Flow": ("arrival intercept, fixed size and reach laws", "A marginal executed lot at positive concession g pays +Θ(g z₀) before selection costs."),
-            "Fee": ("factor s, shifting both fees by (s−1)f_T", "Inside an unchanged tick and eligibility region the signed slope is −f_T times paid shares/s."),
+            "Fee": ("factor s, shifting both fees by (s−1)f_T", ("The grid misses the loss intervals before inactivity on Toxic flow and Rebate venue (§8). "
+                     if mode == "taker" else "") +
+                    "Inside an unchanged tick and eligibility region the signed slope is −f_T times paid shares/s."),
             "Interval": ("Δ only, expiry at effect plus Δ", "Dilation of all visit clocks gives μ∝1/Δ and elasticity −1. Changing Δ alone changes eligibility.")
         }
         for key, (axis, order) in interventions.items():

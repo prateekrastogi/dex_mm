@@ -55,11 +55,13 @@ on fill or terminal notice:
 on each timer:
     skip absent, inconsistent or undated reports and accounts
     require continuous service, active account, q in {-1,0,1} and no own order
-    require no fee tier or tariff expiry, fixed fees matching the account and a slot
+    require no reward, fee tier or fee expiry, matching fixed fees and a message slot
     require 0 <= now - source - observation_delay < decision_interval
+    use the vacancy period L, or the decision interval if no vacancy session is specified
     deadline = source + 3 L / 4
-    skip if effect_at(now) > deadline or removal fails section 4
-    compute n, A and R_e, reject invalid lot or fee tests
+    compare exact dates, skip if now + effect_delay > deadline or deadline rounds
+    require exactly reportable single lots no larger than the benchmark
+    apply section 4, cap n at one if two lots cannot be reported exactly
     use section 6 with good_through = deadline or abstain
     reserve n lots through resolution and pay the ticket charge on submission
 at effect:
@@ -69,13 +71,13 @@ at deadline, after all effects due at that instant:
     expire surviving size and apply closing news even on silence
 ~~~
 
-Use synchronized source times for the event, image and account. Require the reported touch to equal the first occupied prices and quantities. Count a slot only in the current quota window or after its renewal. Only the first timer at or after delivery can act. One live ticket and the signed cap preclude duplicate exposure. There is no block or funding action. [H4 p. 84]
+Match event, image and account dates, both touch prices and quantities, and the first two occupied levels in price order. Divide confirmed shares by the exact decimal lot. Count a slot only in the current quota window or after its renewal. Only the first timer at or after delivery can act. One live ticket and the signed cap preclude duplicate exposure. There is no block or funding action. [H4 p. 84]
 
 ## 6. Modes
 
 **Maker** strips the maker fee from the reservation, rounds bids down and asks up and backs off one tick from crossing. Even on the near book this gives $r$. **Taker** sends only a bounded IOC when $e(l-R_e)+f_T\le0$. **Mixed** takes on that inequality and posts otherwise. A far cancellation from flat followed by a customer fills maker and mixed. After a silent first report, a near cancellation from flat fills taker and mixed immediately. Both paths have positive probability.
 
-For the one-lot mode frontier use $m,V$ from §8. Among positive means, mode $i$ wins when $m_i^2V_k\ge m_k^2V_i$ for every positive rival $k$. Allow either at equality. At the stated fees and probabilities except $a$, [the two switches](../framework/metrics.md#when-to-take-instead-of-restoring) are at $a\approx.083619145$ and $.448176692$. Taker leads below the first, mixed between them and maker above the second. With no positive mode abstain.
+For the one-lot mode frontier use $m,V$ from §8. Among positive means, mode $i$ wins when $m_i^2V_k\ge m_k^2V_i$ for every positive rival $k$. Allow either at equality. At the stated fees and probabilities except $a$, [the two switches](../framework/metrics.md#when-to-take-instead-of-restoring) are at $a\approx.083619145$ and $.448176692$. Taker leads below the first, mixed between them and maker above the second. Abstain if none pays. With [slower timers](../framework/metrics.md#when-do-timing-and-size-change-the-best-mode) on Rare, mixed beats taker below an attendance fraction of $.17615526$ and loses above it. At a two-lot clip mixed wins Rare throughout.
 
 ## 7. Profile
 
@@ -191,11 +193,14 @@ From flat a fill occurs with probability $f$. From a bound only the inward half 
 The [full calculation](../framework/metrics.md#restoring-the-last-canceled-lot) derives the channels, variance, spectral gap, signs, tails and two regression horizons. Reflection gives zero slope. Negative curvature comes from adverse moves on the earned lot and the dependence of subsequent service on that holding. [Fixed-start lattice inversion](../framework/metrics.md#from-the-first-removal-to-the-last-mark) retains the opening report for both ROI horizons.
 
 <!-- claim:reversal -->
+<!-- claim:reversal-risk -->
+<!-- claim:scaled-edge -->
+<!-- claim:attendance -->
 <!-- claim:restoration -->
 
-The separate capacity intervention can add a second lot only on an inward IOC. The [capacity and sensitivity calculation](../framework/metrics.md#cost-capacity-and-the-opportunity-clock) uses the resulting held fraction $2f/(2f+ab)$ and keeps market clocks fixed. From flat with a freshly drawn opening, maker has [the exponential risk](../framework/metrics.md#which-dealers-can-earn-the-canceled-tick) used in §11.
+Only an inward IOC can execute twice the initial lot. Its [held probability](../framework/metrics.md#cost-capacity-and-the-opportunity-clock) is $2f/(2f+ab)$. A reversal pays once and leaves one lot exposed. Frequent mixed loses marginal edge above $379/1856$ added ticks until crossing stops above $1/4$. Skipped visits still move the mark on a held lot. On Rare, [adding a quarter tick](../framework/easy-audit.md#exactly-breaking-even) leaves mixed profitable at equality. Any further increase disables the IOC and the remaining passive orders lose money until they too stop.
 
-The [companion](E11-restoring-a-canceled-inside-quote.py) checks both moments at 99 input combinations each, plus nine tests apiece of relaxation, reversal and first-visit risk. Cumulants through order four agreed with contours of radii .043 and .058 within $1.62\times10^{-10}$ relatively. From the stated start, 65,536 simulations per active case and 64 per idle case tested eight intervals with seed 941011. The mean and transforms at $\pm.02,\pm.04,\pm.06,\pm.08$ per currency unit all passed within three standard errors.
+The [companion](E11-restoring-a-canceled-inside-quote.py) checks 497 identities across eight families, including scaled cash, reversal variance, timer attendance and opening risk. Cumulants through order four agreed with contours of radii .043 and .058 within $1.62\times10^{-10}$ relatively. From the stated start, 65,536 simulations per active case and 64 per idle case tested eight intervals with seed 941011. The mean and transforms at $\pm.02,\pm.04,\pm.06,\pm.08$ per currency unit all passed within three standard errors.
 
 ## 9. Calibration interface
 
@@ -209,7 +214,7 @@ Combining both causes recovered the inputs using all 162 active state and mode c
 
 Negative edge occurs when $k<0$. With $f>0$ the ticket break is $c_*=(abP+tI-jK)/(b+t)$. Even the positive Rare maker case has almost a 49% chance of losing over one day. Reject deployments with $k\le0$, unresolved sequencing, stale fees, changed observation or matching rules, or a failed calibration test. Stop sending and reserve live size through terminal notice. Carry residual exposure. Outside replenishment, hidden depth, variable delays and a finite collateral stop require new profiles.
 
-Live time per event and memory are constant. On Python 3.9.6, arm64, one verification run of 992 calls per mode took at most .228 ms per decision. Preparing the cases took .272 s and process memory peaked at 97.7 MB. There is no offline numerical policy solve. The active latency class is min on timers aligned to first delivery. One order reaching the book exactly at the deadline still qualifies. A later one cannot serve that customer.
+Live time per event and memory are constant. On Python 3.9.6, arm64, the slowest of 992 decisions per mode took 0.6815 ms. Preparation took 0.402103 s and peak process memory was 111.85 MB. There is no offline numerical policy solve. The active latency class is min on timers aligned to first delivery. One order reaching the book exactly at the deadline still qualifies. A later one cannot serve that customer.
 
 ## 11. Neighbours and when to choose it
 
@@ -221,7 +226,7 @@ Start flat with independently drawn openings throughout, equal capital and the s
 | E18 | Opens after an external sweep, when this rule withholds. | On $\mathcal D$ maker wins for $N\ge 1$ even allowing any entry on trade. |
 | M04 | Prepositions behind a still occupied best to intercept residual sweep size. | On $\mathcal D$ maker wins for $N\ge 1$ even granting all legal inward reversals. |
 
-The [risk bound](../framework/metrics.md#which-dealers-can-earn-the-canceled-tick) even allows competing IOCs and unrestricted inward orders. At Frequent inputs over 120 visits maker risk is .00176487 against .05694056 for the best enlarged competing menu. The two planned controls enter by restriction and require review once implemented.
+The [risk bound](../framework/metrics.md#which-dealers-can-earn-the-canceled-tick) covers competing IOCs and unrestricted inward orders, even with a fixed first cancellation. At Frequent inputs over 120 visits maker risk is .00176487 against .05694056 for the best enlarged competing menu. Shorten E10 expiry to 90 seconds. E18 receives no qualifying sweep group. Recheck M04’s placement behind the surviving best when implemented.
 
 ## 12. Provenance
 

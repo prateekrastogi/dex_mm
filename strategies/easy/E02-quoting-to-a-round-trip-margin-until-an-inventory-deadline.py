@@ -51,8 +51,6 @@ def _tick_price(grid, tick):
 
 def _cash_basis(report, grid):
     """Original per-unit purchase cost of a long or net sale proceeds of a short."""
-    if report.fill_lots != 1 or report.tick is None or report.side not in (-1, 1):
-        raise ValueError("expected a confirmed one-lot execution")
     raw_price = _tick_price(grid, report.tick)
     return raw_price + report.side * _ratio(report.fee_cash) / _ratio(grid.lot)
 
@@ -68,15 +66,15 @@ def age_orders(state, env, mode, terms=DEFAULT_TERMS):
     # A decision may use only delivered orders and prices. A reduced experiment
     # supplies its delivered oracle as reference and its external touch as outside.
     now = getattr(state, "time", None)
-    if hasattr(state, "image"):
-        image = state.image
-        account = image.account
-        if state.orders or image.own_displayed or (account is not None and account.stopped):
-            return ()
-        oracle, touch = image.oracle, image.touch
-    else:
+    if isinstance(state, fw.BookObservation):
         account = None
         oracle, touch = state.reference, state.outside
+    else:
+        image = fw.new_cohort_image(state, env)
+        if image is None:
+            return ()
+        account = image.account
+        oracle, touch = image.oracle, image.touch
 
     arrival = env.effect_at(now) if now is not None else None
     expiry = float(_ratio(arrival) + _ratio(env.decision)) if arrival is not None else None
@@ -88,10 +86,11 @@ def age_orders(state, env, mode, terms=DEFAULT_TERMS):
         opened = getattr(state, "last_fill", None)
         if opened is None:
             return ()
+        opened = fw.delivered_fill(opened, now, env)
+        if opened is None or opened.fill_lots != 1 or opened.remaining:
+            raise ValueError("expected a delivered one-lot execution on a completed ticket")
         if opened.side * grid.lot != state.inventory:
             raise ValueError("latest execution side disagrees with confirmed inventory")
-        if now is None or opened.source > now:
-            raise ValueError("service age requires the decision and delivered execution dates")
         basis = _cash_basis(opened, grid)
         close_side = -opened.side
         deadline = _ratio(opened.source) + terms.service_decisions * _ratio(env.decision)
@@ -115,7 +114,7 @@ def age_orders(state, env, mode, terms=DEFAULT_TERMS):
         maker_fee = account.maker_fee
 
     if not close_side:
-        if oracle is None:
+        if oracle is None or not isfinite(oracle):
             return ()
         center = _ratio(oracle)
         width = _ratio(env.half_spread) * _ratio(terms.opening_half_spreads)
@@ -146,7 +145,7 @@ def age_orders(state, env, mode, terms=DEFAULT_TERMS):
 def policy(state, env, mode):
     """Submit at most one ticket per side, routed only to P1 in a portfolio."""
     if isinstance(state, fw.PortfolioObservation):
-        primary = state.books.get("P1")
+        primary = state.decision_book("P1")
         if primary is None:
             return ()
         return tuple(fw.RoutedIntent("P1", order) for order in age_orders(primary, env, mode))
@@ -238,7 +237,67 @@ def projection_phase(row, level):
         return market
     raise ValueError(level)
 
-def transition_weights(env, sheets, states, F, *, include_start=False):
+def match_cycle_mean(env, sheets, src, dst, controls, weights, hour, target):
+    """Adjust only within-destination payment weights for a two-period mean."""
+    counts = np.bincount(src)
+    n = len(counts)
+    if hour <= 1 or np.any(dst == 0) or not np.all(counts):
+        raise ValueError("expected a transient first step and complete operating rows")
+    # Every allowed change preserves the destination counts. Compute the
+    # expected visits before each payment once, on the unweighted chain.
+    P = np.bincount(src*n + dst, minlength=n*n).reshape(n,n) / counts[:,None]
+    visits = np.zeros(n)
+    settlements = np.zeros(n)
+    law = np.zeros(n)
+    law[0] = 1.
+    for step in range(1, 2*hour+1):
+        visits += law
+        if step % hour == 0:
+            settlements += law
+        law = np.einsum("i,ij->j", law, P)
+        law /= law.sum()
+    ends = np.vstack([rows[1:] for rows, _ in sheets])
+    cash = np.vstack([np.diff(rows[:,F["spread"]:],axis=0) for rows, _ in sheets])
+    cash[:,CHANNELS.index("funding")] = 0.
+    funding = np.array([eligible_funding(env, row) for row in ends])
+    score = (visits[src]*cash.sum(axis=1) + settlements[src]*funding) / counts[src]
+
+    # Project out each destination indicator and both exposure controls in
+    # the weighted inner product. Leave the independent inception fit intact.
+    direction = np.zeros(len(src))
+    for i in range(1,n):
+        subset = src == i
+        d, w = dst[subset], weights[subset]
+        mass = np.bincount(d,w)
+        def center(v):
+            return v - np.bincount(d,w*v)[d]/mass[d]
+        y = center(score[subset])
+        x = np.column_stack([center(v) for v in controls[subset].T])
+        scale = x.std(axis=0)
+        x = x[:,scale > 0] / scale[scale > 0]
+        root = np.sqrt(w)
+        coef = np.linalg.lstsq(root[:,None]*x,root*y,rcond=1.e-12)[0]
+        direction[subset] = y - np.einsum("ij,j->i",x,coef)
+    norm = np.sum(weights * direction**2)
+    if not norm > 0:
+        raise ArithmeticError("no residual variation in operating cash")
+    adjustment = (target - np.sum(weights*score)) / norm
+    result = weights * (1 + adjustment*direction)
+    if not np.isfinite(result).all() or np.any(result <= 0):
+        raise ArithmeticError("minimum-change correction produced an invalid weight")
+    if (abs(np.sum(result*score)-target) > 1.e-12 or
+            np.max(abs(np.bincount(src*n+dst,result-weights))) > 1.e-10):
+        raise ArithmeticError("cycle mean or destination constraint missed")
+    return result
+
+
+def eligible_funding(env, row):
+    if row[F["left_stopped"]]:
+        return 0.
+    return env.funding_cash(row[F["left_q"]],row[F["left_basis"]])
+
+
+def transition_weights(env, sheets, states, F, *, include_start=False, hour=None, target=None):
     """Match the old position's spot martingale integral and predictable bracket."""
     speed, _ = fw.isolated_spot_moments(env)
     idx={key:i for i,key in enumerate(states)}
@@ -253,13 +312,25 @@ def transition_weights(env, sheets, states, F, *, include_start=False):
     xall=np.vstack(xall)
     src,dst=np.asarray(src),np.asarray(dst)
     weights=np.ones(len(src))
-    report=[]
     for s,state in enumerate(states):
         if state == START and not include_start:
             continue
         sub=src==s
-        w,err=fw.balance_exposure(xall[sub],dst[sub])
-        weights[sub]=w
+        weights[sub], _ = fw.balance_exposure(xall[sub],dst[sub])
+    if target is not None:
+        weights = match_cycle_mean(env,sheets,src,dst,xall,weights,hour,target)
+    report=[]
+    for s,state in enumerate(states):
+        if state == START and not include_start:
+            continue
+        sub = src == s
+        w, x = weights[sub], xall[sub]
+        scale = np.sqrt(np.mean(x*x,axis=0))
+        active = scale > 0.
+        residual = np.mean(w[:,None]*x[:,active],axis=0)/scale[active]
+        err = float(np.max(abs(residual),initial=0.))
+        if err >= 1.e-10:
+            raise ArithmeticError("adjusted weights missed a spot exposure moment")
         report.append(dict(state=state,count=len(w),minimum=float(w.min()),maximum=float(w.max()),
                            effective=float(w.sum()**2/np.dot(w,w)),scaled_residual=err))
     return np.split(weights,np.cumsum(lengths)[:-1]),report
@@ -267,7 +338,7 @@ def transition_weights(env, sheets, states, F, *, include_start=False):
 
 
 def periodic_fit(env, records, stride, level="age", bin_width=.5, openings=(), *,
-                 calibrate=False, calibrate_start=False):
+                 calibrate=False, calibrate_start=False, target=None):
     B = stride * env.decision
     hour = round(env.funding_period/B)
     epoch = round(env.reward_period/B)
@@ -290,6 +361,8 @@ def periodic_fit(env, records, stride, level="age", bin_width=.5, openings=(), *
             [0 if key==START else key[0] for key in states], CHANNELS, B,
             cash_bin=bin_width*env.grid.lot*env.half_spread,price_bin=bin_width*env.half_spread,
             max_groups=300000) for kind in kinds}
+    if target is not None and not calibrate_start:
+        raise ValueError("matching the two-period mean requires the fitted opening law")
     weight_sheets = sheets
     if calibrate_start:
         if not calibrate or hour <= 1 or common_split:
@@ -299,7 +372,8 @@ def periodic_fit(env, records, stride, level="age", bin_width=.5, openings=(), *
         openings = tuple(openings)
         weight_sheets = sheets + [
             (rows[[0, -1]], (START, projection_phase(rows[-1], level))) for rows in openings]
-    weights = (transition_weights(env, weight_sheets, states, F, include_start=calibrate_start)[0]
+    weights = (transition_weights(env, weight_sheets, states, F, include_start=calibrate_start,
+                                  hour=hour, target=target)[0]
                if calibrate else [None]*len(sheets))
     for (rows,keys), row_weights in zip(sheets,weights):
         gains = np.diff(rows[:,F["spread"]:],axis=0)
@@ -308,7 +382,7 @@ def periodic_fit(env, records, stride, level="age", bin_width=.5, openings=(), *
             weight = 1. if row_weights is None else row_weights[j-1]
             subs = cash[CHANNELS.index("funding")]
             row = rows[j]
-            funding = 0. if row[F["left_stopped"]] else env.funding_cash(row[F["left_q"]],row[F["left_basis"]])
+            funding = eligible_funding(env,row)
             if not math.isclose(subs,funding if j%hour==0 else 0.,abs_tol=1.e-11):
                 raise ArithmeticError("funding differs from its eligible holding")
             base = cash.copy()
@@ -401,7 +475,12 @@ def profile_inputs(e,m,algorithm,records):
     tail=dict(lower="exponential (all finite tilts)",upper="exponential (all finite tilts)",
               basis="one lot, bounded tickets and lots per decision, and continuous exposure through a missed offset")
     bins = 16384 if e.name == "Jump-prone" and m == "mixed" else 2048
-    return dict(roi_options={d:dict(max_fourier_bins=bins) for d in (1,30)},tail=tail,
+    if e.name == "Toxic flow" and m == "taker":
+        bins = 65536
+    # Resolve strict loss on the same side of 5% as the one-day quantile.
+    refine_day = e.name == "Slow block" and m in ("maker", "mixed")
+    return dict(roi_options={1:dict(max_fourier_bins=131072 if refine_day else bins),
+                             30:dict(max_fourier_bins=bins)},tail=tail,
                 calendar_inventory=empirical,inventory_extrema=e.grid.lot,convexity_at=convexity)
 
 def portfolio_options(e):
@@ -508,6 +587,29 @@ def cycle_precision(env, samples, collateral):
             /collateral**np.arange(1,5) for d in (1,30)}
 
 
+def paired_hours(env, mode, actual_policy, records, physical_batch):
+    """Observe both funding periods once on dense and endpoint-only histories."""
+    steps = round(env.funding_period/env.decision)
+    endpoints = [row[::steps] for row in records]
+    seeds = range(9200000, 9201024)
+    if physical_batch is None:
+        extra = (physical_trace(env, mode, actual_policy, 2*env.funding_period, seed,
+                                sample_interval=env.funding_period) for seed in seeds)
+    else:
+        extra = physical_batch(physical_trace, env, mode, actual_policy, 2*env.funding_period,
+                               seeds, sample_interval=env.funding_period)
+    endpoints.extend(extra)
+    if len(endpoints) != len(records) + len(seeds):
+        raise ArithmeticError("missing compact funding histories")
+    hours = np.asarray(endpoints)
+    channels = np.diff(hours[:, :, F["spread"]:], axis=1)
+    moves = np.diff(hours[:, :, F["mark"]], axis=1)
+    exposure = hours[:, :, F["inventory_mark"]] - hours[:, :, F["basis_cash"]]
+    old_spot = np.diff(exposure, axis=1)
+    q2 = np.diff(hours[:, :, F["q2_seconds"]], axis=1)
+    return channels, moves, old_spot, q2
+
+
 class RoundTripProfile:
     def __init__(self,env,mode,actual_policy):
         self.env=env
@@ -518,7 +620,7 @@ class RoundTripProfile:
         self.bounds={}
         self.model=None
 
-    def _fit_fine(self,env,mode,actual_policy):
+    def _fit_fine(self,env,mode,actual_policy,*,physical_batch=None):
         """Estimate the policy's reported profile clock and retain its training histories."""
         jump_mixed = env.name == "Jump-prone" and mode == "mixed"
         toxic_taker = env.name == "Toxic flow" and mode == "taker"
@@ -541,44 +643,38 @@ class RoundTripProfile:
             level = "market"
         records=[physical_trace(env,mode,actual_policy,2*env.funding_period,s) for s in training]
         opening=(physical_trace(env,mode,actual_policy,12*env.decision,s)[[0,-1]] for s in starts)
-        fine, _, _ = periodic_fit(env,records,12,level=level,openings=opening,
+        cycles = target = None
+        if toxic_taker:
+            cycles = paired_hours(env,mode,actual_policy,records,physical_batch)
+            channels, _, old_spot, _ = cycles
+            # Only prior-position spot gain is centered. Basis, fees and dated
+            # funding remain in the two consecutive hours of paid wealth.
+            target = float((channels.sum(axis=2)-old_spot).sum(axis=1).mean())
+        fine, _, _ = periodic_fit(env,records,12,level=level,openings=opening,target=target,
                                   calibrate=calibrated,calibrate_start=toxic_taker)
+        if target is not None and not math.isclose(fine.finite_mean(2*env.funding_period,0),
+                                                   target,rel_tol=0.,abs_tol=1.e-12):
+            raise ArithmeticError("grouped paid marks missed the two-period mean")
         stats=fine.operating_statistics(0)["cumulants"]
         radius=.55/math.sqrt(stats[1]*env.funding_period)
         fw.check_cauchy_derivatives(fine,(radius,1.4*radius),nodes=32)
         self.profile_options.update(profile_inputs(env,mode,actual_policy,records))
-        return fine, records
+        return fine, records, cycles
 
     def fit_pair(self,env,mode,actual_policy,*,physical_batch=None):
         """Construct both clocks for the independent funding-period comparison."""
-        fine, records = self._fit_fine(env,mode,actual_policy)
-        if env.name == "Toxic flow" and mode == "taker":
-            steps = round(env.funding_period/env.decision)
-            endpoints = [row[::steps] for row in records]
-            seeds = range(9200000, 9201024)
-            if physical_batch is None:
-                extra = (physical_trace(env, mode, actual_policy, 2*env.funding_period, seed,
-                                        sample_interval=env.funding_period) for seed in seeds)
-            else:
-                extra = physical_batch(physical_trace, env, mode, actual_policy, 2*env.funding_period,
-                                       seeds, sample_interval=env.funding_period)
-            endpoints.extend(extra)
-            hours = np.asarray(endpoints)
-            channels = np.diff(hours[:, :, F["spread"]:], axis=1)
-            moves = np.diff(hours[:, :, F["mark"]], axis=1)
-            exposure = hours[:, :, F["inventory_mark"]] - hours[:, :, F["basis_cash"]]
-            old_spot = np.diff(exposure, axis=1)
-            q2 = np.diff(hours[:, :, F["q2_seconds"]], axis=1)
-            coarse, bounds = calibrated_funding_cycles(env, channels, moves, old_spot, q2, self.collateral)
+        fine, records, cycles = self._fit_fine(env,mode,actual_policy,physical_batch=physical_batch)
+        if cycles is not None:
+            coarse, bounds = calibrated_funding_cycles(env, *cycles, self.collateral)
         else:
             coarse, samples = whole_cycles(env, records)
             bounds = cycle_precision(env, samples, self.collateral)
         self.bounds.update(bounds)
         return coarse, fine
 
-    def profile(self, *, catalogue_only=False):
+    def profile(self, *, catalogue_only=False, physical_batch=None):
         if self.model is None:
-            self.model = self._fit_fine(self.env,self.mode,self.policy)[0]
+            self.model = self._fit_fine(self.env,self.mode,self.policy,physical_batch=physical_batch)[0]
         return fw.policy_profile(self.model,self.env.decision,self.collateral,
                                  initial=0,catalogue_only=catalogue_only,**self.profile_options)
 
@@ -590,6 +686,9 @@ class RoundTripProfile:
                 raise ValueError("only the initial flat account maps to the entry phase")
             return 0
         def trial(horizon,seed):
+            if env.name == "Toxic flow" and self.mode == "taker":
+                # Fresh disjoint blocks for the revised fit and any fourfold retries.
+                seed = {330000:235970000,331000:235970100,332000:235970200}[seed]
             u=env.half_spread*env.grid.lot*math.sqrt(horizon/env.decision)
             return dict(initial=0, starting_state="fresh P1 with no delivered image and empty orders",
                         horizon_seconds=horizon,paths=16,seed=seed,tilts=tuple(x/u for x in (-.15,-.075,.075,.15)),
@@ -607,6 +706,34 @@ class RoundTripProfile:
                         relation="Whole funding intervals from entry and operation versus a chronological fit resolving the lot and its exit deadline.",
                         intracycle_evidence="Seconds held at each of three signed positions, actual opening receipt and age, and pre-settlement funding holdings.",
                         trials=[timed(12*env.decision,330000),timed(env.funding_period,331000)]))
+
+
+def paid_mean_claim():
+    """An eight-row algebra check with two orthogonal controls and one paid contrast."""
+    def multiplier(point):
+        import itertools
+        env = fw.market_preset("Toxic flow")
+        signs = np.array(list(itertools.product((-1.,1.),repeat=3)))
+        blocks = point["blocks"]
+        rows = np.zeros((10,len(FIELDS)))
+        # One empty opening, then eight equally weighted operating records.
+        a,b,c = signs.T
+        unit = env.grid.lot*env.half_spread
+        rows[2:,F["spread"]] = np.cumsum((a+2*b+3*c)*unit)
+        rows[2:,F["left_q"]] = env.grid.lot
+        rows[2:,F["left_basis"]] = c*env.half_spread
+        source = np.array([0]+[1]*8)
+        controls = np.vstack((np.zeros(2),signs[:,:2]))
+        total = point["shift"]*((2*blocks-1)*3-.25)*unit
+        weights = match_cycle_mean(env,[(rows,None)],source,np.ones(9,dtype=int),
+                                   controls,np.ones(9),blocks,total)
+        return weights[1+point["index"]]
+
+    return {"two-cycle-payment-weights":dict(
+        points=[dict(blocks=h,shift=x,index=i) for h,x in ((2,.1),(5,-.25),(600,.02))
+                for i in range(8)],
+        formula=lambda p:1+p["shift"]*(1 if p["index"]%2 else -1),
+        reference=multiplier)}
 
 
 def service_claims():
@@ -700,7 +827,19 @@ def service_claims():
             raise ArithmeticError("late cash needs a real post-cutoff reducing fill")
         return -sum(signed*price for _,_,_,signed,price,_,_ in trace["fills"])
 
+    def deadline_fills(d):
+        def one_interval(view, env, mode):
+            return age_orders(view, env, mode, ServiceTerms(service_decisions=1))
+        mode = "maker" if d["kind"] == "passive" else "mixed"
+        trace = fw.round_trip_service_path(market(d), mode, one_interval, d["kind"],
+                                           0, 5, False, d["reflected"])
+        return sum(fill[0] < 2 for fill in trace["fills"])
+
     return {
+        "inclusive-close": dict(
+            points=[dict(points[0],dt=dt,kind=kind,reflected=r)
+                    for dt in (.3,.6,1.) for kind in ("passive","basis") for r in (False,True)],
+            formula=lambda d: 2 if d["kind"]=="passive" else 1, reference=deadline_fills),
         "unmatched-invoice-cash": dict(
             points=[dict(d,invoice=i,limit=j,adverse=v,reflected=r) for d in points
                     for i,j in ((-2,3),(0,5),(0,3)) for v in (False,True) for r in (False,True)],
@@ -766,12 +905,12 @@ def profile_claims():
                          (1/eps if r['adverse'] else -1/(1-eps)) for r in paths(d))
 
     def late_payoffs(d):
-        f, t, a=d['maker'], d['taker'], d['ticket']
+        f, t, a = (_ratio(d[k]) for k in ('maker','taker','ticket'))
         ticks={'maker':(9-2*f-14*a,7+2*f+15*a), 'taker':(6-2*t-3*a,10+2*t+2*a),
                'mixed':(6-2*t-13*a,10+2*t+14*a)}[d['mode']]
-        return [d['tick']*d['lot']*n for n in ticks]
+        return [_ratio(d['tick'])*_ratio(d['lot'])*n for n in ticks]
 
-    def late_kernel(d):
+    def late_outcomes(d):
         market = env(d)
         service = 'passive' if d['mode']=='maker' else 'basis'
         gains, weights = [], []
@@ -781,9 +920,29 @@ def profile_claims():
                                                operating_credit=True,delayed=8,delayed_take=bad)
                 if row['end_inventory'] or len(row['fills'])!=2:
                     raise ArithmeticError('recurring service requires actual opening and closing')
-                gains.append(row['end_gain'])
+                # Price the actual fills in the quoted tariff units. Scaling a fee
+                # into a float price can erase a one-ulp change in its input ratio.
+                cash = -len(row['tickets'])*_ratio(d['ticket'])
+                for _,_,role,qty,price,_,_ in row['fills']:
+                    lots = _ratio(qty)/_ratio(d['lot'])
+                    cash -= lots*_ratio(price)/_ratio(d['tick']) + abs(lots)*_ratio(d[role])
+                cash *= _ratio(d['tick'])*_ratio(d['lot'])
+                if not math.isclose(cash, row['end_gain'], rel_tol=1.e-12, abs_tol=1.e-12):
+                    raise ArithmeticError("repriced orders disagree with paid service cash")
+                gains.append(cash)
                 weights.append((d['late'] if bad else 1-d['late'])/2)
-        return fw.AdditiveKernel(1,[0]*4,[0]*4,weights,gains,block_seconds=12*d['dt'],inventory=[0.])
+        kernel = fw.AdditiveKernel(1,[0]*4,[0]*4,weights,gains,block_seconds=12*d['dt'],inventory=[0.])
+        return kernel, [cash for cash, w in zip(gains,weights) if w]
+
+    def late_kernel(d):
+        return late_outcomes(d)[0]
+
+    def paid_loss(d):
+        kernel, gains = late_outcomes(d)
+        law = fw._enumerate_block_cash(kernel, d['sessions'], [1.], gains, [Fraction(0)], 150000)
+        if law is None:
+            raise ArithmeticError("service check exceeded the finite enumeration limit")
+        return law.outputs(1.)['loss_probability']
 
     def loss_exponent(d):
         gain, loss=late_payoffs(d)
@@ -813,6 +972,19 @@ def profile_claims():
         return math.fsum(math.comb(n,j)*p**j*(1-p)**(n-j)
                          for j in range(n+1) if j*(gain+loss)>n*gain)
 
+    # Include exact break-even mass and either side of the ticket cutoff.
+    horizon_points = [dict(d,sessions=n) for d in points for n in (4,11)]
+    for mode, fm, ft, cost, n in (('maker',.268,.1,.032,4), ('maker',.152,.1,.048,4),
+                                  ('taker',.1,.2,.1,3), ('mixed',.1,.2,.02,3)):
+        for delta in (-1,0,1):
+            charge = _ratio(cost) + Fraction(delta,10**9)
+            horizon_points.append(dict(points[0], mode=mode, maker=fm, taker=ft,
+                                       ticket=float(charge), sessions=n))
+        side = 'maker' if mode=='maker' else 'taker'
+        for limit in (-math.inf, math.inf):
+            point = dict(points[0], mode=mode, maker=fm, taker=ft, ticket=cost, sessions=n)
+            point[side] = nextafter(point[side],limit)
+            horizon_points.append(point)
     return {
         'service-held-exposure':dict(points=points, formula=held_fraction, reference=timed_fills),
         'service-deadline-mark':dict(points=points, formula=mark_sensitivity, reference=price_stress),
@@ -821,9 +993,7 @@ def profile_claims():
         'overdue-loss-rate':dict(points=points,formula=loss_exponent,
                                  reference=lambda d:late_kernel(d).exponents()['loss_rate']),
         'overdue-adjustment-root':dict(points=points,formula=lambda d:1.,reference=root_check),
-        'overdue-horizon-loss':dict(points=[dict(d,sessions=n) for d in points for n in (4,11)],
-                       formula=losing_sessions,reference=lambda d:fw.roi_horizon(late_kernel(d),
-                       d['sessions']*12*d['dt'],1.)['loss_probability'])}
+        'overdue-horizon-loss':dict(points=horizon_points, formula=losing_sessions, reference=paid_loss)}
 
 
 def service_fee_claims():
@@ -1363,16 +1533,16 @@ def verification_cases():
             experiment=RoundTripProfile(env,m,policy).experiment()
             evaluations[m][name]={**experiment,"supplement":supplemental_cells}
     return dict(definitions=profile_definitions(),evaluations=evaluations,unavailable={},
-                claims={**service_claims(),**profile_claims(),**service_fee_claims(),
+                claims={**paid_mean_claim(),**service_claims(),**profile_claims(),**service_fee_claims(),
                         **overdue_wait_claim(),**first_taker_claim()},
                 timing=timing_cases())
 
 
-def evaluate_cell(task):
+def evaluate_cell(task, *, physical_batch=None):
     mode, name, headline = task
     env=fw.market_preset(name)
     case=RoundTripProfile(env,mode,policy)
-    result=case.profile(catalogue_only=headline)
+    result=case.profile(catalogue_only=headline,physical_batch=physical_batch)
     if not headline:
         result={**fw.core_cells(case.model,result),**supplemental_cells(env,mode,policy,result)}
     return mode,name,result
@@ -1399,7 +1569,18 @@ def main():
                     "VECLIB_MAXIMUM_THREADS","BLIS_NUM_THREADS"):
             os.environ[key]="1"
         with multiprocessing.get_context("spawn").Pool(min(len(jobs),args.workers)) as pool:
-            results=pool.map(evaluate_cell,jobs,chunksize=1)
+            results=[]
+            if args.profile:
+                # Use the existing pool for the large endpoint panel. Only
+                # the parent assembles this case, without a nested worker pool.
+                from functools import partial
+                def batch(trace, env, mode, algorithm, horizon, seeds, **options):
+                    task = partial(trace,env,mode,algorithm,horizon,**options)
+                    return pool.map(task,seeds,chunksize=1)
+                special = ("taker","Toxic flow",False)
+                jobs.remove(special)
+                results.append(evaluate_cell(special,physical_batch=batch))
+            results.extend(pool.map(evaluate_cell,jobs,chunksize=1))
     if args.common:
         print(json.dumps({m:r for m,_,r in results},allow_nan=False))
     else:

@@ -18,7 +18,7 @@ Use the [two-window perpetual](../framework/environment.md#two-trading-windows-a
 
 At early service, probability $a$, both a buyer and a seller arrive unless the informed branch of probability $\xi$ sends only one order in direction $r$. The dealer knows no draw beforehand. In the late window only reductions qualify, admission probability $j$. Both customer sides arrive then. One ticket per window costs $c=1/8$ tick-lot even on rejection. Maker and taker fees are $f_M=1/8,f_T=1/4$ tick per share. [T §2.2] [T §2.5]
 
-The illustrative Sparse, Occasional and Frequent early service markets use $a=1/8,3/8,7/8$ respectively, $\xi=1/8,j=7/8$. Thus $\nu=a(1-\xi/2)$ and $u_c=c/\nu$. Require $0<a,j,\rho<1$, $0\le\xi<1$ and $\delta+f_M\le.8d\rho<\delta+w+f_T\le d\rho$ for the entry choices below. The thresholds are 5.125 and 6.25 ticks at the stated width. The eight standard markets including Common lack the paired receipts followed by this executable repricing service. Keep the allocated account flat there.
+The illustrative Sparse, Occasional and Frequent early service markets use $a=1/8,3/8,7/8$ respectively, $\xi=1/8,j=7/8$. Thus $\nu=a(1-\xi/2)$ and $u_c=c/\nu$. Require $0<a,j,\rho<1$, $0\le\xi<1$ and $\delta+f_M\le.8d\rho<\delta+w+f_T\le d\rho$ for the entry choices below. The thresholds are 5.125 and 6.25 ticks. Require exact dates and a zero-origin price grid that can encode both touches after every permitted news and displacement move. The eight standard markets including Common lack the paired receipts followed by this executable repricing service. Keep the allocated account flat there.
 
 ## 3. Formal problem
 
@@ -28,7 +28,7 @@ Start flat after two buys. The evaluator retains $(q,s_1,s_2)$ with $q\in\{-1,0,
 |---|---|---|---|---|
 | $\rho$ | Probability of continuation | $(0,1)$ | fraction | 7/8 |
 | $d$ | Residual local response | positive integer | ticks | 8 |
-| $\kappa$ | Benchmark reach sensitivity | positive | inverse ticks | 1/4 |
+| $\kappa$ | Benchmark reach sensitivity | positive | inverse price | 1/4 per tick |
 | $n_0$ | Requested clip | positive integer | lots | 1 |
 
 Select the positive-edge mode with greatest stationary Sharpe rate. Keep potential exposure within one lot including pending orders. Carry unsettled risk through every missed opportunity. Mark terminal holdings at $S$ on the reporting date. On the active markets initial margin .2 on reference 100 commits $C=20U$ with $U$ one tick-lot. Use operating credit. [T §1.5] [T §14.1]
@@ -53,16 +53,23 @@ on each receipt:
     release the remainder only on confirmed final status
 on outside groups at slots 1 and 2:
     require both dated sizes in order, one report per group
-    sum signed lots once, reject the pair on own participation
+    sum signed lots once, invalidate the sum on own participation
 on first timer at or after delivery at slot 2.25:
-    scheduler skips both calls before invoking policy if effect would follow slot 3
+    preflight the same lag at both windows, including actual effect times
+    if either deadline would be missed, skip both calls
     schedule the second call two slots later even if already holding
-    if flat and pair complete and midpoint equals mark, apply entry policy
+    skip entry if any quarter-slot date fails the visit clock check
+    skip entry on any new private notice since the previous settlement
+    if the snapshot names a last fill, require a valid receipt dated before slot 1
+    if flat with complete pair, nonzero sum and midpoint equal to mark, apply entry policy
 on second call using the slot 4 image:
-    if held, send protected reduce-only order good through slot 5
+    if exactly one confirmed lot, send protected reduce-only order good through slot 5
 on either submission:
-    require matching account and image dates, active status, correct fees
-    require fresh quota, two-tick spread, no pending or displayed own order
+    check delivery and effect on the actual clock, including both endpoints
+    require matching account and image dates, active status, fixed fees, no tiers or rewards
+    require one free message with the next reset exactly two slots after the image
+    require a two-tick spread and no pending or displayed own order
+    match the touch and any second levels to the renewed depth and tick spacing
     apply mode, reserve any order, pay c, expire after its customer window
 on book or trade: retain dated image, never add raw matches to grouped lots
 on effect: enforce admission, limit and position before customer matches
@@ -70,7 +77,7 @@ by slot 5.25: reconcile final receipts and clear the volume window
 on funding: zero transfer
 ~~~
 
-Each feed and effect delay is one quarter slot. An opening expires after slot 3 matches. Both work and memory are $\Theta(1)$ per event, with zero offline solve time. [T §2.6]
+Each feed and effect delay is one quarter slot. Use whole, signed arithmetic for reported sizes and signs. Apply the [visit clock check](../framework/environment.md#dates-for-scheduled-orders) before opening. Keep the second call for a carried lot even when entry is withheld. An opening expires after slot 3 matches. Both work and memory are $\Theta(1)$ per event, with zero offline solve time. [T §2.6]
 
 ## 6. Modes
 
@@ -182,13 +189,18 @@ Maker, taker and mixed share the same illustrative markets. Use $Y$ in tick-lots
 
 <!-- claim:cash -->
 
+With equal group sizes in a separate test, opposite signs give zero signal. No opening ticket is due. Keep this outcome in the average with zero entry probability, cash and cost.
+
 At strength $z$ let $h_z=(1+\rho z)/2$. For a passive order the joint masses of opening with $yr=+1,-1$ are $ah_z(1-\xi),a(1-h_z)$. A cross opens with masses $h_z,1-h_z$, a skip with neither. Average the sums and differences equally over $z=1,.8$ to get $F,G$. Let $B$ be mean entry execution cost including fees per flat visit, $N$ mean opening tickets and $b$ exit cost on execution. Each post costs $f_M$ on a fill, each IOC $w+f_T$.
 
 Only the first offset attempt can earn conditional displacement. A fill requires $1/j$ attempts on average. Thus gain and duration to the next flat opening have means
 $$
 R=jdG-B-bF-c(N+F/j),\quad H=1+(1-j)F/j,\quad m=R/H .
 $$
-Positive edge requires $R>0$. Holding actions fixed, the ticket break is $c_*=c+R/(N+F/j)$. Arrival and incidence enter $R,H$ separately affinely. Their elasticity is $1-R(0)/R-[1-H(0)/H]$ with the tested input set to zero. Only maker has an arrival break, $4480/157033$. Every round trip pays two execution fees. Recompute the [profitable fee intervals](../framework/metrics.md#how-the-volume-signal-reacts-to-higher-costs) when admission at a tick changes.
+Positive edge requires $R>0$. Holding actions fixed, the ticket break is $c_*=c+R/(N+F/j)$. Arrival and incidence enter $R,H$ separately affinely. For a positive input their elasticity is $1-R(0)/R-[1-H(0)/H]$ with the tested input set to zero. At zero report the right slope $(R'-mH')U/(HL)$. The three presets give only maker an arrival break, $4480/157033$. Every round trip pays two execution fees. Recompute the [profitable fee intervals](../framework/metrics.md#how-the-volume-signal-reacts-to-higher-costs) when admission at a tick changes. A zero at a switch can separate two profitable intervals. Use [the signed check](../framework/easy-audit.md#exactly-breaking-even) with the reported probabilities and actual payments for these comparisons. The 462 formula tests include ticket prices on both sides of break-even.
+
+<!-- claim:arrival-zero -->
+Higher arrival can also destroy mixed edge. At $j=1/2$ and $\xi=7/8$, the strong immediate entry still earns money. For the weak post $f/a=41/160$ and $g/a=-7/160$, so $2R=1/2-757a/1280$ by the [cash calculation](../framework/metrics.md#how-the-volume-signal-reacts-to-higher-costs). Mixed gains only for $a<640/757$. Two FIFO runs recover the affine numerator from $R=m/\Pr(\mathrm{flat})$ at $a=1/4,7/8$.
 
 <!-- claim:variance -->
 <!-- claim:calendar -->
@@ -199,7 +211,11 @@ For actual gain $Y$ let $I,I'$ indicate occupancy before and after the visit. Pu
 $$
 V=E_\pi[(Y-m+(u_1-u_0)(I'-I)/D)^2].
 $$
-The [calendar proof](../framework/metrics.md#inventory-and-decision-spacing-for-continuing-flow) integrates exposure $O$ to actual fill times. Position sign survives with probability $1-j$. Symmetry cancels stationary slope and curvature at both horizons on these presets. If $\tau<35$ s the aligned regression there is unidentified. The fixed two-buy start instead has positive slope. The funded cap blocks every requested second lot.
+The [calendar proof](../framework/metrics.md#inventory-and-decision-spacing-for-continuing-flow) integrates exposure $O$ to actual fill times. Position sign survives with probability $1-j$. Symmetry cancels stationary slope and curvature at both horizons on these presets. If $\tau<35$ s the aligned regression there is unidentified. The fixed two-buy start instead has positive slope. The funded cap blocks every requested second lot. At $j=1$ or $F=0$ a flat start leaves just four sign pairs at renewal. All redraw independently, giving zero relaxation time.
+
+<!-- claim:support -->
+
+At the three active presets the [extreme gains](../framework/metrics.md#attainable-gains-under-continuing-flow) after $n$ visits in tick-lots are $[-10.5n,9.5n]$ for maker, $[-12.75n,7.25n]$ for taker and $[-12.75n,8.375n-1.125]$ for mixed. Mixed must cross on the fixed first pair. Later favourable weak posts can improve its upside.
 
 Apply the [standard](../framework/metrics.md) to $M_{ik}(\theta)=E_i[e^{\theta UY}1_{\{J'=k\}}]$ for the twelve states. Eight-visit tests from the stated start used 65,536 paths per active case, seed 140061. The mean and transforms at $\theta U=\pm.01,\pm.02,\pm.03,\pm.04$ agreed within 2.117 standard errors. Two 96-node contours checked four derivatives within $1.10\cdot10^{-9}$ relatively. An [independent recursion](../framework/metrics.md#checking-both-return-horizons-for-continuing-demand) matched all 90 quantiles.
 
@@ -209,7 +225,7 @@ Read the clock, charges, quota and cap from the contract. Estimate $\rho$ by the
 
 ## 10. Limits and failure modes
 
-For deployment stop new entries for $R\le0$, incomplete feeds, lost credit or incompatible clocks. Sensitivity tests keep the policy active across losses. Honor existing commitments through confirmation. Continue lawful reductions and mark any residue. Edge turns negative for $c>c_*$. If displacement is already in the entry book, the assumed gain disappears. As aligned rational spacings approach 120 s from either side, edge tends to one twelfth of its value at 120 s. Latency class is min through 300 s for aligned rational clocks. Two timing runs of 704 entry decisions per mode reached .154 and .163 ms respectively, with policy process memory below 107 MB. Reduction took at most .105 ms.
+For deployment stop new entries for $R\le0$, incomplete feeds, lost credit or incompatible clocks. Sensitivity tests keep the policy active across losses. Honor existing commitments through confirmation. Continue lawful reductions and mark any residue. Edge turns negative for $c>c_*$. If displacement is already in the entry book, the assumed gain disappears. As aligned rational spacings approach 120 s from either side, edge tends to one twelfth of its value at 120 s. Latency class is min through 300 s for aligned rational clocks. Two timing runs of 704 entry decisions per mode reached .154 and .163 ms respectively, with policy process memory below 107 MB. That run measured at most .105 ms for reduction. In the [concurrent audit](../framework/easy-audit.md#decision-deadlines) a reduction took 15.773 ms. On the revised policy under load the slowest entry and reduction took 15.683 and 19.049 ms elapsed. Discard late instructions, retain any unreleased lot and suspend new entries until reconciliation.
 
 ## 11. Neighbours and when to choose it
 
@@ -218,10 +234,10 @@ Minimize $E\exp(-.04\sum Y)$ from flat at equal capital before drawing the signs
 | Neighbour | Difference | Preferred region |
 |---|---|---|
 | E12 | An external flag predicts common drift. It carries no child information here. | Throughout the box maker risk $\le.85451^n$ versus $\ge.87692^n$. |
-| E09 | The latest sign prices innovation on a hit. Either earlier sign can precede the same last buy. | Mixed risk $\le.87459^n$ versus $\ge.87692^n$ throughout. |
+| E09 | Freeze calibration before each pair and use the latest sign. Either first sign can precede the same last buy. Updating persistence within the pair can reveal both signs. | Mixed risk $\le.87459^n$ versus $\ge.87692^n$ throughout. |
 | E19 | Gross lots after acquisition pace releases. The entry forecast here uses signed lots before acquisition. | Both bounds hold even allowing a rival reversal through flat, $.87459^n<.87692^n$. |
 
-At $(.915,.4,.125,.5)$ in the same parameter order, one-visit maker, taker and mixed risks are .97222429, .97658783 and .96905538 against .98222258. All lose by visit two. Gross cash turnover can reveal the first sign and reverse even the [single-visit comparison](../framework/metrics.md#what-is-the-earlier-signed-volume-worth).
+At $(.915,.4,.125,.5)$ in the same parameter order, one-visit maker, taker and mixed risks are .97222429, .97658783 and .96905538 against .98222258. All lose by visit two. Gross cash turnover can reveal the first sign and reverse even the [single-visit comparison](../framework/metrics.md#what-is-the-earlier-signed-volume-worth). [Two reports with 66% accuracy](../framework/metrics.md#when-the-first-trade-is-partly-visible) can give opposite rankings against mixed.
 
 ## 12. Provenance
 

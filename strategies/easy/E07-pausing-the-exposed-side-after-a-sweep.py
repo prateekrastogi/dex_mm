@@ -1,7 +1,7 @@
 """E07. Suspend new exposure on the side of the last outside queue sweep."""
 
 from dataclasses import dataclass, replace
-from decimal import Decimal
+from fractions import Fraction
 from functools import lru_cache, partial
 from pathlib import Path
 import math
@@ -30,35 +30,54 @@ class PauseTerms:
 DEFAULT_TERMS = PauseTerms()
 
 
+def valid_ticket(ticket, now):
+    """A pending cancellation may be past due while its receipt travels."""
+    return (isinstance(ticket, fw.KnownOrder) and isinstance(ticket.order, fw.Instruction)
+            and fw._integer(ticket.identifier) and ticket.identifier > 0
+            and fw._integer(ticket.order.side) and fw._integer(ticket.remaining)
+            and 0 < ticket.remaining <= ticket.order.lots
+            and fw._reported_number(ticket.submitted) and 0 <= ticket.submitted <= now
+            and (ticket.cancel_due is None or
+                 (fw._reported_number(ticket.cancel_due) and ticket.cancel_due >= ticket.submitted))
+            and isinstance(ticket.status, str))
+
+
 def pause_orders(view, env, mode, terms):
-    if view is None or view.image is None or view.image.account is None:
+    if mode not in fw.MODE_NAMES:
+        raise ValueError("unknown mode")
+    if (fw.delivered_account_image(view, env) is None or len(view.orders) > 2
+            or not fw._reported_number(view.inventory)
+            or view.inventory not in (-env.grid.lot, 0, env.grid.lot)):
         return ()
-    image, event = view.image, view.last_depletion
-    if image.account.stopped or image.account.source != image.source:
-        return ()
-    delay = Decimal(str(env.observation_delay))
-    if image.source < 0 or float(Decimal(str(image.source)) + delay) > view.time:
-        return ()
+    event = view.last_depletion
     exposed = 0
     if event is not None:
-        if (not math.isfinite(event.source) or event.source < 0 or event.taker_side not in (-1, 1)
-                or float(Decimal(str(event.source)) + delay) > view.time):
+        sign = fw.delivered_depletion_side(event, view.time, env)
+        if sign is None:
             return ()
-        if Decimal(str(view.time)) < Decimal(str(event.source)) + Decimal(str(terms.pause_seconds)):
-            exposed = -event.taker_side
+        if Fraction(str(view.time)) < Fraction(str(event.source)) + Fraction(str(terms.pause_seconds)):
+            exposed = -sign
 
     if view.orders:
         # Keep the opposite order and retain every reservation pending a report.
         if exposed and mode != "taker":
+            if not all(valid_ticket(order, view.time) for order in view.orders):
+                return ()
+            if len(view.orders) == 2 and view.orders[0].identifier == view.orders[1].identifier:
+                return ()
+            i = 0 if not view.inventory else (1 if view.inventory > 0 else -1)
             effect = env.effect_at(view.time)
             for ticket in view.orders:
                 old = ticket.order
-                if (ticket.cancel_due is None and old.side == exposed and old.kind == "post_only"
+                if (ticket.cancel_due is None
+                        and ticket.status in ("pending", "live", "maker_fill")
+                        and old.side == exposed and old.kind == "post_only"
+                        and old.expiry_clock == "time" and old.good_through is not None
                         and effect > env.effect_at(ticket.submitted)
-                        and exposed*view.inventory + env.grid.units(ticket.remaining) > 0
+                        and exposed*i + int(ticket.remaining) > 0
                         and (effect < old.good_through or
-                             (env.batch_interval and effect == old.good_through))):
-                    return (fw.CancelIntent(ticket.identifier),)
+                             (env.batch_interval and view.time < effect == old.good_through))):
+                    return (fw.CancelIntent(int(ticket.identifier)),)
         return ()
 
     def quantities(i, cap, book):
@@ -73,7 +92,7 @@ def pause_orders(view, env, mode, terms):
 def policy(state, env, mode, *, terms=DEFAULT_TERMS):
     """Use only the delivered P1 observation, including its own order ledger."""
     if isinstance(state, fw.PortfolioObservation):
-        orders = pause_orders(state.books.get("P1"), env, mode, terms)
+        orders = pause_orders(state.decision_book("P1"), env, mode, terms)
         return tuple(fw.RoutedIntent("P1", order) for order in orders)
     return pause_orders(state, env, mode, terms)
 
@@ -162,7 +181,26 @@ class PauseProfile(fw.InventoryProfile):
                                           trial(env.funding_period, hour, 24))
 
 
-def supplement_limits(cells):
+def pause_gain_floor(env):
+    """Lower gain per decision at fixed delays for the isolated taker (§8)."""
+    mesh, w = env.snapshot_interval, env.half_spread
+    if (DEFAULT_TERMS.base_lots != 1 or DEFAULT_TERMS.band_ratio != .5
+            or Fraction(str(env.funding_period)) % Fraction(str(mesh))):
+        raise ValueError("requires a one-lot half-band and mesh-aligned funding")
+    margin = fw.isolated_index_margin(env)
+    quiet = math.exp(-2*mesh*env.hit_intercept*math.exp(-env.kappa*w))
+    chance = quiet*(-math.expm1(-2*mesh*env.reversion)/2)**2
+    variation = env.capital_mark*(env.funding_rate(w)-env.funding_rate(-w))/2
+    funding = variation*mesh/(env.funding_period*(-math.expm1(-env.reversion*mesh)))
+    return env.grid.lot*(w*margin*chance - funding)
+
+
+def supplement_limits(cells, env, mode):
+    if mode == "taker" and env.name != "Common" and not env.batch_interval:
+        floor = pause_gain_floor(env)
+        if floor > 0:
+            cells["Latency class"] = (f"min, no finite upper break on mesh · lower bound ≈{fw.number(floor)} "
+                                      "currency per decision at fixed delays (§8)")
     cells.update({"Time per event": "1 age comparison, ≤2 ticket checks or mode decisions",
                   "Memory": "1 signed position, 1 dated sweep, ≤2 unresolved orders",
                   "Offline cost": "3 policy parameters, 0 fitted coefficients, 0 control solves"})
@@ -170,7 +208,7 @@ def supplement_limits(cells):
 
 
 def supplemental_cells(env, mode, actual_policy, profile):
-    return supplement_limits(intervention_panel(env, mode, actual_policy).run())
+    return supplement_limits(intervention_panel(env, mode, actual_policy).run(), env, mode)
 
 
 def prepare_jobs(jobs, pool):
@@ -205,11 +243,17 @@ def evaluate_inventory_case(job):
 
 # Conditional cash identities for the illustrative 16-second service.
 # Only the framework constructs or simulates the customer and execution laws.
+AGGRESSIVE_CAPTURE = 2 - Fraction(.07)
+
+
 def visit_statistics(mode, h, x, y, J=2, c=.03, p=.65, r=.1):
-    u, w = int(mode != "taker"), y if mode == "maker" else 1.
-    g, G = 1.875, 2.875 if mode == "maker" else 1.93
+    h, x, y, c, p, r = map(Fraction, (h, x, y, c, p, r))
+    u, w = int(mode != "taker"), y if mode == "maker" else 1
+    g, G = Fraction(15, 8), Fraction(23, 8) if mode == "maker" else AGGRESSIVE_CAPTURE
     F = (1-x)*u+x*w
-    d, b = F/2, F-u*(1-x)*h*(p+r/2)
+    d, b = F/2, u*(1-x)*(1-h*(p+r/2))+x*w
+    if b <= 0 or d <= 0:
+        raise ValueError("stationary service requires both an opening and an exit")
     D = b+d
     held = b/D
     a0 = (b-x*w)*g+x*w*G-c*(u*(1-x)*(2-h)+x*(1+u))
@@ -241,7 +285,12 @@ def frontier_claims():
 
     @lru_cache(None)
     def measure(mode, h, x, y, J, c, p, r):
-        kernel = fw.sweep_pause_service(policy, mode, h, x, y, noise=J, cost=c, repeat=p, forced=r)
+        k = fw.sweep_pause_service(policy, mode, h, x, y, noise=J, cost=c, repeat=p, forced=r)
+        # Keep the separate payments through the stationary sum. All branch
+        # masses at the break-even tests are exact binary fractions.
+        kernel = fw.AdditiveKernel(k.n, k.source, k.destination, tuple(map(Fraction, k.weight)),
+                                   k.reward, k.move, labels=k.labels, block_seconds=k.block_seconds,
+                                   inventory=k.inventory, endpoint_only=True)
         gain, variance = kernel.cumulants(2)
         stats = kernel.inventory_stats()
         return gain, variance, stats["rms"], stats["relaxation_seconds"], gain/math.sqrt(variance)
@@ -254,6 +303,13 @@ def frontier_claims():
               (.9,.25,.1,3,.03,.65,.1), (.3,.5,.2,0,.15,.35,.2), (.8,.1,.6,5,.07,.7,.2))
     checks = [dict(mode=m, h=h, x=x, y=y, J=J, c=c, p=p, r=r, metric=i)
               for h,x,y,J,c,p,r in inputs for m in fw.MODE_NAMES for i in range(5)]
+    for x, y in ((.125, 0.), (.5, .5), (.875, 1.)):
+        for mode in fw.MODE_NAMES:
+            case = dict(mode=mode, h=.5, x=x, y=y, J=2, p=.5, r=.25)
+            gross = visit_statistics(**case, c=0)[0]
+            cut = float(gross / (gross - visit_statistics(**case, c=1)[0]))
+            for c in (math.nextafter(cut, 0.), cut, math.nextafter(cut, math.inf)):
+                checks.append(dict(case, c=c, metric=0))
     return {"pause-frontier": dict(formula=formula, reference=reference, points=checks)}
 
 
@@ -264,9 +320,9 @@ def capacity_claims():
         result = visit_statistics(m, point["h"], x, point["y"], c=point["c"])
         mean = result[0]
         v, a0, b, d = result[6:]
-        s = x/2 if m != "maker" and n > 1 else 0.
-        mean += b*s*(1.93+v)/(b+d-s)
-        return N*mean+(a0-mean)*(1-(1-b-d+s)**N)/(b+d-s)
+        s = Fraction(x)/2 if m != "maker" and n > 1 else 0
+        mean += b*s*(AGGRESSIVE_CAPTURE+v)/(b+d-s)
+        return N*mean+(a0-mean)*(1-float(1-b-d+s)**N)/(b+d-s)
 
     @lru_cache(None)
     def service(mode, h, x, y, c, clip):
@@ -392,7 +448,27 @@ def trigger_claims():
     tests = [dict(i=i, side=e, sign=a, age=t, cross=x, mode=m, clip=n)
              for i in (-1,0,1) for e in (-1,1) for a in (-1,1) for t in (4,6.999,7,8)
              for x in (-1,0,1) for m in fw.MODE_NAMES for n in (1,2)]
-    return {"pause-trigger": dict(formula=legal, reference=actual, points=tests)}
+    def cancel_possible(point):
+        # A post from two decisions ago expires at the new effect time.
+        # Only a cancel already queued for a later clearing gets priority then.
+        return point["steps"] == 1 or (point["batch"] and point["delay"] > 0)
+
+    def requested(point):
+        view, env = test_book(0, np.uint8(1), 6)
+        env = replace(env, decision=5., effect_delay=point["delay"],
+                      batch_interval=5. if point["batch"] else 0.,
+                      matching="sequential batch" if point["batch"] else "continuous")
+        submitted = view.time - point["steps"] * env.decision
+        expiry = env.effect_at(submitted) + 2 * env.decision
+        post = fw.Instruction(-1, "post_only", 102, 1, good_through=expiry)
+        ticket = fw.KnownOrder(1, submitted, post, 1, "pending")
+        return policy(view._replace(orders=(ticket,)), env, point["mode"]) == (fw.CancelIntent(1),)
+
+    boundaries = [dict(steps=k, batch=b, delay=d, mode=m)
+                  for k in (1, 2) for b in (False, True) for d in (0., 1.25)
+                  for m in ("maker", "mixed")]
+    return {"pause-trigger": dict(formula=legal, reference=actual, points=tests),
+            "pause-cancel": dict(formula=cancel_possible, reference=requested, points=boundaries)}
 
 
 def timing_cases():
@@ -428,7 +504,7 @@ def profile_definitions():
                  "mixed": "u=1, w_D=1, G=1.93"}[mode]
         capacity = {"maker": "No increment on one-lot demand.",
                     "taker": "The second increment is x(2U+c)/96, +Θ(x) per second.",
-                    "mixed": "The second increment is +Θ(x) per second at fixed h,p,r,c."}[mode]
+                    "mixed": "The second increment is +Θ(xb) per second as x↓0 at fixed h,p,r,c. For h=p=1 this is +Θ(x²)."}[mode]
         rows = {
             "Edge rate": ("Λ′(0). In §6, m/16=[(1−P)a₀+Pa₁]/16 with "+setup+".",
                           "At fixed positive turnover and other inputs, +Θ(c*−c) below the ticket break "
@@ -464,6 +540,8 @@ def profile_definitions():
                          "Right sign follows d₂/μ₁ and order Θ(|d₂/μ₁|) off zeros. No marginal gain above "
                          "two lots. In §6, "+capacity, "numeric"),
             "Latency class": ("Supremum of profitable decision intervals Δ at fixed market and message clocks.",
+                              ("On the six continuous isolated books μ is +Θ(wz₀/Δ) along the mesh from baseline. "
+                               if mode == "taker" else "") +
                               "Positive of order Θ(Δ*) for a finite upper break Δ*. Largest verified positive point "
                               "is a lower bound.", "numeric"),
             "Time per event": ("Update the last sweep or one order. At decision check age and at most two sides.",
@@ -494,10 +572,43 @@ def profile_definitions():
                 ("Interval","Δ with expiry at effect plus 2Δ","At delivered age equal to the pause, permitted opening size can jump by +Θ(z₀).")):
             rows[label+" sensitivity"] = (
                 "Vary "+axis+". Use paired ±⅛ and ±¼ changes to estimate x∂ₓμ/μ and bracket opposite signs.",
-                direct+" Repricing, sweeps and holdings can reverse the total sign. At a smooth simple zero x*≠0 "
+                direct+(" The grid misses narrow pre-inactivity losses on Toxic flow and Rebate venue (§8)."
+                        if mode == "taker" and label == "Fee" else "") +
+                " Repricing, sweeps and holdings can reverse the total sign. At a smooth simple zero x*≠0 "
                 "elasticity ∼x/(x−x*) of order Θ(|x*|/|x−x*|).", "numeric")
         definitions[mode] = rows
     return definitions
+
+
+def pause_gain_claims():
+    def reference(point):
+        env = fw.market_preset(point["market"])
+        step, w, lot = env.snapshot_interval, env.half_spread, env.grid.lot
+
+        def counts(rate):
+            return [math.exp(-rate)*rate**n/math.factorial(n) for n in range(40)]
+
+        # Count opportunities with no reach and independently compose sign flips.
+        flow = env.hit_intercept*math.exp(env.kappa*w)
+        miss = 1-math.exp(-2*env.kappa*w)
+        silent = math.fsum(p*miss**n for n,p in enumerate(counts(flow*step)))
+        probabilities = counts(step*env.reference_laws()["basis_flip"])
+        even, odd = math.fsum(probabilities[::2]), math.fsum(probabilities[1::2])
+        change = 2*even*odd
+        both = (even*even + odd*odd)**2
+        v = env.sigma**2 + env.news_rate*env.news_move**2
+        for k, mass in env.size_law:
+            v += 2*flow*mass*env.informed_chance(k)*env.informed_move**2
+        cost = v*step/(math.hypot(w/2, math.sqrt(2*step*v))+w/2)
+        capture = abs(env.dislocation)-env.taker_fee-env.grid.tick/2
+        paid = lot*(both*capture/2 - (1-both)*cost) - env.new_cost
+        debit = (env.funding_cash(-lot,w)+env.funding_cash(lot,-w))/2
+        return (silent*change)**2*paid - debit*step/(env.funding_period*2*odd)
+
+    return {"pause-income": dict(formula=lambda p: pause_gain_floor(fw.market_preset(p["market"])),
+                                 reference=reference,
+                                 points=[dict(market=name) for name,e in fw.profile_markets().items()
+                                         if name != "Common" and not e.batch_interval])}
 
 
 def verification_cases():
@@ -505,7 +616,7 @@ def verification_cases():
         name: dict(PauseProfile(env, mode, policy).experiment(), supplement=supplemental_cells)
         for name, env in fw.profile_markets().items()} for mode in fw.MODE_NAMES}
     claims = {**trigger_claims(), **frontier_claims(), **capacity_claims(),
-              **shock_claims(), **preference_claims()}
+              **shock_claims(), **preference_claims(), **pause_gain_claims()}
     return dict(definitions=profile_definitions(), evaluations=evaluations, unavailable={},
                 timing=timing_cases(), claims=claims)
 

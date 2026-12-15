@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Tier and class | easy, J |
-| Signature | Ordinary buyers and sellers pay a concession while the variance of warehousing the next lot changes<br>Delivered same-contract valuation with fixed fee-inclusive price bands<br>Confirmed inventory, the last delivered reference and a running second moment of its increments<br>Preserve each eligible price and choose its remaining whole-lot size under a cash-volatility allowance<br>Limit total signed potential inventory using the realized-variance cap while allowing reducing trades after the cap shrinks<br>One funded CLOB perpetual<br>The price shock comes after an executable fill and changes the variance of carrying its shares |
+| Signature | Ordinary buyers and sellers pay a concession while the variance of warehousing the next lot changes<br>Delivered same-contract valuation with fixed fee-inclusive price bands<br>Confirmed inventory and the mean squared change computed from three consecutive delivered contract marks<br>Preserve each eligible price and choose its remaining whole-lot size under a cash-volatility allowance<br>Limit total signed potential inventory using the realized-variance cap while allowing reducing trades after the cap shrinks<br>One funded CLOB perpetual<br>The price shock comes after an executable fill and changes the variance of carrying its shares |
 | Requires | P1 linear perpetual, regular dated mark images, executable bid and ask, private reports, post-only, bounded IOC, reduce-only and inclusive expiry. Preset price, flow, book and funding modules. |
 | Classes | Common fitted skew positive for maker and taker, negative for mixed with sign reversed on refit<br>Common decision curvature estimates negative in all modes, relaxation signs unresolved<br>Both physical tails exponential at fixed horizons<br>Common supports 16 s (min) in all modes<br>Capacity limited by the variance allowance and two signed lots |
 | Sources | [T §5.2] [T §5.3] [T §10.1] [T §11.1] [T §12.5] [B2 pp. 24–33] [B17 pp. 319–322] [C3 pp. 52–54] [C10 pp. 234–235, 241–246] [LA pp. 316–318] [G3 pp. 47–49] [H13 pp. 283–285] [arXiv:1207.6325 pp. 10, 14–16] |
@@ -24,7 +24,7 @@ The mark-to-midpoint difference is at most $|d_D|$ plus half a tick. Subtract th
 
 ## 3. Formal problem
 
-Start flat with no orders or marks. Retain signed confirmed lots $i$ and the two preceding delivered marks. The current image gives the third mark, public touch, time, account status and fee terms. Track each outstanding order until final report. The evaluator also sees true inventory, queued messages, undelivered information, price factors and settlement clocks. Fund $C=2m_{\rm init}P_0z_0$ under operating credit and mark any residual at each horizon. [T §1.5] [T §2.2]
+Start flat with no orders or marks. The three policy variables are two preceding delivered marks and an account state in $\{\text{pending},-2,-1,0,1,2\}$. While either ticket remains unresolved every balance gives the same decision to abstain. The account records actual fills and remaining commitments on up to two tickets. Once both clear, read its confirmed signed lots $i$ again. Both marks advance even while pending. The current image gives the third mark, public touch, time, account status and fee terms. The evaluator also sees true inventory, queued messages, undelivered information, price factors and settlement clocks. Fund $C=2m_{\rm init}P_0z_0$ under operating credit and mark any residual at each horizon. [T §1.5] [T §2.2]
 
 | Symbol | Meaning | Domain | Units | Setting |
 |---|---|---|---|---|
@@ -53,15 +53,17 @@ Apply reduce-only on a breach. Ties admit the larger position. The sizing rule i
 ~~~text
 initialize i = 0, empty history, no tickets
 on each delivered image, even between decisions:
-    advance history once per new source date, retaining two prior marks
-    clear history on missing mark or broken mesh, count unchanged fresh marks
+    recover publication index from the dated mesh, retaining two prior marks
+    clear history on missing or conflicting mark, off-mesh source or skipped index
+    ignore identical repeats, count unchanged marks at new consecutive indices
 on trade: use only subsequent published marks for sizing
 on private report: add signed filled lots once, keep any unresolved remainder
 on decision t after all due reports:
     skip if any ticket unresolved or own size displayed
-    require matching active account, valid touch, whole funded position
-    require three finite marks, latest source u on mesh
-    require 0 <= t - u - observation_delay < h
+    require matching active account, valid ladder and whole funded position
+    check fixed fees against the schedule and any confirmed discount
+    require three consecutive finite marks, newest index at least two
+    require delivery of this image by t and next delivery strictly after t
     compute k and quantities using decimal inputs and squared comparisons
     use reported quota until reset, then fresh quota
     try reducing side first, bid first when flat
@@ -72,7 +74,7 @@ on effect or block: enforce priority, limit, role and reduction at the matcher
 on funding: pay on actual eligible signed holdings
 ~~~
 
-Use a reported maker discount only when expiry strictly precedes its reset. Preserve the ordinary fee bound otherwise. Keep reservations through partial fills, rejections and expiry until reconciled. [T §2.5] [arXiv:2310.11771 pp. 6–8]
+Use the [rounded publication clock](../framework/environment.md#risk-from-the-two-latest-mark-changes) at both boundaries. Use a reported maker discount only when expiry strictly precedes its reset. Preserve the ordinary fee bound otherwise. Keep reservations through partial fills, rejections and expiry until reconciled. [T §2.5] [arXiv:2310.11771 pp. 6–8]
 
 ## 6. Modes
 
@@ -188,7 +190,7 @@ For $|i|\le k$ the single-side endpoint condition is $ei+z_e/z_0\le k$. The two 
 
 <!-- claim:diffusion -->
 
-For independent centered Gaussian changes with SD $s_h$, integrate the circular density out to radius $\sqrt2\rho w/j$. The probability of at least $j$ lots is $1-\exp[-(\rho w/(js_h))^2]$. With jumps the [mark distribution](../framework/metrics.md#which-lot-sizes-can-the-mark-history-admit) gives a one-lot allowance probability near $1.685\times10^{-9}$ on Calm. An absent odd holding in the fitted taker grid is attainable.
+For independent centered Gaussian changes with SD $s_h$, integrate the circular density out to radius $\sqrt2\rho w/j$. The probability of at least $j$ lots is $1-\exp[-(\rho w/(js_h))^2]$. With jumps the [mark distribution](../framework/metrics.md#which-lot-sizes-can-the-mark-history-admit) gives a one-lot allowance probability near $1.685\times10^{-9}$ on Calm. An absent odd holding in the fitted taker grid is attainable. Use the marks actually published at allowance boundaries. A small excursion change can round away at the mark level.
 
 <!-- claim:pairs -->
 <!-- claim:rare-miss -->
@@ -209,7 +211,7 @@ Read fees, funding, ticks and legal timing from venue terms. Reconcile source, r
 
 Suspend new submissions on missing history, stale accounts, lost credit or failed reconciliation. Reserve every unresolved ticket. A [finite wallet](../framework/environment.md#can-a-falling-variance-allowance-force-an-exit) can block even a reduce-only order. A missing counterparty can prevent execution after admission. Near the [taker fee ceiling](../framework/metrics.md#inventory-as-the-last-e16-entry-disappears), exits also become rare. A low trading rate can coexist with substantial inventory. On Funding carry, the [variance rate](../framework/metrics.md#funding-risk-while-waiting-for-an-offset) grows without bound as the fee approaches this ceiling from below. Two quiet changes can precede a large jump. The signal is uninformative for the next squared change on the six continuous isolated presets. A dealer can lose despite apparent spread income when the refreshed book trades through stale limits.
 
-At fixed precision, time per event and memory are $\Theta(1)$ with no offline solve. On Python 3.9.6 the isolated check measured at most .247 ms over 20,544 calls and under 93 MB peak process memory. [Concurrent work](../framework/metrics.md#precision-and-choice-of-mode-for-e16) produced wall times above 10 ms. All modes support 16 s on Common, latency class min.
+At fixed precision, time per event and memory are $\Theta(1)$ with no offline solve. On Python 3.9.6 the original isolated check measured at most .247 ms over 20,544 calls and under 93 MB peak process memory. [Concurrent work](../framework/metrics.md#precision-and-choice-of-mode-for-e16) produced wall times above 10 ms. The revised policy peaked at 6.703 ms over 20,544 calls with under 100 MB peak memory. All modes support 16 s on Common, latency class min.
 
 ## 11. Neighbours and when to choose it
 
@@ -219,9 +221,9 @@ Use the [single customer](../framework/environment.md#risk-from-the-two-latest-m
 |---|---|---|
 | E04 | Inventory feedback gives the same flat clip after either excursion. | $.045327<\pi<.975238$ with one fixed ticket per side. |
 | M16 | The liquidity filter may defer its fixed clip, missing the only customer. | $.045327<\pi<.975238$ even allowing free withdrawal by signal. |
-| H01 | Peak and drawdown remain identical through both flat histories. | $.045327<\pi<.975238$ without a separate variance control. |
+| H01 | Peak and drawdown remain identical through both flat histories. | $.045327<\pi<.975238$ when size is fixed before the excursion. |
 
-At $\pi=.5$, [allowing forecast errors](../framework/metrics.md#when-the-last-move-misleads-the-dealer) preserves the advantage below a mismatch probability of .360995 with the same marginal laws. At independence E04 does better with one lot. Conditional splitting or another service opportunity would require a new comparison.
+At $\pi=.5$, [allowing forecast errors](../framework/metrics.md#when-the-last-move-misleads-the-dealer) preserves the advantage below a mismatch probability of .360995 with the same marginal laws. At independence E04 does better with one lot, band $3/8$, feedback $1/2$ and a two-lot cap. With paid tickets and no forecast error, [both fixed sizes lose](../framework/metrics.md#when-the-last-move-misleads-the-dealer) for every $0<\pi<1$. Access to the middle mark for sizing or conditional splitting changes that result.
 
 ## 12. Provenance
 

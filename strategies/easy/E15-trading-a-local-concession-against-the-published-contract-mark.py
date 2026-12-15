@@ -4,7 +4,6 @@ from dataclasses import replace
 from fractions import Fraction
 from functools import lru_cache, partial
 import math
-from numbers import Integral, Real
 from pathlib import Path
 import sys
 
@@ -18,47 +17,27 @@ BAND = Fraction(3, 8)
 ENTRY = Fraction(1, 4)
 
 
-def _finite(x):
-    return isinstance(x, Real) and not isinstance(x, bool) and math.isfinite(x)
+_ratio = fw._band_number
 
 
 def policy(state, env, mode, *, band=BAND, entry=ENTRY, clip=1):
     """Act on at most one side. A pending fill or a stale publication blocks both."""
     if mode not in fw.MODE_NAMES:
         raise ValueError("unknown mode")
-    if (not _finite(band) or not _finite(entry) or min(band, entry) <= 0
+    if (not fw._band_input(band) or not fw._band_input(entry) or min(band, entry) <= 0
             or type(clip) is not int or clip < 1):
         raise ValueError("positive finite band, displacement and integer clip required")
     routed = isinstance(state, fw.PortfolioObservation)
-    view = state.books.get("P1") if routed else state
-    if view is None or view.orders or view.image is None or view.image.own_displayed:
+    view = state.decision_book("P1") if routed else state
+    image = fw.current_band_image(view, env)
+    if image is None:
         return ()
-    image = view.image
-    touch, account = image.touch, image.account
-    if (not isinstance(touch, fw.Touch) or not isinstance(account, fw.PrivateAccountImage)
-            or account.stopped or account.source != image.source
-            or not all(map(_finite, (image.source, view.time, view.inventory, image.perp_mark,
-                                     account.source, account.message_reset)))
-            or (routed and state.time != view.time)
-            or image.source < 0 or account.message_reset <= image.source
-            or (account.tier_eligible and (not isinstance(account.maker_fee, fw.Fee)
-                or not _finite(account.fee_until) or account.fee_until <= image.source))
-            or any(isinstance(n, bool) or not isinstance(n, Integral)
-                   for n in (touch.bid, touch.ask, account.message_slots))
-            or not 0 <= account.message_slots <= env.max_messages
-            or not image.bids or image.bids[0] != (touch.bid, touch.bid_lots)
-            or not image.asks or image.asks[0] != (touch.ask, touch.ask_lots)):
-        return ()
-    age = Fraction(str(view.time)) - Fraction(str(image.source))
-    lag = Fraction(str(env.observation_delay))
-    if not lag <= age <= lag + Fraction(str(env.snapshot_interval)):
-        return ()
+    touch = image.touch
 
     def quantities(q, cap, snapshot):
         grid = env.grid
-        tick = Fraction(str(grid.tick))
-        relative = (Fraction(str(image.perp_mark)) - Fraction(str(grid.price_origin))) / tick
-        gap = Fraction(str(entry)) * (touch.ask - touch.bid) if not q else 0
+        relative = (_ratio(image.perp_mark) - _ratio(grid.price_origin)) / _ratio(grid.tick)
+        gap = _ratio(entry) * (touch.ask - touch.bid) if not q else 0
         lots = min(clip, cap)
         return (lots if q <= 0 and relative >= touch.ask + gap else 0,
                 lots if q >= 0 and relative <= touch.bid - gap else 0)
@@ -220,25 +199,28 @@ def evaluate_inventory_case(job):
 
 def visit_statistics(mode, deep, at_mark, followup, jump=3, cost=.125):
     """Closed-form rewards conditional on a flat or occupied departure."""
+    gaps, followup, cost = fw.concession_terms(mode, deep, at_mark, followup, jump, cost)
+    # Use the actual ledger charge, retaining exact arithmetic through centering.
+    cost = Fraction(cost)
     # For each row total changes, expected net receipts, second moment,
     # net receipts on fills alone and ticket count before a mark shock.
     def row(held):
-        change = cash = square = filled = messages = 0.
-        for gap, mass in ((4, deep), (1, 1-deep-at_mark), (0, at_mark)):
+        change = cash = square = filled = messages = 0
+        for gap, mass in gaps:
             if not held and not gap:
                 continue
             if held:
-                mass *= .5
+                mass /= 2
             if gap == 4 and mode != "maker":
-                f, a = 1., 3.625
+                f, a = 1, Fraction(29, 8)
             elif mode != "taker":
-                f, a = followup, gap+.875
+                f, a = followup, gap+Fraction(7, 8)
             else:
                 continue
             messages += mass
             change += mass*f
             cash += mass*(f*a-cost)
-            square += mass*(f*a*(a-2*cost)+cost*cost)
+            square += mass*(f*(a-cost)**2+(1-f)*cost**2)
             filled += mass*f*(a-cost)
         return change, cash, square, filled, messages
 
@@ -255,10 +237,11 @@ def visit_statistics(mode, deep, at_mark, followup, jump=3, cost=.125):
     # held row its centered expectation equals minus that on exits.
     third = 3*cross/d
     fourth = 3*h*(1-h)*(2-d)/d-2*h
-    return dict(mean=m, variance=variance, sharpe=m/math.sqrt(variance),
+    return dict(mean=float(m), variance=float(variance),
+                sharpe=float(m)/math.sqrt(variance) if variance else None,
                 rms=math.sqrt(h), relaxation=-1/math.log1p(-v),
-                tickets=(1-h)*n0+h*n1, third=third, fourth=fourth,
-                loss=m*m/(2*h), breach=2*m/h)
+                tickets=float((1-h)*n0+h*n1), third=float(third), fourth=float(fourth),
+                loss=float(m*m/(2*h)), breach=float(2*m/h))
 
 
 def claims():
@@ -271,31 +254,37 @@ def claims():
         name = point.pop("metric")
         return visit_statistics(**point)[name]
 
+    @lru_cache(None)
+    def shock_coefficients(base):
+        # Joint long-run covariance of pre-shock cash and ending occupancy
+        # on all three signed states. Center before converting to floats.
+        P, A = base._paid_series(1)
+        solve = base._block_inverse(P)
+        pi = solve[0]
+        held = np.array([int(q != 0) for q in base.inventory], dtype=object)
+        cash = A.sum(axis=1)
+        m, h = pi @ cash, pi @ held
+        u = solve @ (cash - m)
+        v = solve @ (P @ held - h)
+        # A already includes transition mass. Occupancy is fixed given j.
+        gain = A + P * (u - u[:, None] - m)
+        exposure = held - h + v - v[:, None]
+        cross = pi @ (gain * exposure).sum(axis=1)
+        risk = pi @ (P * exposure**2).sum(axis=1)
+        return {"third": float(3*cross), "fourth": float(3*risk - 2*h)}
+
     def reference(point):
         name = point.pop("metric")
-        law = kernel(**point)
         if name == "tickets":
-            return -law.mean_channels()["messages"]/point["cost"]
+            # The message charge never controls admission in this experiment.
+            return -kernel(**dict(point, cost=1)).mean_channels()["messages"]
+        if name in ("third", "fourth"):
+            return shock_coefficients(kernel(**dict(point, jump=0)))[name]
+        law = kernel(**point)
         if name == "rms":
             return law.inventory_stats()["rms"]
         if name == "relaxation":
             return law.relaxation()
-        if name == "third" or name == "fourth":
-            if name == "third":
-                # Equal no-change measures give a two-state tilted matrix
-                # with equal diagonals, hence exactly half occupancy for
-                # every cash tilt before adding the fair shock.
-                base = kernel(**dict(point, jump=0))
-                def diagonal(i):
-                    same = (base.source == i) & (base.destination == i)
-                    return {y: math.fsum(base.weight[same & (base.gain == y)])
-                            for y in set(base.gain[same])}
-                if diagonal(0) == diagonal(1) == diagonal(2):
-                    return 0.
-            low, mid, high = (kernel(**dict(point, jump=j)).cumulants(4) for j in (0, 1, 2))
-            if name == "third":
-                return mid[2]-low[2]
-            return (high[3]-4*mid[3]+3*low[3])/12
         if name in ("loss", "breach"):
             key = "loss_rate" if name == "loss" else "drawdown_rate"
             def scaled(j):
@@ -303,7 +292,7 @@ def claims():
             return (4*scaled(512)-scaled(256))/3
         mu, var = law.cumulants(2)
         if name == "sharpe":
-            return mu/math.sqrt(var)
+            return mu/math.sqrt(var) if var else None
         return mu if name == "mean" else var
 
     inputs = [dict(mode=m, deep=x, at_mark=y, followup=p, jump=j, cost=c)
@@ -316,9 +305,38 @@ def claims():
         points = [dict(a, metric=k) for a in inputs for k in metrics
                   if label != "tails" or visit_statistics(**a)["mean"] > 0]
         checks[label] = dict(formula=formula, reference=reference, points=points)
+    checks["frontier"]["points"].extend(dict(a, metric="tickets", cost=0) for a in inputs)
+    # The maker mean and cubic term cancel at 10/277. The fourth-power
+    # term cancels at 300/533. Both roots lie between representable inputs.
+    for root in (10/277, 300/533):
+        for p in (math.nextafter(root, 0.), root, math.nextafter(root, 1.)):
+            test = dict(mode="maker", deep=.5, at_mark=.2, followup=p, jump=3, cost=.125)
+            checks["frontier"]["points"].extend(dict(test, metric=k) for k in ("mean", "sharpe"))
+            checks["shocks"]["points"].extend(dict(test, metric=k) for k in ("third", "fourth"))
     checks["capacity"] = dict(points=inputs,
                               formula=lambda pt: visit_statistics(**pt)["mean"],
                               reference=lambda pt: kernel(**pt, clip=2).cumulants(1)[0])
+
+    def gap_mass(point):
+        x, y, p = (Fraction(str(point[key])) for key in ("deep", "at_mark", "followup"))
+        return float((1-x-y)*p)
+
+    def paid_mass(point):
+        law = kernel(**point)
+        basis = law.reward[:, law.labels.index("fair_value_basis")]
+        return math.fsum(law.weight[(law.source == 1) & (basis == 3)])
+
+    checks["gap-mass"] = dict(formula=gap_mass, reference=paid_mass, points=[
+        dict(mode=m, deep=x, at_mark=y, followup=p, jump=3, cost=.125)
+        for m in ("maker", "mixed") for x, y, p in
+        ((.7, .3, .5), (.8, .2, 1.), (.9, .1, .4), (.5, .2, .55),
+         (math.nextafter(.7, 0.), .3, .5), (.9, math.nextafter(.1, 0.), .7))])
+    checks["break-even"] = dict(formula=formula, reference=reference, points=[
+        dict(mode="taker", deep=x, at_mark=0., followup=.5, jump=j, cost=c, metric=k)
+        for x in (.125, .5, .9) for c in (3.625, math.nextafter(3.625, 0.),
+                                          math.nextafter(3.625, math.inf))
+        for j in (0, 1, 3, 7, 13) for k in ("mean", "variance", "sharpe")
+        if k != "sharpe" or j or c != 3.625])
 
     def risk(point):
         c = .5 if point["mode"] == "maker" else 2.75

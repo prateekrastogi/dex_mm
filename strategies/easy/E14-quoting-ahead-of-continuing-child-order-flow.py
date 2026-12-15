@@ -6,7 +6,6 @@ from fractions import Fraction
 from functools import lru_cache, partial
 import json
 import math
-from numbers import Integral, Real
 from pathlib import Path
 import sys
 
@@ -16,31 +15,20 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from strategies.framework import profile as fw
 
 
-def _real(x):
-    return isinstance(x, Real) and not isinstance(x, bool) and math.isfinite(x)
-
-
 def _valid(view, env, phase):
-    if not isinstance(view,fw.PathObservation) or not isinstance(view.image,fw.MarketImage) or view.orders:
+    image = fw.new_cohort_image(view,env)
+    if image is None or not fw.renewed_fixed_book(image,env):
         return False
-    image = view.image
     book, acct = image.touch, image.account
     law = env.customer_demand
-    if (not isinstance(book,fw.Touch) or not isinstance(acct,fw.PrivateAccountImage)
-            or acct.stopped or acct.tier_eligible or acct.reward_eligible or image.own_displayed
-            or acct.source!=image.source or acct.message_slots!=1
-            or (acct.maker_fee,acct.taker_fee)!=(env.trading_fee("maker"),env.trading_fee("taker"))
-            or not all(map(_real,(view.inventory,view.time,image.source,image.perp_mark)))
-            or not all(isinstance(v,Integral) and not isinstance(v,bool) for v in (book.bid,book.ask))
-            or not image.bids or image.bids[0]!=(book.bid,book.bid_lots)
-            or not image.asks or image.asks[0]!=(book.ask,book.ask_lots)
-            or book.ask-book.bid!=2 or min(book.ask_lots,book.bid_lots)<1):
+    if (not isinstance(law,fw.ContinuationSession) or acct.message_slots != 1
+            or not fw._reported_number(view.inventory) or book.ask-book.bid != 2):
         return False
-    slot = Fraction(str(law.slot))
-    source = Fraction(str(image.source))
-    age = Fraction(str(view.time))-source
-    return (source>=0 and source%(law.slots*slot)==phase*slot and
-            Fraction(str(env.observation_delay))<=age<=slot-Fraction(str(env.effect_delay)))
+    slot = fw._band_number(law.slot)
+    source = fw._band_number(image.source)
+    return (source % (law.slots*slot) == phase*slot
+            and fw._band_number(acct.message_reset) == fw._band_number(float(source+2*slot))
+            and law.in_window(image.source, fw._grid_scalar(view.time), env))
 
 
 def _width(env):
@@ -49,7 +37,8 @@ def _width(env):
 
 def _offset(view, env, mode):
     """Release the actual lot at the updated book even if the prediction failed."""
-    if not _valid(view,env,4) or abs(view.inventory)!=env.grid.lot:
+    if (not _valid(view,env,4)
+            or abs(fw._band_number(view.inventory)) != fw._band_number(env.grid.lot)):
         return ()
     side = -1 if view.inventory>0 else 1
     book = view.image.touch
@@ -68,30 +57,41 @@ def policy(state, env, mode, *, clip=1):
     # The exchange publishes grouped executions as well as individual matches.
     # Use the groups once. Any participation makes this observation ineligible.
     wait = fw.VisitOrders((),_offset)
-    if not _valid(state,env,2) or state.inventory or len(state.scheduled_sweeps)!=2:
+    if (not _valid(state,env,2) or state.inventory
+            or not isinstance(state.notices,tuple) or state.notices
+            or not isinstance(state.scheduled_sweeps,tuple) or len(state.scheduled_sweeps)!=2):
         return wait
     img = state.image
-    if img.touch.midpoint(env.grid)!=img.perp_mark or env.kappa<=0:
+    # The two-tick book has an exact center tick even if the two rounded prices do not average to it.
+    if (not law.supports_visit(img.source, phase=2)
+            or fw._band_number(img.perp_mark) != (img.touch.bid+1)*fw._band_number(env.grid.tick)
+            or env.grid.price_origin or env.kappa<=0):
         return wait
     slot = Fraction(str(law.slot))
     source = Fraction(str(img.source))
     signed = 0
     for trade,size,stamp in zip(state.scheduled_sweeps,(law.first_lots,law.second_lots),
                                 (source-slot,source)):
-        if (not isinstance(trade,fw.ScheduledSweep) or trade.source!=float(stamp)
-                or type(trade.taker_side) is not int or trade.taker_side not in (-1,1)
-                or type(trade.lots) is not int or trade.lots!=size):
+        if (not isinstance(trade,fw.ScheduledSweep) or not fw._reported_number(trade.source)
+                or fw._band_number(trade.source) != stamp
+                or not fw._integer(trade.taker_side) or trade.taker_side not in (-1,1)
+                or not fw._integer(trade.lots) or int(trade.lots)!=size):
             return wait
-        signed += size*trade.taker_side
-    start = float(source-slot)
-    if (not signed or (state.last_fill is not None and state.last_fill.source>=start)
-            or any(n.fill_lots and n.source>=start for n in state.notices)):
+        signed += size*int(trade.taker_side)
+    # Prior notices cleared at slot 5.25. A snapshot can still name an older fill.
+    if state.last_fill is not None:
+        last = fw.delivered_fill(state.last_fill,state.time,env)
+        if last is None or fw._band_number(last.source) >= source-slot:
+            return wait
+    if not signed:
         return wait
     side = 1 if signed>0 else -1
     shift = (Fraction(str(law.displacement))*Fraction(str(law.continuation))
              * signed/(law.first_lots+law.second_lots))
     price = Fraction(str(img.perp_mark))+shift-side*_width(env)
-    size = env.grid.units(min(clip,env.grid.lot_count(env.size_benchmark)))
+    if env.grid.lot_count(env.size_benchmark) < 1:
+        return wait
+    size = env.grid.units(1)  # min(clip, 1) for every positive request.
     expiry = float(source+slot)
     order = fw.mode_order(mode,side,price,size,img.touch,env.grid,
                           env.trading_fee("maker"),env.trading_fee("taker"),good_through=expiry)
@@ -106,18 +106,21 @@ def additional_markets():
 
 
 def _kernel(env,mode,algorithm=policy):
-    model = fw.ContinuationRound(env.decision)
+    # Exact cash coefficients for verification. The day and month tables
+    # instead use the numerical transform of the same twelve-state law.
+    model = fw.ContinuationRound(env.decision,exact_payments=True)
     return fw.compile_policy(model,model.states(env),env,mode,algorithm)
 
 
 def experiment(env,mode):
     active = isinstance(env.customer_demand,fw.ContinuationSession)
+    lot = env.grid.lot
     if active:
         model = fw.ContinuationRound(env.decision)
         states = model.states(env)
         law = _rates(env,mode)
-        occ = law["occupancy"]
-        options = dict(calendar_inventory={-1:occ/2,0:1-occ,1:occ/2},inventory_extrema=1,
+        occ = float(law["occupancy"])
+        options = dict(calendar_inventory={-lot:occ/2,0:1-occ,lot:occ/2},inventory_extrema=lot,
                        roi_options={d:dict(max_enumeration_ops=10,max_lattice_bins=262144,
                                            wrap_tolerance=1e-14) for d in (1,30)})
         start = "flat after the nine-lot and one-lot buys, before entry on the renewed book"
@@ -134,89 +137,122 @@ def experiment(env,mode):
             return dict(status="unavailable",reason="constant reference before news")
         return dict(status="exact",beta=0.,gamma=0.)
     options["convexity_at"] = regression
-    lot = env.grid.lot
+    unit = env.grid.cash_unit if active else 1.
     capital = fw.position_capital("perpetual",-lot,lot,env.capital_mark,env.initial_margin)
     trial = dict(initial=0,starting_state=start,horizon_seconds=8*env.decision,
                  cash_unit="currency",tilt_unit="1/currency",
-                 tilts=(-.04,-.03,-.02,-.01,.01,.02,.03,.04),
+                 tilts=tuple(t/unit for t in (-.04,-.03,-.02,-.01,.01,.02,.03,.04)),
                  paths=65536 if active else 64,seed=140061)
     return dict(kind="finite",model=model,states=states,initial=0,capital=capital,
                 profile_options=options,supplement=supplement,trial=trial)
 
 
-def _rates(env,mode):
-    """Stationary identities in ticks, for the one-tick half-spread and equal fee bumps."""
+def _rates(env,mode,shift=0):
+    """Stationary identities in ticks. Add the same rational shift to both fees."""
     law = env.customer_demand
-    a,xi,j = law.arrival,env.informed_probability,law.exit_admission
-    d,c = law.displacement,env.new_cost
-    b = env.maker_fee if mode=="maker" else 1+env.taker_fee
-    w2 = env.news_move**2/2
-    F = immediate = orders = u0 = s0 = l0 = 0.
-    # Derivatives of F and D*m with respect to log arrival and informed incidence.
-    fa = na = fi = ni = 0.
+    ratio = fw._band_number
+    a,xi,j,rho = map(ratio,(law.arrival,env.informed_probability,law.exit_admission,law.continuation))
+    grid = env.grid
+    tick,lot = ratio(grid.tick),ratio(grid.lot)
+    forecast = ratio(law.displacement)/tick
+    # The matcher converts a grid spread and a basis amount to cash after
+    # subtracting prices. Fees and inventory news use one matched lot.
+    unit = tick*lot
+    d = Fraction(float(ratio(law.displacement)*lot))/unit
+    c = Fraction(env.new_cost)/unit
+    maker = Fraction(env.maker_fee*grid.lot)/unit+shift
+    taker = Fraction(env.taker_fee*grid.lot)/unit+shift
+    take = Fraction(grid.cash_unit)/unit+taker
+    post_limit = _width(env)/tick+ratio(env.maker_fee)/tick+shift
+    take_limit = _width(env)/tick+1+ratio(env.taker_fee)/tick+shift
+    b = maker if mode=="maker" else take
+    w2 = (Fraction(env.news_move*grid.lot)/unit)**2/2
+    F = immediate = orders = u0 = s0 = l0 = Fraction(0)
+    # Derivatives of F and D*m with respect to arrival and informed incidence.
+    fa = na = fi = ni = Fraction(0)
     weak = Fraction(abs(law.first_lots-law.second_lots),law.first_lots+law.second_lots)
     for z in (Fraction(1),weak):
-        p = law.continuation*float(z)
+        if not z:
+            continue  # The two signed groups cancel. No entry ticket is sent.
+        p = rho*z
         h = (1+p)/2
-        margin = Fraction(str(d))*Fraction(str(law.continuation))*z-_width(env)
-        cross = mode!="maker" and 1+Fraction(str(env.taker_fee))<=margin
-        bill = c if cross or mode!="taker" else 0.
+        cross = mode!="maker" and take_limit<=forecast*p
+        sent = cross or mode!="taker"
+        bill = c if sent else 0
         if cross:
-            f,g,e = 1.,p,1+env.taker_fee
-            immediate += .5
-        elif mode!="taker" and Fraction(str(env.maker_fee))<=margin:
-            f,g,e = a*(1-xi*h),a*(p-xi*h),env.maker_fee
-            fa += f/2
+            f,g,e = Fraction(1),p,take
+            immediate += Fraction(1,2)
+        elif sent and post_limit<=forecast*p:
+            df,dg = 1-xi*h,p-xi*h
+            f,g,e = a*df,a*dg,maker
+            fa += df/2
             fi -= a*h/2
-            na += (j*d*g-(e+b+c/j)*f)*j/2
-            ni -= (j*d-e-b-c/j)*a*h*j/2
+            na += (j*j*d*dg-(j*(e+b)+c)*df)/2
+            ni -= (j*(j*d-e-b)-c)*a*h/2
         else:
-            f = g = e = 0.
+            f = g = e = Fraction(0)
         F += f/2
-        orders += (cross or mode!="taker")/2
+        orders += Fraction(sent,2)
         A = bill+e+c
         u0 += (-bill*(1-f)-A*f+j*(d*g-b*f))/2
         s0 += (bill**2*(1-f)+(A*A+w2)*f+j*((d*d+b*b+2*A*b)*f-2*d*(A+b)*g))/2
         l0 -= (1-j)*A*f/2
-    u1,s1,l1 = -c-j*b,w2+c*c+j*(d*d+b*b+2*c*b),j*(c+b)
+    u1,s1 = -c-j*b,w2+c*c+j*(d*d+b*b+2*c*b)
     D = j+(1-j)*F
     flat,held = j/D,(1-j)*F/D
     mean = flat*u0+held*u1
     v = (u1-u0)/D
-    var = flat*s0+held*s1-mean*mean+2*v*(flat*l0+held*l1)+2*v*v*j*held
-    occ = held+flat*(immediate/2+(2 if mode=="maker" else 1.5)*F)/6
+    var = flat*s0+held*s1-mean*mean+2*v*(flat*l0+held*j*(c+b))+2*v*v*j*held
+    occ = held+flat*(immediate/2+(2 if mode=="maker" else Fraction(3,2))*F)/6
     return dict(m=mean,V=var,occupancy=occ,F=F,D=D,fa=fa,fi=fi,na=na,ni=ni,
-                fills=flat*F,tickets=flat*(orders+F/j))
+                fills=flat*F,tickets=(j*orders+F)/D,c=c,taker=taker)
+
+
+def _fee_ranges(env,mode):
+    """Strict profit intervals. At a switch the cheaper action still executes."""
+    law = env.customer_demand
+    ratio = fw._band_number
+    tick = ratio(env.grid.tick)
+    shift = ratio(law.continuation)*ratio(law.displacement)
+    weak = Fraction(abs(law.first_lots-law.second_lots),law.first_lots+law.second_lots)
+    post = _width(env)+ratio(env.maker_fee)
+    take = _width(env)+tick+ratio(env.taker_fee)
+    if not post <= weak*shift < take <= shift:
+        raise ValueError("fee frontier needs the strong-only crossing region")
+    parts = []
+    lo = 0
+    for step in sorted({weak*shift-post,shift-take,shift-post}):
+        hi = step/tick
+        rates = _rates(env,mode,hi)
+        m,slope = rates["m"],2*rates["fills"]
+        # The value at hi and the limiting value just above lo use the same fills.
+        if m+slope*(hi-lo)>0:
+            end = hi if m>0 else hi+m/slope
+            if parts and parts[-1][1]==lo and parts[-1][3]:
+                left,_,included,_ = parts.pop()
+            else:
+                left,included = lo,lo==0 and _rates(env,mode)["m"]>0
+            parts.append((left,end,included,m>0))
+        lo = hi
+    return parts
 
 
 def _fee_intervals(env,mode):
-    """Positive mean under a common upward shift. Ties use the lower-fee action."""
-    parts = []
-    lo = 0.
-    law = env.customer_demand
-    shift = Fraction(str(law.continuation))*Fraction(str(law.displacement))
-    weak = Fraction(abs(law.first_lots-law.second_lots),law.first_lots+law.second_lots)
-    # On the declared region the weak signal posts and the strong one can cross.
-    post = _width(env)+Fraction(str(env.maker_fee))
-    take = _width(env)+1+Fraction(str(env.taker_fee))
-    if not post <= weak*shift < take <= shift:
-        raise ValueError("fee frontier needs the strong-only crossing region")
-    for step in sorted({weak*shift-post,shift-take,shift-post}):
-        hi = float(step)
-        mid = (lo+hi)/2
-        market = replace(env,maker_fee=env.maker_fee+mid,taker_fee=env.taker_fee+mid)
-        rates = _rates(market,mode)
-        slope = 2*rates["fills"]
-        if slope and rates["m"]+slope*(mid-lo)>0:
-            zero = mid+rates["m"]/slope
-            end = min(hi,zero)
-            left = lo
-            if parts and parts[-1][1]==lo and parts[-1][2]:
-                left = parts.pop()[0]
-            parts.append((left,end,zero>hi))
-        lo = hi
-    return " ∪ ".join(("[" if left==0 else "(")+f"{left:.8g},{end:.8g}"+("]" if closed else ")")
-                      for left,end,closed in parts)
+    parts = _fee_ranges(env,mode)
+    labels = {x:f"{float(x):.8g}" for lo,hi,_,_ in parts for x in (lo,hi)}
+    if len(set(labels.values())) < len(labels):
+        labels = {x:str(x) for x in labels}
+    return " ∪ ".join(("[" if first else "(")+f"{labels[lo]},{labels[hi]}"+("]" if last else ")")
+                      for lo,hi,first,last in parts) or "none"
+
+
+def _probability_response(x, j, rates, df, dn):
+    """Signed derivative and zero of the affine numerator D*m at fixed actions."""
+    m,D = rates["m"],rates["D"]
+    x,j = map(fw._band_number,(x,j))
+    slope = (dn-(1-j)*m*df)/D
+    zero = x-D*m/dn if dn else None
+    return slope, zero if zero is not None and 0<=zero<=1 else None
 
 
 def supplement(env,mode,algorithm,profile):
@@ -231,25 +267,27 @@ def supplement(env,mode,algorithm,profile):
                 "Fee sensitivity":idle,"Interval sensitivity":idle,"Latency class":"none"}
     rates = _rates(env,mode)
     m,D,L = rates["m"],rates["D"],env.decision
-    if not (m>0 and math.isclose(m,profile["edge"]*L,rel_tol=1e-10)
-            and math.isclose(rates["V"],profile["variance"]*L,rel_tol=1e-10)):
+    unit = env.grid.cash_unit
+    if not (m>0 and math.isclose(m*unit,profile["edge"]*L,rel_tol=1e-10)
+            and math.isclose(rates["V"]*unit**2,profile["variance"]*L,rel_tol=1e-10)):
         raise ArithmeticError("continuation moments disagree with the settled FIFO law")
     a,j,xi = law.arrival,law.exit_admission,env.informed_probability
-    na,ni = rates["na"],rates["ni"]
-    flow = (na-(1-j)*m*rates["fa"])/(D*m)
-    toxicity = xi*(ni-(1-j)*m*rates["fi"])/(D*m)
-    a_break = f"{a*(1-D*m/na):.8g}" if na>=D*m else "none"
-    xi_break = f"{xi-D*m/ni:.8g}" if -ni*(1-xi)>=D*m else "none"
-    fee = -2*env.taker_fee*rates["fills"]/m
-    ticket = env.new_cost+m/rates["tickets"]
+    def response(symbol,x,df,dn):
+        slope,zero = _probability_response(x,j,rates,df,dn)
+        threshold = "none" if zero is None else f"{float(zero):.8g}"
+        value = f"E={float(fw._band_number(x)*slope/m):.8g}" if x else f"E undefined at zero, right slope {slope*unit/L:.8g}/s"
+        return f"{value}, {symbol} break {threshold}"
+    news = "E=0" if env.news_move else "E undefined at zero, right slope 0"
+    fee = -2*rates["taker"]*rates["fills"]/m
+    ticket = rates["c"]+m/rates["tickets"]
     return {**resources,
             "Capacity":"1→2 Δμ=0/s, E=0, plateau at 1 lot",
-            "Volatility sensitivity":"E=0, no break in news amplitude",
-            "Toxicity sensitivity":f"E={toxicity:.8g}, ξ break {xi_break}",
-            "Flow sensitivity":f"E={flow:.8g}, a break {a_break}",
-            "Fee sensitivity":f"E={fee:.8g}, positive for added ticks {_fee_intervals(env,mode)}, "
-                              f"separate ticket break {ticket:.8g} tick-lots",
-            "Interval sensitivity":f"at {L:g} s E undefined, both limits μ/12={m/(12*L):.8g}/s",
+            "Volatility sensitivity":news+", no break in news amplitude",
+            "Toxicity sensitivity":response("ξ",xi,rates["fi"],rates["ni"]),
+            "Flow sensitivity":response("a",a,rates["fa"],rates["na"]),
+            "Fee sensitivity":f"E={float(fee):.8g}, positive for added ticks {_fee_intervals(env,mode)}, "
+                              f"separate ticket break {float(ticket):.8g} tick-lots",
+            "Interval sensitivity":f"at {L:g} s E undefined, both limits μ/12={m*unit/(12*L):.8g}/s",
             "Latency class":"min, positive through 300 s on rational timers"}
 
 
@@ -325,12 +363,15 @@ def claims():
 
     def market(p):
         e = markets[p["market"]]
-        law = replace(e.customer_demand,**{s:p[s] for s in ("exit_admission","arrival","continuation")
+        law = replace(e.customer_demand,**{s:p[s] for s in ("exit_admission","arrival","continuation","first_lots","second_lots")
                                          if s in p})
-        bump = p.get("fee",0.)
-        return replace(e,customer_demand=law,maker_fee=e.maker_fee+bump,taker_fee=e.taker_fee+bump,
-                       new_cost=p.get("ticket",e.new_cost),news_move=p.get("news",e.news_move),
-                       informed_probability=p.get("xi",e.informed_probability))
+        bump = fw._band_number(p.get("fee",0))
+        env = replace(e,customer_demand=law,size_at_depth=max(e.size_at_depth,law.first_lots+law.second_lots+1),
+                      maker_fee=float(fw._band_number(e.maker_fee)+bump),
+                      taker_fee=float(fw._band_number(p.get("taker",e.taker_fee))+bump),
+                      new_cost=p.get("ticket",e.new_cost),news_move=p.get("news",e.news_move),
+                      informed_probability=p.get("xi",e.informed_probability))
+        return fw.service_grid(env,*p["grid"]) if "grid" in p else env
 
     @lru_cache(None)
     def measured(env,mode,clip):
@@ -343,32 +384,96 @@ def claims():
     def calc(p):
         return _rates(market(p),p["mode"])
 
+    def arrival_zero(p):
+        env = market(p)
+        law = env.customer_demand
+        rows = calc(p)
+        return _probability_response(law.arrival,law.exit_admission,rows,rows["fa"],rows["na"])[1]
+
+    def fifo_zero(p):
+        # Recover R = m / Pr(flat) from two separately matched service laws.
+        def gain(a):
+            kernel = live(dict(p,arrival=a))
+            flat = kernel.stationary()[kernel.inventory==0].sum()
+            return kernel.cumulants(1)[0]*market(p).decision/flat
+        low,high = gain(1/4),gain(7/8)
+        return 1/4-(7/8-1/4)*low/(high-low)
+
     def calendar(p):
         # Infer the times of both executions from settled spread, ticket and position channels.
         k = live(p)
-        pre = abs(k.inventory[k.source])
-        end = abs(k.inventory[k.destination])
-        count = -k.reward[:,k.labels.index("messages")]/market(p).new_cost
+        env = market(p)
+        pre = abs(k.inventory[k.source])/env.grid.lot
+        end = abs(k.inventory[k.destination])/env.grid.lot
+        count = -k.reward[:,k.labels.index("messages")]/env.new_cost
         opened = (pre==0)&(count==2)
         reduced = pre+opened-end
         immediate_out = reduced*(p["mode"]!="maker")
-        immediate_in = -k.reward[:,k.labels.index("spread")]-immediate_out
+        immediate_in = -k.reward[:,k.labels.index("spread")]/env.grid.cash_unit-immediate_out
         slots = 6*pre+5.25*opened+.5*immediate_in-3.25*reduced-.5*immediate_out
         return np.sum(k.stationary()[k.source]*k.weight*slots)/6
 
+    def endpoint(p):
+        n,mode = p["visits"],p["mode"]
+        if p["sign"] == -1:
+            return n*(10.5 if mode=="maker" else 12.75)
+        return {"maker":9.5*n, "taker":7.25*n, "mixed":8.375*n-1.125}[mode]
+
+    def settled_endpoint(p):
+        # Maximize signed gain over positive-mass paths from the two-buy row.
+        k = live(p)
+        value = np.full(k.n, -np.inf)
+        value[0] = 0.
+        for _ in range(p["visits"]):
+            gains = value[k.source] + p["sign"]*k.gain
+            value.fill(-np.inf)
+            np.maximum.at(value, k.destination, gains)
+        return value.max()
+
+    def relaxation(p):
+        j = market(p).customer_demand.exit_admission
+        return 0. if j == 1 or calc(p)["F"] == 0 else -market(p).decision/math.log1p(-j)
+
+    scaled = [dict(p,grid=g) for p,g in zip(points[::4],((.5,2.),(.1,.3),(2.,3.)))]
+    ties = [dict(p,grid=(.07,.3),fee=bump) for p in points[:3]
+            for bump in (.475,.75,1.875)]
     changes = [dict(p,**change) for p in points for change in (
-        {},{"arrival":.21},{"xi":.83},{"exit_admission":.51},{"continuation":.92},
+        {},{"arrival":.21},{"xi":.83},{"xi":0.},{"news":0.},{"exit_admission":.51},{"continuation":.92},
         {"ticket":.5},{"news":3.},*({"fee":s} for s in (.475,.47501,.75,.75001,1.875,1.87501)))]
+    resets = [dict(p,exit_admission=1.) for p in points] + [
+        dict(p,arrival=0.) for p in points if p["mode"]=="maker"]
+    balanced = [dict(p,first_lots=n,second_lots=n) for p in points for n in (1,6)]
+    edges = []
+    for p in points:
+        for j in (7/8,1.):
+            case = dict(p,exit_admission=j)
+            r = calc(case)
+            c = float(r["c"]+r["m"]/r["tickets"])
+            edges.extend(dict(case,ticket=x) for x in
+                         (math.nextafter(c,0.),c,math.nextafter(c,math.inf)))
+        edges.extend(dict(p,exit_admission=j) for j in (math.nextafter(1.,0.),2**-20))
+    mixed = dict(market="Frequent early service",mode="mixed")
+    edges.extend(dict(mixed,exit_admission=.75,ticket=c,fee=x)
+                 for c in (.375,.375+2**-54) for x in (.749,.75,.751))
+    edges.extend(dict(mixed,exit_admission=.5,xi=.875,continuation=205/256,fee=x)
+                 for x in (0.,1/1024,13/128))
+    edges.extend(dict(mixed,mode="taker",taker=1.,fee=x) for x in (0.,1/1024,.25))
     return {
-        "cash":dict(points=changes,formula=lambda p:calc(p)["m"],
+        "support":dict(points=[dict(p,sign=s,visits=n) for p in points
+                               for s in (-1,1) for n in (1,2,8)],
+                       formula=endpoint,reference=settled_endpoint),
+        "arrival-zero":dict(points=[dict(market="Sparse early service",mode="mixed",
+                                         exit_admission=.5,xi=x) for x in (7/8,15/16,31/32)],
+                            formula=arrival_zero,reference=fifo_zero),
+        "cash":dict(points=changes+scaled+ties+balanced+edges,
+                    formula=lambda p:calc(p)["m"]*market(p).grid.cash_unit,
                     reference=lambda p:live(p).cumulants(1)[0]*market(p).decision),
-        "variance":dict(points=points,formula=lambda p:calc(p)["V"],
+        "variance":dict(points=points+scaled+balanced+edges,formula=lambda p:calc(p)["V"]*market(p).grid.cash_unit**2,
                         reference=lambda p:live(p).cumulants(2)[1]*market(p).decision),
         "clip":dict(points=points,formula=lambda p:calc(p)["m"],
                     reference=lambda p:live(p,2).cumulants(1)[0]*market(p).decision),
-        "calendar":dict(points=points,formula=lambda p:calc(p)["occupancy"],reference=calendar),
-        "relaxation":dict(points=points,formula=lambda p:-market(p).decision/math.log1p(
-                              -market(p).customer_demand.exit_admission),
+        "calendar":dict(points=points+scaled,formula=lambda p:calc(p)["occupancy"],reference=calendar),
+        "relaxation":dict(points=points+resets,formula=relaxation,
                           reference=lambda p:live(p).relaxation()),
     }
 

@@ -4,7 +4,7 @@
 |---|---|
 | Tier and class | Easy, E · short-horizon fair value |
 | Signature | Liquidity demand can execute before a delivered directional state has spent its forecast drift<br>Finite-horizon conditional mark from a two-state drift sign over the remaining physical holding interval<br>Delivered directional flag, its age, book and confirmed holdings<br>Translate the price center by the surviving expected signed return, using the same fixed spread and size for a given valuation<br>Bound each unit of exposure acquired from that signal<br>One CLOB instrument with a public directional flag<br>A price-correlated exogenous signal can outlast dissemination and effect delay |
-| Requires | P1 contract mark $S^{\rm per}$, dated public direction $Y$, touch, position and open-order reports, protected IOC, post-only and time expiry |
+| Requires | P1 contract mark $S^{\rm per}$, dated public direction $Y$, outside touch and consistent second levels when supplied, position and open-order reports, protected IOC, post-only and time expiry |
 | Classes | Common fitted skew positive in all modes, signs unresolved on refitting<br>Common decision curvature negative for maker and mixed, taker and all relaxation signs unresolved<br>Both active physical tails exponential, inactive wealth bounded<br>Common supports 16 s (min) for maker and mixed, at least 1.25 s (s) for taker<br>One signed lot, two executable on a reversal |
 | Sources | [T §2.6] [T §5.5] [T §7.6] [T §14.2] [C10 pp. 253–255] [arXiv:1303.7177 pp. 2–9] [arXiv:1902.01157 pp. 4–11] [arXiv:1106.5040 pp. 15–17] |
 
@@ -16,7 +16,7 @@ A public state can predict price movement even while the displayed book and the 
 
 Observe and fund only the linear perpetual P1. Use [Common](../framework/environment.md#illustrative-test-environments) with all four physical books, continuous FIFO, basis, dislocation, volatility, information shocks, forced flow and actual funding, fees and rewards. P1 relays the underlying’s dated sign, which can differ from local depth. The seven other presets publish no direction. From flat all three modes remain inactive there, including under the sensitivity interventions. [T §2.6] [T §7.6]
 
-Require $0<u_g\le1$, positive $r_Y\Delta,d_0\Delta/w,\kappa w$, a one-lot minimum and funded headroom, and at least one available ticket. Use fixed cash fees per share, including any binding tier, with nonnegative taker fee. The [comparison service](../framework/environment.md#directional-fifo-visits) isolates the flag on a second illustrative law.
+Use a continuous FIFO book with periodic reports and no batch interval. Require $0<u_g\le1$, positive $r_Y\Delta,d_0\Delta/w,\kappa w$, a one-lot minimum and funded headroom, and at least one available ticket. Use fixed cash fees per share, including any binding tier, with nonnegative taker fee. The [comparison service](../framework/environment.md#directional-fifo-visits) isolates the flag on a second illustrative law.
 
 ## 3. Formal problem
 
@@ -50,10 +50,13 @@ At each feed delivery update dated book, flag and account together.
 At each funding date charge the eligible pre-settlement position.
 At each decision after processing all due notices
     If any order is unresolved or our display remains visible, wait for its report.
-    Withhold for missing or inconsistent reports, source later than t − feed delay,
-    stopped account or zero quota. Require whole holdings inside the cap.
+    Require the latest due mesh image, with synchronized book and active account.
+    Reject invalid direction, mark, touch or depth. Require matching fixed taker fee,
+    base maker fee outside a tier and no surcharge in a tier.
+    Reject batch matching or a nonzero batch interval. Require positive drift and flip rate.
+    Require whole holdings inside the cap and exact reporting through two lots.
     Compute effect, inclusive expiry at effect + Δ, D and both sides.
-    Use confirmed maker tier only for expiry strictly before its reset.
+    Compare decimal dates. Use tier only for expiry strictly before reset.
     Use remaining slots until reset, then full quota, capped by the open-order limit.
     Try reducing side first, bid first if flat. Skip zero lots.
     Apply mode, outward grid rounding and minima. Reserve each submitted ticket.
@@ -67,7 +70,7 @@ Tickets from different decisions never overlap. Even filling only one side respe
 
 **Maker** posts each feasible side at $p_e-e f_M$, rounding bids down and asks up and retreating just enough to stay passive. **Taker** sends only a protected IOC where $e(p_e-P_{\rm contra})\ge f_T$, with outward-rounded limit $p_e-e f_T$. **Mixed** uses that IOC on qualifying sides and posts elsewhere. A missed IOC never turns into a post. [Mode conventions](../framework/format.md#the-three-order-policies)
 
-**Mode frontier.** On each four-second visit the outside half-width $b$ equals one tick with probability $x$, four otherwise. Use tick-lot units, $f_M=.125,f_T=.25$ and ticket price $c$. In the open cell $4.125<D<5.125$, $2d_0\le J$, the aligned side can take at one tick and improve passively at either width. A one-lot customer reaches that posted side with probability $p$. All modes therefore trade from flat for $0<x,p<1$. Let $f$ denote aligned fill probability when eligible, $A$ execution gain against the old mark after fees, $n$ tickets from flat and $h$ tickets when already aligned.
+**Mode frontier for one lot.** On each four-second visit the outside half-width $b$ equals one tick with probability $x$, four otherwise. Use tick-lot units, $f_M=.125,f_T=.25$ and ticket price $c$. For $H=2$ and computed shift $4.125<D<5.125$, $2d_0\le J$, the aligned side can take at one tick and improve passively at either width. A one-lot customer reaches that posted side with probability $p$. All modes therefore trade from flat for $0<x,p<1$. Let $f$ denote aligned fill probability when eligible, $A$ execution gain against the old mark after fees, $n$ tickets from flat and $h$ tickets when already aligned.
 
 | Mode | Near $(f,A)$ | Wide $(f,A)$ | $n$ | $h$ |
 |---|---|---|---|---|
@@ -194,10 +197,10 @@ Write $I=i^2$ and $I'$ for the next occupied indicator. Given width draw $B\sim{
 Entry probability $F$ and exit probability $F/2$ give stationary masses $1/3$ per row. Averaging over the new flag gives conditional gains $k,k/2$ from flat and held. Thus $R=Y-m-k(I'-I)/(3F)$ has zero conditional mean. Its sum differs from centered wealth by a bounded endpoint, giving $V=E R^2$. The signed transition eigenvalues besides one are $1-F/2,1-3F/2$.
 
 <!-- claim:capacity -->
-A double clip turns a near IOC exit into a reversal. With near IOC probability $a$, exit falls to $(F-a)/2$ and held mean rises by $a(D-1.25)/2$. Substitution yields the capacity row. At $a=F$ the first fill ends the flat transient almost surely.
+A two-lot request can increase the posted size, but the single passive customer takes at most one. Only a near IOC can reverse the position in this service. With near IOC probability $a$, exit falls to $(F-a)/2$ and held mean rises by $a(D-1.25)/2$. At $a=F>0$ the first fill ends the flat transient almost surely. The [two-lot calculation](../framework/metrics.md#when-does-a-second-lot-change-the-mode) gives the capacity increment, variance and opening effect. Allowing reversals changes the example’s leading-mode switches to $.00958817$ and $.97887892$. For taker, [the ticket charge that exhausts expected gains](../framework/easy-audit.md#exactly-breaking-even) falls from about 6.8 in operation to 6.0 over ten visits from flat.
 
 <!-- claim:shocks -->
-The [shock expansion](../framework/metrics.md#pricing-a-dated-direction) gives the cumulants and exponents. On Common a held lot can survive with no live tickets through a terminal burst of either news sign. The [physical tail bounds](../framework/metrics.md#fixed-horizon-tails-with-a-held-lot) apply. Residual regression and finite-transform scaling use the [shared standard](../framework/metrics.md#expression-scaling-value-and-later-estimation).
+For a one-lot request the [shock expansion](../framework/metrics.md#pricing-a-dated-direction) gives the cumulants and exponents. On Common a held lot can survive with no live tickets through a terminal burst of either news sign. The [physical tail bounds](../framework/metrics.md#fixed-horizon-tails-with-a-held-lot) apply. Residual regression and finite-transform scaling use the [shared standard](../framework/metrics.md#expression-scaling-value-and-later-estimation).
 
 <!-- claim:preference -->
 The [risk comparison](../framework/metrics.md#when-does-the-dated-flag-beat-trading-without-it) prices every feasible visit without seeing the new flag. Its bound compounds through changes of inventory.
@@ -215,11 +218,11 @@ Remove basis and other predictable components from the same interval’s mark ch
 
 On the example frontier maker loses at $p<4/755$. On Common the [taker entry ceiling](../framework/metrics.md#checking-the-public-signal-profile) is 2.0672833 times baseline fee. Removing only the shift lowered taker gains in all 24 paired second hours. Maker and mixed Sharpe changes remain unresolved.
 
-On lost credit, feed gaps or inconsistent reports, stop submitting and reconcile through expiry. Resume only with credit and synchronized records. A one-lot margin deposit alone need not finance the path. Time per event and working memory are constant at fixed precision. On Darwin arm64, Python 3.9.6, a monotonic clock measured at most .498541 ms over 2,512 calls per mode. Peak process memory was 101,302,272 bytes. Offline preparation including test cases took .674022 s with no solve. Allow at least 1 ms plus transmission. Latency classes give supported lower bounds.
+On lost credit, feed gaps or inconsistent reports, stop submitting and reconcile through expiry. Resume only with credit and synchronized records. A one-lot margin deposit alone need not finance the path. Time per event and working memory are constant at fixed precision. Before the admission checks changed, the Darwin arm64 run with Python 3.9.6 used at most 95,928,320 bytes and took .511 s to prepare the cases with no solve. The two-lot call reached 1.160 ms. With the revised checks and concurrent simulation load, [13 of 60,288 calls](../framework/easy-audit.md#decision-deadlines) exceeded 10 ms. Budget computation and transmission separately. Drop instructions that cannot be sent on schedule and keep earlier commitments reserved. Latency classes give supported lower bounds.
 
 ## 11. Neighbours and when to choose it
 
-Give each dealer 500 tick-lots of operating capital and the same one-lot bound. Minimize $E e^{-.1Y_{1:N}}$ on total marked gain from flat. Conditional on width, require that past prints, depths and leader observations jointly reveal nothing about the fresh fair sign or the subsequent independent draws. Allow rivals any legal order or abstention. At $x=.75,p=.5,D=4.65$ the best such ten-visit risk is $.843686$. Maker, taker and mixed achieve $.492942,.276728,.236200$. Throughout use $f_M=.125,f_T=.25,c=.01,J=5,r_Y=.003$ and $4.125<D\le 5e^{-.012}(1-e^{-.012})/.012$. [T §11.1] [arXiv:1106.5040 p. 16]
+Use the base one-lot request. Give each dealer 500 tick-lots of operating capital and the same one-lot position bound. Minimize $E e^{-.1Y_{1:N}}$ on total marked gain from flat. Conditional on width, require that past prints, depths and leader observations jointly reveal nothing about the fresh fair sign or the subsequent independent draws. Allow rivals any legal order or abstention. At $x=.75,p=.5,D=4.65$ the best such ten-visit risk is $.843686$. Maker, taker and mixed achieve $.492942,.276728,.236200$. Throughout use $f_M=.125,f_T=.25,c=.01,J=5,r_Y=.003$ and $4.125<D\le 5e^{-.012}(1-e^{-.012})/.012$. [T §11.1] [arXiv:1106.5040 p. 16]
 
 | Neighbour | Difference | Preferred region |
 |---|---|---|
@@ -227,7 +230,7 @@ Give each dealer 500 tick-lots of operating capital and the same one-lot bound. 
 | M07 | Requires an earlier related-book innovation. None identifies this new flag. | $.75\le x\le 1$, $.45\le p\le .65$, $N\ge 1$ |
 | E09 | Charges for a surprise in the incoming trade sign. Here a dated flag moves both reservations before that trade and the signed-sweep law is absent. | $.75\le x\le 1$, $.45\le p\le .65$, $N\ge 1$ |
 
-Recheck the planned neighbours on implementation. An informative proxy invalidates this bound.
+For M07 check the joint information in the leader and other observations. The [noisy report comparison](../framework/metrics.md#what-if-another-book-partly-reveals-the-flag) still favors E12 for a symmetric 65%-accurate report. At 90% the rival wins from visit four in the example.
 
 ## 12. Provenance
 

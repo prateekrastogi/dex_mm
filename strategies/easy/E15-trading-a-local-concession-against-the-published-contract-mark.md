@@ -48,8 +48,10 @@ on final report: release only the unfilled remainder after reconciliation
 on timer t:
     process all deliveries due through t in sequence
     skip if a ticket is unresolved or own size appears in the image
-    require valid matching contract, ladder and active account at one source time
-    require age in [observation delay, observation delay + snapshot interval]
+    require a finite P1 mark and active account dated with the book
+    require a scheduled source, delivered by t, with next delivery strictly after t
+    match best ticks and depths, validate any second levels
+    require fixed per-share fees matching the schedule or confirmed maker discount
     require whole funded inventory, one free slot and one legal lot
     use displayed spread for entry, nominal w for reservations
     if eligible apply mode, check grid and minimum notional, reserve before send
@@ -58,7 +60,7 @@ on effect or block: enforce price, role, priority and reducible lots at matcher
 on funding: charge signed eligible position at actual cutoff
 ~~~
 
-Use remaining reported quota until reset, then the fresh allowance. Use a confirmed maker discount only if expiry strictly precedes its reset. Otherwise protect the base fee. An expired or rejected instruction can still cost a ticket. One lot cannot partially fill on this grid. Confirmed and possible holdings stay within one lot by induction. Time per event and working memory are $\Theta(1)$, with no offline solve. [T §2.2] [arXiv:1806.05849 pp. 5–9]
+On exact clocks the allowed image age is $[d,d+h)$ for delay $d$ and publication interval $h$. Use remaining reported quota until reset, then the fresh allowance. Use a confirmed maker discount only if expiry strictly precedes its reset. Otherwise protect the base fee. An expired or rejected instruction can still cost a ticket. One lot cannot partially fill on this grid. Confirmed and possible holdings stay within one lot by induction. Time per event and working memory are $\Theta(1)$, with no offline solve. [T §2.2] [arXiv:1806.05849 pp. 5–9]
 
 ## 6. Modes
 
@@ -72,7 +74,9 @@ In the [one-second FIFO visits](../framework/environment.md#two-local-executions
 
 Maker, taker and mixed start at zero exposure. ROI is fractional on committed margin. Operating credit permits losses beyond margin. Exponents use endpoint cash on the fitted clock. Physical tails use the underlying order and price laws. Compare [uncertainty across fits](../framework/metrics.md#checking-the-local-concession-profile) before choosing a mode. On Toxic flow, Jump-prone and Funding carry, baseline mixed equals taker.
 
-**Which numbers to use.** Tables give fitted returns and window tests. Slopes and increments use $g_0=wz_0/\Delta$ (currency/s). For continuous isolated takers and the three identical mixed cases, prefer [direct returns](../framework/metrics.md#finite-returns-from-actual-execution-ticks). All six show disjoint fitted and integrated quantile and shortfall intervals at both horizons. Use [local elasticities](../framework/metrics.md#how-changing-the-price-law-affects-the-immediate-order) for small changes. [Longer clocks](../framework/metrics.md#taking-on-a-slower-clock) establish at least 600 s (class min) in all nine cases, including the two with only 5 s supported by matched windows. This measures decision spacing. The [delay to execution](../framework/metrics.md#when-a-protected-order-arrives-late) can exhaust the edge much sooner.
+**Which numbers to use.** The tables report fitted returns and matched windows. Slopes and increments use $g_0=wz_0/\Delta$ (currency/s). For taker on the six continuous isolated books and mixed on Toxic flow, Jump-prone and Funding carry, use the [integrated rates](../framework/metrics.md#direct-integration-of-immediate-trades-against-the-mark), [direct returns](../framework/metrics.md#finite-returns-from-actual-execution-ticks) and [local elasticities](../framework/metrics.md#how-changing-the-price-law-affects-the-immediate-order). The two methods give disjoint quantile and shortfall intervals at both horizons on all six books.
+
+**Use latency class min for all nine cases.** On Funding carry the taker and mixed cells show the 5 s lower bound from matched windows. [Direct integration](../framework/metrics.md#taking-on-a-slower-clock) establishes positive edge at 600 s between decisions with the original delivery and execution delays. Check [execution delay](../framework/metrics.md#when-a-protected-order-arrives-late) separately. On Toxic flow with decisions 300 s apart, edge turns negative as that delay increases from .875 s to 1 s.
 
 <!-- profile:begin -->
 
@@ -170,6 +174,10 @@ Maker, taker and mixed start at zero exposure. ROI is fractional on committed ma
 
 ## 8. Derivations
 
+<!-- claim:gap-mass -->
+
+A flat one-tick gap fills passively with mass $(1-x-y)p$ in maker and mixed. Its midpoint lies three ticks from the mark, identifying the fill in the basis channel. Preserve zero mass when $x+y=1$.
+
 <!-- claim:frontier -->
 <!-- claim:capacity -->
 
@@ -179,18 +187,22 @@ m=(1-h)g_0+hg_1,\quad N=(1-h)n_0+hn_1,\quad c_*=m|_{c=0}/N .
 $$
 Edge is positive for $c<c_*$, negative above. Maker earns $(277p-10)/130$ on the §6 slice. Increasing clip beyond one changes no decision.
 
+<!-- claim:break-even -->
+
+For taker put $a=29/8-c$. Substituting $u=x,v=x/2$ into the [conditional rows](../framework/metrics.md#when-the-contract-mark-lies-through-the-opposite-quote) gives $m=2xa/3$ and $V=4x(5-3x)a^2/27+2J^2/3$. At $a=J=0$ Sharpe is undefined.
+
 <!-- claim:shocks -->
 <!-- claim:tails -->
 
-With pre-shock gain $G$, subtract $m+(g_0-g_1)(I'-I)/d$. The residual $R$ has zero conditional mean in each row. The position correction telescopes. Independent shocks of magnitude $J$ on remaining lots give $V=E[R^2]+hJ^2$. Signed inventory contracts by $1-v$. Earlier IOC fills change mixed calendar occupancy by $xyp/(32d)$. See the [full derivation](../framework/metrics.md#when-the-contract-mark-lies-through-the-opposite-quote) for higher cumulants, cancellations and both large-shock exponents.
+With pre-shock gain $G$, subtract $m+(g_0-g_1)(I'-I)/d$. The residual $R$ has zero conditional mean in each row. The position correction telescopes. Independent shocks of magnitude $J$ on remaining lots give $V=E[R^2]+hJ^2$. Signed inventory contracts by $1-v$. The higher cumulants use cash and occupancy corrected on all three signed positions before rounding. At $x=.5,y=.2,p=300/533$ maker kurtosis time changes its large-shock sign between charges $1/8$ and $1$ even though both earn positive edge. Earlier IOC fills change mixed calendar occupancy by $xyp/(32d)$. See the [full derivation](../framework/metrics.md#when-the-contract-mark-lies-through-the-opposite-quote) for higher cumulants, cancellations and both large-shock exponents.
 
-For presets apply the [profile standard](../framework/metrics.md) to joint increments of wealth and mark on a fresh state and twelve signed-position, basis-sign and displacement-sign states. Retain actual funding dates, report residence by elapsed time and regress on physical moves. A [surviving lot](../framework/metrics.md#a-terminal-lot-in-the-local-concession-strategy) establishes both tail orders. [Matched interventions](../framework/metrics.md#comparing-paid-edge-on-matched-paths) price changed executions. The Python 3.9.6 check on macOS arm64 measured at most .123 ms across 13,728 decisions, 106 MB peak process memory and .540 s for setup, rounded up. Simulation is separate.
+For presets apply the [profile standard](../framework/metrics.md) to joint increments of wealth and mark on a fresh state and twelve signed-position, basis-sign and displacement-sign states. Retain actual funding dates, report residence by elapsed time and regress on physical moves. A [surviving lot](../framework/metrics.md#a-terminal-lot-in-the-local-concession-strategy) establishes both tail orders. [Matched interventions](../framework/metrics.md#comparing-paid-edge-on-matched-paths) price changed executions. The original Python 3.9.6 check on macOS arm64 measured at most .123 ms across 13,728 decisions, 106 MB peak process memory and .540 s for setup, rounded up. Simulation is separate.
 
 <!-- claim:preference -->
 
 In §11 the completed pair at either sign earns $2D$ on repricing and zero on reversal before charges. Two maker fees and two tickets cost .5. Two IOC crosses cost two ticks plus .5 in fees and .25 in tickets. Substitution in exponential loss gives the stated risk. [G3 p. 47]
 
-On an isolated refreshed book a submitted maker order always prices one tick behind the opposing best while $bw+f_M+(s-1)f_T<\Delta_{\rm tick}+\max(0,|d_D|-w-\Delta_{\rm tick}/2)$. Thus fee scale $s$ changes gain by $-(s-1)f_T$ per filled share. The full-fit estimate uses that [fixed-price interval](../framework/metrics.md#when-does-a-fee-change-only-the-cash). The matched windows test wider changes independently. The taker inactivity level $s_i$ is the [fee ceiling](../framework/environment.md#two-local-executions-against-a-moving-mark).
+On an isolated refreshed book a submitted maker order always prices one tick behind the opposing best while $bw+f_M+(s-1)f_T<\Delta_{\rm tick}+\max(0,|d_D|-w-\Delta_{\rm tick}/2)$. Thus fee scale $s$ changes gain by $-(s-1)f_T$ per filled share. With rounded fees test the actual quoted charge against the tick limit and use the charged difference per fill. The full-fit estimate uses that [fixed-price interval](../framework/metrics.md#when-does-a-fee-change-only-the-cash). The matched windows test wider changes independently. The taker inactivity level $s_i$ is the [fee ceiling](../framework/environment.md#two-local-executions-against-a-moving-mark).
 
 [Direct integration](../framework/metrics.md#direct-integration-of-immediate-trades-against-the-mark) gives Funding carry taker and mixed Sharpe .061065 above fitted maker .059581, with negative skew despite positive fits. Rank remains uncertain. [Direct fee tests](../framework/metrics.md#taker-sensitivity-to-a-fee-change) locate a Rebate taker break between 2.781039 and 2.781040 times the base fee even though the windows miss it. On the other five continuous isolated books the [supremum of profitable taker fees](../framework/metrics.md#why-a-near-idle-taker-can-still-carry-risk) is the inactivity threshold.
 
@@ -214,7 +226,7 @@ Compare expected $\exp(-Y/8)$ on two windows at capital 500 tick-lots. A fair si
 | M05 | Both funded spot ladders permit replacement but jointly hide the first sign. | $R<e^{-D/8}$ throughout with total deviation limited to one lot. |
 | H04 | Local spot history leaves the first displacement hidden. | $R<e^{-D/8}$ throughout, even with full information after first service. |
 
-At $D=6,p=.88$ maker risk is .336758 and both other risks .446131 against lower bounds .471122 and .472367 for E02 and spot respectively. Early disclosure to the spot dealer can reverse the comparison.
+At $D=6,p=.88$ maker risk is .336758 and both other risks .446131 against lower bounds of approximately .471122 for E02 and .472367 for spot. The [disclosure test](../framework/metrics.md#how-much-of-the-initial-sign-can-the-spot-feed-reveal) requires the repricing draw to be independent of the first sign and report jointly.
 
 ## 12. Provenance
 

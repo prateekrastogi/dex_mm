@@ -4,7 +4,6 @@ from dataclasses import replace
 from fractions import Fraction
 from functools import lru_cache, partial
 import math
-from numbers import Real
 from pathlib import Path
 import sys
 
@@ -20,15 +19,15 @@ BAND = Fraction(3, 8)
 BUDGET = Fraction(3, 4)
 
 
-def _valid(x):
-    return isinstance(x, Real) and not isinstance(x, bool) and math.isfinite(x)
-
-
 def allowance(marks, width, budget):
     """Largest whole position up to CAP satisfying the one-publication RMS budget."""
-    a, b, c = (Fraction(str(x)) for x in marks)
+    if (not fw._band_input(width) or not fw._band_input(budget) or min(width, budget) <= 0
+            or not isinstance(marks, (tuple, list)) or len(marks) != 3
+            or not all(map(fw._band_input, marks))):
+        raise ValueError("require three finite marks, positive half-spread and positive budget")
+    a, b, c = map(fw._band_number, marks)
     twice_moment = (b-a)**2 + (c-b)**2
-    threshold = 2*(Fraction(str(width))*Fraction(str(budget)))**2
+    threshold = 2*(fw._band_number(width)*fw._band_number(budget))**2
     return 2 if 4*twice_moment <= threshold else int(twice_moment <= threshold)
 
 
@@ -36,35 +35,16 @@ def policy(state, env, mode, *, clip=CLIP, band=BAND, budget=BUDGET):
     """Reconcile old orders first. An inherited excess may only move toward flat."""
     if mode not in fw.MODE_NAMES:
         raise ValueError("unknown mode")
-    if (type(clip) is not int or clip < 1 or not _valid(band) or not _valid(budget)
+    if (type(clip) is not int or clip < 1 or not fw._band_input(band) or not fw._band_input(budget)
             or min(band, budget) <= 0):
         raise ValueError("require a positive integer clip, positive band and risk budget")
     routed = isinstance(state, fw.PortfolioObservation)
-    view = state.books.get("P1") if routed else state
-    if (view is None or not isinstance(view, fw.PathObservation) or view.orders
-            or not isinstance(view.image, fw.MarketImage) or view.image.own_displayed
-            or not isinstance(view.prior_marks, tuple) or len(view.prior_marks) != 2
-            or (routed and state.time != view.time)):
+    view = state.decision_book("P1") if routed else state
+    image = fw.current_band_image(view, env, history=2)
+    if (image is None or not isinstance(view.prior_marks, tuple)
+            or len(view.prior_marks) != 2 or not all(map(fw._band_input, view.prior_marks))):
         return ()
-    image = view.image
-    touch, account = image.touch, image.account
-    marks = (*view.prior_marks, image.perp_mark)
-    if (not isinstance(touch, fw.Touch) or not isinstance(account, fw.PrivateAccountImage)
-            or account.stopped or account.source != image.source
-            or not all(map(_valid, (*marks, view.time, image.source, view.inventory, account.message_reset)))
-            or image.source < 0 or account.message_reset <= image.source
-            or type(account.message_slots) is not int or not 0 <= account.message_slots <= env.max_messages
-            or (account.tier_eligible and (not isinstance(account.maker_fee, fw.Fee)
-                or not _valid(account.fee_until) or account.fee_until <= image.source))
-            or not image.bids or image.bids[0] != (touch.bid, touch.bid_lots)
-            or not image.asks or image.asks[0] != (touch.ask, touch.ask_lots)):
-        return ()
-    source = Fraction(str(image.source))
-    mesh = Fraction(str(env.snapshot_interval))
-    lag = Fraction(str(view.time)) - source - Fraction(str(env.observation_delay))
-    if source < 2*mesh or source % mesh or not 0 <= lag < mesh:
-        return ()
-    k = allowance(marks, env.half_spread, budget)
+    k = allowance((*view.prior_marks, image.perp_mark), env.half_spread, budget)
 
     def quantities(i, cap, snapshot):
         limit = min(cap, k)
@@ -73,7 +53,7 @@ def policy(state, env, mode, *, clip=CLIP, band=BAND, budget=BUDGET):
         return tuple(min(clip, max(0, limit-e*i)) for e in (1, -1))
 
     orders = fw.fixed_band_orders(view, env, mode, CAP, band, quantities)
-    if abs(view.inventory) > env.grid.units(k):
+    if orders and abs(fw._band_number(view.inventory)) > k*fw._band_number(env.grid.lot):
         orders = tuple(replace(order, reduce_only=True) for order in orders)
     return tuple(fw.RoutedIntent("P1", order) for order in orders) if routed else orders
 
@@ -91,17 +71,19 @@ def intervention_panel(env, mode, algorithm):
 
 def pair_cumulants(mode, x, p, cost):
     """Cash rates for the two-visit service. Each conditional pair has two equal masses."""
-    unit = 15/8
+    x, p, cost = fw.variance_terms(mode, x, p, cost)
+    unit = Fraction(15, 8)
     q = cost/unit
     w, a, s, b, t = {
         "maker": (x*(1-p), 3-3*q, 1, -4*q, 0),
-        "taker": (x, 0, 0, 1-2*q, 1/3),
-        "mixed": (x, 3-3*q, 1, 1-3*q, 1/3)}[mode]
+        "taker": (x, 0, 0, 1-2*q, Fraction(1, 3)),
+        "mixed": (x, 3-3*q, 1, 1-3*q, Fraction(1, 3))}[mode]
     d, h, u = b-a, t*t-s*s, w*(1-w)
-    return (unit*(a+w*d)/2,
+    rates = (unit*(a+w*d)/2,
             unit**2*(s*s+w*h+u*d*d)/2,
             unit**3*u*d*((1-2*w)*d*d+3*h)/2,
             unit**4*(u*((1-6*u)*d**4+6*(1-2*w)*d*d*h+3*h*h)-2*((1-w)*s**4+w*t**4))/2)
+    return tuple(map(float, rates))
 
 
 def size_claims():
@@ -137,7 +119,7 @@ def size_claims():
         return sizes[0]
 
     return {"diffusion": dict(formula=diffusion, reference=integrated, points=[
-        dict(sd=s, lots=k) for s in (.25, .5, .75, 1.) for k in (0, 1, 2)]),
+        dict(sd=s, lots=k) for s in (.05, .075, .125, .15, .25, .5, .75, 1.) for k in (0, 1, 2)]),
             "allowance": dict(formula=prescribed, reference=decided, points=[
         dict(i=i, side=side, clip=n, a=a) for i in range(-2, 3) for side in (-1, 1)
         for n in (1, 2, 3, 4, 5) for a in (0., 1., 1.5, 1.50001, 3., 3.00001)])}
@@ -172,6 +154,14 @@ def pair_claims():
     points = [dict(mode=m, x=x, p=p, cost=c, order=n) for m in fw.MODE_NAMES for n in range(1, 5)
               for x, p, c in ((.1, .6, .125), (.6, .6, .125), (.85, .6, .125),
                               (.375, .597, .375), (.3, .75, .25), (.9, .125, .5))]
+    rare = [(1.e-8, p, c) for c in (.125, .25, .375) for p in (.3, .6, .9)]
+    rare.extend(((1., 1.e-18, .125), (math.nextafter(1., 0.), .5, .125)))
+    points.extend(dict(mode=m, x=x, p=p, cost=c, order=n) for m in fw.MODE_NAMES
+                  for x, p, c in rare for n in range(1, 5))
+    for mode, x, p, c, order in (("mixed", .75, .9, .9375, 1), ("maker", .5, .9, 1.7520491803278688, 1),
+                                  ("taker", .75, .9, .9375, 1), ("mixed", 1/6, .25, .125, 3)):
+        for value in (c, math.nextafter(c, 0.), math.nextafter(c, math.inf)):
+            points.append(dict(mode=mode, x=x, p=p, cost=value, order=order))
     return {"pairs": dict(formula=formula, reference=reference, points=points),
             "rare-miss": dict(formula=limits, reference=tilted, points=[
                 dict(x=1.e-8, p=p, cost=c, key=k) for c in (.125, .25, .375)
@@ -265,7 +255,17 @@ class VarianceProfile(fw.InventoryProfile):
 
     def fit_pair(self, env, mode, algorithm, *, physical_batch=None):
         histories = self.load_histories(env, mode, algorithm, physical_batch)
-        coarse, errors = fw.measured_cycles(env, histories, self.capital, calibrate=self.calibrate)
+        cycles = histories
+        rebate_maker = (env.name, mode) == ("Rebate venue", "maker")
+        if rebate_maker or (mode == "mixed" and env.name in ("Calm small-tick", "Jump-prone")):
+            # Only the independent hourly check needs more whole cycles.
+            # The published 12-step fit and its opening paths stay fixed.
+            period = env.funding_period
+            cycles = histories + [
+                inventory_trace(env, mode, algorithm, 2*period, seed, sample_interval=period)
+                for seed in range(816025, 816193)]
+        coarse, errors = fw.measured_cycles(env, cycles, self.capital,
+                                           calibrate=self.calibrate or rebate_maker)
         self.bounds.update(errors)
         return coarse, self.fitted(env, mode, algorithm, histories)
 
@@ -286,6 +286,12 @@ class VarianceProfile(fw.InventoryProfile):
         # All three validation cohorts change after a revision of the fitted law.
         if self.extended:
             short, cycle, full = 11661000, 11662000, 11663000
+        elif (env.name, self.mode) == ("Rebate venue", "maker"):
+            short, cycle, full = 11861000, 11862000, 11863000
+        elif (env.name, self.mode) == ("Calm small-tick", "mixed"):
+            short, cycle, full = 11961000, 11962000, 11963000
+        elif (env.name, self.mode) == ("Jump-prone", "mixed"):
+            short, cycle, full = 12061000, 12062000, 12063000
         elif self.extra_cycles:
             short, cycle, full = 11461000, 11462000, 11463000
         else:

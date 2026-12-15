@@ -14,9 +14,9 @@ An impatient seller accepts today's bid even when the contract trades below its 
 
 ## 2. Environment and assumptions
 
-Use the [anchored perpetual](../framework/environment.md#a-fixed-anchor-for-the-perpetual-mark) on the paired-depth FIFO venue. Work in ticks, lots and tick-lots $U$. The wealth mark $S=A-By$ uses $y=\pm1$. Only after the customer opportunity does $y$ switch sign with probability $u$. The midpoint equals $S$. Six older lots stand at each outside price. Half-width $b$ is one tick with probability $x$, four otherwise. The dealer's orders enter together with probability $j$. A single outside lot arrives with probability $a$, trading against $y$ with conditional probability $p=1-\xi$. The dealer sees neither draw in advance. [T §2.2] [T §2.5] [H16 pp. 338–340]
+Use the [anchored perpetual](../framework/environment.md#a-fixed-anchor-for-the-perpetual-mark) on the paired-depth FIFO venue. Work in ticks, lots and tick-lots $U$. The wealth mark $S=A-By$ uses $y=\pm1$. Only after the customer opportunity does $y$ switch sign with probability $u$. The midpoint equals $S$. Six older lots stand at each outside price. Use a zero-origin grid that reports both marks, execution ticks and two-lot sizes exactly. Half-width $b$ is one tick with probability $x$, four otherwise. The dealer's orders enter together with probability $j$. A single outside lot arrives with probability $a$, trading against $y$ with conditional probability $p=1-\xi$. The dealer sees neither draw in advance. [T §2.2] [T §2.5] [H16 pp. 338–340]
 
-The illustrative settings use $A=105,B=5,u=.45,L=120$ seconds, $u_g=1/4,\nu=a/2,u_c=c/a$ and fees $f_M=1/8,f_T=1/4$ tick. Funding, rewards, diffusion and local dislocation vanish. Require $0<x<1$, $0<j,a,p\le1$, $c\ge0$ and $4.125<2uB<5.125$ for the active price formulas below, with $u<1/2$. Take $(x,a,p,j,c)$ from the linked table for Wide quotes, Costly submissions and Urgent sales and buys. Common and the other seven standard presets supply no fixed anchor for the contract. Stay flat there. An explicitly published zero reversion speed still permits quotes centered on the delivered mark.
+The illustrative settings use $A=105,B=5,u=.45,L=120$ seconds, $u_g=1/4,\nu=a/2,u_c=c/a$ and fees $f_M=1/8,f_T=1/4$ tick. Funding, rewards, diffusion and local dislocation vanish. Require $0<x<1$, $0<j,a,p\le1$, $c\ge0$ and $4.125<2uB<5.125$ for the base orders below, with $B=5$ and $u<1/2$. Take $(x,a,p,j,c)$ from the linked table for Wide quotes, Costly submissions and Urgent sales and buys. Common and the other seven standard presets supply no fixed anchor for the contract. Stay flat there. An explicitly published zero reversion speed still permits quotes centered on the delivered mark.
 
 ## 3. Formal problem
 
@@ -26,7 +26,7 @@ Start flat without orders on the narrow book at $y=1$. The evaluator keeps $(q,y
 |---|---|---|---|---|
 | $n_0$ | Maximum clip per side | positive integer | lots | 1 |
 | $r_S$ | Forecast speed | nonnegative | per second | $-\log(1-2u)/L$ |
-| $\kappa$ | Benchmark fill elasticity in price distance | positive | per tick | 1 |
+| $\kappa$ | Benchmark fill elasticity in price distance | positive | inverse price | one per tick |
 
 Choose the positive-edge mode with greatest stationary Sharpe rate subject to $-1\le q\le1$ even if either side alone executes. Withhold service if none qualifies. Capital $C=m_{\rm init}P_0z_0=20U$ funds one signed lot on operating credit. Carry actual inventory through misses and mark it at each reporting horizon. [T §14.1]
 
@@ -51,10 +51,13 @@ on receipt:
     add each new signed fill once, release only the resolved quantity
     on final rejection, cancellation or expiry release the confirmed remainder
 on first timer at or after each delivery:
-    require matching account and book dates, active account, known fees
-    skip missing anchor, own displayed interest or unresolved tickets
-    set cutoff = source + 3L/4
-    skip if effect would follow cutoff
+    require dated active account synchronized to the book and fixed fees
+    skip rewards, tiers, missing anchor, own orders or unresolved tickets
+    check mark A−B or A+B, midpoint equal to mark, spread two or eight ticks
+    match ladder to touch, require published depth and adjacent second levels if shown
+    set cutoff = source + 3L/4, skip if it cannot be encoded exactly
+    compare exact dates, skip if effect follows cutoff
+    use reported quota before its reset, fresh quota at equality or later
     compute both reservations and sizes
     visit reducing side first, bid first when flat
     for each feasible side while slots remain:
@@ -73,7 +76,7 @@ Delivery and effect each take $L/4$. Require $0\le t-\text{source}-L/4<\Delta$ o
 
 **Maker** rounds $p^b-f_M$ down and $p^a+f_M$ up. Retreat to at least one tick behind the opposite touch and enforce post-only again at effect. **Taker** buys for an ask satisfying $P_{ask}+f_T\le p^b$ or sells at a bid satisfying $P_{bid}-f_T\ge p^a$, with the fee-adjusted reservation as protective limit. Discard unfilled lots. **Mixed** tries that immediate test first on each side, posting where it fails. There is no separate unwind. [T §2.5]
 
-From flat at 100, value is 104.5. On a narrow book maker buys at 100 on admission and a sell, probability $jap$. Taker and mixed buy immediately at 101 with probability $j$. On a wide book mixed posts at 103. Mode $i$ lies on the frontier if $m_i>0,V_i>0$ from §8 and $m_i^2 V_k\ge m_k^2 V_i$ against each other qualifying mode $k$. Keep both at equality. Hold $x,j,c$ fixed within each setting. In Wide quotes, mixed overtakes taker as $ap$ rises past .19637429. In Costly submissions, taker leads throughout. In Urgent sales and buys, maker overtakes taker at .98108424. Use the [exact comparisons](../framework/metrics.md#mode-switches-under-reversion) near ties.
+From flat at 100, value is 104.5. On a narrow book maker buys at 100 on admission and a sell, probability $jap$. Taker and mixed buy immediately at 101 with probability $j$. On a wide book mixed posts at 103. Mode $i$ lies on the frontier if $m_i>0,V_i>0$ from §8 and $m_i^2 V_k\ge m_k^2 V_i$ against each other qualifying mode $k$. Keep both at equality. Hold $x,j,c$ fixed within each setting. In Wide quotes, mixed overtakes taker as $ap$ rises past .19637429. In Costly submissions, taker leads throughout. In Urgent sales and buys, maker overtakes taker at .98108424. This one-lot frontier still wins when clip choice is free. Use the [exact comparisons](../framework/metrics.md#mode-switches-under-reversion) near ties.
 
 ## 7. Profile
 
@@ -194,19 +197,20 @@ $$
 (2hG-c(1+h),2hG/(1+h))&\text{otherwise}.
 \end{cases}
 $$
-All nine active cases have $c<c_*$ and earn $mU/L>0$.
+All nine active cases have $c<c_*$ and earn $mU/L>0$. At a [fee boundary](../framework/easy-audit.md#exactly-breaking-even) distinguish zero from either sign. At zero admission, even a rejected narrow IOC costs a ticket. For the volatility sensitivity hold the forecast fixed. The RMS break is $2B\sqrt{u_*}$ with $u_*=cF/(2G-4c+2cF)$ outside taker. The factor $B$ scales the break at fixed $u_*$. Recalculate $G$ and the crossing rules if the excursion changes.
 
 <!-- claim:variance -->
 <!-- claim:relaxation -->
 <!-- claim:curvature -->
 
-The [marked-gain proof](../framework/metrics.md#gains-when-the-mark-itself-reverts) solves $E[v_{z'}-v_z\mid z]=m-r_z$ for $r_z=E[X\mid z]$. Then $V=E[(X-m+v_{z'}-v_z)^2]$ includes failed admissions. Retain the odd signed states for relaxation. A switch changes conditional mean gain by $2B E[z+\ell]$, so decision curvature is $F/(BD)$ in lots per tick. The proof gives the partial-visit regression, sensitivities and [timer limits](../framework/metrics.md#changing-the-timer-while-the-mark-keeps-moving).
+The [marked-gain proof](../framework/metrics.md#gains-when-the-mark-itself-reverts) solves $E[v_{z'}-v_z\mid z]=m-r_z$ for $r_z=E[X\mid z]$. Then $V=E[(X-m+v_{z'}-v_z)^2]$ includes failed admissions. Retain the odd signed states for relaxation. A switch changes conditional mean gain by $2B E[z+\ell]$, so decision curvature is $F/(BD)$ in lots per tick. Use the right slope at zero informed probability and the left response at certain arrival. The proof gives the partial-visit regression, sensitivities and [timer limits](../framework/metrics.md#changing-the-timer-while-the-mark-keeps-moving).
 
 <!-- claim:clip -->
+<!-- claim:reversal -->
 
-Let $t=xj/F$ in taker and mixed, zero in maker. Only an immediate reversal can trade twice. It removes fraction $ht$ of flat visits and adds the second lot's proceeds. Renormalizing gives $m_2-m=ht(m-r_0+FK_T)/(1-ht)$ with $K_T=30/8$.
+Let $t=xj/F$ in taker and mixed, zero in maker. Only an immediate reversal can trade twice. It removes fraction $t$ of the original flat mass $h$ before normalization and adds the second lot's proceeds. Renormalizing gives $m_2-m=ht(m-r_0+FK_T)/(1-ht)$ with $K_T=30/8$. In Wide quotes, mixed gains .529771 instead of .406597 tick-lots per visit. Variance nearly doubles and Sharpe falls from .032477 to .029941 per square root second. See [reversal variance and mode choice](../framework/metrics.md#trading-two-lots-against-the-anchor).
 
-Use the [profile standard](../framework/metrics.md) on $M_{ik}(\theta)=E_i[e^{\theta UY}1_{\{J'=k\}}]$. Bounded increments and positive variance near $c_*$ permit the quadratic expansion there. Third and fourth rates have the displayed local signs. At eight visits from the stated start, 65,536 paths per active pair with seed 130061 matched mean and eight transforms at $\pm.02,\pm.04,\pm.06,\pm.08$ per currency unit within 1.958 standard errors. Two 96-node contours of radii .02 and .03 checked four derivatives within $5.20\times10^{-9}$ relatively. The 216 formula comparisons and [independent return calculation](../framework/metrics.md#an-independent-check-of-both-return-laws) confirmed the rates and all 90 quantiles.
+Use the [profile standard](../framework/metrics.md) on $M_{ik}(\theta)=E_i[e^{\theta UY}1_{\{J'=k\}}]$. Bounded increments and positive variance near $c_*$ permit the quadratic expansion there. Third and fourth rates have the displayed local signs. At eight visits from the stated start, 65,536 paths per active pair with seed 130061 matched mean and eight transforms at $\pm.02,\pm.04,\pm.06,\pm.08$ per currency unit within 1.958 standard errors. Two 96-node contours of radii .02 and .03 checked four derivatives within $5.20\times10^{-9}$ relatively. The 708 formula comparisons across four grids and [independent return calculation](../framework/metrics.md#an-independent-check-of-both-return-laws) confirmed the rates and all 90 quantiles.
 
 ## 9. Calibration interface
 
@@ -214,7 +218,7 @@ Read $A,L$, grid, quota, margin and charges from contract terms. Estimate $B$ by
 
 ## 10. Limits and failure modes
 
-Edge is negative above $c_*$. Stop new submissions at or above the break, on changed anchor, unsupported timing, loss of credit or evidence of a mark outside the two levels. Reconcile all commitments through final receipts and continue marking residual lots. No forced liquidation or structural regime change enters this profile. A slight timer mismatch can cost 75% of long-run edge. Latency class is min through 300 seconds on the tested rational clock. An early taker timing reached 14.96 ms. With direct expiry and bounded reuse of exact ratios, maximum live decision time over 2,816 trials per mode was 2.53 ms or less. The separate Python 3.9.6 checker measured at most .151 ms over 704 calls per mode, 98,910,208 bytes process memory and .284 s preparation. These are observed maxima on the local machine.
+Edge is negative above $c_*$. Stop new submissions at or above the break, on changed anchor, unsupported timing, loss of credit or evidence of a mark outside the two levels. Reconcile all commitments through final receipts and continue marking residual lots. No forced liquidation or structural regime change enters this profile. A slight timer mismatch can cost 75% of long-run edge. Latency class is min through 300 seconds on the tested rational clock. An early taker timing reached 14.96 ms. A two-lot taker call during the audit also took 12.474 ms under load. After sharing cached price and date conversions, 2,816 calls per mode at each size took at most .641 ms elapsed and .641 ms of thread time. Preparation took .393 s and peak process memory was 97,124,352 bytes. These local measurements offer no scheduling guarantee.
 
 ## 11. Neighbours and when to choose it
 
@@ -226,7 +230,7 @@ Compare expected exponential loss $E e^{-.08\sum Y}$ at equal capital from flat 
 | H04 | Infers a temporary component from local prices and trades without the contractual level. | Even granting perpetual access, two-visit risk $\le.815584$ against $\ge.817500$. |
 | E18 | Requires the time and displacement of an identified external sweep. No such event separates the openings. | For $1\le n\le2$ the same strict bounds apply even allowing entry before a sweep. |
 
-At $(x,p,u)=(.95,.48,.45)$ the two-visit calculator gives .797172, .716449 and .715629 against .826880. The [438-menu comparison](../framework/metrics.md#what-can-a-dealer-learn-about-the-anchor) checks 270 transforms. The enlarged rival overtakes maker by visit three and the others by five. A revealing initial proxy also removes the guarantee.
+At $(x,p,u)=(.95,.48,.45)$ the two-visit calculator gives .797172, .716449 and .715629 against .826880. The [438-menu comparison](../framework/metrics.md#what-can-a-dealer-learn-about-the-anchor) checks 270 transforms. The enlarged rival overtakes maker by visit three and the others by five. A [symmetric proxy](../framework/metrics.md#partial-information-about-the-opening-anchor) up to 65% accurate preserves both visits. At 90% the rival beats maker on visit two at the central point.
 
 ## 12. Provenance
 

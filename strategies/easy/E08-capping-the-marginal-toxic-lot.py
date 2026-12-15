@@ -29,7 +29,6 @@ class LotTerms:
 DEFAULT_TERMS = LotTerms()
 
 
-@lru_cache(maxsize=128)
 def extra_mark(env, lots):
     """Adverse move per EXTRA lot, weighted by actual incremental executions."""
     if lots < 2:
@@ -40,10 +39,14 @@ def extra_mark(env, lots):
 def policy(state, env, mode, *, terms=DEFAULT_TERMS):
     """A firm one-lot service with an optional same-price extension."""
     routed = isinstance(state, fw.PortfolioObservation)
-    view = state.books.get("P1") if routed else state
-    if view is None or view.image is None or view.image.account is None:
+    view = state.decision_book("P1") if routed else state
+    if not isinstance(view, fw.PathObservation) or not isinstance(view.image, fw.MarketImage):
         return ()
     image = view.image
+    depth = image.best_two_levels()
+    if depth is None:
+        return ()
+    bids, asks = depth
 
     def quantities(i, cap, book):
         return min(terms.base_lots, cap-i), min(terms.base_lots, cap+i)
@@ -54,9 +57,9 @@ def policy(state, env, mode, *, terms=DEFAULT_TERMS):
         e = order.side
         if order.kind == "ioc":
             # Every lot within the protected limit has positive index surplus.
-            levels = image.asks if e == 1 else image.bids
-            depth = sum(n for k, n in levels[:2] if e*(order.limit-k) >= 0)
-            return min(order.lots, depth)
+            levels = asks if e == 1 else bids
+            available = sum(n for k, n in levels if e*(order.limit-k) >= 0)
+            return min(order.lots, available)
         loss = extra_mark(env, order.lots)
         if loss is None:
             return 1
@@ -94,29 +97,34 @@ def position_key(env, mode):
 
 # Conditional moments for the one-second verification contract. Actual orders
 # and all market dynamics, including the simultaneous mark, live in profile.py.
+PASSIVE_CAPTURE = 2 - Fraction(.03)
+AGGRESSIVE_CAPTURE = 2 - Fraction(.07)
+
+
 def visit_moments(mode, h, x, y, J=2, c=.001, r=.1, n=2):
+    h, x, y, c, r = map(Fraction, (h, x, y, c, r))
     u = int(mode != "taker")
-    v = y if mode == "maker" else 1.
-    G = 2.97 if mode == "maker" else 1.93
+    v = y if mode == "maker" else 1
+    G = PASSIVE_CAPTURE+1 if mode == "maker" else AGGRESSIVE_CAPTURE
     F = (1-x)*u+x*v
-    second = (1-r)*h/4 if n > 1 else 0.
+    second = (1-r)*h/4 if n > 1 else 0
     b = ((1-x)*u*second+x*v*(n > 1)/2)/F
     D = 5+2*b-4*b*b
     mass = (1/D, 2*(1-b*b)/D, 2*(1+b-b*b)/D)
     Q = mass[1]+4*mass[2]
     rho = (1-b+math.hypot(1-b, 2))/4
     tau = -1/math.log1p(-F*(1-rho))
-    A = (1-x)*u*(1.97-.75*(1-r))+x*v*G-c*(2 if u else x)
-    extra = (1-x)*u*1.22*second+x*v*G*(n > 1)/2
+    A = (1-x)*u*(PASSIVE_CAPTURE-3*(1-r)/4)+x*v*G-c*(2 if u else x)
+    extra = (1-x)*u*(PASSIVE_CAPTURE-Fraction(3, 4))*second+x*v*G*(n > 1)/2
     mean = (1-mass[2]/2)*A+(1+mass[0])*extra/2
     # Anchor both Poisson corrections at zero.
-    w = (0., ((2*b-1)*A-2*extra)/(F*D), ((3*b-4)*A+(2*b-3)*extra)/(F*D))
-    a = (0., 2*(5-6*b)/(F*D), 2*(15-11*b)/(F*D))
-    V, A3, A4 = 0., 0., -2*(mass[1]+16*mass[2])
+    w = (0, ((2*b-1)*A-2*extra)/(F*D), ((3*b-4)*A+(2*b-3)*extra)/(F*D))
+    a = (0, 2*(5-6*b)/(F*D), 2*(15-11*b)/(F*D))
+    V, A3, A4 = 0, 0, -2*(mass[1]+16*mass[2])
     # Opportunity mass, informed submass, available lots and concession.
-    rows = (((1-x)*(1-second), (1-x)*(1-r-second)/4, u, 1.97),
-            ((1-x)*second, (1-x)*second/4, 2*u, 1.97),
-            (x*(1-v), 0., 0, G), (x*v/2, 0., 1, G), (x*v/2, 0., min(n, 2), G))
+    rows = (((1-x)*(1-second), (1-x)*(1-r-second)/4, u, PASSIVE_CAPTURE),
+            ((1-x)*second, (1-x)*second/4, 2*u, PASSIVE_CAPTURE),
+            (x*(1-v), 0, 0, G), (x*v/2, 0, 1, G), (x*v/2, 0, min(n, 2), G))
     for i, weight in enumerate(mass):
         for e in (-1, 1):
             for prob, informed, size, g in rows:
@@ -145,7 +153,12 @@ def frontier_claims():
 
     @lru_cache(None)
     def measure(**inputs):
-        kernel = service(**inputs)
+        k = service(**inputs)
+        # At the break-even tests all branch weights and single-visit
+        # payments are binary fractions. Sum before rounding the gain.
+        kernel = fw.AdditiveKernel(k.n, k.source, k.destination, tuple(map(Fraction, k.weight)),
+                                   k.reward, k.move, labels=k.labels, block_seconds=k.block_seconds,
+                                   inventory=k.inventory, endpoint_only=True)
         gain, variance = kernel.cumulants(2)
         stats = kernel.inventory_stats()
         return gain, variance, stats["rms"], stats["relaxation_seconds"]
@@ -160,6 +173,14 @@ def frontier_claims():
     tests = [dict(mode=m, h=h, x=x, y=y, J=J, c=c, r=r, n=n, metric=k)
              for h,x,y,J,c,r in inputs for m in fw.MODE_NAMES
              for n in (1, 2, 3, 4) for k in range(4)]
+    for x, y in ((.125, 0.), (.5, .5), (.875, 1.)):
+        for mode in fw.MODE_NAMES:
+            for n in (1, 2):
+                case = dict(mode=mode, h=.5, x=x, y=y, J=2, r=.25, n=n)
+                gross = visit_moments(**case, c=0)[0]
+                cut = float(gross / (gross - visit_moments(**case, c=1)[0]))
+                for c in (math.nextafter(cut, 0.), cut, math.nextafter(cut, math.inf)):
+                    tests.append(dict(case, c=c, metric=0))
     return {"lot-frontier": dict(formula=formula, reference=reference, points=tests)}
 
 
@@ -374,15 +395,26 @@ class LotProfile(fw.InventoryProfile):
                                           trial(env.funding_period, hour, 24))
 
 
-def supplement_limits(cells):
+def sign_floor(env):
+    """Probability floor for the two price signs to align with available headroom."""
+    return (-math.expm1(-2*env.reversion*env.snapshot_interval)/2)**2
+
+
+def supplement_limits(cells, env, mode):
+    if mode == "taker" and env.name != "Common" and not env.batch_interval:
+        cells["Latency class"] = ("min, no finite upper break on mesh at fixed delays"
+                                  f" · baseline submission probability ≥ {sign_floor(env):.6f} (§8)")
+        cells["Fee sensitivity"] += (
+            " · positive through 7, negative on [7.47,7.5), idle from 7.5 (§8)"
+            if env.name == "Toxic flow" else " · positive on [0,sᵢ), idle from sᵢ (§8)")
     cells.update({"Time per event": "≤2 mode decisions, ≤2 marginal comparisons or two-level depth sums",
-                  "Memory": "1 balance, ≤2 unresolved tickets, 2 levels per side, ≤128 cached marks",
+                  "Memory": "1 balance, ≤2 unresolved tickets, 2 levels per side, one bounded size law",
                   "Offline cost": "3 policy parameters, 0 fitted coefficients, 0 control solves"})
     return cells
 
 
 def supplemental_cells(env, mode, actual_policy, profile):
-    return supplement_limits(intervention_panel(env, mode, actual_policy).run())
+    return supplement_limits(intervention_panel(env, mode, actual_policy).run(), env, mode)
 
 
 def prepare_jobs(jobs, pool):
@@ -510,7 +542,8 @@ def profile_definitions():
             "Sharpe rate": ("μ/√c₂. On the service use μ/√V.",
                             "Sign μ and Θ(|μ|/(J√Q)) as J grows for nonzero edge.", "numeric"),
             "Signed skew time": ("sgn(c₃)c₃²/c₂³. In §8, A₃ is the J² coefficient of c₃.",
-                                 "For A₃≠0, sign A₃ and Θ(A₃²/(Q³J²)) as J grows.", "numeric"),
+                                 "For A₃≠0, sign A₃ and Θ(A₃²/(Q³J²)) as J grows. "
+                                 "If A₃=0, sign c₃(0) and Θ(J⁻⁶) for nonzero c₃(0), else zero.", "numeric"),
             "Kurtosis time": ("c₄/c₂². In §8, A₄ is the J⁴ coefficient of c₄.",
                               "For A₄≠0, sign A₄ and Θ(|A₄|/Q²) at large J."+
                               (" At x=8754/12815 and c=.03, +Θ(J⁻²)." if mode == "taker" else ""), "numeric"),
@@ -530,10 +563,12 @@ def profile_definitions():
                          "Signs follow d/μ₂ with magnitude Θ(|d/μ₂|) off zero. At positive edge the service "
                          "gains +Θ(Fb) on lot two when b>0 and zero thereafter. Physical orders saturate by 2H.", "numeric"),
             "Latency class": ("Supremum of profitable decision intervals Δ at fixed venue and market clocks.",
-                              "Positive order Θ(Δ*) at a finite upper cutoff. A supported point gives a lower bound.", "numeric"),
+                              ("On the six isolated continuous books μ is +Θ(wz₀/Δ) along the mesh from baseline. "
+                               if mode == "taker" else "") +
+                              "At a finite last crossing Δ*, +Θ(Δ*). A supported point gives a lower bound.", "numeric"),
             "Time per event": ("Reconcile one notice or test two priced tickets and two displayed levels per side.",
                                "+Θ(1) for fixed precision and bounded size support.", "exact"),
-            "Memory": ("Signed lots, two tickets, two outside levels per side and bounded mark cache.",
+            "Memory": ("Signed lots, two tickets, two outside levels per side and a bounded size law.",
                        "+Θ(1) words with fixed support.", "exact"),
             "Offline cost": ("Load the size law, two limits and band ratio.",
                              "+Θ(1) for fixed support. No policy solver. Verification is separate.", "exact"),
@@ -560,10 +595,45 @@ def profile_definitions():
                 ("Interval","Δ, keeping good-through at effect plus Δ","Dilation of all service clocks gives μ∝1/Δ. Varying Δ alone changes eligibility.")):
             rows[label+" sensitivity"] = (
                 "Scale "+axis+". Estimate x∂ₓμ/μ with paired ±⅛ and ±¼ differences, bracketing supported sign changes.",
-                direct+" Inventory and orders can reverse total signs. At a smooth simple zero x*≠0 the signed "
+                direct+(" Just below sᵢ the isolated continuous taker has |μ| of order Θ(wz₀(sᵢ−s)u_fT/(2u_g Δ)), negative only on Toxic flow."
+                        if mode == "taker" and label == "Fee" else "")+
+                " Inventory and orders can reverse total signs. At a smooth simple zero x*≠0 the signed "
                 "elasticity is asymptotic to x/(x−x*) of order Θ(|x*|/|x−x*|).","numeric")
         result[mode] = rows
     return result
+
+
+def spacing_claims():
+    markets = {name: e for name, e in fw.profile_markets().items()
+               if name != "Common" and not e.batch_interval}
+
+    def reference(point):
+        env = markets[point["market"]]
+        rates = env.reference_laws()
+        # Odd counts of basis and dislocation switches in two meshes.
+        def odd(rate):
+            t = rate*2*env.snapshot_interval
+            return math.exp(-t)*math.fsum(t**n/math.factorial(n) for n in range(1, 32, 2))
+        return odd(rates["basis_flip"])*odd(rates["dislocation_flip"])
+
+    return {"lot-spacing": dict(formula=lambda p: sign_floor(markets[p["market"]]),
+                                reference=reference, points=[dict(market=n) for n in markets])}
+
+
+def skew_claims():
+    G = 1.93
+
+    def formula(point):
+        x, p = point["x"], (1-point["r"])/4
+        return 9*G*x*(G*G*(15*x*x-3179*x+12128)-331200*p*(1-x))/1280000
+
+    def reference(point):
+        kernel = service("taker", .5, point["x"], .5, point["J"], 27*G/20, point["r"])
+        return kernel.cumulants(3)[2]
+
+    points = [dict(x=x, r=r, J=j) for x in (.125, .5, .8, 1.) for r in (.1, .5, 1.)
+              for j in (0, 1, 4)]
+    return {"lot-skew": dict(formula=formula, reference=reference, points=points)}
 
 
 def verification_cases():
@@ -572,7 +642,7 @@ def verification_cases():
         for name, env in fw.profile_markets().items()} for mode in fw.MODE_NAMES}
     claims = {**size_claims(), **frontier_claims(), **calendar_claims(),
               **crossing_claims(), **cancellation_claims(),
-              **shock_claims(), **preference_claims()}
+              **shock_claims(), **preference_claims(), **spacing_claims(), **skew_claims()}
     return dict(definitions=profile_definitions(), evaluations=evaluations, unavailable={},
                 timing=timing_cases(), claims=claims)
 

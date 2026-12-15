@@ -49,11 +49,13 @@ For $i=-3,\ldots,3$ the default bid/ask clips are $3/0,3/1,2/1,2/2,1/2,1/3,0/3$.
 On book, fill or expiry delivery, reconcile the confirmed position and outstanding orders.
 On funding, apply the venue payment to eligible shares. Continue on the decision clock.
 At time t, require a funded P1, a delivered mark and book, and an open account.
-Check source time plus feed delay ≤ t and matching source dates on the account and book.
+Require 0 ≤ source time ≤ t − feed delay and matching account and book dates.
+Skip missing or invalid inputs.
 Return if any owner order is unresolved or still displayed, or i is fractional or outside [−Q,Q].
 Set E = effect(t) + Δ. Use a confirmed maker tier only if its reset is strictly after E.
 Limit tickets to the smaller of open-order and message slots. Honor the current slot window.
-Try the initially reducing side first, or buy first at i=0. For each positive clip:
+Try the initially reducing side first, or buy first at i=0. Leave reduce-only off.
+For each positive clip:
     Apply the mode’s fee bound and legal tick, then check size and notional minimums.
     If locally eligible, submit the whole clip with inclusive expiry E and debit one slot.
 At effect, match in venue priority order. A miss, rejection or partial fill keeps
@@ -221,11 +223,11 @@ Here $S$ is the pre-fill contract mark. [T §14.1] [arXiv:1106.5040 pp. 6–7]
 
 <!-- claim:persistent-full-sweep -->
 
-**Full sweeps.** In ticks let $0<\lceil w/2+f_M\rceil<w$ and the adverse move $J$ be integral. Three-lot sweeps leave the dealer flat or opposite the customer. From absolute lots $0,1,2,3$, a repeat (probability $0<r<1$) gives $2,2,3,3$ and a reversal gives $2,1,1,0$. Flow balance gives
+**Full sweeps.** In unit ticks let $2w$ and the adverse move $J$ be integral. Require $0<d=\lceil w/2+f_M\rceil<\lfloor w\rfloor$. Rounding the outside bid down at a half-tick tie puts the ask only $\lfloor w\rfloor$ ticks above the mark. Equality leaves six older lots ahead of the dealer. With strict priority on both sides, three-lot sweeps leave the dealer flat or opposite the customer. From absolute lots $0,1,2,3$, a repeat (probability $0<r<1$) gives $2,2,3,3$ and a reversal gives $2,1,1,0$. Flow balance gives
 $$
 \pi\propto(r^2(1-r),(1-r)^2,r(1-r),r^2),\quad u=\sum i\pi_i .
 $$
-Volume equals the change in absolute lots plus twice the old absolute lots on reversal. Hence mean volume is $2(1-r)u$, mean tickets $2-\pi_3$ and RMS $z_0\sqrt{\sum i^2\pi_i}$. At $g=\lceil w/2+f_M\rceil-f_M$, mean gain is $[2g(1-r)-J]u-c(2-\pi_3)$ tick-lots. At $r=1/2$ signed lots are uniform, so RMS is $2z_0$ and volume, tickets and $u$ average $12/7$ each. Use integer-jump differences and within-tick fee slopes. [B17 pp. 323–326] [T §10.1] [T §14.1]
+Volume equals the change in absolute lots plus twice the old absolute lots on reversal. Hence mean volume is $2(1-r)u$, mean tickets $2-\pi_3$ and RMS $z_0\sqrt{\sum i^2\pi_i}$. At $g=d-f_M$, mean gain is $[2g(1-r)-J]u-c(2-\pi_3)$ tick-lots. At $r=1/2$ signed lots are uniform, so RMS is $2z_0$ and volume, tickets and $u$ average $12/7$ each. Use integer-jump differences and within-tick fee slopes. [B17 pp. 323–326] [T §10.1] [T §14.1]
 
 **Capacity under full sweeps.** For base $n_0=1$ or $n_0\ge3$, put $m=\min(n_0,3)$. From flat a sweep fills $m$. Repeats leave that position unchanged and a reversal clears it. Thus absolute lots $0,m$ have weights $1-r,1$ before normalization. Mean squared lots and net gain per visit are
 $$

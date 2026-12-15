@@ -26,12 +26,18 @@ def customer_expiry(now, env):
     if t < 0 or step <= 0 or step > 2 * slot:
         return None
     event = (2 * ((t + slot) // (2 * slot)) + 1) * slot
-    next_timer = t + step
-    if env.effect_at(now) > float(event):
+    if float(event) <= now:
+        event += 2*slot
+    # The driver publishes each timer from the original epoch. Adding a
+    # step to an already rounded timestamp can invent an extra legal timer.
+    k = round(t/step)
+    next_timer = float((k+1)*step if float(k*step)==now else t+step)
+    deadline = float(event)
+    if deadline <= now or next_timer <= now or env.effect_at(now) > deadline:
         return None
-    if next_timer < event and env.effect_at(float(next_timer)) <= float(event):
+    if next_timer < deadline and env.effect_at(next_timer) <= deadline:
         return None
-    return float(event)
+    return deadline
 
 
 def _passive_gain(values, bid, ask, buy, sell, lot, message):
@@ -54,15 +60,10 @@ def competing_orders(state, env, mode):
         raise ValueError("unknown mode")
     if not isinstance(env.customer_demand, fw.MidpointCustomer):
         return ()
-    image = state.image
-    account = image.account if image is not None else None
-    if (image is None or image.touch is None or image.perp_mark is None
-            or not isfinite(image.perp_mark) or state.orders or image.own_displayed
-            or (account is not None and account.stopped)):
+    image = fw.new_cohort_image(state, env)
+    if image is None or image.perp_mark is None or not isfinite(image.perp_mark):
         return ()
-    if (image.source < 0 or float(_ratio(image.source) + _ratio(env.observation_delay)) > state.time
-            or (account is not None and account.source != image.source)):
-        return ()
+    account = image.account
     expiry = customer_expiry(state.time, env)
     lot = _ratio(env.grid.lot)
     q = _ratio(state.inventory)
@@ -70,12 +71,12 @@ def competing_orders(state, env, mode):
         return ()
 
     slots = min(env.max_orders, env.max_messages)
-    if account is not None and state.time < account.message_reset:
+    if state.time < account.message_reset:
         slots = min(slots, account.message_slots)
     if slots < 1:
         return ()
     maker_fee = env.trading_fee("maker")
-    if (account is not None and account.tier_eligible and account.fee_until is not None
+    if (account.tier_eligible and account.fee_until is not None
             and expiry < account.fee_until):
         maker_fee = account.maker_fee
     taker_fee = env.trading_fee("taker")
@@ -142,7 +143,7 @@ def competing_orders(state, env, mode):
 def policy(state, env, mode):
     """Route only P1 in a portfolio; single-book experiments pass its delivered view."""
     if isinstance(state, fw.PortfolioObservation):
-        view = state.books.get("P1")
+        view = state.decision_book("P1")
         if view is None:
             return ()
         return tuple(fw.RoutedIntent("P1", intent) for intent in competing_orders(view, env, mode))
@@ -156,6 +157,8 @@ def _renewal_kernel(env,mode,algorithm):
 
 
 def _renewal_convexity(env,mode,algorithm):
+    if not any(move and mass for move,mass in env.customer_demand.value_increments):
+        return lambda h: {"status":"unavailable","reason":"reference variance is zero"}
     model = fw.RivalQuoteRound(env.decision)
     states = model.states(env)
     kernel = fw.compile_policy(model,states,env,mode,algorithm)
@@ -185,6 +188,12 @@ def _renewal_edge(env,mode,algorithm):
     k = _renewal_kernel(env,mode,algorithm)
     if np.all(k.zero_cash_increments()):
         return 0.
+    # With centered draws and strictly profitable submissions, one-way
+    # trading earns only transient cash before the last reachable cap.
+    changes = k.inventory[k.destination]-k.inventory[k.source]
+    if (not (np.any(changes>0) and np.any(changes<0))
+            and not math.fsum(move*mass for move,mass in env.customer_demand.value_increments)):
+        return 0.
     # Adding a holding probability preserves the stationary occupation of every
     # class and its probability of being reached. Doubling gives that occupation
     # from the selected initial row even when trading eventually stops at a cap.
@@ -201,9 +210,58 @@ def _renewal_edge(env,mode,algorithm):
 
 
 def _outer_mass(env,mass):
+    mass = _ratio(mass)
     delta = 2*env.grid.tick
     terms = replace(env.customer_demand,value_increments=((-delta,mass/2),(0.,1-mass),(delta,mass/2)))
     return replace(env,customer_demand=terms)
+
+
+def _renewal_response(env, mode, dp=0, ds=0):
+    """Edge limit and directional derivative on the adjacent action cell (§8)."""
+    terms = env.customer_demand
+    tick = _ratio(env.grid.tick)
+    unit = tick*_ratio(env.grid.lot)
+    f, t, c = _ratio(env.maker_fee)/tick, _ratio(env.taker_fee)/tick, _ratio(env.new_cost)/unit
+    p = sum(_ratio(w) for move,w in terms.value_increments if move)
+    if (tuple((b,a) for b,a,_ in terms.rival_quotes) != ((3,7),(-6,2),(0,4),(-5,0))
+            or tuple((_ratio(x)/tick,_ratio(w)) for x,w in terms.value_increments)
+               != ((-2,p/2),(0,1-p),(2,p/2))
+            or (_ratio(env.capital_mark)-_ratio(env.grid.price_origin))%tick != tick/4):
+        raise ValueError("renewal sensitivity requires the four rival books and centered three-atom law")
+    w1,w2,w3,w4 = (_ratio(w) for _,_,w in terms.rival_quotes)
+    # Compare first the exact gain, then the change into the requested
+    # side of a tie. In each row keep (gain, slope, fill mass, slope).
+    zero = (0,0,0,0)
+    def action(weight, margin, hit=1, dh=0):
+        value, change = hit*margin-c, dh*margin-hit*ds*t
+        if (value,change) <= (0,0):
+            return zero
+        return tuple(weight*x for x in (value,change,hit,dh))
+    bid = sale = ask = buy_ioc = sell_ioc = zero
+    if mode != "taker":
+        bid = action(w2,Fraction(13,4)-f,p/2,Fraction(dp,2))
+        sale = action(w2,Fraction(3,4)-f)
+        ask = action(w3,Fraction(3,4)-f,p/2,Fraction(dp,2))
+    if mode != "maker":
+        buy_ioc = action(w4,Fraction(1,4)-t)
+        sell_ioc = action(w1,Fraction(11,4)-t)
+    def combine(*rows):
+        return tuple(map(sum,zip(*rows)))
+    up = combine(bid,buy_ioc)
+    down = combine(sale,ask,sell_ioc)
+    buy_first = bid[:2] >= sale[:2]
+    up0 = up if buy_first else buy_ioc
+    down0 = combine(ask,sell_ioc) if buy_first else down
+    gains = (up,combine(up0,down0),down)
+    def product(a,b):
+        return a[2]*b[2], a[3]*b[2]+a[2]*b[3]
+    weights = (product(down0,down),product(up,down),product(up,up0))
+    total = sum(w for w,_ in weights)
+    if not total:
+        return 0.,0.
+    mean = sum(w*g[0] for (w,_),g in zip(weights,gains))/total
+    slope = sum(dw*(g[0]-mean)+w*g[1] for (w,dw),g in zip(weights,gains))/total
+    return float(mean*unit/env.decision),float(slope*unit/env.decision)
 
 
 def _renewal_supplement(env,mode,algorithm,profile):
@@ -219,51 +277,69 @@ def _renewal_supplement(env,mode,algorithm,profile):
     mu = profile["edge"]
     terms = env.customer_demand
     lot = env.grid.lot
-    if mu <= 0:
-        raise ArithmeticError("the primary renewal law must have positive edge")
-    # Vary the size of the conditional selection loss through the outer atom
-    # probability p. Mark the carried lot on every draw, including no owner fill.
-    p = terms.value_increments[0][1]+terms.value_increments[-1][1]
-    def toxicity(mass):
-        return _renewal_edge(_outer_mass(env,mass),mode,algorithm)
-    def fee(multiplier):
-        change = (multiplier-1)*env.taker_fee
-        return _renewal_edge(replace(env,maker_fee=env.maker_fee+change,
-                                     taker_fee=env.taker_fee+change),mode,algorithm)
-    def derivative(f,x):
-        h = 1/16384
-        coarse = (f(x+h)-f(x-h))/(2*h)
-        fine = (f(x+h/2)-f(x-h/2))/h
-        if abs(fine-coarse) > 1.e-6*max(abs(fine),1.e-7):
-            raise ArithmeticError("unresolved interior sensitivity")
-        return (4*fine-coarse)/3
-    E_p = p*derivative(toxicity,p)/mu
-    E_f = derivative(fee,1.)/mu
-    # At either physical cap only the reducing side is feasible. With a
-    # strictly profitable eligible single on each side, the renewed book
-    # can recycle that lot. See the admissibility and tariff proof in §8.
+    p = float(sum(_ratio(w) for move,w in terms.value_increments if move))
     bid_tick = env.grid.tick
     cash_tick = bid_tick*lot
     f,t,c = env.maker_fee/bid_tick,env.taker_fee/bid_tick,env.new_cost/cash_tick
-    passive_buy = 3.25-f-c/(p/2)
-    passive_sell = max(.75-f-c,.75-f-c/(p/2))
+    # Only the improving bid can add a missing direction as p increases.
+    # In particular, restoring incidence cannot repair a lost sale.
+    if not _renewal_response(_outer_mass(env,1),mode)[0]:
+        break_text = "no profitable incidence on 0≤p≤1"
+    elif _renewal_response(_outer_mass(env,0),mode)[0]:
+        break_text = "positive throughout 0≤p≤1"
+    else:
+        threshold = 2*_ratio(env.new_cost)/(_ratio(lot)*(_ratio(3.25)*_ratio(bid_tick)-_ratio(env.maker_fee)))
+        break_text = f"positive for p>{threshold} (≈{float(threshold):.8g})"
+    base = _renewal_response(env,mode)[0]
+    if not math.isclose(mu,base,rel_tol=1.e-10):
+        raise ArithmeticError("renewal occupation and FIFO edge disagree")
+    def response(*, fee=False, rms=False):
+        left = _renewal_response(env,mode,ds=-1) if fee else (
+            _renewal_response(env,mode,dp=-1) if p else None)
+        right = _renewal_response(env,mode,ds=1) if fee else (
+            _renewal_response(env,mode,dp=1) if p<1 else None)
+        if left and right and (left[0]!=base or right[0]!=base):
+            return f"left limit {left[0]:.8g}, right limit {right[0]:.8g} cash/s, no derivative"
+        if not fee and not p:
+            slope = 0. if rms else right[1]
+            return f"elasticity undefined at zero, right slope {slope:.8g} cash/s"
+        if left and right and -left[1]!=right[1]:
+            scale = math.sqrt(p)/bid_tick if rms else 1.
+            return f"left slope {-left[1]*scale:.8g}, right slope {right[1]*scale:.8g} cash/s"
+        slope = -left[1] if left else right[1]
+        if not base:
+            return "zero recurrent edge, slope 0, elasticity undefined"
+        if fee:
+            return f"E_s={slope/base:.8g}"
+        value = (2 if rms else 1)*p*slope/base
+        return ("left " if p==1 else "")+f"elasticity {value if value else 0:.8g}"
+    if not base:
+        trapped = "zero recurrent edge, both slopes 0, elasticity undefined"
+        return {**measured,"Capacity":"0→1 lot: zero recurrent increment, elasticity undefined",
+                "Volatility sensitivity":f"{response(rms=True)}, {break_text}",
+                "Toxicity sensitivity":f"{response()}, {break_text}",
+                "Flow sensitivity":trapped,"Fee sensitivity":response(fee=True),
+                "Interval sensitivity":trapped,"Latency class":"none: no profitable interval"}
+    # At either physical cap only the reducing side is feasible. With a
+    # strictly profitable eligible single on each side, the renewed book
+    # can recycle that lot. See the admissibility and tariff proof in §8.
+    passive_buy = 3.25-f-c/(p/2) if p else -math.inf
+    passive_sell = .75-f-c
     immediate_buy = .25-t-c
     immediate_sell = 2.75-t-c
     buy = {"maker":passive_buy,"taker":immediate_buy,"mixed":max(passive_buy,immediate_buy)}[mode]
     sell = {"maker":passive_sell,"taker":immediate_sell,"mixed":max(passive_sell,immediate_sell)}[mode]
     tariff_break = 1+min(buy,sell)/t
-    p_break = 2*c/(3.25-f)
-    break_text = f"positive for p>{p_break:.8g}" if mode=="maker" else "positive throughout 0≤p≤1"
     jump_rms = 2*bid_tick*math.sqrt(p)
     L,d = 2*terms.slot,env.effect_delay
     half = (L-d)/L
     return {**measured,"Capacity":f"0→1 lot: {mu/lot:.8g} cash/(s·share); optimum 1 lot at cap",
             "Volatility sensitivity":f"Brownian σ=0; no Brownian scale to vary in this law. "
-                        f"Private-increment RMS {jump_rms:.8g} cash/share, elasticity {2*E_p:.8g}; {break_text}",
-            "Toxicity sensitivity":f"Outer-pair mass p={p:.8g}, elasticity {E_p:.8g}; {break_text}",
+                        f"Private-increment RMS {jump_rms:.8g} cash/share, {response(rms=True)}; {break_text}",
+            "Toxicity sensitivity":f"Outer-pair mass p={p:.8g}, {response()}; {break_text}",
             "Flow sensitivity":f"Compulsory rate 1/{L:g}/s. Slightly slower calendar → {half:.8g}× base edge; "
                        f"higher rate → 0 by the timer gate. Positive for 0<rate≤1/{L:g}; no derivative at lock",
-            "Fee sensitivity":f"Common shift (s−1)f_T: E_s={E_f:.8g} at s=1, first zero at s={tariff_break:.8g}",
+            "Fee sensitivity":f"Common shift (s−1)f_T: {response(fee=True)} at s=1, first zero at s={tariff_break:.8g}",
             "Interval sensitivity":f"Physical calendar fixed: left edge limit {half:.8g}× base; "
                        f"right limit 0. Profitable for 0.001≤Δ≤{L:g} s, no derivative at lock",
             "Latency class":f"min (maximum {L:g} s on the fixed schedule)"}
@@ -368,7 +444,15 @@ def renewal_claims():
     def fee_reference(point):
         x = _ratio(point["x"])
         env = fw.rival_quote_preset(maker=float(_ratio(.03)+x),taker=float(_ratio(.07)+x))
-        return still_trades(env,point["mode"])
+        mode = point["mode"]
+        active = still_trades(env,mode)
+        mu = _renewal_edge(env,mode,policy)
+        cells = _renewal_supplement(env,mode,policy,{"edge":mu})
+        possible = still_trades(_outer_mass(env,1),mode)
+        for key in ("Toxicity sensitivity","Volatility sensitivity"):
+            if ("no profitable incidence" in cells[key]) == bool(possible):
+                raise ArithmeticError("incidence cannot restore an unavailable reducing direction")
+        return active
 
     def incidence_formula(point):
         # v=2 sqrt(p) is the private innovation's RMS in ticks.
@@ -382,7 +466,60 @@ def renewal_claims():
         p = (_ratio(point["v"])/2)**2
         law = ((-2,float(p/2)),(0,float(1-p)),(2,float(p/2)))
         env = fw.rival_quote_preset(maker=point["f"],message=point["c"],increments=law)
-        return still_trades(env,point["mode"])
+        mode = point["mode"]
+        active = still_trades(env,mode)
+        if mode=="maker" and p and p*(_ratio(3.25)-_ratio(point["f"]))==2*_ratio(point["c"]):
+            mu = _renewal_edge(env,mode,policy)
+            cells = _renewal_supplement(env,mode,policy,{"edge":mu})
+            if (mu or "left limit 0, right limit" not in cells["Toxicity sensitivity"]
+                    or "right limit 0 cash/s" not in cells["Fee sensitivity"]
+                    or "no derivative" not in cells["Volatility sensitivity"]):
+                raise ArithmeticError("a zero-score bid must lose the tie to withdrawal")
+        if p in (0,1):
+            mu = _renewal_edge(env,mode,policy)
+            cells = _renewal_supplement(env,mode,policy,{"edge":mu})
+            fit = _renewal_convexity(env,mode,policy)(env.decision)
+            if (mu>0) != bool(active) or fit["status"] != "unavailable":
+                raise ArithmeticError("endpoint turnover or decision regression disagrees with support")
+            if not p:
+                nearby = _renewal_edge(_outer_mass(env,2.**-14),mode,policy)
+                if (not math.isclose(nearby,mu,rel_tol=1.e-12)
+                        or any("right slope 0" not in cells[key] for key in
+                               ("Toxicity sensitivity","Volatility sensitivity"))):
+                    raise ArithmeticError("inconsistent zero-incidence limit")
+            else:
+                # Check the printed left response independently by differentiating
+                # the first cumulant with a much smaller, first-order secant.
+                h = 2.**-21
+                def rate(mass):
+                    return _renewal_kernel(_outer_mass(env,mass),mode,policy).cumulants(1)[0]
+                end = rate(1.)
+                slope = (end-rate(1-h))/h
+                for key,multiple in (("Toxicity sensitivity",1),("Volatility sensitivity",2)):
+                    value = float(cells[key].split("left elasticity ")[1].split(";")[0])
+                    if not math.isclose(value,multiple*slope/end,rel_tol=1.e-6,abs_tol=1.e-8):
+                        raise ArithmeticError("endpoint elasticity disagrees with the cash cumulant")
+        return active
+
+    def boundary_law(point):
+        base = fw.rival_quote_preset(message=point["ticket"])
+        return _outer_mass(base,Fraction(point["p"]))
+
+    def boundary_formula(point):
+        return _renewal_response(boundary_law(point),point["mode"],dp=point["direction"])[point["order"]]
+
+    def boundary_reference(point):
+        env,mode,sign = boundary_law(point),point["mode"],point["direction"]
+        if not sign:
+            return _renewal_edge(env,mode,policy)
+        # Approach the tie within a single action cell. Extrapolate the
+        # value or differentiate using three distinct nonzero distances.
+        h = Fraction(1,65536)
+        a,b,c = (_renewal_edge(_outer_mass(env,Fraction(point["p"])+sign*i*h),mode,policy)
+                 for i in (1,2,3))
+        if point["order"]:
+            return (-5*a+8*b-3*c)/(2*float(h))
+        return 3*a-3*b+c
 
     def orbit_formula(point):
         period,step,delay = point["L"],point["h"],point["d"]
@@ -406,19 +543,51 @@ def renewal_claims():
             raise ArithmeticError("two timers targeted one compulsory customer")
         return len(attended)/(repeat//period)
 
+    def last_timer(point):
+        # Assign each timer to the first customer strictly after the timer.
+        # Orders sent at an event are processed after the customer.
+        h, slot, delay = map(_ratio, (point['h'],point['slot'],point['delay']))
+        event = float(point['odd']*slot)
+        previous = float((point['odd']-2)*slot)
+        dates = [float(n*h) for n in range(1+math.ceil(point['odd']*slot/h))]
+        valid = [t for t in dates if previous<=t<event and float(_ratio(t)+delay)<=event]
+        return max(valid,default=-1.)
+
+    def timer_reference(point):
+        base = fw.rival_quote_preset()
+        env = replace(base,decision=point['h'],effect_delay=point['delay'],
+                      customer_demand=replace(base.customer_demand,slot=point['slot']))
+        target = point['odd']*_ratio(point['slot'])
+        dates = [float(n*_ratio(point['h'])) for n in range(1+math.ceil(target/_ratio(point['h'])))]
+        winners = [t for t in dates if customer_expiry(t,env)==float(target)]
+        if len(winners)>1:
+            raise ArithmeticError("duplicate decision at a rounded customer date")
+        return winners[0] if winners else -1.
+
     fee_points = [dict(mode=mode,x=float(_ratio(limit)+_ratio(offset))) for mode,limit in
                   (("maker",.67),("taker",.13),("mixed",2.63)) for offset in (-.000001,0,.000001)]
     incidence_points = [dict(mode="maker",f=f,c=c,v=v) for f,c,v in
                         ((.05,.10,.49),(.05,.10,.50),(.05,.10,.51),
                          (.03,.05,.3),(.03,.05,.4),(.05,.025,.25))]
-    incidence_points += [dict(mode=m,f=.03,c=.05,v=v) for m in ("taker","mixed") for v in (0,1.,2.)]
+    incidence_points += [dict(mode=m,f=.03,c=.05,v=v) for m in fw.MODE_NAMES for v in (0,1.,2.)]
+    boundaries = [dict(mode=m,ticket=.05,p=p,direction=direction,order=0)
+                  for m in ("maker","mixed") for p in ("5/161","5/36","72/161")
+                  for direction in (-1,0,1)]
+    boundaries += [dict(mode="maker",ticket=0.,p="0",direction=1,order=1)]
+    boundaries += [dict(mode="maker",ticket=.05,p=p,direction=1,order=1)
+                   for p in ("5/161","5/36","72/161")]
     orbit_points = [dict(L=L,h=h,d=d) for L,h,d in
                     ((60,60,30),(60,59,30),(61,60,30),(59,60,30),
                      (72,60,30),(120,60,30),(60,48,30),(60,60,0))]
     return {"renewal-fee-withdrawal":dict(formula=fee_formula,reference=fee_reference,points=fee_points),
+            "renewal-action-limits":dict(formula=boundary_formula,reference=boundary_reference,points=boundaries),
             "renewal-incidence-volatility":dict(formula=incidence_formula,reference=incidence_reference,
                                                points=incidence_points),
-            "renewal-timer-orbit":dict(formula=orbit_formula,reference=orbit_reference,points=orbit_points)}
+            "renewal-timer-orbit":dict(formula=orbit_formula,reference=orbit_reference,points=orbit_points),
+            "published-timer":dict(formula=last_timer,reference=timer_reference,
+                points=[dict(h=h,slot=s,delay=d,odd=n) for h,s,d in
+                        ((30/7,30.,30.),(1/3,1/3,.5),(2/3,1/3,1/3),(60.,30.,30.))
+                        for n in (1,3,7,9,15)])}
 
 
 def competition_claims():
