@@ -227,7 +227,7 @@ Start flat with 500 tick-lots each, one-lot cap, $x=J=0$, $h=.5$, $f_M=1/32,f_T=
 | M03 | Retains earned rank. Require fresh posts to join or abstain, including after cancellation. Risk ≥ .995526. | $0\le\zeta\le\zeta_*$ under that restriction |
 | M04 | Enters behind the best for residual demand. No ordinary improvement from flat. Risk ≥ .994524. | $0\le\zeta\le\zeta_*$ |
 
-E11 requires a cancellation in the current image. Recheck fresh placement by M03 and M04 when implemented. Without the restriction, copying E10 and intercepting the fifth lot wins immediately for $\zeta>0$. Even at zero, a rival that improves selectively and exits on weaker books wins from visit 20.
+E11 requires a cancellation in the current image. The [M03 join](../framework/metrics.md#direct-checks-on-two-fifo-markets) and [M04 gap order](../framework/metrics.md#which-side-of-the-surviving-depth-should-quote-first) satisfy these restrictions from flat. Without the restriction, copying E10 and intercepting the fifth lot wins immediately for $\zeta>0$. Even at zero, a rival that improves selectively and exits on weaker books wins from visit 20.
 
 ## 12. Provenance
 

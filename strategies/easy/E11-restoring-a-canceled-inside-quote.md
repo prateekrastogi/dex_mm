@@ -226,7 +226,7 @@ Start flat with independently drawn openings throughout, equal capital and the s
 | E18 | Opens after an external sweep, when this rule withholds. | On $\mathcal D$ maker wins for $N\ge 1$ even allowing any entry on trade. |
 | M04 | Prepositions behind a still occupied best to intercept residual sweep size. | On $\mathcal D$ maker wins for $N\ge 1$ even granting all legal inward reversals. |
 
-The [risk bound](../framework/metrics.md#which-dealers-can-earn-the-canceled-tick) covers competing IOCs and unrestricted inward orders, even with a fixed first cancellation. At Frequent inputs over 120 visits maker risk is .00176487 against .05694056 for the best enlarged competing menu. Shorten E10 expiry to 90 seconds. E18 receives no qualifying sweep group. Recheck M04’s placement behind the surviving best when implemented.
+The [risk bound](../framework/metrics.md#which-dealers-can-earn-the-canceled-tick) covers competing IOCs and unrestricted inward orders, even with a fixed first cancellation. At Frequent inputs over 120 visits maker risk is .00176487 against .05694056 for the best enlarged competing menu. Shorten E10 expiry to 90 seconds. E18 receives no qualifying sweep group. On the [tested vacancy books](../framework/metrics.md#what-happens-on-the-earlier-comparison-books) M04 has no gap from flat and abstains.
 
 ## 12. Provenance
 

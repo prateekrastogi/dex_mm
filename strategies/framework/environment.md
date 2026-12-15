@@ -1718,6 +1718,26 @@ Take $r,x,p\in[0,1]$ and nonnegative whole ticks $j,N$. The forecast uses the or
 
 Translate the next ladder by the cumulative whole-tick mark change. At translation $h$, trade cash changes by $-h(q'-q)$ and the change in marked holdings rises by $h(q'-q)$. These cancel because fees and eligibility are independent of absolute price. With the last receipt in hand and the message window reset, the three signed holdings suffice for the next M03 increment. Starting each conditional row at cash $500-99.5q$ chooses a common origin for measuring that increment. Compound the paid transitions, retaining every gain and loss and never assuming a free liquidation. [C10 pp. 234–235] [C10 pp. 248–250] [T §14.1]
 
+#### A gap before a sweep
+
+The calculator's `gap_service` isolates the race between outside replenishment and a new passive limit behind the best. Keep the two one-second appointments, publication and receipt delays, signed cap, equity, fees, operating credit and message limits of the [retention service](#earned-rank-in-a-continuous-fifo-queue). Set the initial perpetual mark to 100 ticks, reference half-spread to three ticks and placement cost to $c$ tick-lots. The ordinary customer law has sizes two and three. At the start of each two-second visit draw a fair dealer side $e$, positive for a buy. In the table orient prices by $e(P-M)$ in ticks from the then current mark $M$. An opposite-side order at $+3$ is an ask three above the mark when $e=1$ and a bid three below it when $e=-1$. [T §2.5] [T §6.2] [B6 pp. 103–105] [L3 pp. 215–223]
+
+| Time in 32nds of a second | Public book and matching events |
+|---|---|
+| 0 | With probability $1-x$ open at $-3,+3$ with two outside lots on the $e$ side and one opposite. With probability $x$ open at $-6,-2$ with three and one respectively. Leave the tick immediately behind the $e$ best vacant. All deeper levels carry one outside lot each. |
+| 8, 16 | Decide on the opening publication, then admit the submitted order. |
+| 14 or 17 | One outside lot joins the vacant price, early with probability $r$, late otherwise. If the dealer has already posted there it keeps precedence over the late lot. |
+| 18 | A customer of sign $-e$ requests three lots with probability $p$ and two otherwise, limited to the original gap tick. The three-lot request moves the mark by $-ej$ ticks after matching even on a dealer miss. |
+| 22, 28 | Purge residual orders at no charge. Then move the mark by an independent fair $\pm N$ ticks. |
+| 32 | Open a new book at $+1,+3$ in coordinates relative to the updated mark, one lot at every occupied tick and no gap. |
+| 40, 48 | Decide on the second publication, then admit the order. |
+| 50, 54 | A customer of sign $e$ requests two lots with probability $y$, one otherwise, limited to $+3$. There is no price shock. Purge residuals. |
+| 64 | Carry marked gains and actual stock through renewal. |
+
+Draw the signs, shift, arrival order, two sizes and noise independently, with $r,p,x,y$ in $[0,1]$, $j,N$ nonnegative integers and $c\ge0$. Publish every eight clock units after due events. Both report and order delays are eight units. Only the listed orders can change depth. The first purge is reported by 30 and the second by 62. Clear the public tape and depletion history at the **two-second** renewal. Each conditional row starts with all earlier fills known and no commitments. Translate the mark and both ladders together as in the retention service. A failed resale still leaves a funded holding. The three starting holdings suffice under this report convention. No funding, reward, fee change, liquidation or artificial payment for leaving the visit occurs. [T §1.2] [T §1.5] [T §14.1]
+
+The [M04 frontier](../medium/M04-gap-placement-before-a-sweep.md#6-modes) uses $p=1/4$, $y=j=N=1$, $c=1/32$ and varies $(r,x)$. The policy forecasts replenishment and offset from the delivered view. The matcher draws their actual outcomes even when the dealer abstains. This is an illustrative FIFO experiment with specified outside orders. On Common the outside book evolves continuously and the tape is persistent. [T §6.7] [arXiv:1312.0563 pp. 15–18]
+
 #### Losing one displayed exit price
 
 Use the one-second inventory service above with a two-lot cap, $w=2$ ticks, unit lot and tick, fees $.03,.07$, no funding or incentives and equal initial equity of 500 tick-lots. Start flat. The perpetual mark and oracle coincide at 100. At each publication, draw $k=1$ with probability $h\in(0,1)$, otherwise $k=2$. Both sides display $4-k$ lots at the best price, $k$ one tick deeper and six at each subsequent tick. One dealer side $e$ is requested, buy or sell with equal probability. The published book can reveal this sign in the displaced case below. The customer has direction $-e$. These laws vary the **price** bearing the depth. They assume no knowledge of which provider owns each lot. [T §2.3] [T §16.1] [arXiv:2603.09164 pp. 5–9, 24–25]

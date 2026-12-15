@@ -13634,6 +13634,108 @@ def retention_service(policy, mode, turnover, sweep, displacement=0, *, cost=1/2
                           labels=names[0], block_seconds=2., endpoint_only=True, inventory=states)
 
 
+def gap_service(policy, mode, refill, sweep, displaced, *, resale=1, move=1, noise=0, cost=1/32):
+    """Two FIFO appointments. The first competes for a vacant price.
+
+    Outside replacement can precede or follow dealer admission at the same price.
+    An independent second book offers a real disposal. A failed offset leaves stock.
+    Signs, news and customers are drawn regardless of dealer participation.
+    Return the transition law reachable from flat, in increasing inventory order.
+    """
+    if (mode not in MODE_NAMES or not all(_band_input(x) and 0 <= x <= 1
+            for x in (refill, sweep, displaced, resale)) or not _band_input(cost) or cost < 0):
+        raise ValueError("invalid gap service law")
+    refill, sweep, displaced, resale = map(_band_number, (refill, sweep, displaced, resale))
+    move, noise = _count(move), _count(noise)
+    env = replace(_inventory_service_market(maker=.125, taker=.25, message=0.),
+                  name="Gap service", new_cost=_band_number(cost), half_spread=3., size_benchmark=1., size_at_depth=1,
+                  size_law=((2, 1-sweep), (3, sweep)), informed_probability=float(sweep),
+                  informed_by_size=((2, 0.), (3, 1.)), informed_move=float(move),
+                  dislocation=0., reversion=0., signal_rate=0., stress_switch_rate=0.)
+    states = (-1, 0, 1)
+    rows = []
+
+    def customer(path, sign, lots, limit, jump):
+        outside = path.book.outside()
+        old = path.account.quantity
+        execute = path.outer_execution(sign, outside.midpoint(env.grid))
+        path.sweep_volume(sign, lots, limit, False, execute)
+        path.report_depletion(sign, outside)
+        path.sweep_mark_move(old, jump)
+
+    def visit(e, shifted, early, k, shock, follow, weight):
+        depth, offset = (3, 6) if shifted else (2, 3)
+        price = 100-e*offset
+        other = 100+e*(-2 if shifted else 3)
+        book = Touch(price, other, depth, 1) if e == 1 else Touch(other, price, 1, depth)
+        gap = price-e
+        for i in states:
+            path = _MarketDriver(env, "perpetual", 41, False, 2048, 128, False)
+            path.decimal_bills = True
+            path.law = dict(path.law, basis_amplitude=0.)
+            path.book = _PathQueueBook(book, 1, 128)
+            path.book.store(e, gap, [])
+            path.depth_debt = {}  # No automatic replenishment or opposite-side shift.
+            path.account.quantity = path.confirmed_q = i
+            path.initial_nav = 500.
+            path.account.cash = path.initial_nav-i*path.mark()
+            for tick in (0, 8, 14, 16, 17, 18, 22, 24, 28, 32, 40, 48, 50, 54, 56, 64):
+                t = tick/32
+                path.accrue_inventory(t-path.now)
+                path.now = t
+                path.expire_to(t, False)
+                path.execute_due()
+                if tick == (14 if early else 17):
+                    path.book.join(e, gap, 0, 1)
+                    path.publish(PublicBookEvent(t, "add", e, gap, 1))
+                elif tick == 18:
+                    customer(path, -e, k, gap, -e*move if k == 3 else 0)
+                elif tick in (22, 54):
+                    for identifier in tuple(path.resting):
+                        path.end_order(identifier, "expired")
+                elif tick == 28:
+                    path.sweep_mark_move(path.account.quantity, shock)
+                elif tick == 32:
+                    if path.resting or path.messages or path.account.holds:
+                        raise ArithmeticError("cannot renew across outstanding commitments")
+                    mid = int(path.mark())+2*e
+                    path.book = _PathQueueBook(Touch(mid-1, mid+1, 1, 1), 1, 128)
+                    path.depth_debt = {}
+                elif tick == 50:
+                    customer(path, e, follow, mid+e, 0)
+                path.expire_to(t, True)
+                if tick < 64 and tick % 8 == 0:
+                    path.publish_image()
+                if tick in (8, 40):
+                    path.deliver(policy, mode)
+            closing = path.observation()
+            q = path.account.quantity
+            if (path.resting or path.messages or path.account.holds or closing.orders
+                    or closing.inventory != q or q not in states):
+                raise ArithmeticError("incomplete gap service reconciliation")
+            cash = path.paid_channels(path.flows)
+            gain = path.account.grid_equity(path.mark(), relative_to=path.initial_nav)
+            if not math.isclose(gain, math.fsum(cash), rel_tol=1e-12, abs_tol=1e-12):
+                raise ArithmeticError("gap payments do not reconcile")
+            rows.append((i+1, states.index(q), weight, cash,
+                         path.mark()-env.capital_mark, tuple(path.flows)))
+
+    shocks = (noise, -noise) if noise else (0,)
+    for e in (-1, 1):
+        for shifted, x in ((False, 1-displaced), (True, displaced)):
+            for early, r in ((False, 1-refill), (True, refill)):
+                for k, p in env.size_law:
+                    for follow, y in ((1, 1-resale), (2, resale)):
+                        mass = x*r*p*y/(2*len(shocks))
+                        if mass:
+                            for shock in shocks:
+                                visit(e, shifted, early, k, shock, follow, mass)
+    source, target, weights, rewards, moves, names = zip(*rows)
+    kernel = AdditiveKernel(len(states), source, target, weights, rewards, moves,
+                            labels=names[0], block_seconds=2., endpoint_only=True, inventory=states)
+    return kernel._reachable_kernel((1,))[1]
+
+
 def forced_mix_service(policy, mode, forced, dislocation, followup, *, noise=2, cost=1/1024):
     """One-second FIFO visits mixing stress-aligned and ordinary sweeps.
 
