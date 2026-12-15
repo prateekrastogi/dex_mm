@@ -6552,6 +6552,7 @@ class MarketImage(NamedTuple):
     customer_window: Optional[CustomerWindow] = None
     last_signed_sweep: Optional[tuple] = None
     removal: Optional[InsideRemoval] = None
+    external_fifo: bool = False
 
     def best_two_levels(self):
         """Return occupied bid and ask prefixes, or None for a contradictory image."""
@@ -6694,6 +6695,7 @@ def _delivery_time(source, env):
 def _delivered(source, now, env):
     """Use the publication clock of the shared delivery queue."""
     return (_reported_number(source) and source >= 0 and _reported_number(now)
+            and _reported_number(env.observation_delay) and env.observation_delay >= 0
             and _decimal(_delivery_time(source, env)) <= _decimal(now))
 
 
@@ -6749,7 +6751,8 @@ def delivered_account_image(state, env, *, exact_dates=False):
     if not isinstance(image, MarketImage) or not active_account(image, env, exact_dates=exact_dates):
         return None
     if exact_dates:
-        if (_report_date(state.time, True) is None or
+        if (not _band_input(env.observation_delay) or env.observation_delay < 0 or
+                _report_date(state.time, True) is None or
                 _band_number(state.time) < _band_number(image.source) + _band_number(env.observation_delay)):
             return None
     elif not _delivered(image.source, state.time, env):
@@ -6788,6 +6791,11 @@ def new_cohort_image(state, env, *, exact_dates=False):
 def current_band_image(view, env, *, history=0):
     """Current mark, outside book and fixed per-share terms for a fresh cohort."""
     image = new_cohort_image(view, env)
+    return current_pricing_image(image, view, env, history=history)
+
+
+def current_pricing_image(image, view, env, *, history=0):
+    """Validate prices and fees after checking the delivered account, also during review."""
     if (image is None or not current_mesh_image(image.source, view.time, env, history=history)
             or image.best_two_levels() is None or not _band_input(image.perp_mark)
             or not _reported_number(view.inventory)
@@ -7191,6 +7199,8 @@ class _PriorityQueueBook(_PathQueueBook):
 
 
 class _MarketDriver:
+    external_fifo = True
+
     def __init__(self, env, product, seed, wallet, path_cap, level_cap, trace, depth_levels=5):
         self.env = env
         self.product = product
@@ -8080,7 +8090,7 @@ class _MarketDriver:
                                  self.book.displayed_levels(-1,self.depth_levels),own,
                                  self.account.priority_stake.statement(self.now) if self.has_account and self.account.priority_stake else None,
                                  self.private_account_image(),self.customer_window,self.last_signed_sweep,
-                                 removal))
+                                 removal, self.external_fifo and self.priority is None))
 
     def execute_due(self, block=False):
         """Apply due messages, leaving inclusive expiry to the last event at this time."""
@@ -8324,6 +8334,9 @@ def _validate_path(env,product,mode,horizon):
 
 
 class _ReducedMarketDriver(_MarketDriver):
+    # Reduced reach absorbs outside depth in a random price threshold.
+    external_fifo = False
+
     def __init__(self,env,product,seed,wallet,path_cap,level_cap,trace,depth_levels=5):
         super().__init__(env,product,seed,wallet,path_cap,level_cap,trace,depth_levels)
         if self.trade_sign_response is not None:
@@ -13525,6 +13538,100 @@ def marginal_lot_service(policy, mode, low, dislocation, followup, *, noise=2, c
     return AdditiveKernel(len(states), source, target, weights, rewards, moves,
                           labels=names[0], block_seconds=mild.decision,
                           endpoint_only=True, inventory=states)
+
+
+def retention_service(policy, mode, turnover, sweep, displacement=0, *, cost=1/256,
+                      cancel=1/256, move=1, noise=0):
+    """Two one-second decisions in a renewed FIFO book, carrying signed inventory.
+
+    Only a surviving opening outside lot can turn over. Its replacement joins
+    behind any incumbent at the same tick. The displaced book has no customer.
+    A protected two-lot customer moves the mark even when the dealer misses.
+    """
+    if (mode not in MODE_NAMES or not all(_band_input(p) and 0 <= p <= 1
+            for p in (turnover, sweep, displacement)) or not all(
+            _band_input(c) and c >= 0 for c in (cost, cancel))):
+        raise ValueError("invalid FIFO retention law")
+    move, noise = _count(move), _count(noise)
+    turnover, sweep, displacement = map(Fraction, (turnover, sweep, displacement))
+    env = replace(_inventory_service_market(maker=.125, taker=.25, message=float(cost)),
+                  name="FIFO retention service", capital_mark=99.5, half_spread=.5,
+                  size_benchmark=1., size_at_depth=1, cancel_cost=float(cancel),
+                  hit_intercept=.5, stress_switch_rate=0., reversion=0.,
+                  signal_rate=0., dislocation=0., informed_probability=float(sweep),
+                  size_law=((1, float(1-sweep)), (2, float(sweep))),
+                  informed_by_size=((1, 0.), (2, 1.)), informed_move=float(move))
+    states = (-1, 0, 1)
+    shocks = (noise, -noise) if noise else (0,)
+    rows = []
+
+    def visit(shift, renew_bid, renew_ask, side, lots, mass):
+        if not mass:
+            return
+        book = Touch(99+shift, 100+shift, 1, 1)
+        for i in states:
+            for shock in shocks:
+                path = _MarketDriver(env, "perpetual", 41, False, 2048, 128, False)
+                path.law = dict(path.law, basis_amplitude=0.)
+                path.book = _PathQueueBook(book, env.size_at_depth, 128)
+                path.depth_debt = {}  # No automatic recentering of consumed levels.
+                path.account.quantity = path.confirmed_q = i
+                path.initial_nav = 500.
+                path.account.cash = path.initial_nav-i*path.mark()
+                for t in (0., .25, .5, .75, 1., 1.25, 1.5, 1.5625, 1.6875, 1.75, 2.):
+                    path.accrue_inventory(t-path.now)
+                    path.now = t
+                    path.expire_to(t, False)
+                    path.execute_due()
+                    if t == .75:
+                        for e, price, renew in ((1, book.bid, renew_bid), (-1, book.ask, renew_ask)):
+                            if not renew or not path.book.external(e, price):
+                                continue
+                            path.book.cancel_outside(e, price, 1, path.rank_rng)
+                            path.publish(PublicBookEvent(t, "cancel", e, price, 1))
+                            path.book.join(e, price, 0, 1)
+                            path.publish(PublicBookEvent(t, "add", e, price, 1))
+                    elif t == 1.5625 and lots:
+                        outside = path.book.outside()
+                        old = path.account.quantity
+                        limit = book.ask if side == 1 else book.bid
+                        execute = path.outer_execution(side, outside.midpoint(env.grid))
+                        path.sweep_volume(side, lots, limit, False, execute)
+                        path.report_depletion(side, outside)
+                        if lots == 2:
+                            path.sweep_mark_move(old, side*move)
+                    elif t == 1.6875:
+                        for identifier in tuple(path.resting):
+                            path.end_order(identifier, "expired")
+                    elif t == 2.:
+                        path.sweep_mark_move(path.account.quantity, shock)
+                    path.expire_to(t, True)
+                    if t < 2. and t % env.snapshot_interval == 0:
+                        path.publish_image()
+                    if t in (.25, 1.25):
+                        path.deliver(policy, mode)
+                closing = path.observation()
+                q = path.account.quantity
+                if (path.resting or path.messages or path.account.holds or closing.orders
+                        or closing.inventory != q or q not in states):
+                    raise ArithmeticError("incomplete FIFO renewal")
+                cash = path.paid_channels(path.flows)
+                gain = path.account.grid_equity(path.mark(), relative_to=path.initial_nav)
+                if not math.isclose(gain, math.fsum(cash), rel_tol=1e-12, abs_tol=1e-12):
+                    raise ArithmeticError("FIFO payments do not reconcile")
+                rows.append((i+1, states.index(q), mass/len(shocks), cash,
+                             path.mark()-env.capital_mark, tuple(path.flows)))
+
+    renewals = ((False, 1-turnover), (True, turnover))
+    for sign in (-1, 1):
+        visit(2*sign, False, False, 0, 0, displacement/2)
+        for bid, p in renewals:
+            for ask, r in renewals:
+                for n, s in ((1, 1-sweep), (2, sweep)):
+                    visit(0, bid, ask, sign, n, (1-displacement)*p*r*s/2)
+    source, target, weights, rewards, moves, names = zip(*rows)
+    return AdditiveKernel(len(states), source, target, weights, rewards, moves,
+                          labels=names[0], block_seconds=2., endpoint_only=True, inventory=states)
 
 
 def forced_mix_service(policy, mode, forced, dislocation, followup, *, noise=2, cost=1/1024):
