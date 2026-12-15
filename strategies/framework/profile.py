@@ -88,7 +88,10 @@ class Grid:
 
     def __post_init__(self):
         for field in ("tick", "lot", "price_origin", "minimum_size", "minimum_notional"):
-            object.__setattr__(self, field, _grid_scalar(getattr(self, field)))
+            value = _grid_scalar(getattr(self, field))
+            if isinstance(value, (bool, np.bool_)) or not isfinite(value):
+                raise ValueError(f"order grid requires finite numerical {field}")
+            object.__setattr__(self, field, value)
         if self.tick <= 0 or self.lot <= 0 or min(self.minimum_size, self.minimum_notional) < 0:
             raise ValueError("invalid order grid")
 
@@ -792,7 +795,17 @@ class Market:
     anchor_session: Optional[AnchorSession] = None
 
     def __post_init__(self):
-        object.__setattr__(self, "size_benchmark", _grid_scalar(self.size_benchmark))
+        # Normalize flow inputs before signed arithmetic, probability sums
+        # and caching. A short NumPy float and its binary64 expansion can
+        # compare equal despite having different printed decimal values.
+        for name in ("size_benchmark", "half_spread", "kappa", "hit_intercept",
+                     "informed_probability", "informed_move", "liquidation_rate", "stress_switch_rate"):
+            object.__setattr__(self, name, _grid_scalar(getattr(self, name)))
+        for name in ("max_messages", "max_orders"):
+            object.__setattr__(self, name, _count(getattr(self, name)))
+        for name in ("size_law", "informed_by_size"):
+            law = tuple((_grid_scalar(k), _grid_scalar(p)) for k, p in getattr(self, name))
+            object.__setattr__(self, name, law)
         if self.anchor_session is not None or isinstance(
                 self.customer_demand, (ContinuationSession, TurnoverSession, CapacitySession)):
             # The clock, cash debits and probability masses must use the
@@ -807,8 +820,7 @@ class Market:
                 if not _reported_number(value):
                     raise ValueError("scheduled market requires finite numerical inputs")
                 object.__setattr__(self, name, _grid_scalar(value))
-            for name in ("max_messages", "max_orders", "size_at_depth"):
-                object.__setattr__(self, name, _count(getattr(self, name)))
+            object.__setattr__(self, "size_at_depth", _count(self.size_at_depth))
         if self.anchor_session is not None:
             if not isinstance(self.anchor_session,AnchorSession) or any((
                     self.vacancy_session, self.customer_demand, self.trade_sign_response,
@@ -839,15 +851,18 @@ class Market:
         sizes = set()
         total = 0.
         for lots, probability in self.size_law:
-            if not isfinite(lots) or lots < 1 or int(lots) != lots or not 0. <= probability <= 1.:
+            if (not _band_input(lots) or lots < 1 or int(lots) != lots
+                    or not _band_input(probability) or not 0. <= probability <= 1.):
                 raise ValueError("size law needs positive integer lot counts and probabilities")
             sizes.add(lots)
             total += probability
-        if abs(total-1.) > 1.e-12 or not 0. <= self.informed_probability <= 1.:
+        if (abs(total-1.) > 1.e-12 or not _band_input(self.informed_probability)
+                or not 0. <= self.informed_probability <= 1.):
             raise ValueError("invalid size mass or baseline informed probability")
         specified = set()
         for lots, chance in self.informed_by_size:
-            if _count(lots) not in sizes or lots in specified or not 0. <= chance <= 1.:
+            if (_count(lots) not in sizes or lots in specified
+                    or not _band_input(chance) or not 0. <= chance <= 1.):
                 raise ValueError("conditional informed probabilities must identify distinct supported sizes")
             specified.add(lots)
 
@@ -857,18 +872,23 @@ class Market:
                 return chance
         return self.informed_probability
 
-    def adverse_move_per_fill(self, live_lots=1, ahead_lots=0, *, exact=False):
-        """Conditional mark per executed share. Use decimal ratios for sizing ties."""
+    def reached_lots(self, live_lots, ahead_lots, *, exact=False):
+        """Expected total and informed dealer lots per ordinary sweep of the opposite side."""
         live_lots, ahead_lots = _count(live_lots), _count(ahead_lots)
         volume = informed_volume = 0
         for incoming, probability in self.size_law:
-            filled = min(live_lots, max(0, incoming-ahead_lots))
+            filled = min(live_lots, max(0, int(incoming)-ahead_lots))
             chance = self.informed_chance(incoming)
             if exact:
-                probability, chance = Fraction(str(probability)), Fraction(str(chance))
+                probability, chance = _band_number(probability), _band_number(chance)
             weight = probability*int(filled)
             volume += weight
             informed_volume += weight*chance
+        return volume, informed_volume
+
+    def adverse_move_per_fill(self, live_lots=1, ahead_lots=0, *, exact=False):
+        """Conditional mark per executed share. Use decimal ratios for sizing ties."""
+        volume, informed_volume = self.reached_lots(live_lots, ahead_lots, exact=exact)
         move = Fraction(str(self.informed_move)) if exact else self.informed_move
         return move*informed_volume/volume if volume else None
 
@@ -1376,9 +1396,10 @@ def sequential_batch(messages):
 
 def sign_transition_probability(flip_rate, elapsed):
     """Exact probability that a symmetric CTMC has opposite sign after elapsed."""
+    flip_rate, elapsed = _grid_scalar(flip_rate), _grid_scalar(elapsed)
     if min(flip_rate, elapsed) < 0:
         raise ValueError("negative rate/time")
-    return -.5*expm1(-2*flip_rate*elapsed)
+    return -.5*expm1(-2*(flip_rate*elapsed))
 
 
 def expected_signal_move(sign, drift, flip_rate, elapsed):
@@ -3593,12 +3614,35 @@ def verify_policy_execution():
     if _integer(np.timedelta64(1, "ns")) or _reported_number(np.timedelta64(0, "s")):
         raise ArithmeticError("market quantities cannot be NumPy duration objects")
     decimal_grid = Grid(np.uint8(64), np.float32(.1), minimum_size=np.float16(.1))
+    for field in ("tick", "lot", "price_origin", "minimum_size", "minimum_notional"):
+        for value in (math.nan, math.inf, -math.inf, True, np.bool_(False)):
+            try:
+                replace(decimal_grid, **{field: value})
+            except ValueError:
+                continue
+            raise ArithmeticError(f"invalid grid {field} accepted")
     small = replace(market_preset("Common"), grid=decimal_grid, size_benchmark=np.float16(.1),
                     half_spread=128., depth_imbalance=0)
     touch = small.outside_book(6400., 0., 1)
     if ((touch.bid, touch.ask) != (98, 102) or small.size_benchmark != .1
             or decimal_grid.lot != .1 or not decimal_grid.admits(1, 98)):
         raise ArithmeticError("grid representation changed the spread or the one-lot minimum")
+    for invalid in (dict(max_orders=1.5), dict(max_messages=None), dict(size_law=((True, 1.),)),
+                    dict(size_law=((1, True),)), dict(informed_probability=True),
+                    dict(informed_by_size=((1, np.bool_(True)),))):
+        try:
+            replace(small, **invalid)
+        except ValueError:
+            continue
+        raise ArithmeticError(f"invalid capacity or flow law accepted: {invalid}")
+    typed = replace(small, half_spread=np.float16(.2), hit_intercept=np.float32(.7),
+                    kappa=np.uint8(1), stress_switch_rate=np.uint8(1),
+                    size_law=((1, np.float32(.3)), (2, np.float32(.7))),
+                    informed_by_size=((2, np.float16(.4)),), informed_probability=np.float16(.1))
+    if (typed.touch_rate != .7*exp(-.2)
+            or typed.reached_lots(2, 0, exact=True) != (Fraction(17, 10), Fraction(59, 100))
+            or sign_transition_probability(np.uint8(1), np.float32(.2)) != -.5*expm1(-.4)):
+        raise ArithmeticError("flow rates or reached shares changed under narrow numeric inputs")
     narrow = Touch(np.uint8(96), np.uint8(104), np.uint8(200), np.uint8(200))
     if narrow.weighted_mid(Grid(1.)) != 100. or narrow.bid - narrow.ask != -8:
         raise ArithmeticError("narrow outside levels changed tick or size arithmetic")
@@ -9652,8 +9696,10 @@ def perpetual_path_call(env, mode, policy, horizon, seed, **sampling):
 
 
 def inventory_trace(env,mode,policy,horizon,seed,*,cap_lots,inventory_flag=None,sample_interval=None,
-                    public_direction=False):
+                    public_direction=False, public_stress=False):
     """Time, signed queues, marked cash channels and actual residence on a single physical path."""
+    if public_stress and (public_direction or inventory_flag is not None):
+        raise ValueError("the public stress phase cannot share the fill or direction flag")
     if public_direction and inventory_flag is not None:
         raise ValueError("the phase flag cannot represent both a fill and a public direction")
     step = env.decision if sample_interval is None else sample_interval
@@ -9684,17 +9730,18 @@ def inventory_trace(env,mode,policy,horizon,seed,*,cap_lots,inventory_flag=None,
         if abs(loads.sum()-t)>1e-8*max(t,1.):
             raise ArithmeticError("missing inventory residence")
         flag = 0
-        if public_direction:
+        if public_direction or public_stress:
             # Capture precedes observation(). Peek at the final image due now,
             # including at the terminal boundary when no new decision is sent.
             image = max(((due, seq, item) for due, seq, item in book["information_in_flight"]
                          if due <= t and isinstance(item, MarketImage)),
                         default=(0., 0, book["delivered_image"]))[2]
-            if t and (image is None or image.direction not in (-1, 1)
-                      or _decimal(t) - _decimal(image.source) != _decimal(env.observation_delay)):
-                raise ValueError("direction phases require a fixed-age public image on the sampling mesh")
+            field = "stress" if public_stress else "direction"
             if image is not None:
-                flag = image.direction
+                flag = getattr(image, field)
+            if t and (flag not in (-1, 1)
+                      or _decimal(t) - _decimal(image.source) != _decimal(env.observation_delay)):
+                raise ValueError(f"{field} phases require a fixed-age public image on the sampling mesh")
         elif inventory_flag is not None:
             # Only the evaluator sees undelivered fills. The live order
             # policy gets the last delivered fill in PathObservation.
@@ -13477,6 +13524,66 @@ def marginal_lot_service(policy, mode, low, dislocation, followup, *, noise=2, c
     source, target, weights, rewards, moves, names = zip(*rows)
     return AdditiveKernel(len(states), source, target, weights, rewards, moves,
                           labels=names[0], block_seconds=mild.decision,
+                          endpoint_only=True, inventory=states)
+
+
+def forced_mix_service(policy, mode, forced, dislocation, followup, *, noise=2, cost=1/1024):
+    """One-second FIFO visits mixing stress-aligned and ordinary sweeps.
+
+    Stress is public before submission. Only ordinary one-lot sweeps move
+    the mark, even if the dealer misses. A displaced book instead offers
+    an independent chance of a one-lot follow-up without price impact.
+    """
+    if (mode not in MODE_NAMES or not all(0 <= p <= 1 for p in
+            (forced, dislocation, followup)) or type(noise) is not int or noise < 0
+            or not isfinite(cost) or cost < 0):
+        raise ValueError("invalid forced flow service law")
+    # Write the joint masses as ratios so that a ticket charge exactly
+    # cancelling the gross edge is distinguishable from its neighbours.
+    forced, dislocation, followup = map(Fraction, (forced, dislocation, followup))
+    env = replace(_inventory_service_market(maker=.125, taker=.25, message=cost),
+                  name="Forced flow mixture", size_benchmark=1.,
+                  hit_intercept=float((1-forced)/2), liquidation_rate=float(forced), stress_switch_rate=0.,
+                  size_law=((1, .75), (2, .25)), informed_by_size=((1, 1.), (2, 0.)),
+                  informed_move=3., informed_probability=.75)
+    states = (-1, 0, 1)
+    shocks = (noise, -noise) if noise else (0,)
+    rows = []
+
+    def visit(touch, stress, customer, size, impact, mass):
+        if not mass:
+            return
+
+        def submit(view, market, role):
+            public = view._replace(image=view.image._replace(stress=stress))
+            return policy(public, market, role)
+
+        session = (100., touch, customer, size, None)
+        for i in states:
+            out = _inventory_service_path(env, mode, submit, (session,), 100.+impact,
+                                          initial_lots=i, zero_basis=True, credit=True,
+                                          customer_move=impact)
+            q = out["position"]
+            for jump in shocks:
+                cash = out["channels"].copy()
+                cash["inventory_mark"] += q*jump
+                rows.append((i+1, states.index(q), mass/len(shocks),
+                             tuple(cash.values()), impact+jump, tuple(cash)))
+
+    normal = Touch(98, 102, 1, 1)
+    for stress in (-1, 1):
+        p = (1-dislocation)/2
+        visit(normal, stress, stress, 1, 0, p*forced)
+        for sign in (-1, 1):
+            for size, prob in env.size_law:
+                impact = sign*env.informed_move if size == 1 else 0
+                visit(normal, stress, sign, size, impact, p*(1-forced)*Fraction(prob)/2)
+            book = Touch(93, 98, 6, 6) if sign == -1 else Touch(102, 107, 6, 6)
+            visit(book, stress, sign, 1, 0, dislocation*followup/4)
+            visit(book, stress, 0, 0, 0, dislocation*(1-followup)/4)
+    source, target, weights, rewards, moves, names = zip(*rows)
+    return AdditiveKernel(len(states), source, target, weights, rewards, moves,
+                          labels=names[0], block_seconds=env.decision,
                           endpoint_only=True, inventory=states)
 
 

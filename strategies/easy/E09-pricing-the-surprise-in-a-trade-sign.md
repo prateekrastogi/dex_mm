@@ -232,7 +232,7 @@ Minimize expected exponential loss $E e^{-\gamma Y}$ on one visit from flat with
 | E12 | An independent public drift signal translates the entire quote. Here the expected mark change is zero. | Choose maker for $0<x<x_M^*$. |
 | M02 | Stress and size identify an executed mixture. Here equal one-lot ordinary trades have different surprises even with zero forced share. | Choose mixed for $0<x<x_X^*$. |
 
-The thresholds are $x_X^*\approx.817713$ and $x_M^*\approx.063997$. At $x=.05$ mixed and maker give .915431 and .933475 against .938955 for the best rival using those forecasts. A rival who can infer the last sign reaches .909577. E12’s independent flag and E14’s signed total leave it hidden here. Even gross traded notional would reveal it on these histories. Recheck M02’s stress and size inputs when implemented.
+The thresholds are $x_X^*\approx.817713$ and $x_M^*\approx.063997$. At $x=.05$ mixed and maker give .915431 and .933475 against .938955 for the best rival using those forecasts. A rival who can infer the last sign reaches .909577. E12’s independent flag and E14’s signed total leave it hidden here. Even gross traded notional would reveal it on these histories. [M02 abstains](../framework/metrics.md#checks-against-the-earlier-one-visit-comparisons) in all three modes because the forced rate is zero, giving exponential loss one.
 
 This preference holds over one visit. Carry the position for five visits and a rival using just prices and inventory reaches .877569 against .912921 for mixed and .991558 for maker.
 
