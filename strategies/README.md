@@ -1463,6 +1463,58 @@ For the E02, E04, E05, E06 and E07 numerical checkers, thread CPU time provides 
 
 </details>
 
+**Excluded native time in phase 4 is 2,192 s.** Checkpoints use Kolkata time. For contiguous work take the smaller of each native increment and the local interval from the previous reading’s end to the next reading’s start, trimming one second at each end. Exclude uncertain gaps and count overlapping calculations once.
+
+<details>
+<summary>Phase 4 work intervals and interruptions</summary>
+
+| Native counter interval (s) | Credited (s) | Excluded (s) | Work evidence |
+|---|---:|---:|---|
+| 286,053–286,133 | 0 | 80 | 16:33:23–16:34:43. Exclude the handoff from the Easy audit to M01 source work. |
+| 286,133–286,829 | 657 | 39 | 16:34:43–16:46:18. Sixteen consecutive intervals cover the M01 source pages, inventory solve, independent policy and FIFO checks and the start of the physical simulations. |
+| 286,829–286,937 | 0 | 108 | 16:46:18–16:48:06. Withhold the full handoff across recovery, including any concurrent simulation. |
+| 286,937–287,322 | 358 | 27 | 16:48:06–16:54:32. M01 reset reading and ledger checks, P1 projection, order limits and the inactive-account calculation. The continuing physical runs add no extra time. |
+| 287,322–287,700 | 348 | 30 | 16:54:32–17:00:49. M01 calendar comparisons, independent holdouts, exact order accounting and Bellman and variance checks. Count the overlapping simulation and analytical work once. |
+| 287,700–288,291 | 545 | 46 | 17:00:49–17:10:41. M01 exact calendar minima, order and charge checks, tail and tick support, independent first-hour and two-hour tests and diagnosis of the Slow block taker retry. |
+| 288,291–288,470 | 165 | 14 | 17:10:41–17:13:39. M01 correction of the Slow block fit, fresh physical checks and source review of the execution delay. |
+| 288,470–288,604 | 0 | 134 | 17:13:39–17:15:54. Withhold the recovery interval, including the simultaneous Toxic flow and numerical profile runs. |
+| 288,604–289,050 | 424 | 22 | 17:15:54–17:23:20. M01 full reset reading, reconciliation of all 24 core cases and fresh checks, first profile definitions and 744 whole-history deletions. The Funding carry skew comparison led to an extended physical run. |
+| 289,050–289,642 | 559 | 33 | 17:23:20–17:33:11. M01 added 576 two-hour Funding carry training histories, verified the revised fits on 96 fresh pairs per comparison, checked 7,632 decision calls, wrote the inventory price service, isolated taker bounds and terminal exposure argument. Parallel profile and sensitivity runs are counted once. |
+| 289,642–289,995 | 327 | 26 | 17:33:11–17:39:04. Compared M01 hourly and short-step return distributions, checked sensitivity to rare transitions and costs and started the Slow block and Jump-prone extensions. |
+| 289,995–290,127 | 0 | 132 | 17:39:04–17:41:16. Withhold the entire recovery interval including concurrent calculations. |
+| 290,127–290,587 | 430 | 30 | 17:41:16–17:48:57. Read the recovery files, confirmed the initial 24 M01 fixed-start cases, checked the inventory service shock payments and corrected the mixed-mode relaxation scaling. Verified the extended Slow block maker and mixed and Jump-prone maker fits on independent histories. |
+| 290,587–290,961 | 347 | 27 | 17:48:57–17:55:11. Verified the rare Common cutoff state and price per placement comparisons, extended matched ranking and deletion checks, tested a full day on Slow block maker and rechecked M01's calculator, formula and timing results. Received all 768 additional training histories. |
+| 290,961–291,356 | 209 | 186 | 17:55:11–18:01:46. Finished 24 intervention panels and 2,088 deletion fits. Withheld the 174-second gap between the 17:58:52 and 18:01:46 checkpoints. |
+| 291,356–291,860 | 479 | 25 | 18:01:46–18:10:10. Wrote M01, generated 600 profile cells and launched independent verification. Corrected the Bellman endpoint and verified 4,590 exact positions. Added daily uncertainty, paired rankings and regression errors. |
+| 291,860–291,970 | 0 | 110 | 18:10:10–18:12:00. Withhold the recovery interval in full, including any overlapping verification. |
+| 291,970–292,208 | 214 | 24 | 18:12:00–18:15:57. Rechecked M01 against the recovery files and reconciled the order, fee and funding sequence with the ledger. Verified the risk comparisons and direct exposure conventions. |
+| 292,208–292,404 | 173 | 23 | 18:15:57–18:19:13. Corrected M01 eligibility, activation, admission and report timing. Defined the scaling domain of simultaneous markouts and Brownian gains and checked the terminal exposure witnesses. |
+| 292,404–292,470 | 0 | 66 | 18:19:13–18:20:19. Withhold the whole interval around a delayed tool response. No separate credit for the verification in progress. |
+| 292,470–292,793 | 297 | 26 | 18:20:19–18:25:42. Verified the reciprocal E04 and E05 comparisons, M01 calendar and switch bounds, and 126 independent risk evaluations on the actual FIFO states. The updated framework and structure checks passed. |
+| 292,793–293,122 | 299 | 30 | 18:25:42–18:31:11. Added the exact cap calibration bound and shock thresholds for E05 and unrestricted withdrawals. Replayed 280 FIFO transitions for the withdrawal rule and enumerated both tangent endpoints. Reviewed the calculator’s headline and mode checks. |
+| 293,122–293,372 | 226 | 24 | 18:31:11–18:35:21. Reassembled 600 M01 cells from saved calculator outputs. Checked 98 local links, structure, the environment, metric references, and worked-profile reproduction. Set up the direct tick-based exponent comparison and verified its Large-tick pilot. |
+| 293,372–293,738 | 0 | 366 | 18:35:21–18:41:27. Withhold all 366 seconds across the gap in activity readings, including overlapping calculations. |
+| 293,738–293,992 | 227 | 27 | 18:41:27–18:45:41. Computed the M01 downside exponents by direct tick integration on five isolated books at three resolutions and independently checked 35 tilted growth rates. |
+| 293,992–294,070 | 0 | 78 | 18:45:41–18:46:59. Withhold the full recovery interval, including concurrent verification. |
+| 294,070–294,271 | 186 | 15 | 18:46:59–18:50:21. Verified the M01 clock and reach intervals, reconciled the quadrature against actual funding and the protected price and added the comparison of fitted and directly integrated exponents. |
+| 294,271–294,548 | 250 | 27 | 18:50:21–18:54:57. Confirmed all 24 M01 case receipts, including the last two mixed cases. Verified the calendar and boundary factors for the finite-horizon risk comparison. The independent full profile rerun began at 18:51. |
+| 294,548–294,821 | 249 | 24 | 18:54:57–18:59:30. Extended the first withdrawal tie to the entire M01 reach interval. Checked 65,536 calendars at both tangents against a separate recursion and compared the two forward FIFO laws on 600 transitions and 144 exact risks. |
+| 294,821–295,114 | 259 | 34 | 18:59:30–19:04:24. Checked finite-clock products, prepared separate fourth-order and complex-contour comparisons and verified the three M01 Common rows against the 24 case receipts in a temporary preview. The live catalogue remains unchanged. |
+| 295,114–295,348 | 207 | 27 | 19:04:24–19:08:17. Repriced the 24 matched Common histories in three physical windows, isolated the switch roots and checked the taker lead over the continuous placement-charge interval with 225 full or deleted score curves. |
+| 295,348–295,523 | 162 | 13 | 19:08:17–19:11:13. Compared direct M01 tick transforms against 75 fixed-start simulation statistics and evaluated one-day and thirty-day returns at 12 nodes, starting the 16-node refinement. |
+| 295,523–295,609 | 0 | 86 | 19:11:13–19:12:38. Withhold the full recovery interval, including overlapping numerical verification. |
+| 295,609–295,815 | 189 | 17 | 19:12:38–19:16:04. Re-read the required files and checked the order and payment times against the finite-return calculation. Completed 20-node integration and the 16-node checks against independent executions on all five taker books. |
+| 295,815–295,979 | 146 | 18 | 19:16:04–19:18:48. Verified finite returns by two contour differentiations, checked row mass and all four normalized cumulants and compared the monthly downside bounds from forward and backward tick calculations. |
+| 295,979–296,148 | 158 | 11 | 19:18:48–19:21:38. Documented M01's finite tick comparison and downside bounds, checked all 116 links, and reran the strategy structure, environment, metrics and clock checks. |
+| 296,148–296,286 | 0 | 138 | 19:21:38–19:23:56. Withhold the entire gap between activity readings. No additional credit for the profile calculation. |
+| 296,286–296,568 | 252 | 30 | 19:23:56–19:28:38. Confirmed the fresh command reproduced M01’s entire profile. Bracketed all five monthly taker medians at three resolutions and checked the Fourier integration independently. Reviewed dispatch dates and message quotas. |
+| 296,568–296,679 | 99 | 12 | 19:28:38–19:30:29. Tested the routed price schedule and headroom on 61,560 decisions, including the quota reset tie, and rechecked all 119 local links and the revised derivations. The Common rerun continued during these checks. |
+| 296,679–296,741 | 55 | 7 | 19:30:29–19:31:31. M01 passed §13. All 600 profile cells and 15 Common figures reproduced. Verified 350 simulation statistics and 4,425 formula comparisons. Published the drafted row and rechecked the eight mode choices and three Common rows. |
+
+At native 296,741 the cumulative counter was 308,262. Phase 4 had 8,496 credited seconds (296,741 − 286,053 − 2,192).
+
+</details>
+
 ## Revision log
 
 | Local time | Change |

@@ -59,7 +59,7 @@ If wealth is constant at every physical time on every path reachable from the de
 
 **Tail class.** Specify the horizon and side. “Bounded” means the gain on that side has a finite support endpoint. “Gaussian” means a Gaussian law or a proved Gaussian tail scale, with any mixture qualification stated. “Exponential” is the catalogue's light-tail category for other unbounded sides admitting a nonzero exponential moment; give the actual asymptote when known. A fixed-amplitude compound Poisson sum has unbounded support and all exponential moments and can decay faster than a simple exponential. “Heavy” denotes an unbounded side lacking every positive moment-generating argument in that tail's direction. Check the *cash* payoff transform; a log-return transform can exist while cash profit has an infinite positive exponential moment. Classify the two directions separately if they differ. A bounded inventory supplies neither a bounded event count nor a bound on Brownian wealth. [T §5.3] [arXiv:2106.06982 pp. 11–13] [arXiv:1812.00595 pp. 12–14, 42–44]
 
-**Fixed-horizon tails in a bounded-lot FIFO book.** On the ordinary preset law fix a horizon $T$, bounded exogenous event rates and bounded order sizes. Suppose a dealer has a deterministic cap on both turnover and messages through $T$, finite inventory, flat or bounded per-share fees, capped funding at fixed notional and a bounded reward pool. Let $N$ dominate the total count of external events on books sharing its traded underlying. It can be chosen Poisson with finite mean. The common-price martingale part $M$ has bounded variance speed $v$. Stopping the exponential martingale at the first passage through $u$, and then applying the argument to $-M$, gives $\Pr(\sup_{t\le T}|M_t|>u)\le2\exp[-u^2/(2vT)]$. Each news or informed event adds at most a fixed price move. The same bounds cover a drift of bounded speed. [T §5.2] [T §7.1] [T §14.1]
+**Fixed-horizon tails in a bounded-lot FIFO book.** On the ordinary preset law fix a horizon $T$, bounded exogenous event rates and bounded order sizes. Suppose a dealer has a deterministic cap on both turnover and messages through $T$, finite inventory, flat or bounded per-share fees, capped funding at fixed notional and a bounded reward pool. Let $N$ dominate the total count of external events on books sharing its traded underlying. It can be chosen Poisson with finite mean. The continuous Brownian martingale part $M$ of the common price has bounded variance speed $v$. Stopping the exponential martingale at the first passage through $u$, and then applying the argument to $-M$, gives $\Pr(\sup_{t\le T}|M_t|>u)\le2\exp[-u^2/(2vT)]$. Each news or informed event adds at most a fixed price move. The same bounds cover a drift of bounded speed. [T §5.2] [T §7.1] [T §14.1]
 
 The simulator's newly published price anchors stay in a range of width at most $K_T(1+N+\sup|M|)$. Outside that range an untouched deeper tick has external liquidity. Each removal spends at most its bounded lot count on new ticks. Each spread completion or backed-off dealer quote adds at most the fixed spread and policy offsets beyond an existing boundary. There are deterministically many mesh refreshes and dealer cohorts on $[0,T]$, while depletion-triggered refreshes add at most a fixed width per outside event. Thus accessible execution prices obey a bound of the same order. Bounded turnover and inventory give the same envelope for absolute terminal wealth gain. Cauchy–Schwarz now proves $E e^{t|Y_T|}<\infty$ at every finite $t$, without requiring the inventory to be independent of price. Unbounded support on either side must be established for each policy. This bound depends on the stated physical clock and price/size assumptions. It does not estimate the mass of an unobserved tail from a finite phase fit. [T §2.5] [T §5.3] [arXiv:2405.18594 pp. 7–11]
 
@@ -117,6 +117,38 @@ For [E10](../easy/E10-improving-one-tick-against-a-same-side-backstop.md#4-polic
 * At one or two ticks, start with the positive depth sign. The ask has only four lots, and the bid fails the concession floor. Flip depth just before $N-1.5$ on continuous books or $N-3$ on Slow block. At $N-1$ or respectively $N-2$ the dealer sends a sale. The immediate reservation now qualifies. Taker and mixed execute at the bid. Maker rests one tick above that bid.
 
 Fill the last resting sale with one uninformed buy. On Common it reaches the improved price first. On isolated books choose reach $12w$, with the purchase queued for the $N-1$ clearing on Slow. Large-tick uses the reduced allocation at a shared price. Each finite history permits an open set of price increments. The last quarter-decision has a one-lot short and no executable order. Require $n$ news moves with sign $s$ on the underlying, using A1 on Common. On Calm and Large-tick instead use informed misses with reach near $-w/2$. The change is $-snz_0J$ with shock magnitude $J$. Bounded settlement and the [held-lot bounds](#fixed-horizon-tails-with-a-held-lot) give both $\Theta_T(x\log x)$ negative log-tail orders on the operating law before numerical caps. For the 19 active cases use .26, .27 and .28 tick offsets over twelve decisions and .27 over an hour. All 456 signed continuations at $n=1,3,9$ verified the cash change to relative error below $1.01\times10^{-12}$. [T §11.3] [T §14.1] [arXiv:1806.05849 pp. 5–7]
+
+#### Terminal exposure when prices depend on inventory
+
+For [M01](../medium/M01-inventory-opportunity-cost-at-a-reflecting-cap.md#4-policy) on the [eight illustrative markets](environment.md#illustrative-test-environments) take $T$ equal to one or thirty days and count time in decisions. Then $N=T/\Delta$ is divisible by six. Start flat. Decision zero lacks a book, decision 1 uses the image at .75, and $N-1$ is the last decision. Use operating credit and the signed-price law before computational caps. [T §2.5] [T §5.2] [T §11.3] [arXiv:1806.05849 pp. 5–9]
+
+Write $b$ for the initial projected bid price, $d$ for the absolute dislocation and $\tau$ for the tick. Choose negative dislocation throughout, basis $-w$ on Common and $+w$ elsewhere. On the isolated books take negative depth sign. On Common start A1 at negative direction, low activity and low volatility, and P1 with positive raw depth sign. Both FIFO levels start with eight lots. From the first positive mesh keep the contract mark in a small open interval about
+$$
+M=b+d+w+.27\tau .
+$$
+The projected bid stays $b$, the ask $b+2w$. Hold all signs fixed and suppress other events except as specified. The rise needed to reject the final sale comes later.
+
+For nonnegative inventory the sell limit cannot take the low bid. The buy can take if $d+.27\tau\ge(1+h_i)w+f_T$, with $h_0=h_1=.5,h_2=1$. The first column below counts consecutive IOC purchases. On continuous books taker sends at 1, 2 and 3 until the first exclusion. On Slow block it sends at 1, 3 and 5 since the preceding order clears a decision later with a further quarter-decision before acknowledgement. A quiet book now leaves a positive position and no active order, except on Calm. On Calm even the largest possible displacement $1.55w$ is below the opening requirement $1.66w$. Taker stays flat on every path at baseline fees.
+
+| Preset | IOC purchases if permitted | Last passive sale, ticks above $b$ | Bid at its admission, ticks above $b$ |
+|---|---:|---:|---:|
+| Common | 2 | 8 | 16 |
+| Calm small-tick | 0 | 31 | 80 |
+| Large-tick | 3 | 3 | 4 |
+| Toxic flow | 3 | 9 | 16 |
+| Jump-prone | 2 | 10 | 20 |
+| Slow block | 3 | 5 | 8 |
+| Rebate venue | 2 | 4 | 8 |
+| Funding carry | 2 | 8 | 16 |
+
+For maker and mixed the first three pairs all include a resting sale. Mixed takes the indicated purchases. For every other purchase arrange an uninformed one-lot seller about .4 decisions after submission. On continuous books the bid is already live. On Slow the incoming seller queues and clears after the post. Choose reach near $12w$ on the reduced books. On Common the backed-off bid improves the outside bid by three ticks. Require all sales to expire unfilled until the last rejection. At three lots only sales remain eligible. At most three passive lots receive credit, below the tier threshold of 16. Funding and rewards have no effect on eligibility. The following final price moves apply to maker and mixed only. Take sufficiently small open intervals about the specified changes to preserve every strict tick comparison.
+
+* On continuous books an accepted sale sent at $s$ is live from $s+.25$ through $s+1.25$ and its terminal report arrives at $s+1.5$. The odd sends end at $N-1$. The previous sale is gone by $N-1.75$. After the final source image at $N-1.25$, raise the spot by $8w$ at effect on isolated books. On Common move by $8w-\tau$ at $N-1$, then by another tick at effect. The first refresh can spend incoming depth against old asks. The second installs a fresh bid. The strict price comparisons in the table cause rejection.
+* On Slow an accepted sale sent at $s$ clears first at $s+1$, expires after matching at $s+2$ and has notice due at $s+2.25$. The sequence $1,4,7,\ldots,N-2$ puts the previous expiry at $N-3$. Raise spot by $8w$ at $N-1$ to reject the last sale. The rejection precedes the last decision, but its notice is due only at $N-.75$. The pending commitment suppresses a replacement.
+
+A local order identifier can therefore survive after the matcher has released all executable interest. These events impose finitely many open conditions. The Gaussian increments have full support, with invertible common loading on Common. Silence and each specified uninformed sale have positive probability. During the final quarter-decision choose either sign of news, using A1 for Common. On news-free Calm and Large-tick take informed opportunities with reach in $(-w,0)$ so they miss all outside orders and still move spot. Require only a bounded **total** diffusion move during that last interval. Reward and funding are bounded. The [held-lot argument](#fixed-horizon-tails-with-a-held-lot) now gives both $\Theta_T(x\log x)$ orders since the position is two or three lots on each active witness. [T §7.1] [T §14.1]
+
+The calculator checked three price phases (.268, .270 and .272 ticks) over 60 decisions in each of the 23 active cases. Across 414 continuations with one, three or nine shocks of either sign, the change in gain agreed with signed terminal exposure times the total shock within $1.03\cdot10^{-11}$ relatively. A second check found no executable owner interest over the last quarter in 69 twelve-decision paths even though the last rejection still awaited reconciliation in 48. Eighteen longer paths through 720 Slow decisions or 120 Common decisions checked the actual payment boundaries.
 
 ## Finite-horizon distribution, inventory and convexity
 
@@ -6170,3 +6202,457 @@ For a strict loss close to an atom, use Frequent early sweeps taker, $J=14$ and 
 For a second check take $d=2$, $r=1$, both $p=0$, $J=2$, $a=17/32$ and maker. Two passive lots earn $2(2+3/4)-2c+2X$. At $c=.75$ the minimum is zero. At $.7500000000000001$ the minimum is $-2\cdot10^{-16}$ with probability $17/64$. Through three visits a single larger gain prevents a terminal loss. Thus the loss probabilities are $(17/64)^n$ for $n=1,2,3$. Losing this small debit would also give an infinite adjustment exponent.
 
 A separate rational computation across 141 market and policy settings checked all 4,980 weighted cash vectors and 114 sets of four cumulants. For 103 pairs of exponents the largest relative error in a finite positive adjustment root was below $4.55\cdot10^{-13}$. The check also covered 252 short-horizon strict losses and 210 quantiles at the day and month horizons. An independent fee calculation enumerating all pair intersections checked 683 intervals and 1,930 attained charge comparisons over 282 settings. Four settings had two separate profitable intervals.
+
+
+### Measuring the opportunity cost policy
+
+The [M01 control](../medium/M01-inventory-opportunity-cost-at-a-reflecting-cap.md#4-policy) is solved for one-lot customer service. Its numerical profiles run the resulting **orders** on the original eight physical markets. The dealer observes only P1. On Common simulate every book, public factor, external liquidation, tier and reward date. Fund only P1, with operating credit. Elsewhere use the isolated preset, retaining the full message and matching sequence, including on Slow block. Use [the payment ledger](#from-executions-to-a-law-of-wealth) and the [physical price and flow laws](environment.md#illustrative-test-environments). The [Calm taker exclusion](#terminal-exposure-when-prices-depend-on-inventory) gives the single atom at zero gain, hence zero strict loss and no nonconstant inventory mode. Its zero return has undefined standardized shape. [T §2.5] [T §11.3]
+
+#### Physical clocks and calibration
+
+In each of 23 active cases, generate two hours from a fresh account at each of seeds 60100001–60100024. Retain full decision histories. Include 192 further two-hour histories at twelve-decision resolution on Slow block taker (62200001–62200192), all Funding carry modes (63000001–63000192), Slow block maker and mixed (63300001–63300192), and Jump-prone maker and mixed (63400001–63400192). Form both fits from the same realized payments.
+
+* On the hourly clock, estimate the entire first hour from flat separately from the second, continuing hour. Group joint cash movements to $.05wz_0$ and mark changes to $.05w$. Retain the actual channel means within each group.
+* On the finer clock keep the actual signed inventory, basis sign and dislocation sign at each step of $12\Delta$. There are 28 operating states plus the separate flat opening before delivery. Jump-prone taker has 20 operating states by [the outward-tick exclusion](environment.md#integrating-m01-at-the-actual-ticks). Pool the first steps with 512 independent openings from 60200001. Add 3,584 more on Calm maker and mixed from 62300001 and on Toxic flow taker from 62400001. Bin total cash at $.25wz_0$ and mark at $.25w$. Retain the joint destination and conditional mean channel vector. The projection omits, among other things, the detailed resting ladder, pending messages, tick fraction, remaining fee eligibility, and duration since a fill. These still affect every physical training and validation path.
+* At each funding cutoff debit the eligible **pre-settlement** balance at the then applicable basis. Check that debit against the actual ledger. With operating credit no later order depends on that debit. For a second estimate of the settlement distribution one may therefore price the same entitlement at other eligible boundaries. On Common use minute ends only, keeping their actual reward and volume flows. Ordinary non-minute steps, minute closes and hourly settlements enter in chronological order. The isolated books have no active tier or reward cycle, so all continuing steps can inform the settlement law. An unreachable opening on a later clock cannot supply an observed transition. [T §11.4] [T §14.1]
+
+Apply [positive exposure weights](#accuracy-of-a-numerical-profile) on both clocks for Slow block and Toxic flow **taker**. For a given source keep each observed destination count fixed and change the weights on the full joint cash and price observations. Write $G$ for the old-position mark channel less its basis revaluation. Balance its mean to zero. On Toxic flow also balance $G^2-v\int q^2dt$, with $v$ the isolated spot variance rate. On Toxic flow the opening row of the $12\Delta$ fit alone gets four more constraints
+$$
+E\!\left[\exp\!\left(\theta G-\sum_q H_q\psi(\theta q)\right)-1\right]=0,
+\qquad
+\theta=\frac{\pm .075,\ \pm .15}{wz_0\sqrt{12}},
+$$
+where $H_q$ is actual residence in shares $q$ and $\psi$ is the spot log transform per second. These arguments concern predictable exposure. The independent checks below tilt **total** gain. The smallest fine-row effective fractions $(\sum a_i)^2/(n\sum a_i^2)$ for weights $a_i$ were .9944 on Slow and .9808 on Toxic, with maximum absolute standardized constraint residual below $8.83\cdot10^{-11}$. Extending all six constraints to Funding carry failed at the opening. Its reported estimates use equal weights throughout. The [separate tick calculation](environment.md#integrating-m01-at-the-actual-ticks) quantifies the remaining shape discrepancy.
+
+**Why the Slow block adjustment matters.** In taker mode no own order rests. Between consecutive clearings, the entire spot movement, including the informed shocks on outside orders processed ahead of the IOC, accrues to the opening holding $q_i$. There is no own IOC mark shock. If $O_i$ is spot at clearing $i$ and $B=5$ seconds, then
+$$
+G_i=q_i(O_{i+1}-O_i),\qquad \int_{iB}^{(i+1)B}q^2 ds=B q_i^2.
+$$
+The isolated spot law has independent centered increments over complete blocks. Its variance rate is $v=\sigma^2+\lambda_Jj_J^2+2A_e e^{\kappa w}p_{\rm inf}j_{\rm inf}^2$. Conditioning successively on the opening of each block gives zero means for $G$ and $G^2-v\int q^2 ds$, and mean one for the compensated exponential above. In particular the cross terms in the square vanish. A sequence of passive fills between external orders at a single clearing would invalidate the constant-position step. Use only the first moment in the Slow fit and check the other identities independently. [T §5.2] [T §11.3] [T §14.1]
+
+| First hour of the original check | Histories | Total gain | Old spot gain | Difference |
+|---|---:|---:|---:|---:|
+| Training | 24 | .07830649 | .01700844 | .06129805 |
+| First test | 24 | .03867713 | −.01711334 | .05579048 |
+| Fresh retry | 96 | .05294156 | −.01135727 | .06429883 |
+
+Old spot exposure accounts for more than the original training minus retry gap. The differences in the last column are 1.08 combined standard errors apart for training versus retry. All 34,560 training blocks at full resolution agreed on the pre-IOC quantity, and $G_i$ agreed to $3.34\cdot10^{-16}$ absolute error. Across 216 histories and 25,920 twelve-decision intervals the ratio of summed $G^2$ to summed $v\int q^2ds$ was 1.00704. At the four physical test tilts the one- and two-hour compensated means were within .447 standard errors of one. These diagnostics use training outcomes. Only the independent tests below check the refit.
+
+Measure residence from accumulated physical seconds in the second hour, including any position that opens and closes between consecutive samples. For the decision regression retain every second-hour decision pair from the 24 dense paths. For relaxation use the nonconstant multiplier of largest modulus on the operating cycle and measure at the corresponding positive physical horizon. Start at decision 120 plus an offset. On Common distribute the offsets equally over the 60 minute phases, using 120 independent histories in total. Elsewhere use 96 histories from decision 120. Start their seeds at 60600001 in each case. For both regressions keep the realized mark move. The relaxation calculation removes actual funding and averages the eligible payments over the [settlement orbit](#comparing-paid-edge-on-matched-paths). This is valid for the cross moments because neither the mark increment nor the future orders change under this shift of the payment date. The decision regression uses actual funding. The fitted drawdown calculation monitors short-step endpoints, so an intervening drawdown can go undetected.
+
+#### How reliable is the least observed transition?
+
+On Common, taker buys its third lot only at a particularly favourable price. At two lots it needs $w+.24w$ between mark and opposing touch. At publication the projected touch offers at most $2w-w+.25w=1.25w$. A gap of just one tick on that side excludes the order. The qualifying rounding interval spans just $.01w$, or 2% of the tick. Its length alone does not give the fill probability. In the 24 dense two-hour histories only 639 of 102,630 one-second intervals starting at two lots in absolute value ended at three. [Tick and fee test](environment.md#when-fees-prevent-an-immediate-trade)
+
+The rarest Common taker minute-end transition starts a twelve-second interval at three long with positive basis and dislocation. Just three of the 2,880 minute ends start there. In seeds 60100003, 60100009 and 60100017 the starting seconds are 3588, 5808 and 288, and the ending quantities are $-1,+2,+3$. The possible payments are $+.001655,-.003310,-.004965$, respectively. Use the same three observations at reward and funding dates, adding the payment only at funding. The state also occurs 27 times on ordinary steps. Starting with the stationary distribution at the hour boundary and averaging the propagated source probability over each type of step gives .002121 on ordinary and .001941 on each minute-end type.
+
+To check the frequency, propagate a count alongside the state, increasing it by one at this source before the fifth step of each minute. Start flat, run 120 minutes, then convolve 24 independent copies. The fitted expectation is 5.5904, with probability .19143 of observing three or fewer. Pooling the step types within each source while retaining the settlement date gives 6.0108 and .14998. These diagnostics use the same observations as the fit.
+
+Refit after deleting each of the three observations on both cutoff clocks, or keeping each one alone. Also replace the three by the 27 ordinary starts, pool all 30 at the cutoffs alone or on every step, then pool the calendars at each of the eight cap states or at each of all 28 states. All 11 variants retain every operating state. Deleting one observation moved fitted Sharpe by at most .078% and the fourth cumulant by up to 5.98%. Keeping the third alone increased the fourth cumulant by 11.96%. Across the 11 fits, taker Sharpe stayed between .13883 and .13926, above maker .12498 and below mixed .14285. Two derivative contours checked the refits within $2.50\times10^{-9}$ relatively. Repeating the full training fit with one **history** omitted at a time gives relative standard errors of 1.91% for Sharpe and 54.12% for the fourth cumulant. An unchanged ranking can coexist with substantial shape uncertainty.
+
+#### What price per placement changes the leading mode?
+
+On Common, [M01](../medium/M01-inventory-opportunity-cost-at-a-reflecting-cap.md#6-modes) mixed has the highest fitted Sharpe at the original charge. Taker overtakes it at **2.569905** times that charge, before their mean gains cross at **4.662629** times. At three times the charge mixed still earns 41.808 millionths of currency per second against taker's 40.536. Taker's Sharpe rate is .135013 against .133972 per square-root second. These are estimates on the fitted law.
+
+Multiply only the price of a new order by $x\ge0$. M01 never cancels. Its offline inventory values and live fee checks use no placement price. At fixed opportunity law, tiers and quota with operating credit, the [cash-only repricing argument](#how-message-prices-change-the-mode) applies to each submitted ticket the quota admits, even if it misses, expires or fails post-only admission. By induction on events the orders, executions and all non-message payments agree. With $N_T$ such tickets and $B_T=c_{\rm new,0}N_T$, the marked gain is $Y_T(1)+(1-x)B_T$. Trading fees can change M01's orders. A finite wallet can change admission. Neither is being varied here. [T §2.2] [T §20.1]
+
+For each mode use the same 24 two-hour histories (60100001–60100024), 512 extra openings from 60200001 and 12-decision grid. Keep the individual cash channels, bills and price moves. Of 14,912 transitions, 536 start from the empty account, including the 24 opening steps of the full histories. This entry state has zero stationary mass. Keep 2,880 actual minute endpoints per mode, with potential funding on their eligible balances used only on the hourly date. All 48 actual settlement dates per mode reconciled to that rule. Recover the coefficients of $\mu=a-bx$ and $V=v-2kx+dx^2$ at $x=0,1,2$ from the [cycle calculator](profile.py), retaining serial covariance. The units of $a,b$ are currency per second, of $v,k,d$ currency squared per second. The last column is the unique zero $a/b$. All entries are rounded.
+
+| Mode | Placements/s | $10^6 a$ | $10^6 b$ | $10^8 v$ | $10^{10}(-2k)$ | $10^{12}d$ | Edge zero |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Maker | .909238 | 40.59436831 | 1.342544332 | 9.879723970 | −1.669133460 | 1.058357623 | 30.236892 |
+| Taker | .441533 | 42.49192560 | .651950092 | 9.074836499 | −2.064243757 | 1.592487690 | 65.176654 |
+| Mixed | .959626 | 46.05881119 | 1.416944615 | 9.781052455 | −1.445138230 | .911355967 | 32.505724 |
+
+Since $d>0$ and $v-k^2/d>8.40\times10^{-8}$ in all three rows, variance is positive throughout. For modes $i,j$ take $L$ to be the smaller edge zero. Only $0\le x<L$ can have both profitable. Substitute $x=Lz/(1+z)$ in $\mu_i^2V_j-\mu_j^2V_i$ and multiply by $(1+z)^4$. With unrounded coefficients all five coefficients are negative for maker against either alternative. For taker against mixed their signs in ascending powers are $-++++$, so this polynomial increases strictly to a single crossing. At the tie both Sharpe rates are .135882615 per square-root second. Mixed leads below the crossing and taker above until its edge vanishes. At and above that final zero abstain. Each edge is strictly positive below its own zero and strictly negative above.
+
+**Numerical checks.** Freezing the profile's original groups and repricing their average bills gives the same signs and a switch at 2.569731. At $x=1$ ungrouping moved variance by less than .000746%. On both grids, evaluating the positive debit alone checked $b,d$ within $1.46\times10^{-11}$ relatively. Repricing directly at $.25,3.25,10,64,.94a/b,1.06a/b$ checked both rates within $6.62\times10^{-13}$ relatively. Each zero gave absolute mean below $3.65\times10^{-19}$ currency per second. Direct checks of each crossing and offsets of $10^{-6}$ reproduced the rankings on both sides and matched the tie within $5.56\times10^{-17}$ in Sharpe.
+
+**How precise is the comparison?** [Delete each matched two-hour history](#comparing-paid-edge-on-matched-paths), keeping the extra openings, and refit the ungrouped laws. All 24 fits retain the three polynomial sign patterns. The switch ranges from 2.24116 to 2.90439, with deletion standard error .80651 for the estimated multiple. At $x=1$ every refit favours mixed. Its fitted advantage over taker is $.003799\pm.001973$ per square-root second, inside three standard errors. At $x=5$ it is $-.005885\pm.001921$. These errors measure variation across training histories within the projection.
+
+**Physical orders.** In maker, taker and mixed order, give mode index $j=0,1,2$ seeds $74101000+4j$ through $74101003+4j$. For the first three paths run 240 seconds at baseline and at $x=0,.5,3.25,10,64$. For the fourth run 3,612 seconds at baseline and at $x=0,10,64$ through a funding payment. The 12 baseline histories paid for 10,021 tickets including 4,318 expiries and 1,025 post-only rejections. All 54 alternate histories matched the submitted orders, event traces, fills, exposure, non-message payments and eligible balances. The maximum absolute error in the gain identity over 43,362 comparisons including both endpoints was below $4.45\times10^{-16}$ currency.
+
+**Does the Common switch survive independent histories?** Reprice the [24 matched histories](#choosing-a-mode-from-matched-m01-histories) starting at seed 62000001. For each path and window keep the gain $Y$ and positive placement bill $B$ as differences of the cumulative records. Score $Y+(1-x)B$ by its sample mean divided by its sample SD and by the square root of the number of seconds. The second hour inherits the actual first-hour position and reports. Each row has a single change of positive leader before taker’s mean crosses zero. These are finite-window scores under operating credit.
+
+| Window | Leader at $x=0$ | First $x$ favouring taker, tie included | Taker mean zero | Taker less mixed at $x=5$, per $\sqrt{\rm s}$ |
+|---|---|---:|---:|---:|
+| First hour | Mixed | 3.10991 | 63.89369 | +.00409 ± .02314 |
+| Second hour | Maker | 8.36977 | 65.81961 | +.01030 ± .01204 |
+| Both hours | Mixed | 1.42893 | 64.86389 | +.00652 ± .02049 |
+
+The errors are one paired deletion SE. Deleting each seed once from the two-hour comparison puts mixed first at zero cost 16 times, maker six and taker twice. At $x=5$ the fitted advantage of taker over mixed just clears three SE, but no direct comparison in the last column clears one. The fitted crossing is too uncertain for a precise dispatch rule.
+
+A clearer region is **$25\le x\le55$**. In all three windows the taker mean exceeds 5.34 sample standard errors of the mean. Its score exceeds both alternatives by more than 3.32 paired SE. At $x=25$ the two-hour scores are .02082 maker, .07373 taker and .02945 mixed. This interval describes these sample comparisons. The windows overlap and choosing the interval after inspecting the scores gives no simultaneous confidence guarantee.
+
+To reproduce the interval check, work in a common cash denominator for the recorded numbers. For $n$ gains $u_i=Y_i+(1-x)B_i$, put $S=\sum_i u_i$ and $V=n\sum_i u_i^2-S^2$. The score before dividing by square-root time is
+$$
+s(x)=\sqrt{(n-1)/n}\ S/\sqrt V.
+$$
+The full and 24 deleted scores per mode have positive quadratic $V$ with negative discriminant. The derivative has the sign of $2S'V-SV'$, affine and negative at both 0 and 70 in all 225 calculations. Locate changes of leader by isolating the roots of $S_i^2 V_j-S_j^2 V_i$ on each shared positive-mean interval as above. Directly averaging the repriced gains at $x=1,5,20,25,30,40,55$ checked the 1,575 scores within $3.31\cdot10^{-14}$ relatively.
+
+Split $[25,55]$ into 480 cells of width $1/16$. Bound each $s$ by its endpoint values rounded outwards at $10^{-12}$ using integer square roots. For the full taker score use its lower endpoint bound times $\sqrt{24}$ to test the mean. Bound each gap by subtracting the two score intervals. For the 24 deleted gaps $[l_j,h_j]$ let $c$ be the average of their midpoints rounded down at the same precision. An upper bound on squared deletion SE in these units is
+$$
+\frac{23}{24}\sum_j\max\{(l_j-c)^2,(h_j-c)^2\}
+$$
+because centering at the actual average minimizes the squared deviations. Compare the full gap’s lower bound to this upper SE in each cell. The common time divisor cancels.
+
+#### Changing the size of an inventory-priced order
+
+Use the [inventory price service](environment.md#inventory-price-service) with the [M01](../medium/M01-inventory-opportunity-cost-at-a-reflecting-cap.md#4-policy) one-lot price table held fixed. The size intervention requests $n$ lots per active side. In signed inventory $i$ the customer side $e$ can get $a=\min(n,3-ei)$. The centered customer pays $k=1+\mathbf1_{ei=2}$ on one lot if $a>0$, the dealer posts and the customer's limit reaches $k$. In a displaced book a passive dealer receives four on one lot only on a follow-up. An immediate dealer gets $23a/8$ net of execution fees with no requirement on follow-up. At fixed $i$, moving from $n$ to $n+1$ for $n\ge1$ gives maker zero extra revenue and gives taker and mixed
+$$
+\frac{23d}{16}\sum_{e=\pm1}\mathbf1_{3-ei>n}.
+$$
+The number of submissions at that balance does not change. The dealer subsequently occupies different balances, so this difference alone cannot give the long-run marginal. [T §2.5] [T §11.3]
+
+For every outcome with $f$ lots executed, send its probability to $i+ef$. The four book and customer probabilities before the fair direction are $(1-d)(1-p),(1-d)p,d(1-r),dr$. Multiply the resulting stationary row by the conditional receipts and by the submitted counts separately. Denote these means by $G_n$ and $B_n$. Maker and mixed submit $2-\mathbf1_{|i|=3}$, taker one only if displaced and $a>0$. With independent centered shocks on the post-trade position each one-second visit therefore earns $\mu_n=G_n-c B_n$ on average. Set $\mu_0=0$ for abstention.
+
+At the service baseline, maker and mixed can reach all seven states by centered customers alone. For taker repeated displacements to the same side reach a wall from any state. Both walls communicate. After reaching a wall all further inventories equal either $3$ or $-3$ modulo $n$, and every such balance in the range is accessible from a wall. This gives one closed class, possibly with transient starting states. Use this class for the limiting **mean**. Keep the initial flat state and transients for finite returns and loss probabilities.
+
+The following stationary solutions use $p=3/8,d=r=1/2$. Each mass is per **signed** state, so $\pi_0+2(\pi_1+\pi_2+\pi_3)=1$. Substitution of each row into the seven flow balances above verifies the solution. The independent checks also solved the signed equations without reflection.
+
+| Mode | n | Individual masses | $G_n$ | $B_n$ | $G_n/B_n$ |
+|---|---:|---|---:|---:|---:|
+| maker | 1–6 | $(6/37,6/37,6/37,7/74)$ | 99/74 | 67/37 | 99/134 |
+| taker | 1 | $(1/7,1/7,1/7,1/7)$ | 69/56 | 3/7 | 23/8 |
+| taker | 2 | $(0,1/4,0,1/4)$ | 69/32 | 3/8 | 23/4 |
+| taker | 3 | $(1/3,0,0,1/3)$ | 23/8 | 1/3 | 69/8 |
+| taker | 4 | $(0,1/6,0,1/3)$ | 161/48 | 1/3 | 161/16 |
+| taker | 5 | $(0,0,1/6,1/3)$ | 23/6 | 1/3 | 23/2 |
+| taker | 6 | $(0,0,0,1/2)$ | 69/16 | 1/4 | 69/4 |
+| mixed | 1 | $(8/51,8/51,8/51,11/102)$ | 2789/1632 | 91/51 | 2789/2912 |
+| mixed | 2 | $(67/493,70/493,64/493,79/493)$ | 5189/1972 | 828/493 | 5189/3312 |
+| mixed | 3 | $(23/151,59/604,18/151,125/604)$ | 16035/4832 | 479/302 | 16035/7664 |
+| mixed | 4 | $(1/19,2/19,8/57,13/57)$ | 3487/912 | 88/57 | 317/128 |
+| mixed | 5 | $(8/325,16/325,56/325,173/650)$ | 44463/10400 | 477/325 | 14821/5088 |
+| mixed | 6 | $(4/249,8/249,28/249,173/498)$ | 18425/3984 | 325/249 | 737/208 |
+
+In the maker row the first customer lot exhausts demand. Taker and mixed receipts increase strictly up to six. Ticket counts fall strictly except for the equal taker counts at three, four and five. Thus the second, third and sixth taker marginals and all five mixed marginals grow linearly in $c$. The fourth and fifth taker marginals are positive constants. From six onward even the largest reversal fits, so all higher marginals vanish. At $c=1/8$ the right elasticities at the first lot are zero, $139/176$ and $1771/2813$, in maker, taker and mixed order. At a zero of $\mu_n$ use the cash difference itself.
+
+Keep $d=1/2$ and M01's fixed prices, but allow any physical far probability $p\in[0,1]$. Taker's first increment is $207/224+3c/56$ since it never uses the centered book. Maker still has zero marginal. For mixed, write the **absolute** position masses as $(A,B,C,D)$. For $n=1$ adjacent flow balance gives proportional weights $(1,2,2,1+p)$. For $n=2$ the first, second and fourth state equations give $4A=B+C$, $4B=2A+B+C+D$ and $2D=B+(1+p)C$. Hence the respective vectors are
+$$
+(1,2,2,1+p)/(6+p),\qquad
+(8+p,16+4p,16,16+10p)/(56+15p).
+$$
+The laws still communicate at $p=0$ through displacements. Gross conditional rewards in those same four states are $(62,62,54+16p,31)/32$ for one and $(108,108,77+16p,54)/32$ for two. The ticket column is $(2,2,2,1)$. Their dot products give
+$$
+G_1=\frac{325+63p}{32(6+p)},\quad B_1=\frac{11+p}{6+p},\quad
+G_2=\frac{4688+1336p}{32(56+15p)},\quad B_2=\frac{96+20p}{56+15p}.
+$$
+Thus
+$$
+\mu_2-\mu_1=
+\frac{9928+4301p+391p^2+32c(40+5p-5p^2)}
+{32(6+p)(56+15p)}>0 .
+$$
+Every term in the numerator is nonnegative after writing $5p-5p^2=5p(1-p)$, and the constant is positive. This covers every nonnegative ticket charge.
+
+A separate calculation used exact signed balance equations and checked the calculator’s FIFO cash, ticket debits, destination, shock, stationary masses and means. It covered 9,408 outcomes over clips 1–7 at four charges ($0,1/8,1/2,10/3$), 6,048 at the exact zeros above and $10^{-8}$ to either side, 1,176 with $d=0$ and 3,024 with five far reaches ($0,1/3,3/8,2/5,1$) and three charges ($0,1/8,3/2$). Counts include shared settings. When $d=0$ the size increments after one all vanish and taker stays flat.
+
+#### How well do the two M01 clocks agree?
+
+Use the [same opening, orders and calendar](#measuring-the-opportunity-cost-policy) in every comparison. For each test draw the wealth gain $Y$ from a fresh physical account. For a test of $n$ decisions set
+$$
+v=\sigma^2+\lambda_J j_J^2+2A_e e^{\kappa w}j_{\rm inf}^2\sum_l p_l p_{\rm inf}(l),
+\qquad
+\theta=\frac{\pm .075,\ \pm .15}{z_0\sqrt n\max(w,\sqrt{\Delta v})}.
+$$
+This specifies test arguments before sampling. On Common this isolated-book scale does not model the actual covariance. Compare the sample means of $Y$ and $\exp(\theta Y)$ to the corresponding fixed-start derivative and matrix product. Divide each discrepancy by its own **simulation** standard error (SE). Training uncertainty stays separate. [Physical price law](environment.md#illustrative-test-environments) [T §11.3]
+
+**Failures and revisions.** With 24 initial two-hour training paths per case, a fresh 256-opening test of Calm maker and mixed missed at 3.0801 SE. A further 1,024 openings passed at 2.9083 SE. After increasing the independent opening sample in the fit, 1,024 new tests gave .4833 SE or less. On Slow block taker the first 24 paths missed on both clocks at one and two hours. Retrying on 96 new paths from 62000025 resolved both two-hour discrepancies, but first-hour discrepancies of 3.3802 and 6.2607 SE remained. The [old-spot calculation](#physical-clocks-and-calibration) led to the weighting change and extended training. With a fresh 96 histories all four discrepancies were below 1.053 SE. The [independent tick calculation](environment.md#integrating-m01-at-the-actual-ticks) motivated the Toxic flow taker correction and extra Funding carry histories. The day-loss comparison below motivated extra histories on Slow block and Jump-prone maker and mixed.
+
+For the resulting 23 active cases, test the opening at $12\Delta$ on the short grid and one and two hours on both clocks. At two hours use the entire gain on the same path as the first-hour test. The table gives the first seed and count for each independent cohort. Matched modes use the same seeds. None enters its fitted law.
+
+| Case | Opening | Two hours |
+|---|---:|---:|
+| Default | 62100001 × 256 | 62000001 × 24 |
+| Calm maker and mixed | 62700001 × 1,024 | 62000001 × 24 |
+| Slow block taker | 62600001 × 256 | 62500001 × 96 |
+| Toxic flow taker | 62800001 × 256 | 62900001 × 24 |
+| Funding carry, all three | 63100001 × 512 | 63200001 × 96 |
+| Slow block and Jump-prone, maker and mixed | 63600001 × 512 | 63500001 × 96 |
+
+The 10,344 mode histories give 575 comparisons. Maximum absolute discrepancies in SE were 2.302 at opening, 1.863 and 2.568 after one hour, and 2.008 and 2.138 after two hours, rounded up in short then hourly order. A separate test on the companion's stated starts and seeds checks 345 active statistics and five constant-account identities. All passed on the first run of the revised laws, with maximum discrepancy below 2.693 SE.
+
+**Numerical accuracy.** For the published short step, two 32-node contours with radii .55 and .77 divided by the operating cycle SD agreed with the first four rate derivatives to relative error below $1.176\times10^{-7}$. Halving both bin widths changed the four fitted rates by at most $3.34\times10^{-15},.000278,.000481,.004019$ relatively. The maximum differences between the short and hourly ROI cumulants as fractions of the [six-SE refinement allowances](#comparing-paid-edge-on-matched-paths) were $(.17645,.55175,.28755,.39449)$ for one day and $(.19274,.58948,.29705,.39188)$ for thirty days, rounded up. The allowance tests four moments. It does not enclose the return distribution.
+
+On Common the same 24 two-hour histories at 4, 12 and 20 seconds give Sharpe rates .13067/.12498/.12378 for maker, .14412/.13905/.13815 for taker and .14866/.14285/.14078 for mixed. The additional opening draws in the 12-second estimate have no operating mass. All three clocks put mixed first. The fourth cumulant for taker changes sign between 4 and 20 seconds. All resolutions keep the sign of the third cumulant negative in every mode.
+
+#### Does the fitted loss probability settle a risk limit?
+
+Compare the same first 24 training histories and prefixes enlarged to 48, 96 and 216, keeping the independent openings for the short clock. Invert each fixed-date law using the [finite-horizon method](#finite-horizon-distribution-inventory-and-convexity). Allow up to 16,384 Fourier bins at one day for the first three sizes and 131,072 at 216. At thirty days use 2,048 and 8,192 bins for short and hourly respectively. Bounds below are rounded outwards. They enclose numerical uncertainty **within each fit**.
+
+| Market and mode | Histories | Day loss, short | Day loss, hourly | Day ES05, short | Day ES05, hourly |
+|---|---:|---:|---:|---:|---:|
+| Slow block maker | 24 | [.00704,.00801] | [.00367,.00414] | [.1331,.1509] | [.2045,.2189] |
+| Slow block maker | 48 | [.00224,.00260] | [.00022,.00032] | [.2886,.3068] | [.5030,.5378] |
+| Slow block maker | 96 | [.00264,.00305] | [.00514,.00650] | [.2659,.2840] | [.1727,.2063] |
+| Slow block maker | 216 | [.00971,.00987] | [.01538,.01583] | [.1048,.1072] | [.0344,.0390] |
+| Slow block mixed | 24 | [.00036,.00044] | [.02563,.02999] | [.4877,.5055] | [−.0871,−.0550] |
+| Slow block mixed | 216 | [.00153,.00157] | [.00201,.00208] | [.3491,.3514] | [.3280,.3323] |
+| Jump-prone maker | 24 | [.02432,.02710] | [.07010,.07872] | [−.0589,−.0390] | [−.3124,−.2829] |
+| Jump-prone maker | 48 | [.04621,.05088] | [.14005,.15577] | [−.1837,−.1637] | [−.4330,−.4049] |
+| Jump-prone maker | 96 | [.01937,.02167] | [.02783,.03294] | [−.0184,.0016] | [−.0893,−.0594] |
+| Jump-prone maker | 216 | [.02045,.02075] | [.01881,.01925] | [−.0106,−.0080] | [.0028,.0067] |
+
+On Slow block maker the 216-history estimates disagree at a 1% daily loss limit. The first percentile is in $[.00197,.00422]$ on the short clock and $[-.07220,-.06769]$ hourly. On Slow block mixed the extra histories remove the disagreement on the sign of ES05. On Jump-prone maker both larger fits put loss below 5%, but still disagree on whether the worst 5% of days lose money on average. On Jump-prone mixed even a **monthly** comparison changes. The natural-log loss intervals on 24 histories are $[-661,-540]$ and $[-1306,-1197]$. At 216 histories these move to $[-578,-466]$ and $[-681,-566]$. Their overlap gives little precision. A fitted hourly law can even exclude losses that the [physical process](#terminal-exposure-when-prices-depend-on-inventory) permits.
+
+**A check at the actual date.** Start maker flat and run 16 entire days per market with fresh seeds 63700001–63700016, preserving all 24 settlements on each path. Use the one-hour arguments divided by $\sqrt{24}$ and verify both fixed-start models. For Slow block the simulated mean ROI is $.90991\pm.09585$ (one SE) versus .90282 short and .86018 hourly. Across the mean and four transforms the largest discrepancies are .110 and .595 SE respectively, rounded up. For Jump-prone the corresponding results are $.88543\pm.09809$, .87453 and .84589, with maxima .242 and .482 SE. Both samples contain zero strict losses. Under independent days a loss probability $p_L$ gives probability $(1-p_L)^{16}$ of that result. The one-sided 95% upper bound $1-.05^{1/16}$ exceeds .17. The finite-date checks therefore leave both risk decisions open.
+
+#### How close are the fitted M01 loss and drawdown exponents?
+
+On the five active continuous isolated books, compare the **taker** fit against [integration at the actual ticks](environment.md#integrating-m01-at-the-actual-ticks). The largest difference in terminal loss rate is on Rebate venue, where the fit is 4.56% lower. The fit gives a smaller buffer scale only on Jump-prone. Neither calculation measures the maximum drawdown between observations. Common has a different book and price law, Slow block a different clearing rule, and Calm taker stays flat. [Loss and current drawdown](#edge-risk-and-tails)
+
+| Illustrative market | Fitted $\iota$ /s | Tick $\iota$ /s | Fitted $R^*$ per currency unit | Tick $R^*$ per currency unit | Fitted $1/R^*$ relative to tick |
+|---|---:|---:|---:|---:|---:|
+| Large-tick | .025623717 | .02541853223 | 1318.864 | 1329.893711 | +.83630% |
+| Toxic flow | .00056654773 | .0005672515752 | 9.4606613 | 9.474915313 | +.15067% |
+| Jump-prone | .0013174221 | .001330313862 | 131.10107 | 127.9750971 | −2.38440% |
+| Rebate venue | .001861253 | .001950086117 | 236.57662 | 241.108082 | +1.91543% |
+| Funding carry | .0017410238 | .001724632396 | 382.80532 | 387.1016446 | +1.12233% |
+
+The last column gives $100(R^*_{\rm tick}/R^*_{\rm fit}-1)$ percent. For example, with the same target log probability the Jump-prone fit assigns a smaller cash scale because its adjustment root is larger.
+
+**Reachable positions.** Work in half-spreads for prices and $U=wz_0$ for cash. For the favourable displacement sign the distance available after paying the spread and fee ranges over $D-1-f\pm\tau/2$ as the source phase traverses one tick. The fractional length of the interval admitting an order of width $a$ is therefore
+$$
+\min(1,\max(0,(D+\tau/2-1-a-f)/\tau)).
+$$
+Here $D,\tau,f$ denote absolute displacement, tick and taker fee in half-spreads. For $a=.5$ the lengths in table order are $.66,1,1,.60,1$. For $a=1$ they are $.41,.90,0,.10,.10$. The zero leaves only a null tie under the continuous Jump-prone law. Drop the two unreachable three-lot states there while funding the same cap. Both signs can change and the Gaussian increment has positive density on every open interval. Every admitted side can thus fill or miss, and every retained position can reach any other in at most six steps. Misses allow extra steps. This gives a communicating operating class. [Order and reach tests](environment.md#can-m01-earn-a-positive-taker-edge-at-the-original-dislocations)
+
+**One decision.** Retain the old signed lot count $i$ from the last effect to the source image and from that image to the next effect. For tilt $t$ weight both half steps by $\exp(t i\,\Delta S/w)$ using each step’s own spot move. On submission include the factor $\exp(-tc)$ for the charge in units of $U$, even if the order misses. Only a fill adds $e(y-P_{\rm fill})-f$ to normalized gain and changes the destination to $i+e$. Here $e$ is the signed order side, $y$ is effect spot and $P_{\rm fill}$ is the refreshed price inside the protected limit. Both prices use the same tick translation. Marking at spot instead of contract value changes total gain by the difference of two bounded basis values times the respective holdings. It leaves the [operating log transform](#accuracy-of-a-numerical-profile) unchanged. [T §2.5] [T §11.3] [T §11.4]
+
+**Funding and units.** Let $P$ be the quarter-decision basis sign transition and $F_i(s)$ the [actual funding cash](#variance-when-a-payment-occurs-once-per-cycle) divided by $U$ for $iz_0$ shares and basis $sw$. The cutoff falls between source and effect, before the new fill. Conditional on source and effect signs $b,b'$, the intermediate sign $s$ has weight $P_{bs}P_{sb'}/(P^2)_{bb'}$. Hence on that half step multiply each ordinary entry by
+$$
+\frac{\sum_{s=\pm1}P_{bs}e^{tF_i(s)}P_{sb'}}{(P^2)_{bb'}} .
+$$
+Write $R_t$ and $Y_t$ for the resulting effect-to-effect matrices without and with settlement. With $N=H_F/\Delta$, calculate
+$$
+l(t)=N^{-1}\log\rho(R_t^{N-1}Y_t),\qquad
+\iota=-\min_{t\le0}l(t)/\Delta,\qquad R^*=-t_0/U
+$$
+for the strictly negative zero $t_0$ of $l$. [T §14.4] The fitted grid observes twelve-decision endpoints and the tick calculation observes scheduled effects. For a given periodic law, grouping factors into a full cycle preserves its rate. Moving the cycle start also leaves the nonzero eigenvalues unchanged since $ABv=\lambda v$ for $\lambda\ne0$ implies $Bv\ne0$ and $BA(Bv)=\lambda(Bv)$, and conversely. The two numerical transition laws can still differ. Finite-date breach probabilities depend on monitoring.
+
+**Reproduction and precision.** Keep the same jump truncation and Gauss–Legendre cells as in the [cumulant calculation](environment.md#integrating-m01-at-the-actual-ticks). Scale each matrix product by its largest entry during repeated squaring and restore the log scales in $l$. Starting with the ones column, apply the cycle matrix and normalize by the largest coordinate until the relative [row-ratio width](#accurate-derivatives-for-paid-block-laws) is below $5\cdot10^{-13}$. Use the midpoint for the root and the calculator’s `_cash_exponents` for the minimum and negative zero. Across 1,569 evaluations the largest relative width was below $2.08\cdot10^{-15}$ and $|l(0)|<3.72\cdot10^{-16}$ per decision. Increasing nodes per cell from 12 to 16 changed the two exponents by at most $3.10\cdot10^{-9}$ and $1.34\cdot10^{-9}$ relatively. From 16 to 20 the bounds were $1.33\cdot10^{-13}$ and $5.20\cdot10^{-13}$. At 20 nodes the half-step spot transforms for all retained positions agreed with the [analytic transform](#accuracy-of-a-numerical-profile) within $2.23\cdot10^{-15}$ relatively at zero, the minimum, the negative root and the most negative search argument.
+
+Subtracting fills from total mass produced small negative tilted miss weights of magnitude below $3.43\cdot10^{-19}$, clipped to zero. A second calculation at 16 nodes summed hits and misses on complementary tick ranges and both payment signs separately. It multiplied without rescaling, checked every cycle entry was positive and compared the trace to the row ratios. At zero, the minimum and its two relative offsets of $10^{-4}$, and the root and its two relative offsets of $10^{-6}$, the 35 log rates agreed within $1.50\cdot10^{-14}$ per decision, using zero as the root target. Both sides of each minimum gave higher rates and each root bracket changed sign. These checks measure numerical sensitivity. They give no error bound for the fitted or continuous-market tail probabilities.
+
+#### Fixed-date returns for M01 taker
+
+On Jump-prone the fitted thirty-day mean is 3.42% below the direct one. The shortfall bound below places the **fitted median below the mean of the worst 5% of direct returns**. A persistent discrepancy in edge accumulates in proportion to time. Its size in horizon SD therefore grows as the square root of time when variance grows linearly. The table uses [actual execution ticks](environment.md#integrating-m01-at-the-actual-ticks) on the same five isolated books as the [exponent comparison](#how-close-are-the-fitted-m01-loss-and-drawdown-exponents). Returns are fractions of committed capital under operating credit. The last column is the displayed profile mean minus the integrated mean divided by the integrated SD.
+
+| Illustrative market | Days | Direct mean | SD | Skew | Excess | Mean difference (SD) |
+|---|---:|---:|---:|---:|---:|---:|
+| Large-tick | 1 | 10.28880 | .15135438 | −.001507844 | 5.695289e−5 | +.2154 |
+| Large-tick | 30 | 308.66002 | .82901315 | −.000275334 | 1.898455e−6 | +1.1790 |
+| Toxic flow | 1 | 34.231029 | 3.4460483 | −.001874527 | 5.685250e−5 | +.0051 |
+| Toxic flow | 30 | 1026.9254 | 18.874970 | −.000342239 | 1.895067e−6 | +.0282 |
+| Jump-prone | 1 | 5.8561875 | .38301878 | −.002707681 | 1.762093e−4 | −.5217 |
+| Jump-prone | 30 | 175.68245 | 2.0979332 | −.000494360 | 5.873414e−6 | −2.8646 |
+| Rebate venue | 1 | 4.4338814 | .23728118 | −.004583775 | 3.067472e−4 | −.4605 |
+| Rebate venue | 30 | 133.01474 | 1.2996816 | −.000836935 | 1.022536e−5 | −2.5212 |
+| Funding carry | 1 | 3.3325530 | .23667048 | −.005088134 | −.03028362 | +.1710 |
+| Funding carry | 30 | 99.973674 | 1.2963170 | −.000937251 | −.001009302 | +.9388 |
+
+**Cash at both endpoints.** Use the [finite tick calculation](#finite-returns-from-actual-execution-ticks) at tilt $t$ on gain in units $U=wz_0$. Set $m=\Delta/4$, $N=3600/\Delta$. Starting flat, advance spot to the first usable source image at $3m$ and average the independent basis and displacement signs to get row $p$. Let $D_t$ carry a source to its effect without settlement and $V_t$ carry an effect to the next source at unchanged inventory. Write $R_t=V_tD_t$ and $Y_t$ for the corresponding step paying funding on the old position between source and effect. The first effect is at $5m$. For $h$ whole hours the transform and terminal column are
+$$
+G_h(t)=pD_tR_t^{N-2}(Y_tR_t^{N-1})^{h-1}z_t,\qquad
+(z_t)_{i,b}=e^{3m\psi(ti/w)}
+ \sum_{s=\pm1}(P^3)_{bs}\exp\{t[is+F_i(s)]\}.
+$$
+Here $\psi$ is the isolated spot exponent and $P,F_i$ are the sign transition and payment above. There are $hN-1$ decision opportunities, including possible abstentions. The last effect leaves three meshes of spot exposure. The same final basis sign restores the contract mark on the surviving lots and determines the last of $h$ payments. No order is submitted at the endpoint. Derivative $j$ of $\log G_h$ at zero times $(U/C)^j$ gives the corresponding ROI cumulant. [T §11.2] [T §11.3] [T §11.4] [T §14.4]
+
+**Numerical checks.** For $h=1,2,24,720$ expand to fourth order after subtracting the operating mean at each decision and scaling by the operating hourly SD. Restore the shift for $hN-1$ decisions. At 20 nodes per cell the initial and hourly rows had mass errors below $4.48\cdot10^{-13}$. Divide all orders of each row by its constant mass before taking powers. The final mass errors were below $8.55\cdot10^{-14}$. Normalizing only the final product moved the four cumulants by at most $1.25\cdot10^{-9}$ relatively. The 12- and 16-node series with final normalization agreed with the 20-node values within $1.34\cdot10^{-8}$ and $2.32\cdot10^{-9}$ relatively.
+
+As a separate derivative check, evaluate the unexpanded product at 12 nodes per cell on two 24-point complex contours of radii .65 and .90 divided by the same hourly scale. Divide the repeated hour matrix by its trace and add $(h-1)$ times the log trace to the final log. The principal arguments of the trace and remaining scalar were each below 1.2 radians in magnitude at every evaluated point. All 160 derivative comparisons agreed within $1.43\cdot10^{-8}$ relatively.
+
+Reuse the [independent simulations](#how-well-do-the-two-m01-clocks-agree) for the five takers, 1,728 histories including the short starts. At $12\Delta$ use $pD_tR_t^{10}z_t$ without terminal funding. At one and two hours use $G_h$. Accumulate the mean separately by adjoining the expected gain column to each transition. At each horizon compare mean and four transforms at the original test arguments. The largest absolute difference in the 75 tests was 2.005 simulation SE rounded up, on Funding carry at one hour. Changing from 16 to 20 nodes moved the targets by less than $1.45\cdot10^{-12}$ relatively. These tests do not measure sampling error at thirty days.
+
+**What the monthly discrepancy implies.** For integrated ROI $X$ with mean $a$ and SD $s$, use $L(r)=\log G_{720}(-rU/(sC))+ra/s$. On $X\le x$ the exponential is at least $e^{r(a-x)/s}$ for $r>0$. On the bottom fraction $\alpha$, splitting any atom as in the [shortfall definition](#finite-horizon-distribution-inventory-and-convexity), average the tangent inequality $e^v\ge1+v$ with $v=r(\mathrm{ES}_\alpha-X)/s$. The conditional mean of $v$ vanishes. These give
+$$
+\Pr(X\le x)\le e^{L(r)+r(x-a)/s},\qquad
+\mathrm{ES}_\alpha\ge a-\frac{s}{r}\big[L(r)-\log\alpha\big].
+$$
+At $r=2.5$ and $\alpha=.05$ the following bounds compare the two numerical laws. For $x$ use an upper bound on the fitted median including the profile’s inversion error.
+
+| Market | $L(2.5)$ | $x$ | Direct probability at or below $x$, upper | Direct ES05, lower | Fitted ES05, upper |
+|---|---:|---:|---:|---:|---:|
+| Jump-prone | 3.126297 | 170.06 | .02806 | 170.54 | 165.86 |
+| Rebate venue | 3.127196 | 129.99 | .06782 | 129.83 | 127.31 |
+
+At $r=2,2.5,3$ the centered log transforms moved by less than $1.65\cdot10^{-10}$ across the three resolutions. Summing missed and filled tick ranges separately and multiplying back from the terminal column agreed within $1.43\cdot10^{-10}$ in log units before normalizing the transform at zero tilt. For both books the fitted worst-fraction mean is lower even after its numerical allowance. These are sensitivity checks under the specified execution and funding laws. Grid refinement gives no guarantee about a market outside those laws.
+
+**Where is the monthly median?** The fitted median lies above the direct bracket on Large-tick and Funding carry, below it on Jump-prone and Rebate venue. On Toxic flow the brackets overlap. To see this, use either sign of $Z=\pm(X-a)/s$, keeping the same 20-node $a,s$ throughout. For each sign the [finite transform](#finite-horizon-distribution-inventory-and-convexity) gives $\phi(u)=E e^{iuZ}$ by taking $G_{720}(\pm iuU/(sC))$ times $e^{\mp iua/s}$. Normalize by the transform at zero.
+
+Here is a check that needs only eight frequencies. Let $f=\pi/4$ and take an independent displacement with density
+$$
+K(y)=\frac{1}{8\cdot17}\left|\sum_{j=0}^{16}e^{ijfy}\right|^2,\qquad -4\le y<4 .
+$$
+Integrating kills unequal indices and leaves mass one. Its mass $b$ on $[-.30,.30]$ is .85736033 to eight decimals. For the displaced $Z$ modulo eight, the probability of landing in $[.25,4.25]$ is
+$$
+A=\frac12+\frac2\pi\sum_{k=1,3,\ldots,15}
+ (1-k/17)\frac{\operatorname{Im}\{e^{-ikf/4}\phi(kf)\}}{k}.
+$$
+Indeed the square gives $17-k$ pairs with index difference $k>0$. Integrating each harmonic over half a period eliminates the even ones. For $.55\le Z\le3.95$ every displacement of magnitude at most .30 lands in this interval. Hence
+$$
+\Pr(Z\ge .55)\le A/b+E[Z^4]/3.95^4 .
+$$
+At 12, 16 and 20 nodes the fourth moment about the stated center was below 3.01, $A<.40811$ and the right side below .48838 for both signs on every book. Thus every numerical median lies within .55 direct SD of $a$, even with atoms. The bounds changed by less than $2.82\cdot10^{-7}$ from 12 to 16 nodes and $5.02\cdot10^{-11}$ from 16 to 20. Integrating the 289 index pairs individually checked the harmonic sum within $10^{-14}$ on 512 equally spaced point masses and all 30 numerical comparisons.
+
+Add the profile’s inversion radius plus .0001 ROI for rounding the median and radius. In direct SD from $a$, the nearest fitted median endpoints are then above +.992 and +.751 on Large-tick and Funding carry, below −2.683 and −2.334 on Jump-prone and Rebate venue. These separations concern the two numerical models. The checks on price quadrature and floating-point accuracy are empirical.
+
+#### Choosing a mode from matched M01 histories
+
+Compare the fitted leader to its closest competitor in Sharpe rate per square-root second, then score those same modes by mean gain over two full hours from flat, divided by sample SD and $\sqrt{7200}$. Use common seeds 62000001 onward for 24 histories per mode except on Funding carry (96 from 63200001), Jump-prone and Slow block (96 from 63500001). These are matched comparisons across modes. The calibration checks above can use a different seed block for a particular mode. No training history enters a comparison sample.
+
+| Market | Fitted leader less runner-up | Fitted gap ± SE | Two-hour gap ± SE |
+|---|---|---:|---:|
+| Common | Mixed − taker | .003798 ± .001973 | .000779 ± .022230 |
+| Calm small-tick | Maker − mixed | 0, identical orders | 0, identical orders |
+| Large-tick | Mixed − maker | .011122 ± .003322 | .002290 ± .072062 |
+| Toxic flow | Taker − mixed | .068504 ± .002527 | .061113 ± .010122 |
+| Jump-prone | Taker − mixed | .032609 ± .001850 | .029647 ± .002703 |
+| Slow block | Taker − mixed | .009580 ± .000937 | .008109 ± .001656 |
+| Rebate venue | Maker − mixed | .043020 ± .002131 | .028831 ± .016980 |
+| Funding carry | Taker − mixed | .004237 ± .000359 | .001204 ± .002718 |
+
+Use [whole-seed deletions](#comparing-paid-edge-on-matched-paths) for both columns. The 2,088 training deletions remove both hours and their first step and refit all affected rows, including any exposure adjustment. Hold the separate opening histories fixed. For a common seed, scale each deletion estimate by $(N-1)/N$ for its fit size $N$ and take the signed difference. For an unpaired seed use just the signed contribution of the affected fit. Sum group size times within-group sample variance over independent cohorts. This extends the partly paired calculation to Slow block, where the first 24 histories are shared and the two extra groups of 192 for taker and mixed are disjoint. On Jump-prone the 24 taker histories are paired with the first 24 of the 216 mixed histories. For the direct scores delete both modes on each seed together.
+
+On Toxic flow, Jump-prone and Slow block the independent two-hour taker lead over maker is respectively $.09726\pm.01054$, $.04006\pm.00315$ and $.01247\pm.00227$. Only these three markets separate the fitted leader from **both** rivals by three SE at this horizon. On Common the first hour gives mixed minus taker $+.00454$ and the second $-.00372$. On Large-tick mixed minus maker changes from $-.03000$ to $+.06788$. The smaller gaps in the combined comparison explain why using the training fit alone can overstate the confidence in a choice.
+
+#### Which exposures have a clear sign on Common?
+
+For [M01](../medium/M01-inventory-opportunity-cost-at-a-reflecting-cap.md#7-profile) use the [joint fit](#finite-horizon-distribution-inventory-and-convexity) of marked gain against the change in P1's mark and its square. Report the linear coefficient in shares and twice the quadratic coefficient in shares per price unit. Each error is one [deletion standard error](#comparing-paid-edge-on-matched-paths). For the one-second fit take the last hour of each of 24 two-hour training paths (60100001–60100024), retaining all payments including the final settlement. Refit 24 times, omitting all 3,600 increments of a path together.
+
+At the fitted relaxation time use the original physical paths from 60600001 through 60600120. Path $i$ from zero starts the comparison at $120+(i\bmod 60)$ seconds. Use its actual fractional endpoint and average the eligible funding amount over its 60 possible minute positions in the hour. There are two independent paths per starting offset. Removing one and counting the other twice keeps every offset equally represented. Hold the fitted horizon fixed.
+
+For a coefficient $D$, write $D_{r,-j}$ for the refit after removing path $j$ at offset $r$ in this way. Applying the two-path deletion formula separately to each independent offset gives
+$$
+\widehat{\mathrm{SE}}(D)^2=\frac14\sum_{r=0}^{59}(D_{r,-1}-D_{r,-2})^2.
+$$
+Indeed the two centered deletions at each offset are opposite halves of their difference. Multiply their sum of squares by $(2-1)/2$ and add across offsets. This is a first-order estimate for a full-rank fit, conditional on the horizon. It excludes uncertainty in the fitted relaxation time and in the choice of initial history.
+
+| Mode | Seconds | $\beta$ ± SE | $\Gamma$ ± SE | $\Gamma$/SE |
+|---|---:|---:|---:|---:|
+| Maker | 1 | +.02090 ± .06326 | −313.97 ± 64.09 | −4.899 |
+| Taker | 1 | −.01240 ± .02616 | −207.78 ± 68.22 | −3.046 |
+| Mixed | 1 | −.00970 ± .03813 | −338.62 ± 63.57 | −5.326 |
+| Maker | 31.190809 | +.11456 ± .27002 | +13.26 ± 531.45 | +.025 |
+| Taker | 8.318048 | −.13160 ± .21659 | −425.72 ± 590.13 | −.721 |
+| Mixed | 13.963560 | +.27682 ± .22970 | −838.42 ± 560.64 | −1.495 |
+
+The one-second curvature is negative by more than three SE in all three fits. Taker only just clears that threshold. To test sensitivity, omit each training path in turn and recompute the deletion SE within the remaining 23. Taker curvature is always negative but clears three SE in just six of those 24 comparisons. Maker and mixed clear it in all 24. No one-second slope clears one SE. At relaxation every slope and curvature estimate lies within 1.496 SE of zero. The two paths at a single offset contribute up to 48.75% of the estimated variance of mixed curvature.
+
+The [calculator](profile.py) reproduced all six displayed pairs with the full, unrounded horizons. Independently solving the normal equations with the regressor in half-spreads and converting to price units checked all three coefficients within $1.67\times10^{-12}$ relatively on the six full fits and 432 primary deletion fits. [T §20.5] [T §20.6] [T §20.7]
+
+#### When size or a release threshold beats inventory pricing
+
+The [Easy audit](easy-audit.md#conditions-for-the-later-tier-audits) identified two comparisons that depend on M01’s actual controls. Run its default one-lot rule on each neighbour’s own FIFO service with the same 500 tick-lots of equity. The positive maker fees round its near order to two ticks and its far order to three. Each customer accepts at most two. Maker and mixed therefore coincide and taker stays flat with exponential loss measure one. For the following comparisons smaller values are preferable. [Order protection](environment.md#inventory-price-service) [T §2.2] [T §2.5]
+
+On [E04’s two visits](../easy/E04-recycling-inventory-through-size-at-fixed-ticks.md#11-neighbours-and-when-to-choose-it) the first customer always leaves M01 one lot. On visit two even a five-lot request can take just one. Using E04’s notation, risk is $e^{4\lambda c/U}E_e L(1,e,1)=.39652568$. In its five-visit branch write $a=|t|$ and $I=\mathbf1_{\{f=+\}}$ before reflection. Inventory after the third request is $2-a$. Visit four executes $a(1-H)$, leaving $2-aH$. An outward fifth request fails exactly when that holding is two. All ten orders cost money, and the third fill contributes $Ua-td$ at the final mark. Thus
+$$
+Y_5=U[3+a+a(1-H)-(1-aH)I]-td-10c .
+$$
+The corresponding risk is .09948308. At $p_0=.6$ and $\eta=.1$, mixing the two branches gives .36682142 for M01 versus .325245 for E04. The extra quantity E04 offers on its second visit matters even after allowing for the five-visit branch.
+
+On [E05’s five visits](../easy/E05-inventory-release-at-two-distinct-thresholds.md#11-neighbours-and-when-to-choose-it) no customer asks for an outward trade at two lots. M01 serves all four requests, ending at absolute holdings $2,0,2$ on A, B, C. With E05’s equal branch probabilities, $\lambda=.5$, $h=1.75$ and $k=.25$, its risk is
+$$
+e^{-4\lambda}\{\cosh(2\lambda h)+1+\cosh(2\lambda k)\}/3
+=.22536038 .
+$$
+E05 gets .19635328 by remembering the earlier boundary. M01 cannot distinguish the two outward decisions at the same balance. The calculator checked 48 two-visit and 48 five-visit histories for E04 and 12 histories for E05 per mode. All 324 FIFO paths agreed on gain, ticket charges, final lots and initial capital.
+
+#### How much does a wrong reach probability cost?
+
+On [M01’s centered service](../medium/M01-inventory-opportunity-cost-at-a-reflecting-cap.md#3-formal-problem) a mistake anywhere inside the allowed interval for $p$ costs **zero** at the default cap of three. Across all fifteen caps it costs at most $3/371$ of the optimal mean gain, about .809%. This bound uses the independent mark, one-lot demand, no charges and unlimited visits. It does not bound losses from mispricing a delayed or informed fill. [Inventory price service](environment.md#inventory-price-service) [GLF pp. 4–11]
+
+Use the [switch proof](../medium/M01-inventory-opportunity-cost-at-a-reflecting-cap.md#the-cost-of-losing-one-more-slot). Given the actual far reach $p$, price a fixed first wide index $m$. Include $m=0$ for wide at flat and $m=Q$ for always near. Put
+$$
+A_m=\sum_{j=1}^{Q-m}p^j,\quad Z_m=1+2m+2A_m,\quad B_m=2m+3A_m .
+$$
+The mass at signed $i$ is $p^{(|i|-m)_+}/Z_m$. Across each edge the outward flow equals the inward flow, half the mass at the more distant endpoint. The sum of the two receipts is two to level $m$ and three on the remaining edges. Sum over both signed sides for $g_m=B_m/Z_m$ in units $wz_0/2$ per visit. The finite chain communicates, with a self-loop at the wall. This is also its limiting mean from flat. [Stationary law](#from-executions-to-a-law-of-wealth)
+
+Substituting $A_m=A_{m+1}+p^{Q-m}$ gives
+$$
+g_{m+1}-g_m=\frac{D_m}{Z_m Z_{m+1}},\qquad
+D_m=2-2A_{m+1}-(2m+5)p^{Q-m}.
+$$
+The differences $D_m-D_{m+1}=(2m+5)(1-p)p^{Q-m-1}$ are positive. Each $D_m$ strictly decreases in $p$. A tie selects the larger index because the quote at the tied state stays near. Even choosing opposite actions on the two tied sides gives gain $(B_m+B_{m+1})/(Z_m+Z_{m+1})$ by the same flow calculation, between the two uniform choices.
+
+Evaluating signs at $1/3$ and $2/5$ suffices. At $Q=2,3,6,7,16$ no threshold changes. The other caps have just one crossing $D_k=0$, with $k=2$ for $Q=4$, $k=3$ for $Q=5$ and $k=Q-3$ for $8\le Q\le15$. As reach increases through the crossing the best index falls from $k+1$ to $k$.
+
+A wrong choice loses $|D_k|/H$ with $H=Z_kZ_{k+1}$. Below the crossing this decreases because the numerator decreases and the denominator increases. Above it every power in $2-D_k$ is positive in degree and coefficient, so $p(-D_k)'\ge2-D_k>-D_k$. Summing the differentiated geometric series gives $pA'_m\le p/(1-p)^2\le10/9$. Since $k\ge2$,
+$$
+pH'/H\le(20/9)(1/5+1/7)=16/21<1 .
+$$
+Loss thus rises above the crossing. Dividing by optimal gain changes the denominator to $Z_kB_{k+1}$ below, still increasing, and to $B_kZ_{k+1}$ above. Since $B_k\ge 2k+1$, the latter elasticity is at most $(10/3)/5+(20/9)/7=62/63$. The same monotonicity holds for relative loss.
+
+Of the 30 ordered endpoint comparisons, both maxima occur at $Q=4$, actual $p=1/3$ and fitted $p=2/5$. Indeed $D_2=2-2p-9p^2$ here. Any fitted probability above $(\sqrt{19}-1)/9$, including $3/8$, selects index two for gain $48/53$. Index three earns $21/23$. The difference is $9/1219$ near-fill units. Reversing the endpoint error costs at most $10/1421$ units at cap five. Exact polynomial checks recovered all 150 signed threshold laws, 135 adjacent gain differences and all four deterministic choices at each of the ten ties.
+
+**What happens with only one message left?** The [order loop](../medium/M01-inventory-opportunity-cost-at-a-reflecting-cap.md#5-algorithm) takes the first eligible side. A long dealer considers a sale first. If only the buy qualifies in taker mode, testing the sale spends no slot. At the reset itself a previously reported zero no longer prevents submission. These dispatch rules matter when transferring the two-sided service solution to a constrained account.
+
+Check every signed balance at caps 2–16 with $p=1/3,3/8,2/5$. Independently maximize $g_m$ above with ties near. Use the [service clock](environment.md#inventory-price-service) and charges, mark 100, six lots at each touch, half-spread two and midpoint offsets $-5,0,5$. Request one lot or $2Q$ and clip to headroom. Compare zero, one and two slots before reset, then zero reported slots with reset at the decision. All 61,560 routed decisions matched the expected side order, quantities, reservation prices and expiry at 1.5 seconds. Each of maker and mixed sent two orders in 9,180 cases and one in 6,210. Taker sent one in 9,720 cases. These tests check submissions, before matching against available depth.
+
+#### When does the terminal shock favour E05?
+
+On [M01’s eight centered visits](../medium/M01-inventory-opportunity-cost-at-a-reflecting-cap.md#11-neighbours-and-when-to-choose-it), E05 first overtakes M01 at a terminal shock of about **3.9424 ticks** for $p=3/8$. This comparison uses the two actual policies. A larger menu of permissible withdrawals has a different threshold, derived below. [FIFO service](environment.md#inventory-price-service)
+
+Let $t=.9$, $X=(t^J+t^{-J})/2$ and $z=X-1$. For terminal absolute position $i=0,1,2,3$, averaging over the two signs gives the four risk multipliers
+$$
+C(X)=(1,1+z,1+4z+2z^2,1+9z+12z^2+4z^3).
+$$
+For each history earning $a$ ticks before the final shock, multiply $C_i$ by $t^a$. Each of the first two customers can reach any order actually offered, including on E05. On visits 3 through 8 draw the independent far-reach bits even when the quote is near or absent. Conditional on exactly $k$ long reaches, the $\binom6k$ date sets are equally likely. For each set average over the $2^8$ sign sequences. A filled M01 outward order at two earns two and requires the far bit. Each other legal fill earns one. E04 always serves one lot when there is room. E05 stops outward service at two and resumes only at flat. Their [size](../easy/E04-recycling-inventory-through-size-at-fixed-ticks.md#4-policy) and [release](../easy/E05-inventory-release-at-two-distinct-thresholds.md#4-policy) rules are independent of the bits.
+
+The resulting polynomials $P_k(z)$ for M01 and the two comparison polynomials have these coefficients, rounded for display. Use the same values for maker and mixed.
+
+| Policy and $k$ | Constant | $z$ | $z^2$ | $z^3$ |
+|---|---:|---:|---:|---:|
+| M01, 0 | .492834021 | 1.040898461 | .448703385 | 0 |
+| M01, 1 | .473975184 | 1.211649182 | .777772293 | .124134120 |
+| M01, 2 | .459353026 | 1.336444518 | 1.016618663 | .213340921 |
+| M01, 3 | .447403493 | 1.434982255 | 1.203102345 | .282017436 |
+| M01, 4 | .437532447 | 1.512862611 | 1.346283938 | .333171455 |
+| M01, 5 | .429317315 | 1.574415731 | 1.453073030 | .368960131 |
+| M01, 6 | .422911070 | 1.614709640 | 1.506023318 | .380725460 |
+| E04, any | .461337285 | 1.831458043 | 1.743887829 | .450886500 |
+| E05, any | .513813615 | .774830205 | .273636428 | 0 |
+
+Weight row $k$ by $\binom6k p^k(1-p)^{6-k}$. The difference M01 minus E05 starts negative and increases strictly in $z\ge0$ to infinity for every allowed $p$. Against E04 all nonconstant coefficients are negative. The largest constant occurs at $p=1/3$ since moving any bit from short to long lowers the conditional constant on average. Even there the difference at zero is below $-.0001568$. E04 therefore never takes the lead on this service.
+
+To locate the E05 crossing, each adjacent difference $P_{k+1}-P_k$ is increasing and still below $-.00119$ at $z=.088$. Hence throughout $[0,.088]$ greater $p$ reduces M01 risk. One proof draws each bit by comparing the same uniform variate with the two probabilities. The larger probability never decreases the count. At $z=.086$ the difference to E05 is below $-.00056$ even at $p=1/3$. At $z=.088$ it exceeds $.000080$ even at $p=2/5$. Thus the unique crossing increases with $p$ throughout the stated interval.
+
+Bisect the exact difference on that bracket and use $J=\log(X+\sqrt{X^2-1})/\log(10/9)$. For $p=1/3,3/8,2/5$ respectively the roots in ticks are about $3.92745939,3.94240284,3.95072617$. A signed balance recursion using the calculator’s actual FIFO transitions, retaining E05’s last fill direction, agreed exactly at all three probabilities and $t^J\in\{1,t,t^2,t^3,33/50,t^4,t^5\}$. This checks 126 risk values across the three strategies and two active modes.
+
+#### How much can discretionary withdrawal improve the comparison?
+
+A dealer who fixes both prices for every date before visit one but can later withdraw either side first ties M01 at **3.29777 to 3.36902 ticks**, depending on far reach. The threshold rises with $p$. At $p=3/8$ it is 3.34403 ticks, well before E05’s 3.94240. This comparison allows every withdrawal rule in [M01’s calendar bound](../medium/M01-inventory-opportunity-cost-at-a-reflecting-cap.md#a-bound-for-price-calendars). H01’s own rule remains to be tested.
+
+Use the preceding $C(X)$ and the same three-lot cap. Restrict attention to $3\le J\le4$, since the earlier bound covers smaller shocks. Even at four, crossing outside pays at most $16+12-40-f_T<-12$ over the remaining visits, while withdrawal leaves at least $-12$. Consider the following schedule $W$. Quote one tick away on both sides every date. Always allow inward trades. Permit outward fills up to three lots on visits 1–3, two on 4–6, and one on 7–8. An existing larger position can persist. No forced sale occurs.
+
+**Excluding calendars with a far price.** Put $L=X(3), H=X(4), B=1.06$, where $X(J)=(t^J+t^{-J})/2$. At each endpoint replace the rival’s terminal vector by the lower tangent $C(B)+(X-B)C'(B)$ and leave $W$ unchanged. For the 65,535 calendars with at least one far price, minimize separately over feasible withdrawals at each signed position using the backward step in M01. For a far order the minimum of withdrawal and execution is $v+p\min(0,t^2v'-v)$, with continuations $v,v'$ on miss and fill. It decreases weakly with $p$ and increases weakly with both continuation costs. Induction gives a lower bound by taking $p=2/5$ throughout.
+
+The minimum tangent risk minus $W$ exceeds .00376774 at $L$ and .00315641 at $H$. Every fixed rule is linear with nonnegative weights in the terminal vector. Minimizing affine functions of $X$ gives a concave function, and subtracting the convex risk of $W$ preserves concavity. The positive endpoint tests thus cover the interval. Full enumeration agreed exactly with dropping any suffix whose seven conditional costs were all at least those of another suffix with the same far-price indicator. Each backward step preserves that order.
+
+**Near prices throughout.** Over $[L,B]$ the tangent minimum for the all-near calendar exceeds actual M01 risk by more than .00762669 and .00073804 at the endpoints, even at $p=1/3$ where M01 risk is largest on this interval. The same concavity argument applies. Over $[B,D]$, $D=1.065$, use the four terminal vectors
+$$
+C(B),\quad C(B)+(D-B)C'(B)/3,\quad C(D)-(D-B)C'(D)/3,\quad C(D).
+$$
+For each vector $(a,b,c,d)$ iterate eight times from the terminal date. The all-near minimum on absolute holdings updates to
+$$
+\left(\min(a,tb),\ \frac{\min(b,ta)+\min(b,tc)}2,\
+\frac{\min(c,tb)+\min(c,td)}2,\ \frac{\min(d,tc)+d}2\right).
+$$
+The flat value agrees exactly with $W$ for all four vectors. Expanding with $s=(X-B)/(D-B)$ and weights $(1-s)^3,3s(1-s)^2,3s^2(1-s),s^3$ recovers $C(X)$. Since the weights are nonnegative the same schedule minimizes throughout this interval.
+
+**First tie.** Replacing each minimum by the action prescribed by $W$ gives risk
+$$
+W(z)=\frac{645957423}{1280000000}+\frac{16671501}{25600000}z
++\frac{1493721}{6400000}z^2+\frac{729}{32000}z^3,\qquad z=X-1 .
+$$
+Subtract this polynomial from each conditional M01 risk $P_k$ in the [reach calculation](#when-does-the-terminal-shock-favour-e05). In every row the linear coefficient exceeds .38966, the quadratic is positive and the cubic is at least $-.02278125$. The difference therefore has derivative above .389 through $H-1<.091$. At $D$ even the smallest M01 risk, at $p=2/5$, exceeds $W$ by more than .00109432. The unique crossing lies in $[B,D]$. Throughout that interval M01 risk falls strictly with $p$ at fixed $X$, so the tie moves to a larger shock. Beyond the crossing through four ticks $W$ alone beats M01.
+
+| Far reach $p$ | $X$ at the first tie | Shock in ticks | Exponential loss |
+|---|---:|---:|---:|
+| $1/3$ | 1.0609722971 | 3.29777475 | .54523409 |
+| $3/8$ | 1.0627123874 | 3.34402714 | .54641798 |
+| $2/5$ | 1.0636633202 | 3.36902420 | .54706556 |
+
+Bisect the difference with exact rational arithmetic before converting $X$ back to ticks. As an independent check, retain signed terminal position, receipts and number of long reaches on **all eight** visits. For every represented path with $h$ long reaches and receipts $g$, weight its terminal cost by $t^g p^h(1-p)^{8-h}/256$. Use the [FIFO calculator](environment.md#inventory-price-service) separately for maker and mixed. In each mode it verified 140 transitions for $W$ and 160 for M01. The forward risks agree exactly with the backward values at $L,B,D,H$ and $p\in\{1/3,41/120,7/20,11/30,3/8,23/60,39/100,47/120,2/5\}$. These points identify both polynomials since the degrees in $X$ and $p$ are at most three and eight.

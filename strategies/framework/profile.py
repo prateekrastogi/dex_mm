@@ -13601,6 +13601,50 @@ def inventory_mode_service(policy, mode, dislocation, followup):
                           labels=("net",),block_seconds=2*env.decision,inventory=(0.,))
 
 
+def inventory_price_service(policy, mode, reach, dislocation, followup, jump, cost):
+    """Price one whole visit from each signed balance under operating credit.
+
+    The P1 policy must be invariant to whole-tick translations and depend
+    on no history beyond inventory. Orders must be independent of cash,
+    absolute time and placement price. Only the ticket bill is repriced.
+    A centered customer has a one- or two-tick limit. A displaced book
+    sometimes receives a follow-up market order. The independent mark
+    change is paid on the position *after* the matching and purge.
+    """
+    from itertools import product
+    p, d, r, c = map(Fraction, (reach, dislocation, followup, cost))
+    if (mode not in MODE_NAMES or type(jump) is not int or not 0 <= jump <= 2**53//3 or c < 0
+            or not all(0 <= x <= 1 for x in (p, d, r))):
+        raise ValueError("invalid inventory pricing experiment")
+    # Count accepted and rejected submissions at a binary-exact unit bill.
+    # The account has operating credit and its orders do not use this bill.
+    env = _inventory_service_market(maker=0., taker=.125, message=.125)
+    branches = ((1, (1-d)*(1-p)), (2, (1-d)*p), (0, d*(1-r)), (None, d*r))
+    balances = range(-3, 4)
+    rows = []
+    for q, e, (limit, mass), sign in product(balances, (-1, 1), branches, (-1, 1)):
+        if not mass:
+            continue
+        if limit:
+            touch = Touch(60, 140, 6, 6)
+            visit = (100., touch, -e, 1, 100-e*limit)
+        else:
+            touch = Touch(93, 97, 6, 6) if e == 1 else Touch(103, 107, 6, 6)
+            visit = (100., touch, -e, int(limit is None), None)
+        move = sign*jump
+        out = _inventory_service_path(env, mode, policy, (visit,), 100.+move,
+                                      initial_lots=q, zero_basis=True, credit=True)
+        paid = out["channels"]
+        sent = out["snapshots"][0][2]
+        if (paid["messages"] != -sent/8 or out["position"] not in balances
+                or paid["inventory_mark"] != int(out["position"])*move):
+            raise ArithmeticError("inconsistent order bill, balance or mark payment")
+        paid["messages"] = -sent*c
+        rows.append((q+3, int(out["position"])+3, mass/4, tuple(paid.values()), move))
+    return AdditiveKernel(7, *zip(*rows), labels=tuple(paid), block_seconds=env.decision,
+                          endpoint_only=True, inventory=tuple(balances))
+
+
 def inventory_release_service(policy, mode, dislocation, followup, jump=2, cost=.125, *, clip_lots=1):
     """One FIFO visit from each reachable inventory and relevant boundary state.
 
