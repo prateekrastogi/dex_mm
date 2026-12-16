@@ -12242,3 +12242,151 @@ For example, under Frequent blocks mixed the marked gain averages 18.87860107421
 **Computation.** An initial check over 86,288 decisions passed with maximum 4.53287 ms. Two subsequent checks saw a 17.06 ms taker call and a 10.8113 ms maker call. In a separate diagnostic with wall and thread clocks the maximum elapsed time was 4.821667 ms and the largest thread time was .395042 ms. That diagnostic cannot determine the cause of either earlier miss.
 
 Reuse exact conversions for repeated values on the same tick, quantity and time grids. Reuse the disposal table for the same immutable market, mode, schedule, mandate and forecast. Check the current position, reported fees, eligibility and receipts on every call. The 5,393 distinct inputs gave identical decisions before and after the change. A stand-alone timing run still saw an 18.302917 ms maker call despite 99th percentiles below .067 ms in all three modes. In the complete check on Python 3.9.6, maxima across 36,784 maker, 22,448 taker and 27,056 mixed calls were 9.02525, .850084 and .128041 ms respectively. Preparing the verification cases took 7.29399 seconds and peak memory at measurement was 129,564,672 bytes. Keep the 10 ms dispatch guard even on a machine passing this check.
+
+## Checking the replenishment decision
+
+[M18](../medium/M18-competing-with-replenishment-through-displayed-supply.md) sends an order before the only proposal. Check its effect after counting the effective displayed depth. At the retry require both the expired dealer order's removal and any actual outside addition. Changing reported depth and both matching touch fields together used to evade a check against only the private history. An offered old fill with the expired ticket's identifier could also pass. Reconcile the public events and require any carried fill to precede this visit and the submitted ticket. This blocked all 24 altered retry reports on both sides, with and without a refill, at zero and maximum lag. At reduction the authorized order follows a reconciled private fill and confirmed inventory.
+
+On the three active markets check the [calculator](profile.py) against the separate two-queue recursion. The six marginal response comparisons, 45 ledger components, 36 cumulants, nine inventories, nine curvatures, 36 customer-time changes, 54 fee and mark interventions and nine shortfall calculations agree to within $2.23\cdot10^{-16}$ relative error with zeros matched exactly. Fee checks straddle the first inactive tariff by $1/256$ tick. Resolve both the held-time formula and the physical marks before summing duplicate cash outcomes.
+
+From flat before the first nomination compare eight visits against the conditional payment transform at $\pm.005,\pm.010,\pm.015,\pm.020$ per currency unit and the gain mean. Seed 1809027 with 65,536 paths per active law and 64 per inactive law gave a largest absolute discrepancy of 1.825 standard errors rounded up on the first attempts. The [contour check](#accuracy-of-a-numerical-profile) at radii .04 and .065 with 96 nodes gave relative errors below $2.11\cdot10^{-11}$ through order four. The largest absolute visit gain is 11.5, so on the larger circle all exponential terms have positive real part and their mixture has an analytic logarithm inside. Independently minimize the scalar transform by bisecting its derivative. The mixed Costly retry minimum was outside the initial interval $[-1,0]$. Double the negative endpoint until the derivative is negative, then bisect 80 times. Relative loss-rate differences were below $1.07\cdot10^{-14}$. At the computed drawdown roots the scalar payment transform differed from one by less than $9.13\cdot10^{-13}$.
+
+**Execution checks.** The initial duration calculation assumed the reference effect delay on every clock. In the six mixed cases with delays of $3h/8$ or $h/2$ this overstated the time held after an IOC. Use the actual remaining lead $h/2-d_e$ at zero dispatch lag. All 27 combinations of market, mode and effect delay then reproduced the measured time in 5,184 visits. Tests at zero jump, zero imbalance, both zero and a four-tick fee also exposed division by zero when extending the sensitivity formulas. Check activity before dividing. For zero current adverse cost, use the absolute imbalance slope $-JF/2$ instead of scaling by a reciprocal elasticity. All 36 boundary cases passed, including the nine absolute roots with zero imbalance and positive jump size.
+
+The two individual checks ran 11,888 maker, 10,928 taker and 11,312 mixed decisions each on Python 3.9.6. The first maximum elapsed time was .151083 ms and the second .543916 ms. Preparing the verification inputs took at most 2.64445 seconds. Measured peak memory across the runs was 129,695,744 bytes. No policy solve is required. These timings cannot guarantee an execution deadline after a delay on the host.
+
+### Can a displayed lot win the next sweep?
+
+For [M18](../medium/M18-competing-with-replenishment-through-displayed-supply.md) an early post joins one outside lot at $P$. An accepted proposal appends one more lot behind the dealer. A two-lot sweep at this date therefore fills the dealer even if the rival joined. With no sweep, the dealer's expiry removes its rank. On a retry the surviving rival stands **ahead** of the dealer. The two-lot sweep now leaves the dealer unfilled. Expire this remainder before resetting the outside quote. Moving the opposite quote to the depleted price first could give the dealer a third execution for which there was no customer. [T §2.5] [T §6.3]
+
+Under the [displayed supply law](environment.md#one-refill-before-a-two-lot-sweep), a second-price post also changes $N$ from two to three. It sits behind the outside lots at both prices, so cannot fill on the early sweep. Holding the uniform fixed, either display removes an insertion on $[23/32,3/4)$ for the weak response and $[43/64,3/4)$ for the strong response. The two displays have the same effect on late ranking. A customer trades at exactly one of the two dates.
+
+**Replay.** Partition the uniform at those three interior cuts. Cross the four intervals with both directions, both distances, both responses, both sweep dates and three mark changes, giving 192 branches per mode and preset. Compare each admissible first instruction, including the second-price probe, followed by silence or a permitted fresh best-price post or IOC if still eligible. Check both closing roles where allowed. With a live position each tested plan attempts a full reduction. Across the nine cases there were 10,224 combinations of branch and actions. At lags 0, 7.5 and 15 seconds, all 30,672 runs on credit reconciled with a separate FIFO calculation. In 2,592 cases a fresh post behind the accepted rival expired. Repeating the final lag without the last customer left inventory on 2,880 of 10,224 visits. These counts include deliberate misses and repeated outcomes under alternative controls.
+
+### What wallet preserves a refill strategy's choices?
+
+Work in tick-lots at an initial mark of 100. Write $\epsilon$ for the signed opening direction, $D$ for the distance to $P$, $c$ for a placement, $f=1/8$ for a fill and $K$ for tickets through the proposed action. At an opening price $P+\epsilon j\tau$ take $j=0$ for joining, $1$ for crossing and $-1$ for the deeper probe. By the [partial-fill admission rule](environment.md#can-the-dealer-afford-to-reduce-inventory), the full opening fill sets the requirement $20-D+j+f+cK$, even for a post destined to miss. For a reduction after a fill at that price, the starting wallet must cover
+$$
+ (100+\epsilon Jz)/5-D+j+f-Jz+cK .
+$$
+The mark changes equity by $Jz$ on the signed lot. The zero-fill case binds since closing releases at least $93/5$ in margin and costs at most $1+f$. The opening and reduction checks cover maintenance at the initial and new marks. Take the maximum of all submitted requirements and zero.
+
+Over the tested action menu the maximum is $18+6J/5+j+f+cK$ with $(j,K)=(0,3),(1,2),(1,3)$ for maker, taker and mixed respectively. An adverse short at $D=2$ attains both the largest mark and the largest loss. Maker and mixed can pay for an expired post before the successful late order. An early IOC always fills, so taker pays for just two orders on a completed pair. At each of the three lags test the 8,496 positive branch bounds exactly and $10^{-6}$ either side. All 25,488 trials below the bound failed and all 50,976 others passed. Of all 30,672 runs with a wallet of 20, 5,652 refused at least one instruction.
+
+For the **selected policy** each cell gives the largest starting deposit needed and the probability of a first refusal with only the profile capital of 20, weighted by the branch law.
+
+| Illustrative preset | Maker | Taker | Mixed |
+|---|---:|---:|---:|
+| Scarce sweeps | 24.5, 554931/8388608 | 22.5, 9/256 | 25.5, 72009/262144 |
+| Fast news | 26.9, 22707/262144 | 24.775, 9/256 | 27.9, 2241/8192 |
+| Costly retry | 21.775, 27/4096 | 19.775, 0 | 21.775, 9855/262144 |
+
+These amounts fund one visit at the given mark. The repeated credit experiment carries the actual accumulated gains and price changes.
+
+### Does latency change the time in inventory?
+
+A filled lot contributes its holding time divided by $4h$ to the mass at signed inventory $\epsilon$ lots. In slot $i$, an IOC fills at $ih+h/4+\ell+d_e$ and a successful post fills at $ih+3h/4$, for common lag $\ell$ and effect delay $d_e$. Subtract opening time from closing time, using $4h$ for a lot left open. In a pure mode any common time shift cancels on completed trades. With a mixed IOC entry and passive exit, increasing $\ell$ shortens exposure one second per second of delay until the cutoff. For Scarce sweeps, Fast news and Costly retry respectively, mixed mean squared inventory falls from $2413/8192,38469/131072,26375/65536$ to $127/512,129/512,185/512$ between 0 and 15 seconds. The midpoint is the arithmetic average.
+
+* On tick and lot pairs $(1,1),(.29,.1),(.0025,.125),(.1,.1),(.02,.3)$ scale all monetary terms. Check both endpoint lags and repeat the latest one without the final customer. All 25,920 visits matched the independently selected orders, private receipts, public prints, ladder updates through the opening windows, eight cash channels, mark changes, holdings and residence times. All 3,240 residual positions arose from missed final posts. A nonzero position prevents flat renewal.
+* On slots of .004, .1, 1 and 60 seconds with effect delays $h/4,3h/8,h/2$ all 20,736 visits at $\ell=h/2-d_e$ closed flat. In 41,472 further trials the next higher binary lag and $-10^{-6}$ seconds failed before the first callback.
+* At a retry reconcile the public additions, any expiry removal, the surviving depth and the private receipts. At reduction use the latest submitted opening ticket, even if the second appointment was silent. Deduplicate eligible reports within preset, mode and endpoint lag. Across 1,072 reports, 64,092 changes to dates, account, ladder, mark history, retry events, ticket or receipt fields all blocked dispatch.
+* On nine credit accounts carry the actual cash, mark, identifiers and previous fill. Start each with 64 repetitions of the worst filled adverse branch per direction, long then short. Follow with three permutations of the 192 outcomes at lags 0, 7.5 and 15 seconds using Python shuffled lists and seeds 180011 through 180019 in preset then mode order. All 6,336 visits reconciled, with 3,960 completed pairs, 370,050 lot-squared seconds and 3,951 rejected substitutions of a prior visit's fill at reduction. This arithmetic stress included 651 visits starting at nonpositive marks and 3,616 at negative equity.
+
+**If a callback is lost after admission.** Before appointment $k$ suppress that and all later instructions, finish any earlier executions, mark inventory and stop. Let $F_k$ indicate a successful opening before the interruption, $j$ a crossing entry and $K$ the number of submitted tickets. The remaining position is $\epsilon F_k$ lots. Its marked gain in tick-lots is $F_k(D-j-f+Jz)-cK$. Before the first callback both vanish. The table gives the probability of carrying a lot after interruption before the retry and before the reduction, respectively.
+
+| Illustrative preset | Maker | Taker | Mixed |
+|---|---:|---:|---:|
+| Scarce sweeps | 1/2048, 33211/131072 | 1/8, 1/8 | 0, 127/128 |
+| Fast news | 9/256, 2523/8192 | 1/8, 1/8 | 9/256, 249/256 |
+| Costly retry | 7/32, 1811/4096 | 7/8, 7/8 | 35/64, 115/128 |
+
+At both lag endpoints all 10,368 interrupted visits matched the gain, mark, residence times and position. For example, in Fast news mixed, losing the reduction leaves a mean marked gain of $7545/8192$, above the completed $5553/8192$ because a filled entry saves $f+c=1/4$ at exit. With probability $249/256$ this leaves a position that prevents flat renewal.
+
+### When does a retry change the loss boundary?
+
+Start [M18](../medium/M18-competing-with-replenishment-through-displayed-supply.md) flat. A visit lasts 240 seconds at $P_0=100$ ticks and the one-lot margin is $20U$. For each side, distance and announced supply type, compare the expected cash of complete plans. One plan specifies the early instruction, a fresh choice for each possible retry queue and the reducing role. Split the uniform proposal at $43/64,46/64,48/64$ and accept it only below the threshold for actual displayed size. Keep the old lot ahead, expire an unfilled first post and place any new ticket behind a rival already there. This independent FIFO calculation and the calculator agreed on all eight payments and the mark change for 1,728 signed outcomes at both zero and 15 seconds of dispatch lag. Combining exact weights leaves 181 joint outcomes and 97 cash amounts counted across nine cases.
+
+For one-visit gain $Y$ in tick-lots use $H(x)=\sum_y p_yx^{16y}$. Index $k$ in $H^n$ means ROI $k/320$. Zero is attainable in every law. The greatest common divisor of the occupied indices gives the span in sixteenths. To check the last loss, start with $\{0\}$ and repeatedly add the one-visit support. In at most 21 visits every law reaches minus one span. Append zero-gain visits to either horizon. The table gives spans in tick-lots.
+
+| Preset | Maker span | Taker span | Mixed span |
+|---|---:|---:|---:|
+| Scarce sweeps | $1/16$ | $1/8$ | $1/8$ |
+| Fast news | $1/8$ | $1/2$ | $1/8$ |
+| Costly retry | $1/8$ | $1/2$ | $1/8$ |
+
+For instance, Scarce sweeps maker reaches $-1$ in sixteenths by $-10-13+22$. Its taker needs $11(19)-10(21)=-1$ in eighths. Counting zero as loss would raise the probabilities by 0.34% to 57.98%.
+
+Use the [integer recurrence](#reconstructing-daily-and-monthly-returns) on the whole sixteenth grid for 360 visits. All 600,489 daily coefficients, including structural zeros, passed exact division and normalization. Direct positive convolution matched the 45 quantiles, with relative loss errors below $3.07\cdot10^{-16}$ and lower 5% mean errors below $1.97\cdot10^{-15}$ ROI against exact fractions. All three Costly retry thirty-day losses underflow in binary64. On each actual span compute the recurrence only through zero. Coefficients depend solely on earlier terms, so no omitted positive gain can affect this sum. The 270,003 coefficients through zero gave log losses of $-1712.498888$, $-4952.171207$ and $-12133.557399$ in mode order.
+
+Two full-support products of daily laws and a positive recursion through 10,800 visits agreed on every quantile. The recursion discarded under $7.73\cdot10^{-32}$ mass per pass by trimming tails below $10^{-36}$ every 32 visits and at the horizons. Signed lower 5% means differed by less than $3.86\cdot10^{-11}$ ROI. Centering the tilted law at zero reproduced the three integer log losses to binary64 precision.
+
+The full 131,072-cell transform for Costly retry taker at thirty days missed a $10^{-8}$ absolute shortfall diagnostic by giving a $1.76\cdot10^{-8}$ gap. Small clipped Fourier residuals far from the center affect tail means. Capping taker at 65,536 cells selects 8,192 here with outside mass bounded by $4.65\cdot10^{-16}$, reducing that gap below $2.47\cdot10^{-10}$. Keep 131,072 available to the other modes. At ordinary wrap tolerance $10^{-14}$, all 90 quantiles matched exactly and all 198 return fields agreed at eight significant digits. Maximum absolute discrepancies were below $9.94\cdot10^{-10}$ ROI on signed shortfall and $5.23\cdot10^{-12}$ on log loss. The smallest quantile step margin exceeded $2.11\cdot10^{-7}$. The checks assume independent flat resets. Truncation bounds leave roundoff to be checked separately. [Numerical precision](#accuracy-of-a-numerical-profile)
+
+### How often must the five-tick opportunity occur?
+
+The [M18](../medium/M18-competing-with-replenishment-through-displayed-supply.md) Sharpe rates per square-root second select three different leaders. Use $m=E[Y],s=E[Y^2]$ for the first two raw moments of one 240-second gain in tick-lots. The rate is $m/\sqrt{240(s-m^2)}$ [T §5.2] [T §11.2].
+
+| Preset | Maker | Taker | Mixed |
+|---|---:|---:|---:|
+| Scarce sweeps | **.01210130** | .01172196 | .01199630 |
+| Fast news | .00878740 | **.00889049** | .00877972 |
+| Costly retry | .03249563 | .05571291 | **.08428448** |
+
+On Fast news vary only $a=\Pr(D=5)$ in $(0,1)$. Taker crosses twice on five and skips two. Maker and mixed wait on weak response at two and otherwise join early. If eligible later, both join an unrefilled best. Against a refill, maker skips and mixed crosses. Both close passively. At two the extra late cross has expected margin just $1/16$ before earlier tickets and bears the seven-tick news risk. At five this margin rises to $49/16$.
+
+Conditioning on $D$ and mixing gives
+$$
+\begin{array}{c|cc}
+ & m & s \\
+ M &(8603+33902a)/32768 &(1003337+822914a)/131072 \\
+ T &33a/16 &457a/16 \\
+ X &(623+6122a)/2048 &(390829+189058a)/16384
+\end{array}
+$$
+Compare $i$ to $j$ by the sign of $m_i^2s_j-m_j^2s_i$ since all means are positive. For taker against maker and mixed against taker respectively, dividing by positive multiples of $a$ gives
+$$
+ -33823305313+292852364332a-66420427876a^2,\qquad
+ 177374953-3323803012a+13833703396a^2.
+$$
+The first increases on $[0,1]$ and vanishes at .1186912406 rounded. The second has roots .0800057765 and .1602627125. For mixed against maker the cubic has a negative constant and three positive coefficients on the powers of $a$. It remains negative at $1/8$. Thus maker leads up to the first polynomial's root, taker from there through the larger root of the second, and mixed above that. Adjacent winners tie at the boundaries.
+
+The [calculator](profile.py) reproduced the independent signed ledger through 5,184 callbacks and 1,728 settlements on the nine presets and modes. Recompile each mode on Fast news at $a=1/16,1/8,1/4,1/2,3/4$ and at both eight-decimal bounds of all four pairwise crossings, including .12544903 to .12544904 for mixed against maker. All 39 additional rates agree with the moment formulas within $10^{-15}$ and give the stated ordering.
+
+### What is the value of knowing whether other dealers will refill?
+
+For [M18](../medium/M18-competing-with-replenishment-through-displayed-supply.md) take Costly retry with $t=1/4,c=5/8,f=1/8,J=2,\eta=1/8$. Let $a$ be the probability of $D=5$ and $b$ that of strong supplier response, independent. Use the [one-visit shortfall criterion](#value-of-seeing-the-executed-size) $E[(H-Y)^+]$ on net gain $Y$ in tick-lots. Equivalently maximize $E[\min(Y,H)]$ since their sum is $H$. Set $5<H\le11/2$. This caps the credit for an unusually good result. Include every missed and paid ticket [T §20.2].
+
+**Which choices can compete?** Start flat with $20U$ each and operating credit. Use one firm lot on the nominated side through the customer cutoff, including on the second attempt if permitted. Grant the rival every price, omission and both roles. At entry its information given side and $D$ leaves the response type, supplier proposal, customer time and news at their joint prior. Reveal the type immediately after that decision and grant every later action based on the current book and all previous executions. Both dealers must finish flat through actual trades.
+
+At reduction a midpoint post fills and earns one tick more than crossing. No other post is certain to close. This dominates pointwise even if the rival observes the final mark before selecting a role. The opening spread is one tick. Every crossing limit buys or sells one at the opposite touch. A join at the nominated best sits behind one old lot and **ahead** of the proposed rival. It fills on every early sweep. After an expiry a fresh join sits behind the rival if present and misses a two-lot customer. A second-level order can suppress the rival to the same extent as a join but always has at least two older lots ahead across prices. A deeper order cannot affect the displayed total at the first two levels. These exhaust the prices [T §2.3] [B6 pp. 104–105].
+
+Let $g=D-13/8$ denote expected gain for a filled post followed by passive reduction. For a late opening after waiting or missing, submit a fresh best-price post if the rival is absent. If present, cross at $D=5$ and skip at $D=2$. Indeed a sure fill via IOC gives $g-1$, a late miss costs another $c$, and the old fee is sunk. Capping at $H$ can remove only part of the no-prior-fee post's upside at $D=5$ and leaves these rankings unchanged. The second-level first order loses the early fill and pays its ticket even on an early sweep. On that event its capped value is $-c$ versus at least $g-(7/32)(11/2-H)>0$ for a best join. The late opportunities coincide. A deeper order is dominated by waiting.
+
+At $D=2$ waiting earns $(3/4)(1/4)(3/8)=9/128$. Crossing gives $-5/8$. Joining gives $g/4+(3/4)[(1-u)g-c]<0$, where $u=23/32$ on weak response and $43/64$ on strong. At $D=5$, waiting earns at most $(3/4)(27/8-3/4)=63/32$. Immediate execution earns $19/8$. A first join earns $27/8-(3/4)(u+5/8)$ before capping. Only an early fill followed by $z=1$ can exceed $H$ on this plan, by $11/2-H$ with probability $7/128$. With $K=(7/128)(11/2-H)$, the capped advantage of joining over crossing is therefore
+$$
+ -(1/128+K)\quad\text{on weak response},\qquad
+ 7/256-K\quad\text{on strong response}.
+$$
+Both rankings match the mean policy. If a live display had no effect on the supplier, $u=3/4$ on both types and joining would lose by $1/32+K$ on both. The improvement is earned when the new order executes, with no transfer of rank.
+
+For $0<a,b<1$ mixed M18 has shortfall
+$$
+ H-(1-a)9/128-a[19/8+b(7/256-K)].
+$$
+Any rival picking before learning the type loses at least
+$$
+ a\min\{(1-b)(1/128+K),\, b(7/256-K)\}
+$$
+more. Taking the better fixed initial role at $D=5$ attains this bound. Randomizing cannot lower the smaller risk. With a partial signal, replace $b$ inside the minimum by the posterior probability of strong response given **all** entry inputs and average over those inputs given $D=5$. This requires the conditional proposal, customer and news laws given type to be unchanged. With $H=21/4$ the optimal rival first posts when the posterior exceeds $11/18$. A perfect signal allows a tie.
+
+| $H$ | $a$ | $b$ | Mixed M18 | Best rival without the type |
+|---:|---:|---:|---:|---:|
+| 21/4 | 7/8 | 1/2 | 3.15710449 | 3.16308594 |
+| 21/4 | 1/2 | 1/4 | 4.02563477 | 4.02734375 |
+| 21/4 | 1/4 | 3/4 | 4.60095215 | 4.60229492 |
+| 5 | 7/8 | 1/2 | 2.91308594 | 2.91308594 |
+| 39/8 | 7/8 | 1/2 | 2.79107666 | 2.78808594 |
+
+The last two rows test the boundary and reversal as the target falls. If the rival can keep marked inventory, cross only at $D=5$ and omit the reduction. Its entered gain is $5-1-1/8-5/8+2z$. At $H=21/4,a=7/8$ this gives shortfall $161/64$, below M18. The dealer then cannot renew from flat.
+
+**Reproduction.** In [RefillRound](profile.py) use wait, best, second, one tick deeper and IOC. For the four first actions allowing a retry, give independent choices from those five for each later rival outcome. A first IOC ends entry. Test both closing roles for each plan. This gives $2(4\cdot5^2+1)=202$ plans. For each of two directions, two distances, two response types, four proposal intervals, two customer times and three shocks, compare actual cash and the residual position with a signed transaction ledger. The 38,784 settlements matched, as did 192 additional marked-hold cases. For every plan, distance and response type form a one-state AdditiveKernel on 240-second payments $(H-Y)^+$. Minimize after weighting the types for each possible first action. All 808 conditional costs at $H=21/4$ and aggregate risks at 24 target and probability combinations matched direct rational enumeration within $10^{-14}$.

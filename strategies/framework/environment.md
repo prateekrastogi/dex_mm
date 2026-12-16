@@ -2394,3 +2394,28 @@ The visit spans five slots of $h=48$ seconds. Publish at $ih$, deliver after $h/
 | Rare blocks | 1/4 | 1/4 | 1/2 | 1/2 | 2 |
 
 None of the eight base markets offers this service. The four-lot mandate, pair of intermediate size caps and three known offsets are joint requirements for admission.
+
+## One refill before a two-lot sweep
+
+**RefillSession.** [M18](../medium/M18-competing-with-replenishment-through-displayed-supply.md) uses the [inventory price service](#inventory-price-service) with one dated outside placement proposal. A firm dealer lot changes the depth seen by the supplier. The supplier can then change the queue a fresh order must join. State-dependent additions and the shared proposal draw follow [B6 pp. 104–105] [arXiv:1312.0563 pp. 4–8] [arXiv:2412.07461 pp. 4–9, 15–17]. The two response curves, announcement and customer dates are synthetic. The eight [base markets](#illustrative-test-environments) lack this contract. M18 holds its funded account flat there. Only the three additional markets below activate it.
+
+Use continuous FIFO on one linear perpetual with operating credit, signed prices, zero grid origin, tick $\tau$, lot $z_0$ and $U=\tau z_0$. Both units are one at the presets. Start at $P_0=100\tau$, initial margin .2 and maintenance .1. Fund one lot in either direction including commitments, with a one-lot minimum and zero minimum notional. Reserve $20U$ as the capital denominator. The account allows four submissions per slot and four open orders. At each appointment the dealer may send a single instruction for one lot. Charge $cU$ per submission even on a miss and $f\tau$ per executed share in either role, $c,f\ge0$. Disable other arrivals, continuous supply proposals, other price changes, funding, liquidation, transfers, incentives, tiers and paid priority.
+
+**Clock.** Each visit lasts $A=4h$, with $h=60$ s at baseline. At $ih$ for $i=0,1,2$ publish the book, account and perpetual mark. Deliver images, public events and private reports after $h/4$. Dispatch at $(i+1/4)h+\ell$ for a common additional lag $\ell$. Use $h\ge.004$ s, effect delay $.001\le d_e\le h/2$ s and $0\le\ell\le h/2-d_e$, with $d_e=h/4,\ell=0$ at baseline. Require exact, distinct quarter-slot timestamps and reserve all three callbacks before entry. At $(i+3/4)h$ apply any due effect first, then the proposal if scheduled, then the customer if present, then inclusive expiry. After a sweep finish expiry before restoring depleted outside levels. [T §2.2] [T §2.5]
+
+**RefillRound.** Draw independently a fair dealer side $\epsilon$ (positive for purchase), distance $D$ (five ticks with probability $a$, two otherwise), strong response with probability $b$, uniform proposal mark $v\in[0,1)$, early sweep with probability $t$ and news $z$. Announce side and response with the first image. Distance follows from the book. The dealer sees neither the proposal draw nor future customer or news realizations.
+
+1. At zero let $P=S-\epsilon D\tau$ for opening mark $S$. Place one outside lot each at $P$ and $P-\epsilon\tau$ on the nominated side. The opposite touch is $P+\epsilon\tau$. All other occupied levels have six lots. The opening spread is one tick. M18 can post at $P$, cross by IOC to the opposite touch or omit the order.
+2. At $3h/4$ count the live lots $N$ across the two best occupied prices on the nominated side, including each displayed dealer lot once. The supplier adds one lot to the tail at $P$ precisely if $v<L(N)=b_L+(1-b_L)n_L/(n_L+N)$. Use $(n_L,b_L)=(1,5/8)$ for weak and $(5,1/8)$ for strong response. Both give $L(2)=3/4$. An effective join raises $N$ to three, giving $23/32$ or $43/64$ respectively. A rejected proposal leaves no public event. An IOC consumes opposing liquidity and contributes no displayed lot.
+3. Exactly one outside order of sign $-\epsilon$ sweeps two lots at $3h/4$ if early, $7h/4$ otherwise. A first join sits ahead of any accepted rival. At $h$ report whether the early sweep occurred and publish the surviving book without renewal. Permit a fresh opening only after no early sweep, with a confirmed flat position and the previous instruction absent or reconciled through expiry. An accepted rival still has priority over the new join. Keep the latest opening ticket for receipt checks.
+4. At $2h$ move the mark to $S'=S+\epsilon Jz\tau$ even if flat. Use nonnegative integral $J$, $\Pr(z=0)=1/2$ and $\Pr(z=\pm1)=(1\mp\eta)/4$. Renew six outside lots per level from $S'\pm\tau$ outward. Permit one reduce-only order against a confirmed fill. At $11h/4$ an outside order of sign $\epsilon$ trades one lot regardless of participation. A post at $S'$ can fill there. An IOC executes at $S'-\epsilon\tau$. Reconcile by $4h$. Withholding the final customer in a stress leaves any unclosed inventory marked and prevents a flat restart.
+
+Use $a,b,t,\eta\in[0,1]$. In the illustrations $b=1/2$ and $\eta=f=1/8$.
+
+| Additional market | $a$ | $t$ | $c$ | $J$ in ticks |
+|---|---:|---:|---:|---:|
+| Scarce sweeps | 1/8 | 1/128 | 3/16 | 5 |
+| Fast news | 1/8 | 1/16 | 1/8 | 7 |
+| Costly retry | 7/8 | 1/4 | 5/8 | 2 |
+
+Carry cash and the translated mark across independent visits. The [calculator](profile.py) partitions the same proposal uniform at $43/64,23/32,3/4$ for every action. It settles 192 signed paths per active preset and mode before combining equal cash vectors and price changes. Only executions transfer inventory. A change in displayed depth earns no cash [T §6.3] [T §8.5].

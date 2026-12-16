@@ -701,9 +701,12 @@ class DisplayedSupplyResponse:
         if not _count(self.depth_scale_lots) or not 0<self.floor<=1:
             raise ValueError("supply response needs positive depth scale and floor at most one")
 
-    def probability(self, shown_lots):
+    def probability(self, shown_lots, *, exact=False):
         n=_count(shown_lots)
         d=int(self.depth_scale_lots)
+        if exact:
+            floor = _band_number(self.floor)
+            return floor+(1-floor)*Fraction(d, d+n)
         return self.floor+(1-self.floor)*(d/(d+n))
 
 
@@ -919,7 +922,7 @@ class Market:
             basis_amplitude=0. if isinstance(self.customer_demand, (RenewedMidpointCustomer,
                               ContinuationSession, PairedSession, TransmissionSession, FundingSession,
                               MarginSession, TierSession, PoolSession, QuotaSession, ExpirySession,
-                              DepthSession, DisposalSession)) else self.half_spread,
+                              DepthSession, DisposalSession, RefillSession)) else self.half_spread,
             basis_flip=self.reversion/2,
             depth_flip=self.signal_rate, volatility_flip=self.signal_rate, activity_flip=self.signal_rate,
             volatility_scales=(.75,1.25), activity_scales=(.5,1.5),
@@ -13903,6 +13906,137 @@ class _AggregatedRound(_ScheduledRound):
             masses[key] = masses.get(key, 0)+branch.weight
         for (cash, move), p in masses.items():
             yield MarketBranch(0, p, cash, move)
+
+
+@dataclass(frozen=True)
+class RefillSession(_ScheduledFIFO):
+    """One real sweep, either before the first expiry or after a fresh queue entry."""
+    slot: float
+    far: Fraction
+    early: Fraction
+    strong: Fraction
+    slots = 4
+    cutoff_quarters = 3
+    responses = (DisplayedSupplyResponse(1, Fraction(5, 8)), DisplayedSupplyResponse(5, Fraction(1, 8)))
+
+    def __post_init__(self):
+        if not _reported_number(self.slot) or self.slot < .004:
+            raise ValueError("expected a usable quarter-slot")
+        object.__setattr__(self, "slot", _grid_scalar(self.slot))
+        for field in ("far", "early", "strong"):
+            p = getattr(self, field)
+            if not _band_input(p) or not 0 <= p <= 1:
+                raise ValueError("expected probability of a signed service event")
+            object.__setattr__(self, field, _band_number(p))
+        self._check_clock(2)
+
+    def outcomes(self, env):
+        # Partition the hidden uniform at every threshold that a permissible action can reach.
+        cuts = sorted({Fraction(0), Fraction(1)} | {
+            response.probability(n, exact=True) for response in self.responses for n in (2, 3)})
+        eta = _band_number(env.informed_probability)
+        for side in (-1, 1):
+            for d, a in ((2, 1-self.far), (5, self.far)):
+                for kind, b in ((0, 1-self.strong), (1, self.strong)):
+                    for u, end in zip(cuts, cuts[1:]):
+                        for early, t in ((0, 1-self.early), (1, self.early)):
+                            for z in (-1, 0, 1):
+                                p = a*b*(end-u)*t*((1-z*eta)/4 if z else Fraction(1, 2))/2
+                                if p:
+                                    yield (side, d, kind, u, early, z), p
+
+
+def refill_preset(name, *, far, early, message, move, fee=.125, adverse=.125, strong=.5, slot=60.):
+    law = RefillSession(slot, far, early, strong)
+    base = _inventory_service_market(maker=fee, taker=fee, message=message, decision=law.at(4))
+    return replace(base, name=name, customer_demand=law, half_spread=1., size_benchmark=1.,
+                   size_law=((1, 1.),), informed_probability=adverse, news_move=move,
+                   signal_rate=0., reversion=0., dislocation=0., initial_margin=.2,
+                   maintenance_margin=.1, snapshot_interval=law.slot, message_window=law.slot,
+                   effect_delay=law.at(.25), observation_delay=law.at(.25))
+
+
+class RefillWindow(NamedTuple):
+    report: PathObservation
+    side: int
+    strong: int
+    early: Optional[int]
+    previous: Optional[KnownOrder]
+    lag: float = 0.
+
+
+class RefillRound(_AggregatedRound):
+    """Apply an outside placement to the actual ladder between the two order windows."""
+
+    def states(self, env):
+        law = env.customer_demand
+        if (not isinstance(law, RefillSession) or env.name == "Common"
+                or not _band_input(env.informed_probability) or not 0 <= env.informed_probability <= 1
+                or env.message_window != law.slot or env.max_orders != 4
+                or env.size_benchmark != env.grid.lot):
+            raise ValueError("expected one nominated lot and one dated placement proposal")
+        self.check_service_book(env, 10, messages=4)
+        return (0,)
+
+    def settle(self, env, mode, decision, side, distance, strong, proposal, early, z,
+               *, lag=0., final_exit=True):
+        law, grid = env.customer_demand, env.grid
+        if not callable(decision) or not law.supports_lag(env, lag, (0, 1, 2)):
+            raise ValueError("reserve all three callbacks before entering either queue")
+        if (not all(map(_integer, (side, distance, strong, early, z))) or type(final_exit) is not bool
+                or side not in (-1, 1) or distance not in (2, 5) or z not in (-1, 0, 1)
+                or strong not in (0, 1) or early not in (0, 1)
+                or not _band_input(proposal) or not 0 <= proposal < 1):
+            raise ValueError("invalid outside proposal or sweep")
+        side, distance, strong, early, z = map(int, (side, distance, strong, early, z))
+        path = _MarketDriver(env, "perpetual", 0, False, 128, 32, False)
+        touch = int(_decimal(path.mark())/_decimal(grid.tick))-side*distance
+        path.book.renew_rival_quotes(min(touch, touch+side), max(touch, touch+side), None, path.reducible)
+        for level in (touch, touch-side):
+            path.book.store(side, level, [(0, 1)])
+        ticket = None
+        for i in range(3):
+            path.advance_price(law.at(i))
+            if i == 2:
+                path.sweep_mark_move(path.account.quantity, side*z*env.news_move)
+                mid = int(_decimal(path.mark())/_decimal(grid.tick))
+                view = self.deliver(path, i, mid-1, mid+1, lag)
+            else:
+                # Never renew between openings. A successful rival retains its place.
+                path.publish_image()
+                path.advance_price(_add_units(law.at(i+.25), lag))
+                view = path.observation()
+            orders = decision(RefillWindow(view, side, strong, early if i else None, ticket, lag), env, mode)
+            if orders and (i == 1 and (early or view.inventory) or i == 2 and not view.inventory):
+                raise ValueError("no second sweep or uncovered reduction")
+            direction = -side if i == 2 else side
+            if any(o.side != direction or o.reduce_only is not (i == 2) or o.size != grid.lot
+                   or o.good_through != law.at(i+.75) for o in orders):
+                raise ValueError("expected a signed single-lot service order through this cutoff")
+            self.submit(path, mode, i, orders)
+            if path.known:
+                ticket = next(iter(path.known.values()))
+            if not i:
+                shown = sum(n for _, n in path.book.displayed_levels(side, 2))
+                if shown not in (2, 3):
+                    raise ArithmeticError("unexpected displayed depth before the rival proposal")
+                if _band_number(proposal) < law.responses[strong].probability(shown, exact=True):
+                    path.depth_change("add", side, 1)
+            if i == 1-early:
+                # Depleting both outside lots leaves an order behind them unfilled.
+                # Reanchoring before expiry could cross it with an artificial third lot.
+                before = path.book.outside()
+                execute = path.outer_execution(-side, before.midpoint(grid, exact=True))
+                path.sweep_volume(-side, 2, None, False, execute)
+                path.report_depletion(-side, before)
+            elif i == 2 and final_exit:
+                path.external_sweep(side, 1, False)
+            path.expire_to(path.now, True)
+            if path.resting or path.messages or path.account.holds:
+                raise ValueError("unresolved order after the customer cutoff")
+            if i == 1-early:
+                path.normalize_book()
+        return self.close(path)
 
 
 @dataclass(frozen=True)
