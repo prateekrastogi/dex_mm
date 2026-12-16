@@ -1772,8 +1772,13 @@ class MarketAccount:
         return payment
 
     def breached(self, margin_mark):
-        return (self.product=="perpetual" and not self.stopped and
-                self.trading_equity(margin_mark)<self.maintenance_margin*abs(self.quantity)*margin_mark)
+        if self.product != "perpetual" or self.stopped:
+            return False
+        # Compare the posted balance before canceling a short's principal.
+        # The mark, position and margin fraction are quoted in decimal.
+        q = _band_number(self.quantity)
+        required = (_band_number(self.maintenance_margin)*abs(q)-q)*_band_number(margin_mark)
+        return _posted_cash(self.cash) + _posted_cash(self.cash_residual) < required
 
     def liquidate(self, market, touch, margin_mark, fee):
         """Venue-authorized cancellation and full on-book close using preset ladder."""
@@ -3745,6 +3750,32 @@ def verify_policy_execution():
     if narrow.weighted_mid(Grid(1.)) != 100. or narrow.bid - narrow.ask != -8:
         raise ArithmeticError("narrow outside levels changed tick or size arithmetic")
 
+    # Two shorts require exactly 255.75 in cash at this mark. The next
+    # smaller funding transfer differs only in the residual after posting.
+    tie = -.019375
+    for rate in (math.nextafter(tie, -math.inf), tie, math.nextafter(tie, math.inf)):
+        market = replace(market_preset("Common"), capital_mark=100.,
+                         funding_base=rate, funding_cap=.0273)
+        account = MarketAccount("A", "perpetual", Grid(1.), -3., 3., -2., 259.625)
+        account.apply_funding(market, 0.)
+        if account.breached(116.25) != (rate < tie):
+            raise ArithmeticError("funding at the maintenance boundary changed the stop")
+
+    # A terminal report can precede a new statement even with no forced fill.
+    for status in ("risk_reject", "account_closed", "liquidation_cancel"):
+        market = replace(market_preset("Common"), observation_delay=.125)
+        path = _MarketDriver(market, "perpetual", 0, True, 128, 64, False)
+        path.publish_image()
+        path.publish(OrderNotice(.0625, 1, status, -1, None, 0, 0))
+        for now in (.125, .1875, .21875):
+            path.now = now
+            view = path.observation()
+            stopped = now >= .1875 and status != "risk_reject"
+            if (view.image.account.stopped or view.last_fill is not None
+                    or len(view.notices) != int(now == .1875)
+                    or (delivered_account_image(view, market) is None) != stopped):
+                raise ArithmeticError("lost or anticipated a private stop between statements")
+
     def reservations(snapshot, env, mode):
         return Reservations(snapshot.reference, snapshot.reference, 1., 1.)
 
@@ -3965,6 +3996,25 @@ def _log_matrix_product(a, b):
     return out
 
 
+def _ordered_cycle_classes(transition, accessible):
+    """Cyclic communicating classes in path order on the reachable cycle boundary."""
+    # Positive-length reachability omits singleton vertices without a return.
+    reach = transition[np.ix_(accessible, accessible)] > 0.
+    for k in range(len(reach)):
+        reach |= reach[:, k, None] & reach[None, k, :]
+    groups = []
+    for i in np.flatnonzero(np.diag(reach)):
+        group = np.flatnonzero(reach[i] & reach[:, i])
+        if group[0] == i:
+            groups.append(group)
+    # If every pair can occur on one path, the earlier class can reach
+    # strictly more vertices. Incomparable branches need separate loss bounds.
+    groups.sort(key=lambda g: -np.count_nonzero(reach[g[0]]))
+    if any(not reach[a[0], b[0]] for a, b in zip(groups, groups[1:])):
+        raise ValueError("incomparable cyclic classes need separate loss bounds")
+    return tuple(accessible[g] for g in groups)
+
+
 class PeriodicKernel:
     """Finite-horizon composition of block AdditiveKernels on one labelled grid.
 
@@ -3973,7 +4023,10 @@ class PeriodicKernel:
     each conditional physical law, including the paid cash at its boundary.
     """
 
-    def __init__(self, kernels, schedule, *, start_step=0):
+    def __init__(self, kernels, schedule, *, start_step=0, ordered_cycles=False):
+        if not isinstance(ordered_cycles, bool):
+            raise TypeError("ordered_cycles must be a boolean")
+        self.ordered_cycles = ordered_cycles
         self.kernels = dict(kernels)
         if not self.kernels or not all(isinstance(k, AdditiveKernel) for k in self.kernels.values()):
             raise ValueError("provide at least one labelled block AdditiveKernel")
@@ -4158,6 +4211,8 @@ class PeriodicKernel:
         Each step retains its own jointly marked transition law. The zero-tilt
         product selects the accessible class at the declared cycle boundary.
         An acyclic entry prefix stays in fixed-start finite-horizon calculations.
+        With ordered_cycles, retain earlier cyclic components in initial
+        loss rates and the mixing time, even when their ordinary mass decays.
         """
         if self.inventory is None or any(not np.array_equal(k.inventory, self.inventory)
                                         for k in self.kernels.values()):
@@ -4205,8 +4260,14 @@ class PeriodicKernel:
             if (not np.array_equal(endpoints[accessible], observed[:, :n])
                     or not np.array_equal(visits[accessible], observed[:, n:])):
                 raise FloatingPointError("cycle lost a reachable transition or inventory state")
-        recurrent, closed = sub.long_run_class()
-        ids = accessible[recurrent]
+        if self.ordered_cycles:
+            groups = _ordered_cycle_classes(transition, accessible)
+            ids = groups[-1]
+            closed = boundary._closed_subkernel(ids)
+        else:
+            recurrent, closed = sub.long_run_class()
+            ids = accessible[recurrent]
+            groups = (ids,)
         pi = closed.stationary()
         occupation = _checked_product(pi, cycle[ids, n:2*n])/duration
         rates = _checked_product(pi, cycle[ids, 2*n:-1])/duration
@@ -4259,13 +4320,7 @@ class PeriodicKernel:
             cumulants = self._calendar_cumulants(duration, self.period, 0., self.first)/duration
             mean = cumulants[0]
 
-        def spectral_rate(theta):
-            if theta == 0.:
-                return 0.
-            if self._fixed_cycle is not None:
-                if not np.isfinite(theta):
-                    raise ValueError("tilts must be finite")
-                return theta*mean
+        def tilted_product(theta):
             def tilted(k):
                 mat, _, shift = k._scaled_block(theta, 0., False)
                 # Keep the complex eigenbranch near one when a cycle earns
@@ -4274,7 +4329,32 @@ class PeriodicKernel:
                     mat *= np.exp(-1j*theta.imag*k.block_seconds*mean)
                     shift -= theta.real*k.block_seconds*mean
                 return mat, shift
-            mat, scale = self._scaled_product(self.period, tilted, n)
+            return self._scaled_product(self.period, tilted, n)
+
+        def cycle_rates(theta):
+            """Real tilted growth of each component, including survival in that component."""
+            mat, scale = (transition, 0.) if theta == 0 else tilted_product(theta)
+            rates = []
+            for group in groups:
+                radius = max(abs(np.linalg.eigvals(mat[np.ix_(group,group)])))
+                if radius <= 0. or not np.isfinite(radius):
+                    raise FloatingPointError("unresolved cyclic component radius")
+                rates.append((scale + math.log(radius))/duration)
+            if theta == 0:
+                rates[-1] = 0.
+            return tuple(rates)
+
+        def spectral_rate(theta):
+            if theta == 0.:
+                return 0.
+            if self._fixed_cycle is not None:
+                if not np.isfinite(theta):
+                    raise ValueError("tilts must be finite")
+                return theta*mean
+            if len(groups)>1 and not np.iscomplexobj(theta):
+                return max(cycle_rates(theta))
+            # The unique closed class supplies the analytic branch at zero.
+            mat, scale = tilted_product(theta)
             eigenvalues = np.linalg.eigvals(mat[np.ix_(ids,ids)])
             ordered = np.argsort(abs(eigenvalues))
             root = eigenvalues[ordered[-1]]
@@ -4305,6 +4385,11 @@ class PeriodicKernel:
             if radius:
                 log_radius = scale + math.log(radius)
                 relaxation = -duration/log_radius if log_radius < -32*n*np.finfo(float).eps else np.inf
+        if len(groups)>1:
+            decay = max(cycle_rates(0.)[:-1])
+            if not decay < 0.:
+                raise FloatingPointError("unresolved decay of a transient component")
+            relaxation = max(relaxation, -1./decay)
         # Include intermediate states in any accessible cycle, even if the
         # strategy always returns flat at the observation boundary.
         visited = observed[:, n:].any(axis=0)
@@ -4315,7 +4400,8 @@ class PeriodicKernel:
         boundary_stationary[ids] = pi
         return dict(boundary_stationary=boundary_stationary,
                     cumulants=cumulants, channels=dict(zip(self.labels,rates)),
-                    spectral_rate=spectral_rate, inventory=inventory, absolute_rate=absolute_rate)
+                    spectral_rate=spectral_rate, inventory=inventory, absolute_rate=absolute_rate,
+                    cycle_classes=groups, cycle_rates=cycle_rates)
 
     def _means(self, p, steps, residual, end):
         n = self.n
@@ -6780,6 +6866,7 @@ class PathObservation(NamedTuple):
     prior_marks: tuple = ()
     previous: Optional["TurnoverWindow"] = None
     lag: Optional[float] = None
+    confirmed_stop: bool = False
 
 
 @lru_cache(maxsize=128, typed=True)
@@ -6864,7 +6951,8 @@ def delivered_depletion_side(event, now, env):
 
 def delivered_account_image(state, env, *, exact_dates=False):
     """A synchronized active account can support cancellation with orders still live."""
-    if not isinstance(state, PathObservation) or not isinstance(state.orders, tuple):
+    if (not isinstance(state, PathObservation) or state.confirmed_stop is not False
+            or not isinstance(state.orders, tuple)):
         return None
     image = state.image
     if not isinstance(image, MarketImage) or not active_account(image, env, exact_dates=exact_dates):
@@ -7408,6 +7496,7 @@ class _MarketDriver:
         self.known = {}
         self.cancel_attempts = {}
         self.confirmed_q = self.account.quantity
+        self.confirmed_stop = False
         self.last_fill = None
         self.last_depletion = None
         self.channel_residuals = {}
@@ -7505,6 +7594,8 @@ class _MarketDriver:
                     else:
                         self.prior_marks = ()
                 self.image=v
+                if v.account is not None and v.account.stopped:
+                    self.confirmed_stop = True
             elif isinstance(v,PublicTrade):
                 trades.append(v)
             elif isinstance(v,PublicBookEvent):
@@ -7515,6 +7606,9 @@ class _MarketDriver:
                 self.last_depletion = v
             else:
                 notices.append(v)
+                # Retain the dealer's knowledge without backdating a statement.
+                if v.status in ("liquidation_fill", "liquidation_cancel", "account_closed"):
+                    self.confirmed_stop = True
                 if v.fill_lots:
                     self.confirmed_q = _add_units(self.confirmed_q, v.side*self.env.grid.units(v.fill_lots))
                     self.last_fill = v
@@ -7535,7 +7629,7 @@ class _MarketDriver:
             return
         return PathObservation(self.now,self.image,self.confirmed_q,tuple(self.known.values()),
                                tuple(notices),tuple(trades),tuple(events),tuple(sweeps),self.last_fill,
-                               self.last_depletion,self.prior_marks)
+                               self.last_depletion,self.prior_marks,confirmed_stop=self.confirmed_stop)
 
     def deliver(self, policy, mode):
         observation = self.observation()
@@ -7569,7 +7663,8 @@ class _MarketDriver:
         return image.maker_fee
 
     def submit(self, intent, mode):
-        if self.image is not None and self.image.account is not None and self.image.account.stopped:
+        if self.confirmed_stop or (self.image is not None and self.image.account is not None
+                                   and self.image.account.stopped):
             return
         if isinstance(intent,CancelIntent):
             if intent.identifier not in self.known:
@@ -8420,7 +8515,7 @@ class _EvaluationTap:
                                     self.interval%_decimal(env.snapshot_interval)!=0):
             raise ValueError("sample interval must be the decision period or a positive multiple of the snapshot mesh")
         self.selected=self.fields if fields is None else frozenset(fields)
-        if not self.selected<=self.fields:
+        if not self.selected<=self.fields | {"joint_inventory_seconds","inventory_basis_mark"}:
             raise ValueError("unknown evaluation snapshot field")
         self.next=0
 
@@ -8430,8 +8525,12 @@ class _EvaluationTap:
             return True
         return t==horizon
 
-    def capture(self,t,books,initial,channels,transfers,in_transit):
+    def capture(self,t,books,initial,channels,transfers,in_transit,joint=None):
         fields={}
+        if "joint_inventory_seconds" in self.selected:
+            if joint is None:
+                raise ValueError("joint inventory requires portfolio_path with joint_residence=True")
+            fields["joint_inventory_seconds"] = MappingProxyType(dict(joint))
         if self.selected & {"equity","gain"}:
             nav=sum(d.account.equity(d.mark()) for d in books.values())+in_transit
             fields.update(equity=nav,gain=nav-initial)
@@ -8439,6 +8538,7 @@ class _EvaluationTap:
             fields["channels"]=MappingProxyType(dict(channels))
         for key,lookup in (("marks",lambda d:d.mark()),("inventory",lambda d:d.account.quantity),
                            ("integral_q2",lambda d:d.integral_q2),
+                           ("inventory_basis_mark",lambda d:d.inventory_basis_mark),
                            ("inventory_seconds",lambda d:MappingProxyType(dict(d.inventory_seconds))),
                            ("funding_eligibility",lambda d:d.funding_eligibility),
                            ("books",lambda d:d.evaluator_book())):
@@ -9082,7 +9182,8 @@ class _PortfolioDriver:
                 heappush(self.wallet_images,(arrival,self.spot_quote.statement(t)))
             block={k:"block" in due for k,due in keys.items()}
             if tap is not None and tap.due(t,horizon):
-                tap.capture(t,self.books,self.initial,self.channels(),self.true_transfers(),self.transit_value())
+                tap.capture(t,self.books,self.initial,self.channels(),self.true_transfers(),
+                            self.transit_value(),self.joint_seconds)
             if any("decision" in due for due in keys.values()) and t<horizon:
                 self.decide(mode,policy,block)
             if t==horizon:
@@ -9284,8 +9385,8 @@ def paired_edge_ratio(a,b):
 def perpetual_edge_windows(env,mode,policy,seed,minwindow,options,*,subtract_spot_noise=False):
     """Estimate physical gain per second in three complete market-clock windows.
 
-    The alias average is for expected funding of a single additive, cash-blind
-    perpetual account. It is ineligible for wealth-responsive decisions or any
+    The alias average is for expected funding of one additive perpetual account
+    with cash-independent instructions, optionally paired with endowed B spot. It is ineligible for wealth-responsive decisions or any
     statistic other than the mean. The caller must establish this invariance.
     Paths use genuine pre-settlement exposure at each observed alias date.
     For a full terminal distribution run the original payments on their dates.
@@ -9293,14 +9394,20 @@ def perpetual_edge_windows(env,mode,policy,seed,minwindow,options,*,subtract_spo
     zero-mean spot revaluation of predictable holdings from the mean estimator.
     Basis changes and the simultaneous mark on newly filled shares remain paid.
     """
-    if (options.get("wallet",True) or tuple(options.get("funded_books",()))!=("P1",)
-            or tuple(options.get("observed_books",()))!=("P1",)
+    funded = tuple(options.get("funded_books", ()))
+    joint = funded == ("B1","P1")
+    if (options.get("wallet",True) or (not joint and funded != ("P1",))
+            or tuple(options.get("observed_books",())) != funded
             or options.get("lead_lag") or env.customer_demand is not None
             or env.trade_sign_response is not None or env.passive_priority is not None):
-        raise ValueError("funding-orbit mean requires a single cash-blind ordinary perpetual account")
+        raise ValueError("requires operating credit and one perpetual with optional B spot")
+    if joint and options != factor_path_options(env):
+        raise ValueError("the factor estimate requires the complete preset book universe")
     if minwindow<=0 or not math.isfinite(minwindow):
         raise ValueError("edge window must be positive and finite")
     sample_fields=("gain","channels","funding_eligibility")
+    if joint:
+        sample_fields+=("marks",)
     if subtract_spot_noise:
         if options.get("book_law") != "preset" or tuple(options.get("books",())) != ("P1",):
             raise ValueError("spot adjustment requires the isolated preset P1 book")
@@ -9322,6 +9429,10 @@ def perpetual_edge_windows(env,mode,policy,seed,minwindow,options,*,subtract_spo
         dates[i]+=1
         if t in (T,2*T,3*T):
             starts[int(t/T)]=view["gain"]-view["channels"]["funding"]
+            if joint:
+                # B has zero drift including on Common. Remove only the static
+                # endowment for this expectation, never in a risk estimate.
+                starts[int(t/T)] -= env.size_benchmark*(view["marks"]["B1"]-env.capital_mark)
             if subtract_spot_noise:
                 basis_gain=view["books"]["P1"]["inventory_basis_mark"]
                 starts[int(t/T)]-=view["channels"]["inventory_mark"]-basis_gain
@@ -10275,6 +10386,107 @@ def inventory_trace(env,mode,policy,horizon,seed,*,cap_lots,inventory_flag=None,
     return rows
 
 
+class FactorInterventions(PerpetualInterventions):
+    """Both funded legs on the same clocks, with a one-lot customer limit."""
+
+    def windows(self, point, refined):
+        if self.ceiling != 1 or self.fee_cutoff is not None:
+            raise ValueError("requires a single primary lot and no single-book fee ceiling")
+        env = perturb_perpetual_market(self.env, *point)
+        seed = self.seed + 10000*tuple(PRESET_ROWS).index(env.name) + 1000*refined
+        steps, count = (64,8) if refined else (32,4)
+        window = steps*max(self.env.decision, env.decision)
+        return np.array([perpetual_edge_windows(env, self.mode, self.policy, seed+i,
+                                                window, factor_path_options(env))
+                         for i in range(count)])
+
+
+def factor_path_options(env):
+    """Trade B spot and the A perpetual. Retain all exogenous Common price shocks."""
+    books = ("B1", "P1")
+    return dict(books=tuple(PORTFOLIO_BOOKS) if env.name == "Common" else books,
+                funded_books=books, observed_books=books, wallet=False, depth_levels=2,
+                book_law="preset", joint_residence=True, path_cap=100000000)
+
+
+def factor_positions(env):
+    """Endowed spot plus or minus one lot, with at most two short hedge lots."""
+    grid = env.grid
+    k = grid.lot_count(env.size_benchmark)
+    if k < 2 or grid.units(k) != env.size_benchmark:
+        raise ValueError("the hedge needs a funded grid of at least two whole lots")
+    return tuple((grid.shares(k+i), grid.shares(j)) for i in (-1, 0, 1) for j in (-2, -1, 0))
+
+
+def factor_coordinates(env, b, p):
+    """B shares, A shares and common Brownian loading in A shares at equal unit volatilities."""
+    return b, p, p+env.correlation*b
+
+
+def factor_states(rows):
+    """Keep the prevailing basis sign when joining cash increments on either side of a mark."""
+    return list(zip(rows[:, len(INVENTORY_COLUMNS)], rows[:, INVENTORY_COL["q"]],
+                    np.sign(rows[:, INVENTORY_COL["cutoff_basis"]])))
+
+
+def factor_initial(view, env):
+    """Physical initial endowment and unencumbered hedge account."""
+    if (view["gain"] or view["books"]["B1"]["q"] != env.size_benchmark
+            or view["books"]["P1"]["q"] or any(view["books"][k]["holds"] for k in ("B1","P1"))):
+        raise ValueError("expected endowed B1 and flat P1 with no outstanding reservations")
+    return 0
+
+
+def factor_trace(env, mode, policy, horizon, seed, *, sample_interval=None):
+    """Total paid cash and B marks. Append settled B and joint residence to INVENTORY_COLUMNS."""
+    step = env.decision if sample_interval is None else sample_interval
+    count = round(horizon/step)
+    if not math.isclose(count*step, horizon):
+        raise ValueError("a complete trace must end on a sampling boundary")
+    positions = factor_positions(env)
+    cols = INVENTORY_COL
+    rows = np.zeros((count+1, len(INVENTORY_COLUMNS)+1+len(positions)))
+    index = 0
+
+    def capture(t, view):
+        nonlocal index
+        if abs(t-index*step) > 1.e-8:
+            raise ArithmeticError("missing physical endpoint")
+        row = rows[index]
+        stamp, q, basis, stopped = view["funding_eligibility"]["P1"] or (0., 0., 0., False)
+        if abs(stamp-t) > 1.e-8 or stopped:
+            raise ArithmeticError("missing or stopped pre-settlement hedge account")
+        b, p = (view["inventory"][k] for k in ("B1", "P1"))
+        held = view["joint_inventory_seconds"]
+        if (b,p) not in positions or any(pair not in positions for pair in held):
+            raise ArithmeticError("physical factor exposure outside the declared grid")
+        row[:4] = t, p, view["marks"]["B1"], view["gain"]
+        row[cols["at_cutoff"]:cols["stopped"]+1] = stamp, q, basis, stopped
+        cash = [view["channels"].get(k, 0.) for k in INVENTORY_CASH]
+        if not math.isclose(math.fsum(cash), view["gain"], rel_tol=1.e-10, abs_tol=1.e-10):
+            raise ArithmeticError("spot and hedge cash do not reconcile")
+        row[cols[INVENTORY_CASH[0]]:len(INVENTORY_COLUMNS)] = cash
+        row[cols["basis_cash"]] = view["inventory_basis_mark"]["P1"]
+        row[len(INVENTORY_COLUMNS)] = b
+        row[len(INVENTORY_COLUMNS)+1:] = [held.get(pair, 0.) for pair in positions]
+        index += 1
+
+    out = portfolio_path(env, mode, policy, horizon, seed, **factor_path_options(env),
+                         evaluator=capture, sample_interval=step,
+                         sample_fields=("inventory","gain","marks","channels","funding_eligibility",
+                                        "joint_inventory_seconds","inventory_basis_mark"))
+    seconds = rows[:, len(INVENTORY_COLUMNS)+1:]
+    if (index != count+1 or np.any(np.diff(seconds, axis=0) < 0)
+            or not np.allclose(seconds.sum(axis=1), rows[:,0], atol=1.e-9, rtol=1.e-10)):
+        raise ArithmeticError("joint inventory clock lost time")
+    for j, book in enumerate(("B1", "P1")):
+        for q, mass in out["books"][book]["inventory_seconds"].items():
+            total = math.fsum(x for pair,x in zip(positions,seconds[-1]) if pair[j]==q)
+            if not math.isclose(total, mass, abs_tol=1.e-9, rel_tol=1.e-10):
+                raise ArithmeticError("joint and individual residence times disagree")
+    return rows
+
+
 def capital_for_lots(e, cap):
     z = cap*e.grid.lot
     return position_capital("perpetual", -z,z,e.capital_mark,e.initial_margin)
@@ -10302,7 +10514,7 @@ def observations_on_grid(rows, step):
     return rows[::stride]
 
 
-def _exposure_controls(env, sheets):
+def _exposure_controls(env, sheets, *, joint=False):
     """Zero-mean spot gains, plus the variance identity on continuous books."""
     if env.batch_interval:
         if (env.name == "Common" or env.matching != "sequential batch" or env.batch_interval <= 0
@@ -10311,10 +10523,22 @@ def _exposure_controls(env, sheets):
             raise ValueError("requires an isolated sequential batch with symmetric spot shocks")
     else:
         speed, _ = isolated_spot_moments(env)
+    if joint:
+        if env.batch_interval:
+            raise ValueError("joint exposure requires continuous matching")
+        b, p = np.asarray(factor_positions(env)).T
+        rates = speed*(b*b+p*p) + 2*env.correlation*env.sigma**2*b*p
     moments = []
     for rows, _ in sheets:
         G = np.diff(rows[:,INVENTORY_COL["inventory_mark"]] - rows[:,INVENTORY_COL["basis_cash"]])
-        if env.batch_interval:
+        if joint:
+            seconds = np.diff(rows[:,len(INVENTORY_COLUMNS)+1:],axis=0)
+            if (seconds.shape[1] != len(rates) or np.any(seconds<0.)
+                    or not np.allclose(seconds.sum(axis=1),np.diff(rows[:,0]),rtol=1.e-10,atol=1.e-9)):
+                raise ValueError("incomplete joint exposure clock")
+            variance = np.einsum("ij,j->i", seconds, rates)
+            moments.append(np.column_stack((G,G*G-variance)))
+        elif env.batch_interval:
             blocks = rows[:,0] / env.batch_interval
             if not np.allclose(blocks, np.rint(blocks), rtol=0., atol=1.e-10):
                 raise ValueError("spot calibration requires complete clearing intervals")
@@ -10327,9 +10551,42 @@ def _exposure_controls(env, sheets):
     return moments
 
 
-def fitted_weights(env, sheets, states, *, opening_step=None):
-    """Match predictable-exposure moments at each source, preserving destination masses."""
-    moments = _exposure_controls(env, sheets)
+def _factor_weights(src, dst, moments, size, steps):
+    """Match the opening step, the first two hours and stationary mark moments.
+
+    Conditioning the normalization on both ends of each step preserves the
+    transition matrix even when a pair of states occurs just once.
+    """
+    counts = np.bincount(src, minlength=size)
+    if np.any(counts == 0):
+        raise ValueError("a factor phase has no departures")
+    transition = np.bincount(src*size+dst, minlength=size*size).reshape(size,size)/counts[:,None]
+    i, j = np.nonzero(transition)
+    chain = AdditiveKernel(size, i, j, transition[i,j], np.zeros(len(i)), block_seconds=1.)
+    sources, _ = chain._reachable_kernel((0,))
+    if len(sources) != size:
+        raise ValueError("factor trajectories must all begin at the declared opening")
+    closed = _ordered_cycle_classes(transition, sources)[-1]
+    pi = np.zeros(size)
+    pi[closed] = chain._closed_subkernel(closed).stationary()
+    # The opening is a separate test horizon. Pool later visits so a
+    # single observation never has to carry two independent constraints.
+    visits = np.zeros((4,size))
+    phase = np.eye(size)[0]
+    visits[0] = phase
+    for h in (1,2):
+        for _ in range(steps):
+            visits[h] += phase
+            phase = _checked_product(phase, transition)
+    visits[3] = steps*pi
+    frequency = visits[:,src] / counts[src]
+    controls = np.einsum("hi,ij->ihj", frequency, moments).reshape(len(src),-1)
+    return balance_exposure(controls, src*size+dst)
+
+
+def fitted_weights(env, sheets, states, *, opening_step=None, joint=False):
+    """Keep transition counts. Match exposure per source or across joint clock visits."""
+    moments = _exposure_controls(env, sheets, joint=joint)
     ids = {key:i for i,key in enumerate(states)}
     src,dst,lengths=[],[],[]
     for rows,keys in sheets:
@@ -10338,6 +10595,11 @@ def fitted_weights(env, sheets, states, *, opening_step=None):
         lengths.append(len(rows)-1)
     F = np.vstack(moments)
     src,dst = np.asarray(src),np.asarray(dst)
+    if joint and opening_step is not None:
+        steps = round(env.funding_period/opening_step)
+        weights, err = _factor_weights(src,dst,F,len(states),steps)
+        evidence = [("joint hours",len(weights),float(weights.sum()**2/np.sum(weights**2)),err)]
+        return np.split(weights,np.cumsum(lengths)[:-1]), evidence
     start_constraints = None
     if opening_step is not None and not env.batch_interval:
         # These samples share the true flat account at time zero. There is a
@@ -10368,7 +10630,20 @@ def fitted_weights(env, sheets, states, *, opening_step=None):
 
 
 def periodic_inventory_law(env, records, openings, *, stride=12, split=("basis","dislocation"),
-                           width=.25, calibrate=False, position_key=float):
+                           width=.25, calibrate=False, position_key=float, joint=False, ordered_cycles=False):
+    if joint and (split or position_key is not float):
+        raise ValueError("use split=() and settled positions on the two-asset grid")
+
+    if joint and calibrate and len(openings) and env.funding_period == env.decision*stride:
+        raise ValueError("opening records at settlement must enter the funded sample")
+
+    def phases(rows):
+        if joint:
+            if not np.array_equal(rows[:,0], rows[:,INVENTORY_COL["at_cutoff"]]):
+                raise ValueError("stale funding eligibility in joint trace")
+            return factor_states(rows)
+        return inventory_states(rows, split=split, position_key=position_key)
+
     B = env.decision * stride
     steps = round(env.funding_period/B)
     fee_steps = round(env.reward_period/B)
@@ -10382,24 +10657,29 @@ def periodic_inventory_law(env, records, openings, *, stride=12, split=("basis",
     states = set()
     for history in records:
         rows = observations_on_grid(history,B)
-        keys = [INVENTORY_OPENING,*inventory_states(rows[1:],split=split,position_key=position_key)]
+        keys = [INVENTORY_OPENING,*phases(rows[1:])]
         states.update(keys[1:])
         sampled.append((rows,keys))
     opening_data = []
     for data in openings:
         if data[-1,0] != B:
             raise ValueError("wrong opening horizon")
-        dst = inventory_states(data[-1:], split=split, position_key=position_key)[0]
+        dst = phases(data[-1:])[0]
         if dst not in states:
             raise ValueError(("fresh route reaches unseen operating phase",dst))
         opening_data.append((data[[0,-1]],[INVENTORY_OPENING,dst]))
     states = (INVENTORY_OPENING,*sorted(states))
-    grids = {kind:SampledPolicyGrid(states,[0. if s==INVENTORY_OPENING else s[0] for s in states],
+    if joint:
+        inventory = [factor_coordinates(env, env.size_benchmark, 0.)]
+        inventory.extend(factor_coordinates(env,*pair[:2]) for pair in states[1:])
+    else:
+        inventory = [0. if s==INVENTORY_OPENING else s[0] for s in states]
+    grids = {kind:SampledPolicyGrid(states,inventory,
                                       INVENTORY_CASH,B,cash_bin=width*env.grid.lot*env.half_spread,
                                       price_bin=width*env.half_spread,max_groups=300000) for kind in kinds}
     sheets = sampled + opening_data
     if calibrate:
-        weights, report = fitted_weights(env,sheets,states,opening_step=B)
+        weights, report = fitted_weights(env,sheets,states,opening_step=B,joint=joint)
     else:
         weights, report = [None]*len(sheets), []
     f = INVENTORY_CASH.index("funding")
@@ -10439,11 +10719,15 @@ def periodic_inventory_law(env, records, openings, *, stride=12, split=("basis",
             schedule[-1]=(kind,schedule[-1][1]+1)
         else:
             schedule.append((kind,1))
-    return PeriodicKernel(kernels,schedule),dict(states=states,calibration=report,minimum_counts={k:int(min(g.counts[1:])) for k,g in grids.items()})
+    details = dict(states=states, calibration=report,
+                   minimum_counts={k:int(min(g.counts[1:])) for k,g in grids.items()})
+    if joint and calibrate:
+        details["residence_weights"] = weights[:nstart]
+    return PeriodicKernel(kernels, schedule, ordered_cycles=ordered_cycles), details
 
 
-def measured_cycles(env, records, capital, *, calibrate=False):
-    """From two complete funding periods per path, keep distinct first and continuing cash laws."""
+def measured_cycles(env, records, capital, *, calibrate=False, extra_starts=(), joint=False):
+    """First and continuing cash laws, with optional independent first cycles."""
     states=("fresh","operating")
     grid=SampledPolicyGrid(states,(0.,0.),INVENTORY_CASH,env.funding_period,
             cash_bin=.05*env.half_spread*env.grid.lot,price_bin=.05*env.half_spread)
@@ -10452,38 +10736,56 @@ def measured_cycles(env, records, capital, *, calibrate=False):
               for rows in records]
     if not all(len(points)==3 for points,_ in sheets):
         raise ValueError("the coarse estimator takes two full physical cycles per path")
-    weights = fitted_weights(env,sheets,states)[0] if calibrate else [np.ones(2) for _ in sheets]
+    for trace in extra_starts:
+        points = observations_on_grid(trace, env.funding_period)
+        if len(points) != 2 or points[0,0] != 0.:
+            raise ValueError("a supplemental path must cover exactly its initial funding period")
+        sheets.append((points, states))
+    weights = fitted_weights(env,sheets,states,joint=joint)[0] if calibrate else [np.ones(len(keys)-1) for _,keys in sheets]
     for (endpoints,keys),pair_weights in zip(sheets,weights):
         channels=np.diff(endpoints[:,INVENTORY_COL[INVENTORY_CASH[0]]:INVENTORY_COL[INVENTORY_CASH[-1]]+1],axis=0)
         moves=np.diff(endpoints[:,INVENTORY_COL["mark"]])
         observations.append(channels.sum(axis=1))
-        for src,paid,move,w in zip(states,channels,moves,pair_weights):
+        for src,paid,move,w in zip(keys[:-1],channels,moves,pair_weights):
             grid.add(src,"operating",paid,move,weight=w)
     if calibrate:
-        # Delete both hours of a path and refit the same exposure constraints.
-        sample = np.asarray(observations)
-        controls = np.stack(_exposure_controls(env, sheets))
-        replicates = {d: [] for d in (1,30)}
-        indices = np.arange(len(sample))
-        for omit in indices:
-            keep = indices != omit
-            cumulants = []
-            for i in range(2):
-                y = sample[keep,i]
-                w,_ = balance_exposure(controls[keep,i],np.zeros(len(y),dtype=int))
+        # Delete full paths, including both hours where present. Only the
+        # two-hour cohort contributes to the covariance between the estimates.
+        M, n = len(sheets), len(records)
+        if n<2 or M-n==1:
+            raise ValueError("each nonempty path cohort needs at least two histories")
+        controls = _exposure_controls(env, sheets, joint=joint)
+        def deletions(i):
+            values = np.array([row[i] for row in observations if len(row)>i])
+            columns = np.stack([row[i] for row in controls if len(row)>i])
+            indices = np.arange(len(values))
+            results = []
+            for omit in indices:
+                keep = indices != omit
+                y = values[keep]
+                w,_ = balance_exposure(columns[keep],np.zeros(len(y),dtype=int))
                 w /= w.sum()
                 mu = np.sum(w*y)
                 centered = y-mu
                 variance = np.sum(w*centered**2)
-                cumulants.append(np.array([mu,variance,np.sum(w*centered**3),
-                                           np.sum(w*centered**4)-3*variance**2]))
-            for day,values in replicates.items():
-                hours = round(day*86400/env.funding_period)
-                values.append((cumulants[0]+(hours-1)*cumulants[1])/capital**np.arange(1,5))
+                results.append([mu,variance,np.sum(w*centered**3),
+                                np.sum(w*centered**4)-3*variance**2])
+            return np.array(results)
+        first, steady = deletions(0), deletions(1)
         bounds = {}
-        for day,rep in replicates.items():
-            centered = rep-np.mean(rep,axis=0)
-            bounds[day] = 6*np.sqrt((len(rep)-1)*np.sum(centered**2,axis=0)/len(rep))
+        for day in (1,30):
+            repeats = round(day*86400/env.funding_period)-1
+            units = capital**np.arange(1,5)
+            if M==n:
+                values = (first+repeats*steady)/units
+                centered = values-np.mean(values,axis=0)
+                bounds[day] = 6*np.sqrt((n-1)*np.sum(centered**2,axis=0)/n)
+            else:
+                a = (M-1)*first/M
+                b = (n-1)*steady/n
+                paired = n*np.var(a[:n]+repeats*b,axis=0,ddof=1)
+                extra = (M-n)*np.var(a[n:],axis=0,ddof=1)
+                bounds[day] = 6*np.sqrt(paired+extra)/units
         return grid.compile()[0], bounds
     def precision(x):
         n=len(x)
@@ -10492,13 +10794,13 @@ def measured_cycles(env, records, capital, *, calibrate=False):
         influence=np.column_stack((z,z*z,z**3-3*variance*z,z**4-6*variance*z*z-4*third*z))
         remainder = np.array([0.,variance,3*variance**1.5,9*variance**2])/math.sqrt(n)
         return (np.std(influence,axis=0,ddof=1)+remainder)/math.sqrt(n)
-    first,steady=(precision(x) for x in np.asarray(observations).T)
+    first,steady=(precision(np.array([row[i] for row in observations if len(row)>i])) for i in (0,1))
     uncertainty={d:6*(first+(round(d*86400/env.funding_period)-1)*steady)/capital**np.arange(1,5)
                  for d in (1,30)}
     return grid.compile()[0], uncertainty
 
 
-def actual_relaxation_fit(env,mode,algorithm,horizon,seed,draws=96):
+def actual_relaxation_fit(env,mode,algorithm,horizon,seed,draws=96,*,joint=False):
     """Sample physical endpoint pairs uniformly across eligible decision phases.
 
     With operating credit the hour-specific funded mark is the only cash term
@@ -10519,14 +10821,18 @@ def actual_relaxation_fit(env,mode,algorithm,horizon,seed,draws=96):
         contributions=[]
         def observe(t,v):
             if t==start or t==end:
-                boundary[t]=v["gain"] - v["channels"].get("funding",0.),v["marks"]["P1"]
-            if start<t<=end and math.isclose((t/env.decision)/phase_count,round(t/env.decision/phase_count),abs_tol=1e-10):
+                boundary[t]=v["gain"] - v["channels"].get("funding",0.),v["marks"]["B1" if joint else "P1"]
+            if start < t <= end and _decimal(t) % (_decimal(env.decision)*phase_count) == 0:
                 due,q,b,stopped=v["funding_eligibility"]["P1"]
-                if not math.isclose(t,due):
+                if t != due:
                     raise ArithmeticError("wrong cutoff in joint convexity sample")
                 if not stopped: contributions.append(env.funding_cash(q,b))
-        perpetual_path_call(env,mode,algorithm,end,seed+i,evaluator=observe,sample_interval=env.decision,
-                      sample_fields=("gain","channels","funding_eligibility","marks"))
+        options = dict(evaluator=observe, sample_interval=env.decision,
+                       sample_fields=("gain","channels","funding_eligibility","marks"))
+        if joint:
+            portfolio_path(env,mode,algorithm,end,seed+i,**factor_path_options(env),**options)
+        else:
+            perpetual_path_call(env,mode,algorithm,end,seed+i,**options)
         y,x=boundary[start]
         Y,X=boundary[end]
         dy.append(Y-y+math.fsum(contributions)/orbit)
@@ -10598,21 +10904,24 @@ class InventoryProfile:
         self.kernel = kernel
         return policy_profile(kernel,self.env.decision,self.capital,initial=0,catalogue_only=catalogue_only,**self.options)
 
-    def projection_experiment(self, cycle_trial, short_trial, full_trial):
+    def projection_experiment(self, cycle_trial, short_trial, full_trial, *, physical=None):
         env = self.env
+        if physical is None:
+            physical = dict(engine="portfolio" if env.name=="Common" else "preset", product="perpetual",
+                            options=perpetual_path_options(env), initial_phase=fresh_phase)
+        initial_phase = physical["initial_phase"]
         def timed(trial):
             return dict(trial, start_seconds=0., start_step=0, phase_source="evaluator",
-                        phase=fresh_phase, initial_states=[0])
+                        phase=initial_phase, initial_states=[0])
         clocks=("funding_period","reward_period","tier_period") if env.name=="Common" else ("funding_period",)
         return dict(kind="projection",initial=0,capital=self.capital,fit_pair=self.fit_pair,
                     fit=lambda e,m,p:self.fit_pair(e,m,p)[0],
-                    physical=dict(engine="portfolio" if env.name=="Common" else "preset",product="perpetual",
-                                  options=perpetual_path_options(env), initial_phase=fresh_phase),
+                    physical=physical,
                     trial=cycle_trial,profile_clock="periodic",profile_options=self.options,
-                    periodic=dict(fit=self._fine,initial=0,initial_phase=fresh_phase,clock_fields=clocks,
+                    periodic=dict(fit=self._fine,initial=0,initial_phase=initial_phase,clock_fields=clocks,
                         roi_cumulant_bounds=self.bounds,
-                        relation="Whole cash cycles versus shorter signed-inventory and reference-basis transitions across the same settlement calendar.",
-                        intracycle_evidence="Actual residence seconds at each whole-lot position, eligible left-limit funding and dated joint cash/price regressions.",
+                        relation="Whole cash cycles versus shorter inventory transitions across the same settlement calendar.",
+                        intracycle_evidence="Actual residence seconds at each whole-lot position vector, eligible left-limit funding and dated joint cash/price regressions.",
                         trials=[timed(short_trial),timed(full_trial)]))
 
 
@@ -11249,6 +11558,11 @@ def policy_profile(kernel, decision_seconds, capital, *, initial=0, roi_options=
         channels = stats["channels"]
         inventory = stats["inventory"]
         tails = _cash_exponents(c1,c2,stats["absolute_rate"],kernel.n,stats["spectral_rate"])
+        if len(stats["cycle_classes"]) > 1:
+            stationary = _cash_exponents(c1,c2,stats["absolute_rate"],kernel.n,
+                                          lambda tilt: stats["cycle_rates"](tilt)[-1])
+            tails["stationary_drawdown_rate"] = stationary["drawdown_rate"]
+            tails["status"] += " (initial buffer, ordered cyclic components)"
         if not sampled and kernel._fixed_cycle is not None:
             if kernel._fixed_cycle:
                 exponent = 0. if kernel._fixed_cycle < 0 else np.inf
@@ -14186,6 +14500,152 @@ def _service_payments(out, cost):
         raise ArithmeticError("ticket count and paid messages disagree")
     paid["messages"] = -cost*count
     return paid
+
+
+def factor_client_gain(policy, loading_ticks, customer_b, customer_a, x, z, *, mode="taker"):
+    """One client service with both wallets checked and no inventory reset or cash replenishment."""
+    if (not _band_input(loading_ticks) or not 4.25 <= loading_ticks <= 4.75
+            or mode not in MODE_NAMES or x not in (-1, 1) or z not in (-1, 1)
+            or customer_a not in (False, True) or customer_b not in (False, True)):
+        raise ValueError("invalid factor client branch")
+    env = replace(_inventory_service_market(maker=.125, taker=.25, message=.125),
+                  name="One factor service", size_benchmark=1., half_spread=8., sigma=8.,
+                  decision=.25, snapshot_interval=1/64, effect_delay=.25, observation_delay=.25,
+                  initial_margin=.2, maintenance_margin=.1, max_messages=16, max_orders=2,
+                  size_at_depth=4, correlation=loading_ticks/sqrt(loading_ticks**2+1))
+    names = ("B1", "P1")
+    d = _PortfolioDriver(env, names, 12, True, 2048, 128, False, 2, False, names, names, "fifo")
+    b, a = (d.books[k] for k in names)
+    b.account = MarketAccount("B", "spot", env.grid, 0, 2, 1, 150, max_orders=2)
+    a.account = MarketAccount("A", "perpetual", env.grid, -1, 1, 0, 250, max_orders=2)
+    for key, book in d.books.items():
+        book.law["basis_amplitude"] = 0.
+        d.start_marks[key] = book.initial_mark = book.mark()
+        d.capital_by_book[key] = book.initial_nav = book.account.equity(book.mark())
+    d.initial = sum(d.capital_by_book.values())
+    if d.initial != 500.:
+        raise ArithmeticError("client experiment lost capital parity")
+
+    def at(t):
+        d.now = b.now = a.now = t
+
+    at(0.)
+    b.book.renew_rival_quotes(98, 100, None, b.reducible)
+    b.book.sweep(1, 1, 100, False, b.outer_execution(1, 99.), b.reducible)
+    for j in range(128):
+        at(j/64)
+        if j % 64 == 0:
+            b.book.renew_rival_quotes(89, 91, None, b.reducible)
+            a.book.renew_rival_quotes(99, 102, None, a.reducible)
+        if j % 64 == 32:
+            for book in (b, a):
+                book.execute_due()
+        if j == 40 and customer_b:
+            b.book.sweep(-1, 1, 90, False, b.outer_execution(-1, 90.), b.reducible)
+        if j == 104 and customer_a:
+            a.book.sweep(1, 1, 101, False, a.outer_execution(1, 100.5), a.reducible)
+        if j % 64 == 48:
+            for book in (b, a):
+                book.expire_to(book.now, True)
+        for book in (b, a):
+            book.publish_image()
+        if j % 64 == 16:
+            def appointment(state, market, role):
+                orders = policy(state, market, role)
+                if len(orders) > 1 or any(t.book != names[j//64] or t.intent.size != 1. for t in orders):
+                    raise ValueError("only a single lot in the open book is admissible")
+                return orders
+            d.decide(mode, appointment, dict.fromkeys(names, False))
+    at(2.)
+    d.move("A", 8*x)
+    d.move("B", loading_ticks*x+z)
+    if any(c.account.holds or c.resting or c.account.breached(c.mark()) for c in (b, a)):
+        raise ArithmeticError("client service left outstanding risk or breached margin")
+    gain = sum(c.account.equity(c.mark()) for c in (b, a))-d.initial
+    if gain != sum(d.channels().values()):
+        raise ArithmeticError("unreconciled factor client account")
+    return gain
+
+
+def _factor_service_path(env, policy, mode, cycles):
+    """Play consecutive four-appointment cycles without resetting cash, B or the tape."""
+    names = ("B1", "P1")
+    d = _PortfolioDriver(env, names, 12, False, 2048, 128, False, 2, False, names, names, "fifo")
+    b, a = (d.books[key] for key in names)
+    a.law["basis_amplitude"] = 0.
+    d.start_marks["P1"] = a.initial_mark = a.mark()
+
+    def at(t):
+        d.now = b.now = a.now = t
+
+    def incoming(book, side, limit):
+        mid = book.book.outside().midpoint(env.grid)
+        book.sweep_volume(side, 1, limit, False, book.outer_execution(side, mid))
+
+    for j, (active, cheap, taken, x, z) in enumerate(cycles):
+        for i in range(4):
+            now = 4*j+i
+            at(now)
+            if i == 2:
+                d.move("A", 8*x)
+                d.move("B", 3*x+z)
+            u, v = int(b.mark()), int(a.mark())
+            # The customer print precedes replacement of the two outside ladders.
+            if i in (0, 2):
+                b.book.renew_rival_quotes(u-2, u, None, b.reducible)
+                incoming(b, 1, u)
+            bid, ask = ((-11, -9), (-20, 20), (10, 12), (-20, 20))[i]
+            b.book.renew_rival_quotes(u+bid, u+ask, None, b.reducible)
+            a.book.renew_rival_quotes(v-(1 if cheap or i >= 2 else 4), v+1, None, a.reducible)
+            for book in (b, a):
+                book.publish_image()
+            at(now+.25)
+            d.decide(mode, policy, dict.fromkeys(names, False))
+            at(now+.5)
+            for book in (b, a):
+                book.execute_due()
+            at(now+.625)
+            book, side, limit, present = ((b, -1, u-10, active), (a, 1, v, taken),
+                                          (b, 1, u+11, active), (a, -1, v, True))[i]
+            if present:
+                incoming(book, side, limit)
+            at(now+.75)
+            for book in (b, a):
+                book.expire_to(book.now, True)
+                if book.account.holds or book.resting or book.messages:
+                    raise ValueError("an appointment left unresolved orders")
+        if (b.account.quantity, a.account.quantity) != (1., 0.):
+            raise ValueError("the cycle must restore both holdings by actual trades")
+        at(now+1.)
+        d.move("A", -8*x)
+    paid = d.channels()
+    if sum(paid.values()) != sum(book.account.equity(book.mark()) for book in (b, a))-d.initial:
+        raise ArithmeticError("cycle ledger does not match terminal wealth")
+    return paid
+
+
+def factor_service(policy, mode, active, cheap, taken):
+    """Four seconds of B client and A perpetual hedge appointments, under operating credit."""
+    from itertools import product
+    chances = active, cheap, taken
+    if mode not in MODE_NAMES or not all(_band_input(p) and 0 <= p <= 1 for p in chances):
+        raise ValueError("invalid factor service mode or probabilities")
+    base = _inventory_service_market(maker=.125, taker=.25, message=.125)
+    env = replace(base, name="Factor service", size_benchmark=1., half_spread=8.,
+                  initial_margin=.2, decision=.25, snapshot_interval=1., size_at_depth=4,
+                  dislocation=0., informed_probability=0., correlation=3/sqrt(10))
+    rows = []
+    laws = [((False, 1-p), (True, p)) for p in map(_band_number, chances)]
+    for (r, pr), (c, pc), (h, ph) in product(*laws):
+        mass = pr*pc*ph/4
+        if mass:
+            for x, z in product((-1, 1), repeat=2):
+                paid = _factor_service_path(env, policy, mode, [(r, c, h, x, z)])
+                rows.append((mass, tuple(paid.values()), 3*x+z))
+    weights, payments, moves = zip(*rows)
+    return AdditiveKernel(1, [0]*len(rows), [0]*len(rows), weights, payments, moves,
+                          labels=tuple(paid), block_seconds=4., inventory=((1., 0.),),
+                          endpoint_only=True)
 
 
 def variance_terms(mode, displaced, followup, cost):
