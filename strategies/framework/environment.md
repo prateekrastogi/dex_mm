@@ -2214,3 +2214,33 @@ At seconds zero and two an outside buyer first trades one B at $u$ against an ol
 Use this algebra test for the [partial-fill bound](metrics.md#what-if-the-second-lot-disappears-in-transit). Quote the perpetual in price units with mark 100, tick .125 and two lots available at each touch, 99.5 and 100.5. The decision has a confirmed B fill and no outstanding orders. Use the [M10](../medium/M10-whole-lot-factor-hedge-after-an-inventory-fill.md#4-policy) menu with $w=8$, $K=3$, $\eta=1/4$, $v=1$, and $z_0$ equal to 1, 2 or .25 shares with price origins of 0, −7 or 5 ticks respectively. Set $(q,n,a)$ to $(4,0,.5)$ for a sale or $(2,-2,0)$ for a conditional cover of an existing short. The latter tests the reduction rule at an endowed position. It makes no claim of reaching that position from a flat account with zero loading.
 
 Pay .25 per aggressive share and .125 per passive share. Stress the submission ticket at $3z_0,4z_0,5z_0$ and give P a synthetic cash balance of $1000z_0$ before subtraction. Take the Common effect delay and use taker or mixed. After submission leave zero, one or two lots at the limit or a price better by one or two ticks. Keep any remaining outside depth beyond the limit. Change the mark by $-.25,0,.25$ in price units. Compare settlement equity to the prior position valued at that same mark before the ticket. These are conditional execution tests, separate from the eight profile markets. [T §2.2] [T §2.5]
+
+## Two funded spot bids and a dated resale
+
+The account has trading authority on two distinct spot books A1 and B1 with the same settlement currency. Use the [shared balance and separate base holdings](#portfolio-decisions-and-private-reports). A payment on one book reduces what can be committed on the other. The shared balance manager supplies the custody precedent. The following appointments, ticks, charges, FIFO rule and customer protections are illustrative assumptions. [D:DeepBook, Design](https://docs.sui.io/onchain-finance/deepbook/deepbookv3/design) [D:DeepBook, Orders](https://docs.sui.io/onchain-finance/deepbook/deepbookv3/contract-information/orders) [T §2.2] [T §2.5] [T §2.6] [T §2.8] [H3 pp. 32–38]
+
+**Customer law.** The module `ResaleSession` replaces ordinary arrivals in the fixed two-sided inventory service. Set unit tick, lot and minimum, par $P_0=100$, six outside lots per level, no intervening events, observable per-share fees $f_M=1/8,f_T=1/4$, ticket price $c$, no cancellation cost, rewards, borrowing, transfers or funding. Each book permits four open orders and four messages per window. An opening snapshot and a resale snapshot are $h=60$ seconds apart. Two consecutive windows form a visit of length $A=2h$. At the start of a visit return both marks to par, valuing every existing share through that change. At the second window the marks move to $P_0+X_i$, where $X_i=\pm J$, $J=1$ tick and down probability $q_-=5/8$ per name. Keep those marks through the end of the visit. The signs, the two supply sizes and the B opening ask are independent, with new draws each visit. Asset correlation is zero here. [T §3.3] [T §5.2] [T §14.1]
+
+| Appointment | Outside bid / ask | Customer at three quarters of the window |
+|---|---|---|
+| A1 opening | 90 / 94 | Sell one lot plus one with probability $p_A$, limit 93 |
+| B1 opening | 90 / 95 with probability $d$, otherwise 90 / 100 | Sell one lot plus one with probability $p_B$, limit 94 on the cheaper book and 96 otherwise |
+| Each resale | $P_0+X_i-1$ / $P_0+X_i+1$ | Buy two lots at a limit of $P_0+X_i$ |
+
+Match at resting prices, retaining earlier orders at equal price. Unfilled customer volume expires. A dealer can also send a protected IOC against the outside quote. A passive order trades only if it reaches the customer's limit and survives until the sweep. Size selects the last filled unit. [T §12.5] [arXiv:2405.18594 pp. 7–11]
+
+`ResaleRound` replaces outside quotes at each window before publishing both books and the matching wallet statement. Observation and effect delays are $h/4$ each and include the decision allowance. Orders taking effect at the customer timestamp match before that customer, and an expiring post remains firm through the customer. Executions, expiry and releases each produce private information on the same delayed clock. Deliver the last notices before the next visit. The first window can reserve its resale callback with the same extra lag at most $h/4$. A skipped visit still values both endowments. The opening bid may use only delivered size and price data. [T §2.5] [T §14.1] [T §20.1]
+
+**Funded presets.** Start with $Q=2$ shares per book, maximum four each, and $QP_0=200$ cash per book deposited in the common wallet. Set $\eta_{\rm esc}=3/4$, giving 300 of opening bid authority, and count all 800 of capital.
+
+| Name | $p_A$ | $p_B$ | $d$ | $c$ in currency per instruction |
+|---|---:|---:|---:|---:|
+| Split allocation | 1/2 | 3/4 | 1/2 | 1/16 |
+| Frequent A sales | 7/8 | 3/4 | 1/2 | 1/16 |
+| Costly resale | 1/2 | 3/4 | 1/8 | 1 |
+
+Price eligibility compares quoted grid decimals. A funded spot wallet preserves the actual posted principal and fee per whole lot, including any binary fractional balance, through admission, partial executions and release. It rounds displayed purchasing power down and bills up when necessary. Round the unit bill once before multiplying by lots. A measured shortfall, however small, prevents another bid. A fill at an improved price must still fit its hold. The scheduled spot ledger preserves actual ticket charges in the return as well. For example, buy two A and one cheap B immediately, pay a taker fee represented by 0.3 and a ticket represented by 1.3, then immediately sell after two down moves. At the published binary amounts the exact marked result is $7-6f_T-4c=-2^{-53}$, a strict loss. Rounding separate channel totals can turn this result into zero.
+
+For the five-state calculation the tranche plus four tickets must fit initial cash, resale must restore the opening stocks and operating cash must never decrease. If instead the authority is 400 and tickets cost one, an initially unaffordable pair of two-lot bids might fit after a profitable visit. Cash would then be a further state. The calculator rejects the five-state reduction in this case. Physical replays can retain the changing wallet.
+
+Without the resale appointments, funding A1 and B1 on an original preset still marks each stock through its own reference path. Keep that preset's $Q=3$, $P_0=1$ and total capital 12. On Common all four books stay active in the market. See [the two-asset transform](metrics.md#what-does-the-cash-allocator-hold-without-a-resale-appointment) for the exact projection of these no-order histories.

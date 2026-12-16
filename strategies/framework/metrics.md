@@ -9338,9 +9338,9 @@ Both losses decrease with $r$ and both are below one at $.30$. [T §12.1] [C10 p
 
 * [M05](../medium/M05-executable-replacement-at-a-funded-second-book.md) prices against a remote trade conditional on a confirmed primary. Grant it either direction on either A location. With one opening it cannot trade twice. Its actual three policies skip. Conversely, on [M05's two appointments](environment.md#two-appointments-on-funded-spot-books) the two-second service fixes $n=8$ for M06. Only the first admission fits, even after an early receipt. Twelve tests covering both filled and unfilled states in the three modes rejected all orders at timer five. The earlier 31-plan bound includes this case.
 * H03 routes a signed residual. Here there is no existing customer obligation. Grant it the choice of a direction and location anyway. The one-lot ceiling for that direction still precludes the two opposite opening posts.
-* M11 has every pair of orders or single order on A1 and B1, in either role and submission order, with the actual common escrow. Both bids have strictly positive prospective margins, but the other possible A site is separately funded. It can tie $R_1$ when the A1 pair is indicated and can achieve no less than one when A2 is indicated. A dealer committed in advance to either A book also has loss at least $(1+\min(R_1,R_2))/2$.
+* Grant M11 every pair of orders or single order on A1 and B1, in either role and submission order, with the actual common escrow. Both bids have strictly positive prospective margins, but the other possible A site is separately funded. It can tie $R_1$ when the A1 pair is indicated and can achieve no less than one when A2 is indicated. A dealer committed in advance to either A book also has loss at least $(1+\min(R_1,R_2))/2$.
 
-The last two are bounds for planned mandates. A competing policy allowed both directions on either A book after observing the indication could tie. No limit on a hedge discount, completion deadline or return per unit of common cash gives the missing second direction at A2. Conversely a site choice alone cannot condition a remote hedge on a cleared fill, divide a remaining target between queues or use another asset's escrow. These differences survive over the whole interval of customer probabilities.
+The last two bounds grant additional controls to each competing mandate. A competing policy allowed both directions on either A book after observing the indication could tie. No limit on a hedge discount, completion deadline or return per unit of common cash gives the missing second direction at A2. Conversely a site choice alone cannot condition a remote hedge on a cleared fill, divide a remaining target between queues or use another asset's escrow. These differences survive over the whole interval of customer probabilities.
 
 | Pair probability | Mean gain | M06 loss | Lower bound on A1/B1 loss | Minimum advantage |
 |---:|---:|---:|---:|---:|
@@ -9375,7 +9375,7 @@ The fraction increases with $W_2$ and $R_2$ since $W_2>1>R_2$. It is largest at 
 | .95 | .6853125 | .962242 | .971970 |
 | 1 | .7125 | .933624 | .957957 |
 
-At .90 the dealer earns a positive mean and beats abstention, yet following the indication loses to the best A1/B1 allocation. This is an attainable bound for the enlarged controls. It leaves the specific future M11 implementation to be checked.
+At .90 the dealer earns a positive mean and beats abstention, yet following the indication loses to the best A1/B1 allocation. This is an attainable bound for the enlarged controls. The [implemented M11](../medium/M11-allocating-shared-cash-to-two-simultaneously-funded-bids.md#4-policy) requires a second, dated resale opportunity. On this single appointment with unchanged marks it abstains, with loss one. The enlarged control retains its advantage at .90.
 
 **Checks.** Replay the 545 A1/B1 plans and the A2 pair with the shared matcher on each of seven branches at both true sites. All 7,644 outcomes agreed with separate exact cash and inventory arithmetic. Fix $b=.125$, cross $a=.10,.125,.15$ with $r=.30,.34,.38$ and verify the maker and mixed decisions on both reports. Minimize over the plans at the accuracy threshold, at offsets of $\pm10^{-8}$, and at $.90,.95,.97,1$. At 50 decimal digits all 63 comparisons agreed with the stated loss or difference within $10^{-43}$.
 
@@ -11492,3 +11492,198 @@ For mixed the 22 possible dates inside the interval run from second 484 to 568. 
 **Across all eight presets.** Rebuilding the 24 relaxation regressions from 684 observations reproduced both printed coefficients in every case. The records contain 1,048,938 possible payment dates across the accounts and 120 contractual cutoffs inside the measurement windows. Grouping dates by their offset gives 96,840 schedule fits across the 24 cases, each using the same accounts as its original fit.
 
 Only Large-tick taker has an average curvature more than three whole-account deletion errors from zero. Its estimate is −2,223.38 with error 639.42. All 3,600 offsets give negative estimates, from −2,248.76 to −2,195.04. Four other cases change sign across schedules, namely maker and mixed on Funding carry and mixed on Large-tick and Rebate venue. These are diagnostics conditional on the fitted horizons. They omit uncertainty in the horizons themselves.
+
+## Valuing two spot bids against one wallet
+
+### What does the cash allocator hold without a resale appointment?
+
+The eight [original presets](environment.md) have no paired resale appointment. [M11](../medium/M11-allocating-shared-cash-to-two-simultaneously-funded-bids.md#4-policy) checks this public market condition before reading any observation. Thus every possible history produces zero orders in each mode. Neither an attractive bid nor a large private balance creates an appointment. Start with $q=3$ shares of each stock and $2qP_0=6$ cash in the [shared wallet](environment.md#portfolio-decisions-and-private-reports), so $C=4qP_0=12$. The three inventory coordinates are $(q_A,q_B,q_A+q_B)=(3,3,6)$. The last is gross stock in the common share units. Count the stocks once in wealth. With no orders, transfers or other positions, the only payment channel is inventory revaluation
+$$
+Y=q(\Delta S_A+\Delta S_B),\qquad X=\Delta S_A
+$$
+with $X$ the regression variable. This account has price exposure even when it cannot earn trading income. [T §2.8] [T §14.4]
+
+**An independent joint transform.** The following deductions extend the [one-price calculation](#physical-bounds-including-common) using the [physical portfolio rules](environment.md#portfolio-decisions-and-private-reports). At tilts $(\theta,\psi)$ on $(Y,X)$ set $u=q\theta+\psi$, $v=q\theta$ and $f_j(x)=\cosh(jx)-1$. Let $m$ count A books, $p=1/4$ be the informed fraction and $\lambda$ the unscaled per-side opportunity rate. Use $j_I=j_{\rm inf}$. Conditional on the signs the log rates are
+$$
+D=\tfrac12\sigma^2(u^2+v^2+2\rho uv),\quad
+N=\lambda_J[f_{j_J}(u)+f_{j_J}(v)],\quad
+I=2p\lambda[m f_{j_I}(u)+f_{j_I}(v)] .
+$$
+The Brownian loading gives $D$. A Poisson event of either direction contributes the mean exponential less one. There is one news clock per asset. Each book has both request directions. An informed request moves its asset even if it misses the dealer. [T §5.2] [T §7.1] [T §14.1] [From executions to a law of wealth](#from-executions-to-a-law-of-wealth)
+
+On the seven reduced markets only A1 and B1 run, $m=1$ and $\lambda=A_e e^{\kappa w}$. The log transform is $T(D+N)+T_c I$, with $T_c=T$ except on Slow block. There $T_c=B\lfloor T/B\rfloor$ since the past requests first move the mark at their clearing, whereas news and diffusion accrue in calendar time. Thus a block has multiplier $\exp[B(D+N+I)]$. The continuous kernel used by the calculator embeds this multiplier exactly at all reported positive dates. For a partial block use the conditional formula. At $T=2.5$ s with $\theta=.1/(qw),\psi=0$, the physical log transform is .01261354 and the continuous embedding gives .03074632. At $T=5$ s both give .06149263. The test uses the clearing boundary inclusive. [T §2.4] [T §2.5]
+
+On Common, $m=3$ from A1, A2 and P1, with $\lambda=\lambda_*$ the ordinary removal rate. A forced P1 order carries no information shock. For each independent sign flipping at $r=r_Y$, write its two conditional log rates $h\pm\delta$. The sign generator including the tilt, less $(h-r)$ times the identity, has diagonal $\pm\delta$ and both off-diagonals $r$. Its square is $b^2$ times the identity for $b^2=r^2+\delta^2$. Separating even and odd powers and summing row $s=\pm1$ therefore gives
+$$
+M_s(h,\delta)=e^{T(h-r)}[\cosh(bT)+(r+s\delta)\sinh(bT)/b].
+$$
+Use the continuous limit at $b=0$. For a fair starting sign replace $s$ by zero. Conditioning and multiplying gives $e^{TN}$ times the three factors with
+$$
+(h,\delta)=(0,d_0u),\quad(17D/16,D/2),\quad(I,I/2).
+$$
+Indeed volatility scales $3/4,5/4$ enter squared, while activity scales $1/2,3/2$ enter directly. Both affect the two names together. Only A has directional drift. The fixed-start cash mean is $qd_0s(1-e^{-2rT})/(2r)$ for initial direction $s$.
+
+**Moments at the actual horizons.** Start uniformly over the eight sign combinations on Common. Reversing direction, price increments and marked payments preserves the law. The calculator verifies an involution on all phases and marked branches, including multiplicities, rates, drift in each channel, price drift, unchanged covariance and strictly positive cash diffusion. A symmetric start cancels all odd joint moments. Positive diffusion gives a continuous law of full support, hence median zero and strict loss $1/2$ at every positive date. The fixed positive direction used in the trial has a positive mean and a different loss probability. On reduced markets symmetry holds directly.
+
+Put $z=\delta^2$ and $F=1-e^{-2rT}$. Factoring out the growing exponential gives
+$$
+T^{-1}\log M_0=h+b-r+T^{-1}\log[1+(r/b-1)(1-e^{-2bT})/2].
+$$
+Expand $b-r=z/(2r)-z^2/(8r^3)+O(z^3)$. The addition to one inside the logarithm is $-Fz/(4r^2)+[3F/(16r^4)-Te^{-2rT}/(4r^3)]z^2+O(z^3)$. Subtract half its square. The coefficients of $z,z^2$ in the log rate are
+$$
+L_T=\frac1{2r}-\frac{F}{4r^2T},\qquad
+H_T=-\frac1{8r^3}+\frac{6F-F^2}{32r^4T}-\frac{e^{-2rT}}{4r^3}.
+$$
+Set $a=2p\lambda j_I^2$, $n=\lambda_Jj_J^2$ and $v_0=17\sigma^2/16$ on Common. The second derivatives in the two asset tilts give the variance and covariance per second
+$$
+V_A=v_0+n+ma+2L_Td_0^2,\quad V_B=v_0+n+a,\quad V_{AB}=\rho v_0.
+$$
+At $\psi=0$ the squared sign contrasts begin at orders two, four and four in $\theta$. The constant Poisson terms contribute their fourth jump powers. Reading the coefficients and multiplying by the factorials gives
+$$
+\begin{aligned}
+k_2(T)/T&=q^2(V_A+V_B+2V_{AB}),\\
+k_4(T)/T&=q^4[2n j_J^2+(m+1)a j_I^2]\\
+ &\quad+24\left\{H_T(qd_0)^4+L_T\left[
+ (q^2(1+\rho)\sigma^2/2)^2+(q^2(m+1)a/4)^2\right]\right\}.
+\end{aligned}
+$$
+On reduced markets set $v_0=\sigma^2$ and omit all $L_T,H_T$ terms, multiplying $a$ by $T_c/T$. For operating rates take $T\to\infty$. The holding's mean instantaneous Brownian variance is $2q^2(1+\rho)v_0$. The total variance also includes jump and signal risk. Dividing the covariance with A by its variance gives $\beta_T=q(1+V_{AB}/V_A)$. Symmetry makes both $X$ and $Y$ orthogonal to $X^2$, so $\Gamma_T=0$. Common's slowest sign mode decays at $2r$, giving two seconds. Reduced markets have no decaying phase and zero-horizon regression is unidentified. [Finite horizons and regression](#finite-horizon-distribution-inventory-and-convexity)
+
+Each mode has zero edge and Sharpe. The even limiting log transform is strictly positive away from zero by diffusion, so the loss and drawdown exponents are zero under the catalogue convention. The [held-lot tail argument](#fixed-horizon-tails-with-a-held-lot) applies at the reporting dates. In either direction one can have arbitrarily many informed jumps of fixed size, with positive bounded intensity. Before the first Slow clearing the informed contribution is absent. News remains. Price positivity and a floor of −100% on ROI are absent in this arithmetic model. Toxic flow's month therefore includes marked losses above the opening capital even without an instruction. Do not use these far tails to size a solvent physical spot mandate.
+
+**A separate inversion for signed shortfall.** Write $Z=Y/\sqrt{k_2(T)}$, $\phi(t)=E e^{itZ}$ from the preceding scalar factors and $b_\alpha=Q_{1-\alpha}(Z)$. Symmetry makes $\phi$ real. Apply the [damped sine identity](#finite-horizon-distribution-inventory-and-convexity) first to the distribution and then to $Z\,\mathrm{sign}(Z-b_\alpha)/2$. Since $E[Z\sin(tZ)]=-\phi'(t)$ and $E[Z\cos(tZ)]=0$,
+$$
+F_Z(x)=\tfrac12+\pi^{-1}\int_0^\infty\phi(t)\frac{\sin(tx)}t\,dt,\qquad
+\mathrm{ES}_\alpha(Z)=(\alpha\pi)^{-1}\int_0^\infty\phi'(t)\frac{\cos(tb_\alpha)}t\,dt .
+$$
+The second integral is minus the upper tail mean by reflection. Differentiate the scalar factors directly. Multiply standardized outputs by $\sqrt{k_2(T)}/C$ for ROI.
+
+For a numerical error check take $\eta$ equal to the smallest conditional Brownian variance over $T$ divided by $k_2(T)$. Splitting out this independent Gaussian gives $|\phi|\le e^{-\eta t^2/2}$ and $|\phi'|\le(\sqrt{1-\eta}+\eta t)e^{-\eta t^2/2}$ by Cauchy–Schwarz on the remainder. Beyond $U$ the CDF error is bounded by $e^{-\eta U^2/2}/(\pi\eta U^2)$ using $1/t\le t/U^2$. Multiply this bound by $(\sqrt{1-\eta}+\eta U)/\alpha$ for shortfall.
+
+Integrate with weights $1,4,1$ times $h/3$ on each interval of width $2h$. They integrate cubics exactly. Bounding fourth-order Taylor remainders about the midpoint in both the integral and its approximation costs at most $M h^5(1/60+1/36)$ per interval, or $MUh^4/45$ in total, with $M$ a fourth derivative bound. For $|x|,|b_\alpha|\le3$ use $24(EZ^4+81)$ and $8(EZ^6+81)$ respectively before the outside factors. Indeed $\sin(tx)/t$ integrates $\cos(tv)$ from zero to $x$, and $-\phi'(t)/t$ integrates $E[Z^2\cos(tvZ)]$ from $v=0$ to one. Products of cosines give frequencies bounded by $|Z|+3$. Use $(a+b)^4\le8(a^4+b^4)$ for nonnegative $a,b$, and $EZ^6\le720 E[\cosh(2Z)]/64$ by the series.
+
+Across all 16 laws take $U=12/\sqrt\eta$ with 262,144 equal subintervals. Holding $U$ fixed and halving the count, then reducing $12$ to $10$ at that count, changed results by less than $10^{-14}$ SD per step. The CDF bounds were below $5.12\times10^{-11}$. Testing the target probability on either side of each computed positive quantile bracketed it within $2\times10^{-7}$ SD. Evaluating signed shortfall at both endpoints of the 95th percentile bracket and including quadrature and truncation gave errors below $6.80\times10^{-7}$ SD. These bounds exclude floating-point roundoff.
+
+| Common, ROI fractions | 1% | 5% | Signed bottom 5% mean |
+|---|---:|---:|---:|
+| Day, 4,096-cell profile | −.03421465 | −.02419159 | −.03033723 |
+| Day, direct integral | −.03421198 | −.02418971 | −.03033488 |
+| Month, 4,096-cell profile | −.18740181 | −.13250317 | −.16616425 |
+| Month, direct integral | −.18738719 | −.13249286 | −.16615140 |
+
+Reflect for 95% and 99%. Across all presets and both dates the profile and direct quantiles differed by less than .000182 SD and shortfalls by less than .000160 SD. The largest absolute differences in ROI were .0000591 and .0000519 for the day, .0003233 and .0002840 for the month, all on Toxic flow.
+
+**Verification and identification.** For the 15 possible starting phases across the eight presets compare $T=\Delta,2\Delta,8\Delta,86400,2592000$ s at $\theta qw=\pm .025,\pm .05,\pm .075,\pm .1$ and $\psi/\theta=-1.5,0,1.5$ in the common share units. The 1,800 conditional log transforms agreed within $1.17\times10^{-12}$ relatively and 75 means within $7.11\times10^{-15}$ cash. At operating, decision, day and month horizons the largest relative discrepancies in second and fourth cumulant rates were $3.34\times10^{-16}$ and $1.13\times10^{-7}$. At the nine positive regression horizons the slopes agreed within $4.45\times10^{-16}$ relatively. All 24 mode and market cases passed the fixed-start trial. At $\Delta$ take phase $(+,+,+)$ on Common, the sole phase elsewhere, 65,536 draws and seed 911051. Including the price tilts and strict loss on the reduced markets the largest discrepancy was 2.626 standard errors rounded up. Common's fair-start strict loss was .502777 on 65,536 draws at seed 911151.
+
+With each mode replay the same 128 physical paths per market over $8\Delta$ from seeds 91110001–91110128. Wallet, joint holdings, common A moves and channel gains reconciled. The Common A1, A2, B1 and P1 informed counts were 173, 181, 156 and 188 against 175.82 per book from integrated activity. On 128 additional paired Slow histories from seeds 91120001–91120128 all 513 informed moves through second five appeared at the clearing and none earlier. Coupled modes contribute the same histories once.
+
+For later calibration retain venue identity, original requests including misses, their clearing times, independent news timestamps and synchronized marks. Estimate each event rate by counts divided by exposure in the relevant sign state and each sign reversal rate by changes per second exposed. Average the signed conditional A drift and estimate the covariance of aligned residual increments per unit time after removing labelled jumps and drift, dividing out the volatility scale. Without sign histories use a specified latent-state likelihood or leave the decomposition unidentified. With only matched trades the failed requests, informed fraction and shock sizes cannot in general be recovered separately. Check shared cash against the dated ledger independently of marks. [T §5.2] [T §5.4] [T §7.3] [T §14.1] [T §20.3]
+
+#### Can an unfunded appointment reproduce an inactive preset?
+
+Changing bid authority within the resale experiment keeps its appointment calendar and mark law. With no affordable order, the opening inventory of two per name still earns $2j_I(x_N+y_N)$ after $N\ge1$ completed rounds from par. Each new round first reverses the preceding terminal marks. Thus this change stays bounded and its operating variance rate vanishes. The eight idle profiles instead retain three per name exposed to continuing price innovations, with strictly positive variance rates. Removing the appointment is a change in the market law. It cannot be represented by continuously reducing the bid cap.
+
+To isolate the affordability boundary use 60-second slots, second-lot and cheap-B probabilities all $1/2$, down probability $5/8$, one-tick mark changes, maker and taker fees $1/8,1/4$ and ticket $1/16$. Vary the bid tranche against the same 400 cash, counting 800 capital with both opening stocks. A maker can first back off to 93 on A, an IOC must reserve its protected 96, and mixed can first post at 96 on B when its ask is 100. Adding the applicable fee gives minima of 93.125, 96.25 and 96.125 respectively. At 50 or one eighth below each threshold, all 32 histories gave unchanged cash and mean marked opening gain −1. At the thresholds, the mean marked gains were 5.375, 3.125 and .125. Only the expensive-B opening trades at the last threshold. These are first-round checks. The discrete admission steps occur within an eligible appointment law. [M11 order rule](../medium/M11-allocating-shared-cash-to-two-simultaneously-funded-bids.md#4-policy) [Portfolio funding](environment.md#portfolio-decisions-and-private-reports)
+
+### Cash and exposure on the resale clock
+
+#### M11 return from the opening account
+
+Write $Z$ for one visit’s settled cash change and $x,y$ for its closing price moves. With two endowed shares per book, the return to par cancels each preceding mark. For $N$ completed visits from par, form $P(s)=E[s^{8Z}]$ and $Q(s)=E[s^{8(Z+2x+2y)}]$. The coefficient of $s^k$ in $P^{N-1}Q$ gives the mass at ROI $k/6400$. The last factor retains the dependence between cash and marks. Independently pricing the funded size pairs reproduced the joint cash and closing signs in all five rows of all nine active kernels.
+
+On Costly resale, maker can lose 3.5 in one visit following two high marks. Its least cumulative gain from par is $4.5N-4$, the lowest across the nine cases. At each destination minimize or maximize previous gain plus paid branch cash over reachable predecessors, using integer eighths. Both endpoints matched the polynomial supports at every visit through 21,600 in all nine cases. Strict terminal loss is impossible at these dates, including one day and thirty days.
+
+Add the first four cumulants of the independent factors using rational arithmetic. The [calculator](profile.py) matched all 72 finite cash cumulants at binary64 precision. For the [lower mean](#finite-horizon-distribution-inventory-and-convexity), convolve nonnegative coefficients and use just the required part of the cutoff atom. Trimming outer coefficients below $10^{-30}$ every 128 multiplications discarded less than $3.68\times10^{-26}$ total computed mass per law. A separate real Fourier inversion over the entire scalar support differed by less than $1.69\times10^{-11}$ in summed absolute mass differences. Each required rank cleared both adjacent cumulative probabilities by more than $2.07\times10^{-7}$. All 90 quantiles matched exactly. At cell ceilings 2,097,152 and 131,072 with wrap tolerances $10^{-14}$ and $10^{-12}$ respectively, the largest calculator discrepancies against convolution in signed ES05 were below $9.32\times10^{-9}$ and $9.74\times10^{-11}$ ROI.
+
+#### Why the support test can certify zero
+
+For an enumerated discrete kernel, let $d_i^{(k)}$ be the least cash on a path of **at most** $k$ transitions ending in $i$. Start at zero on positive initial mass and $+\infty$ elsewhere. On each pass take the minimum of $d_j^{(k)}$ and every $d_i^{(k)}+g_{ij}$ for positive-probability branches to $j$, including all parallel marks. Use the exact sum of holding drift times block length and paid event cash. This is induction on the last step. A negative entry ends the certificate, since some prefix can lose. It does not establish loss at the requested horizon. A fixed point proves the same bound at every later step. After the requested count with no negative entries the strict loss is zero. Stop after at most the state count and leave the result to the other methods if unresolved. The check applies at completed blocks with discrete gains and no Gaussian cash noise. It does not control losses during a visit.
+
+For example, on Costly resale the worst maker operating cash is $4.5$. Both names sell the dealer one share, B has its high ask, and the two marks fall. The previous endowed stock can reverse four more units on entry. Ending four below par after starting four above par therefore leaves $4.5-8=-3.5$. This path is reachable on the second visit. Across a complete sequence only the last four-unit decline survives. The distinction also matters for order failures. A missed resale can leave inventory in the account, invalidating the five-state calculation.
+
+#### A fee change that removes one name
+
+Add $x\ge0$ ticks per share to both transaction fees, holding tickets fixed. The buy ceiling after subtracting taker fees is $96-2x$ and the unrounded passive price is $96.125-2x$. Post at most one tick below the ask. The A crossing therefore survives through $x=1$, cheap B through $1/2$. After clipping, passive A remains eligible through $25/16$, cheap B through $17/16$, wide B through $1/16$. A post sells at the new midpoint in maker. Taker and mixed sell one tick below. The sale reservations shift with the taker charge and those liquidation roles do not change. [M11 policy and controls](../medium/M11-allocating-shared-cash-to-two-simultaneously-funded-bids.md#4-policy)
+
+Every feasible three-lot combination in these cells fits the tranche, and every four-lot bid exceeds it. On a fixed pair the slope of expected cash is minus twice the expected number of purchased shares. For the cash stress take the worst payment over one and the full posted size, and the full immediate size. In these fee ranges the per-lot proceeds in the down state before tickets are positive on any eligible bid. Each minimum is affine with slope minus twice the minimum fills. A positive benefit and nonnegative worst combined gain are required, with the former tested separately on each used name. In Costly resale mixed, beyond $17/16$ only A can trade. Its one-lot down gain is $98-93-3/8-2x-2=21/8-2x$. It stops above $21/16$ even though a partly filled order still has positive expected earnings. This rule protects the cash principal independently of fluctuations on opening stock.
+
+The entries below give $(a,b)$ for expected **cash per visit** $a-bx$. Use the column containing $x$ with the right endpoint included, including zero in the first column. Use zero after the last column. All prices and coefficients are in tick-lot units.
+
+| Market, mode | Through 1/16 | To 1/2 | To 1 | To 17/16 | To 21/16 | To 25/16 |
+|---|---|---|---|---|---|---|
+| Split maker | (231/16, 21/4) | (51/4, 17/4) | (51/4, 17/4) | (51/4, 17/4) | (77/8, 3) | (77/8, 3) |
+| Split taker | (159/16, 5) | (159/16, 5) | (67/8, 4) | 0 | 0 | 0 |
+| Split mixed | (177/16, 6) | (159/16, 5) | (21/2, 5) | (663/64, 17/4) | (127/16, 3) | (127/16, 3) |
+| Frequent maker | (263/16, 23/4) | (59/4, 19/4) | (59/4, 19/4) | (59/4, 19/4) | (193/16, 15/4) | (193/16, 15/4) |
+| Frequent taker | (159/16, 5) | (159/16, 5) | (67/8, 4) | 0 | 0 | 0 |
+| Frequent mixed | (177/16, 6) | (159/16, 5) | (21/2, 5) | (773/64, 19/4) | (637/64, 15/4) | (637/64, 15/4) |
+| Costly maker | (615/64, 81/16) | (531/64, 53/16) | (531/64, 53/16) | (531/64, 53/16) | (31/4, 3) | (31/4, 3) |
+| Costly taker | (213/32, 17/4) | (213/32, 17/4) | (13/2, 4) | 0 | 0 | 0 |
+| Costly mixed | (447/64, 6) | (213/32, 17/4) | (435/64, 17/4) | (1647/256, 53/16) | (97/16, 3) | 0 |
+
+To derive the table, use the market-specific reach for each size at the selected tick. For instance, just above $1/2$ on Split, mixed A still crosses for two. Cheap B now posts one at 94, while wide B is unavailable. The first name earns $2(4.25-2x)-1/8$ and the second contributes $(4.375-2x-1/8)/2$ unconditionally. Their sum is $10.5-5x$. The switch from taking to posting raises expected cash there. Testing a frozen role would miss that jump.
+
+For the other columns, compare zero and all pairs as in the [integer menu](../medium/M11-allocating-shared-cash-to-two-simultaneously-funded-bids.md#4-policy). Subdivide at all roots of per-name benefits, differences in pair gains, and minimum combined cash. For each remaining open interval verify both endpoint limits of the winner's advantage over every eligible alternative. Test the boundaries directly. The extra subdivision points are $1/8,1/4,3/4,25/32,13/16,15/16$. Include 0 and a final test at 2. All 234 intervals and 252 individual points agreed across both B books, three modes and three markets. The integer IOC cap changes immediately to 95 above zero and to 94 above $1/2$ when still active. It reserves different principal, but execution remains at the outside ask.
+
+The actual matcher checked 135 tariff pairs per mode and market, including each boundary and adjacent represented fees in each coordinate, interval interiors and a prohibitive charge. Across 38,880 visits, 22,864 opening posts, 21,408 opening IOCs and 44,272 sales, all tick choices, quantities, bill components, cash balances and weighted gains matched. Costly mixed attained a zero minimum at $17/16$ with the two cheapest qualifying quantities and at $21/16$ on A alone.
+
+For the separate down-probability experiment at base fees, the buy ceiling net of the taker fee is $97.25-2q_-$, the passive limit before clipping is $97.375-2q_-$. The wide B post drops from 97 to 96 above $3/16$ and becomes unavailable above $11/16$. A is always accessible and profitable on its own. Test the grid $0,1/16,\ldots,1$, offsets $2^{-26}$ either side of both cuts and $2^{-10},2^{-11},2^{-12}$ either side of the preset. All 7,344 positive-probability branches had nonnegative operating cash. All 63 local expected gains agreed exactly with the fixed-cell derivative formula, including the base values.
+
+### Can either name alone match the pooled bids?
+
+Measure $R=E\exp(-Y/16)$ on the actual change $Y$ in marked wealth over **one** two-window visit from par, in tick-lots. Smaller is better. Include the market movement on every endowed share, even when the dealer abstains. Each rival may keep terminal inventory at the mark without charge. M11 executes the actual second order. This is terminal exponential utility with zero inventory penalty and a common capital shift. [T §12.1] [C10 p. 246]
+
+Each dealer starts with 800. Use the same fresh A1 and B1 images, independent supply sizes and moves, clock, clip of two lots per side of a name at each decision, and published charges. Allow either role, split orders, sufficient messages, selling endowed stock, and the full unused cash available for legal orders. No borrowing, transfers, reward, or funding. A2 and P1, if needed, have six at every level, 96/104 initially and $S'_A\pm1$ after the move, with no outside customers. A2 uses its second-venue tariffs. P1 begins flat. Both mark at A. Orders expire before each refresh. [T §2.2] [T §2.5] [T §2.8]
+
+* M06 has two shares and 200 cash at each A location. Grant it two lots of opening intake, both roles and both locations. Both holdings face the same move.
+* H07 has two B shares plus 200 cash and 400 in A perpetual collateral. Even grant it costless allocation of the unused funds before orders. B is the paying spot here.
+* Grant M14 a free choice of either one spot name after both opening books are revealed but before supply or marks. Fund two shares of that name and 600 in cash. The name remains fixed. Grant the same choice to either of the preceding competitors when taking a lower bound.
+
+No possible fill on the extra books earns money relative to holding. On the extra books there is no outside request against which a passive order can earn a concession. A perpetual short at the opening bid can benefit from only one tick of decline against a four-tick execution cost. A long pays four for at most one tick of appreciation. On A1 and B1 a seller receives at most 90 at entry since the only incoming spot customer sells. Selling an endowed share at that price forgoes a terminal mark of at least 99. A passive sale at the terminal book earns at most the mark before the maker fee. Terminal purchases can only pay the offer. Neither a deeper price, a miss, an early expiry, a rejected cross nor a self-match can improve these payoffs. No two-lot action exhausts the six outside lots. In particular a second order cannot exploit a newly vacant touch. An optimal competitor can keep the entire position through the last book and pay no exit fee.
+
+For a one-name dealer bidding the lowest eligible price $c$ against size $D$, taking at ask $a$, and keeping $q$ opening shares, the gain with $n$ posted and $m$ immediate lots is
+$$
+ qX+\min(n,D)(100-c-1/8+X)+m(100-a-1/4+X)
+ -(\mathbf1_{n>0}+\mathbf1_{m>0})/16,\quad n+m\le2 .
+$$
+For this comparison $c$ denotes the bid tick and the ticket price is fixed at $1/16$. Here $X=\pm1$ is the mark increment with down probability $5/8$. Orders split among multiple passive ticks cannot raise this gain. Any eligible bid at a higher tick pays more on the same customer and all eligible lots fit at the lowest protected price. Merging the bids saves tickets. The same holds for crossing orders because the touch supplies them all.
+
+On A, the first passive lot always trades at 93, buying more cheaply than the IOC at 94. Relative to a single ticket for two immediate lots, substituting a post for the first lot saves $9/8$ less $1/16$ for splitting. Every second immediate lot earns at least $4.75$ before submission cost. The surviving choices are posting two lots on one ticket or posting one and crossing for one. Write
+$$
+ L(k)=\frac{5e^{k/16}+3e^{-k/16}}8 .
+$$
+For two endowed shares the best achievable loss is
+$$
+ C(p_A)=\min\{C_T,(1-p_A)C_1+p_A C_2\},\quad
+ C_T=e^{-12.5/16}L(4),\quad C_1=e^{-6.8125/16}L(3),\quad C_2=e^{-13.6875/16}L(4).
+$$
+The constant $C_T$ is the split ticket plan, including both messages. The three numbers are $.50112891345045,.69557724548371,.46528244521892$ respectively. The crossing occurs at $(C_1-C_T)/(C_1-C_2)=.8443452992\ldots$. Since $L$ is increasing on nonnegative arguments, adding the two A2 shares of M06 can only raise loss. Even granting certain free-ticket purchases of two B shares at 94 plus the maker fee, B's gain is at most $11.75+4X_B$ including the two endowed shares. This has greater loss than $C_T$ because the two moves have identical laws conditional on the image. Choosing a random name cannot beat the smaller conditional loss. Hence $C(p_A)$ bounds all three competitors from below. The enlarged one-spot control attains it on A. M14 enters this comparison through its single-product mandate.
+
+**The pooled dealer.** Let $g=27/4$ and $h=23/4$ or $15/4$ for cheap or wide B. Every three-lot pair fits the 300 tranche. Four lots require at least $2(93.125+94.125)>300$. A first lot at either name earns at least $3.5-1/8$ in expectation with fees and tickets. In the absence of a third marginal fill the rule conserves principal. Otherwise it commits the third lot to A if $13p_A\ge(2h-1/2)p_B$, to B otherwise. Equality between the two three-lot choices uses A's cheaper principal. For actual fills $n,m$ the gain is
+$$
+ Y=ng+mh-1/4+(n+2)X_A+(m+2)X_B .
+$$
+Even the worst branch earns at least $27/4+15/4-1/4-6=4.25$ from the fresh start. This lower bound is for the first visit, before any return of the previous terminal marks to par.
+
+Set $F_{nm}(h)=e^{(1/4-ng-mh)/16} L(n+2)L(m+2)$. This averages the two independent shocks at the actual holdings. Write $U,V,W$ for $F_{11},F_{21},F_{12}$. Conditional loss is $U-p_A(U-V)$ on a third lot sent to A and $U-p_B(U-W)$ on B. If both reach probabilities vanish both expressions equal $U$. Weight the cheap and wide results by $d,1-d$. The exact comparison on these menus is that this weighted sum be below $C(p_A)$.
+
+| B image | $U$ | $V$ | $W$ | $(U-V)/(U-W)$ |
+|---|---:|---:|---:|---:|
+| Cheap | .527245540226 | .355448872791 | .378373355515 | 1.153987683 |
+| Wide | .597447468294 | .402776340348 | .485841005479 | 1.744263935 |
+
+There is a strict winning region **for every $p_B,d$** precisely at
+$$
+p_A>p_0=\frac{U_{\rm wide}-C_T}{U_{\rm wide}-V_{\rm wide}}=.49477575775913\ldots .
+$$
+For the A allocation, compare $U-p_A(U-V)$ with both rival lines at $p_0,1$. The wide image ties $C_T$ at $p_0$ and all other comparisons are strict. For the B allocation put $r=13/(2h-1/2)$. Since $p_B>rp_A$ and $p_B\le1$, bound the loss above by $U-rp_A(U-W)$ on $[p_0,1/r]$. On the wide image these endpoint values are $.49489572,.48584101$ and on cheap $.44019477,.37837336$. Both are below both rival lines at the corresponding endpoints. All tests extend to the intervening values by affinity. At or below $p_0$ choose $d=p_B=0$ to lose or tie against the A split plan. For example, at $p_A=p_B=d=1/8$, the actual maker earns $157/16$ but its loss $.56469575$ exceeds $.50112891$. For a stronger relaxation, even free tickets, zero initial spot exposure and two certain buys at 93.125 give a rival lower bound $e^{-13.75/16}L(2)=.44000554$. The same endpoint tests on $p_A\ge13/16$ leave the pooled loss at most $.43927718$.
+
+**Effect of the common cash decision.** At $(p_A,p_B,d)=(1/2,3/4,1/2)$, maker uses $(1,2)$ on cheap B and $(2,1)$ on wide B. It earns $215/16$ with loss $.45785165$, below the enlarged one-name minimum $.50112891$. Keep all M11 prices, customers, fees, principal and messages but choose sizes before seeing B. Fixed $(2,1)$ earns $13$ with loss $.47072956$ and fixed $(1,2)$ earns $105/8$ with loss $.46466701$. Dropping a first lot cannot help since it earns strictly positive gain even on a down tick after all charges. Every one-name pair of sizes can add the other first lot without displacing its own bids. The second lot can only add positive gain when filled, with no further ticket on an already active name. Thus the two fixed pairs exhaust the effective choices within that mandate. Randomization averages their losses.
+
+The mean prefers assigning the third lot to B for $p_B/p_A>13/(2h-1/2)$. Risk prefers that assignment for $p_B/p_A>(U-V)/(U-W)$, by the same conditional expressions. Thus for $13/11<p_B/p_A<1.7442639345$ and $0<d<1$ the dynamic sizes beat both fixed pairs in both measures. The lower bound ensures agreement on the cheap image and the upper bound ensures agreement on the wide image. The escrow matters even at zero asset correlation with ample messages and the same independently remunerative customers. Its value against these fixed sizes vanishes when the extra bid can also be funded.
+
+**Checks.** The shared calculator settled 1,296 actual M11 outcomes over 85 probability triples, including offsets $10^{-9}$ either side of the two allocation ties at $p_A=1/2$ and the uniform preference boundary. The latter used a rational approximation at the boundary. All eight channels, holdings and marked gains agreed with separate arithmetic. An additional comparison at $p_A=1/2,p_B=3/4$ and $d=1/4,1/2,3/4$ checked 192 fixed-allocation settlements and M11 at zero and 15 seconds of extra lag. All three comparisons kept the same ordering on loss and mean. The arithmetic used 64 decimal digits for the exponential sums.
+
+On each active spot book test every passive tick from one below the bid through one above the ask, IOC limits at the opposite touch and one tick either side, and both submission orders. Include skip, one or two lots on a single ticket, split one-lot tickets on one side, and opposite-side pairs of one or two lots on each ticket. The shared matcher tested 4,921 opening plans against both sizes. Exactly 612 plans sold starting stock. Every payment vector for both sizes and both mark directions was dominated or tied by one of the six reduced $(n,m)$ choices above. All six were represented. Compare 126 one-name minima over three books, two starting exposures and 21 second-lot probabilities. A further 4,034 tests on A2 and P1 found no positive incremental gain at either mark. At the terminal appointment test both marks and all starting spot holdings from zero to four or perpetual holdings from $-2$ to $2$. On 16,510 admitted plans, 4,092 sold stock or contracts and none earned positive gain relative to marking. Another 3,680 lacked adequate spot inventory.
+
+Conversely, on [M06's single-appointment service](#the-value-of-choosing-the-service-location), keep its 600 capital and at most one bid and one offer across all books. M11 abstained in six calls, testing the A1/B1 opening and its extension with A2 in each mode. There is no eligible dated resale session. Its actual loss there is one. Replaying both indications checked all 16,814 paid histories and the conditional minima of 545 A1/B1 plans under each indication at 27 probability triples. The earlier bound $(1+R_1)/2$ for that enlarged control is still valid.
