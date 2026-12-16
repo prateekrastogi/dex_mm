@@ -918,7 +918,7 @@ class Market:
             dislocation_flip=self.reversion/2, dislocation_ou_vol=self.dislocation*sqrt(2*self.reversion),
             basis_amplitude=0. if isinstance(self.customer_demand, (RenewedMidpointCustomer,
                               ContinuationSession, PairedSession, TransmissionSession, FundingSession,
-                              MarginSession, TierSession)) else self.half_spread,
+                              MarginSession, TierSession, PoolSession)) else self.half_spread,
             basis_flip=self.reversion/2,
             depth_flip=self.signal_rate, volatility_flip=self.signal_rate, activity_flip=self.signal_rate,
             volatility_scales=(.75,1.25), activity_scales=(.5,1.5),
@@ -1097,6 +1097,10 @@ class Market:
         if min(maker_volume, other_score) < 0:
             raise ValueError("scores must be nonnegative")
         total = maker_volume + other_score
+        if isinstance(maker_volume, Fraction) and isinstance(other_score, Fraction):
+            # Retain the grid of paid cash even for nonterminating shares.
+            pool = 4*_band_number(self.grid.lot)*_band_number(self.half_spread)
+            return pool*maker_volume/total if total else Fraction(0)
         pool = 4*self.grid.lot*self.half_spread
         return pool*maker_volume/total if total else 0.
 
@@ -1954,15 +1958,16 @@ class IncentiveClock:
     def advance(self, now):
         if self.market.reward_period!=self.market.tier_period:
             raise ValueError("use independent clocks for unequal reward/tier periods")
-        phase = int((_decimal(now)/_decimal(self.market.reward_period)).to_integral_value(rounding=ROUND_FLOOR))
+        phase, _ = MessageWindow(self.market.reward_period, 1).bounds(now)
         return self._rotate(phase)
 
-    def _rotate(self, phase):
+    def _rotate(self, phase, other_score=None):
         if phase<self.epoch:
             raise ValueError("epoch clock cannot move backwards")
         if phase==self.epoch:
             return 0.
-        credit = self.market.reward(self.maker_volume) if self.reward_enabled else 0.
+        volume = self.maker_volume if other_score is None else _band_number(self.maker_volume)
+        credit = self.market.reward(volume, other_score) if self.reward_enabled else 0.
         self.previous_volume = self.maker_volume if phase==self.epoch+1 else 0.
         self.maker_volume = 0.
         self.epoch = phase
@@ -2014,6 +2019,25 @@ class MessageWindow:
             return False
         self.used += weight
         return True
+
+
+class PoolClock(IncentiveClock):
+    """One dated maker pool, settled with a realized outside score in whole lots."""
+
+    def advance(self, now, rival=None):
+        phase, _ = MessageWindow(self.market.reward_period, 1).bounds(now)
+        if (not self.reward_enabled or self.tier_enabled or rival is None
+                or not 1 <= phase <= self.epoch+1 or now != float(phase*_decimal(self.market.reward_period))):
+            raise ValueError("pool payment requires each dated rival statement in sequence")
+        return self._rotate(phase, _count(rival)*_band_number(self.market.grid.lot))
+
+    def record_maker_fill(self, now, units):
+        grid = self.market.grid
+        if (now < 0 or MessageWindow(self.market.reward_period, 1).bounds(now)[0] != self.epoch
+                or not _reported_number(units) or units < 0 or grid.units(grid.lot_count(units)) != units):
+            raise ValueError("only settled whole lots before cutoff qualify")
+        self.maker_volume = _add_units(self.maker_volume, units)
+        return 0.
 
 
 @dataclass
@@ -13823,6 +13847,143 @@ class _ScheduledRound:
                 raise ValueError("unmatched lots require a continuing inventory state")
             yield MarketBranch(0, p, cash, move)
 
+    def check_incentive_book(self, env, extra_ticks):
+        law = env.customer_demand
+        if not (
+                self.block_seconds == env.decision == law.at(law.slots)
+                and env.reward_period == env.tier_period == law.at(4)
+                and env.snapshot_interval == env.message_window == law.slot
+                and env.observation_delay == law.at(.25) and .001 <= env.effect_delay <= law.at(.5)):
+            raise ValueError("expected four-slot incentive periods")
+        g = env.grid
+        if (env.batch_interval or env.matching != "continuous" or env.max_messages != 1
+                or env.max_orders != 1 or env.depth_imbalance or env.size_at_depth != 6
+                or env.size_law != ((1, 1.),) or env.size_benchmark != g.units(2)
+                or g.minimum_size > g.lot or g.minimum_notional or g.price_origin
+                or env.half_spread != g.tick or _decimal(env.capital_mark) % _decimal(g.tick)
+                or env.news_move < 0 or _decimal(env.news_move) % _decimal(g.tick)
+                or not g.can_report_lots(6) or not g.can_report_half_ticks(
+                    abs(_decimal(env.capital_mark))+_decimal(env.news_move)+extra_ticks*_decimal(g.tick))
+                or env.maker_fee != env.taker_fee or env.maker_fee < 0 or env.new_cost < 0):
+            raise ValueError("expected a whole-tick six-deep book and equal base fees")
+        if any((env.sigma, env.informed_by_size, env.informed_move, env.hit_intercept,
+                env.news_rate, env.liquidation_rate, env.funding_cap, env.drift_amplitude,
+                env.reversion, env.dislocation, env.displayed_supply, env.passive_priority,
+                env.hedge_depth_recovery)):
+            raise ValueError("unexpected market process on the incentive calendar")
+
+
+@dataclass(frozen=True)
+class PoolSession(_ScheduledFIFO):
+    """Four appointments. The second customer's reach and outside score are dependent."""
+    slot: float
+    early: Fraction
+    late: Fraction
+    first_ticks: int
+    slots = 4
+    cutoff_quarters = 3
+    reports = (Fraction(1, 8), Fraction(7, 8))
+
+    def __post_init__(self):
+        if (not _reported_number(self.slot) or self.slot < .004
+                or not _integer(self.first_ticks) or self.first_ticks < 0):
+            raise ValueError("expected a quarter-slot delay of at least 1 ms and whole ticks")
+        object.__setattr__(self, "slot", _grid_scalar(self.slot))
+        object.__setattr__(self, "first_ticks", int(self.first_ticks))
+        for name in ("early", "late"):
+            x = getattr(self, name)
+            if not _band_input(x) or not 0 <= x <= 1:
+                raise ValueError("invalid customer probability")
+            object.__setattr__(self, name, _band_number(x))
+        self._check_clock(2)
+
+    def outcomes(self, env):
+        half = Fraction(1, 2)
+        adverse = _band_number(env.informed_probability)
+        for side in (-1, 1):
+            for first, a in ((True, self.early), (False, 1-self.early)):
+                for j, b in ((-1, half/2), (0, half), (1, half/2)):
+                    for u in self.reports:
+                        # No unobserved capacity draw is needed on a miss.
+                        for k, hit, low in ((0, 1-self.late, half), (1, self.late/2, 1-u),
+                                            (2, self.late/2, u)):
+                            for rival, w in ((2, low), (14, 1-low)):
+                                for z, d in ((-1, adverse/2), (0, half), (1, (1-adverse)/2)):
+                                    p = a*b*hit*w*d/4
+                                    if p:
+                                        yield (side, first, j, u, k, rival, z), p
+
+
+def pool_preset(name, *, early, late, first_ticks, slot=60., fee=.25, message=.0625,
+                adverse=.75, move=4):
+    """Perpetual, one maker-volume pool per visit and no volume tiers."""
+    law = PoolSession(slot, early, late, first_ticks)
+    base = _inventory_service_market(maker=fee, taker=fee, message=message, decision=law.at(4))
+    return replace(base, name=name, customer_demand=law, size_benchmark=2., half_spread=1.,
+                   size_law=((1, 1.),), informed_probability=adverse, news_move=move, dislocation=0.,
+                   signal_rate=0., reversion=0., initial_margin=.2, maintenance_margin=.1,
+                   observation_delay=law.at(.25), effect_delay=law.at(.25), snapshot_interval=law.slot,
+                   max_orders=1, max_messages=1, message_window=law.slot,
+                   reward_period=law.at(4), tier_period=law.at(4))
+
+
+class PoolWindow(NamedTuple):
+    report: PathObservation
+    association: Optional[Fraction]
+    lag: float = 0.
+
+
+class PoolRound(_ScheduledRound):
+    """Disclose a forecast at the second opening, reveal the actual score only at payment."""
+
+    def states(self, env):
+        law = env.customer_demand
+        if (not isinstance(law, PoolSession) or self.block_seconds != law.at(4)
+                or env.name == "Common" or not 0 <= env.informed_probability <= 1):
+            raise ValueError("expected one four-slot reward period")
+        self.check_incentive_book(env, law.first_ticks)
+        return (0,)
+
+    def settle(self, env, mode, decision, side, first, j, u, k, rival, z,
+               *, lag=0., final_exit=True):
+        law, grid = env.customer_demand, env.grid
+        if not callable(decision) or not law.supports_lag(env, lag, range(4)):
+            raise ValueError("reserve all four callbacks before admission")
+        if (not all(map(_integer, (side, j, k, rival, z))) or type(first) is not bool
+                or type(final_exit) is not bool or not _band_input(u) or u not in law.reports):
+            raise ValueError("invalid pool event or forecast")
+        side, j, k, rival, z = map(int, (side, j, k, rival, z))
+        if (abs(side) != 1 or abs(j) > 1 or not 0 <= k <= 2 or rival not in (2, 14) or abs(z) > 1):
+            raise ValueError("unexpected side, mark, capacity or rival score")
+        path = _MarketDriver(env, "perpetual", 0, False, 128, 32, False)
+        clock = path.incentives = PoolClock(env, True, False)
+        for slot, distance in enumerate((4, 0, 1, 0)):
+            path.advance_price(law.at(slot))
+            if not distance:
+                change = (grid.price(j*law.first_ticks) if slot == 1 else z*env.news_move)
+                path.sweep_mark_move(path.account.quantity, side*change)
+            mid = int(_decimal(path.mark())/_decimal(grid.tick))-side*distance
+            view = self.deliver(path, slot, mid-1, mid+1, lag)
+            window = PoolWindow(view, u if slot == 2 else None, lag)
+            orders = decision(window, env, mode)
+            cap = 1 if slot < 2 else 2
+            if any(o.reduce_only != bool(slot % 2) or o.side != (side if distance else -side)
+                   or o.size > grid.units(cap) for o in orders):
+                raise ValueError("order outside the service side, size or reduction mandate")
+            self.submit(path, mode, slot, orders)
+            demand = (int(first), 1, k, 2*int(final_exit))[slot]
+            if demand:
+                path.external_sweep(-side if distance else side, demand, False)
+            path.expire_to(path.now, True)
+            if path.resting or path.messages or path.account.holds:
+                raise ValueError("a pool appointment left an executable commitment")
+        path.advance_price(self.block_seconds)
+        payment = clock.advance(path.now, rival)
+        path.account.add_cash(payment)
+        path.add_flow("rewards", payment)
+        return self.close(path)
+
+
 
 @dataclass(frozen=True)
 class TierSession(_ScheduledFIFO):
@@ -13893,30 +14054,12 @@ class TierRound(_ScheduledRound):
 
     def states(self, env):
         law = env.customer_demand
-        if not isinstance(law, TierSession) or not (
-                self.block_seconds == env.decision == law.at(8)
-                and env.reward_period == env.tier_period == law.at(4)
-                and env.snapshot_interval == env.message_window == law.slot
-                and env.observation_delay == law.at(.25) and .001 <= env.effect_delay <= law.at(.5)):
+        if not isinstance(law, TierSession):
             raise ValueError("expected two four-slot tariff periods")
-        g = env.grid
-        if (env.batch_interval or env.matching != "continuous" or env.max_messages != 1
-                or env.max_orders != 1 or env.depth_imbalance or env.size_at_depth != 6
-                or env.size_law != ((1, 1.),) or env.size_benchmark != g.units(2)
-                or g.minimum_size > g.lot or g.minimum_notional or g.price_origin
-                or env.half_spread != g.tick or _decimal(env.capital_mark) % _decimal(g.tick)
-                or env.news_move < 0 or _decimal(env.news_move) % _decimal(g.tick)
-                or not g.can_report_lots(6) or not g.can_report_half_ticks(
-                    abs(_decimal(env.capital_mark))+_decimal(env.news_move)+13*_decimal(g.tick))
-                or env.maker_fee != env.taker_fee or env.maker_fee < 0 or env.new_cost < 0
-                or _band_number(law.fee(env, "maker", 6).per_share) !=
-                _band_number(env.maker_fee)-law.discount*_band_number(g.tick)):
-            raise ValueError("expected a whole-tick six-deep book and representable fee schedule")
-        if any((env.sigma, env.informed_by_size, env.informed_move, env.hit_intercept,
-                env.news_rate, env.liquidation_rate, env.funding_cap, env.drift_amplitude,
-                env.reversion, env.dislocation, env.displayed_supply, env.passive_priority,
-                env.hedge_depth_recovery)):
-            raise ValueError("unexpected market process on the fee calendar")
+        self.check_incentive_book(env, 13)
+        if (_band_number(law.fee(env, "maker", 6).per_share) !=
+                _band_number(env.maker_fee)-law.discount*_band_number(env.grid.tick)):
+            raise ValueError("unrepresentable fee schedule")
         return (0,)
 
     def settle(self, env, mode, decision, side, size, first, shock, last, depth, move,
