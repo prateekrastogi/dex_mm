@@ -9843,7 +9843,7 @@ For a one-lot post, $(n,P)=(1,1)$. For two lots it is $(2,2)$ on early completio
 
 The minimum gap exceeds .00076319. The funded replays covered 48 M08 paths, 1,344 one-lot P1 alternatives, 54 spot paths and 2,112 two-lot-limit alternatives including early expiry. Enclose each exponential at argument $t$ by the degree-24 sum with error at most $|t|^{25}/[25!(1-|t|/26)]$, by comparison of successive omitted terms. Rational calculations at the corners gave errors below $10^{-32}$ per exponential. The shared mixed transform agreed within $10^{-14}$.
 
-At $x=.5$ the stronger passive rival can take a two-lot midpoint post that expires early. At $\rho=.75$ its factor is .95562104, better than .95607312. Interpolating its factor in $\rho$ gives equality near .731400172. This is a limit of the guarantee against the enlarged action set. Recheck the comparison when the planned M09 and H06 policies are implemented.
+At $x=.5$ the stronger passive rival can take a two-lot midpoint post that expires early. At $\rho=.75$ its factor is .95562104, better than .95607312. Interpolating its factor in $\rho$ gives equality near .731400172. This is a limit of the guarantee against the enlarged action set. The implemented M09 stayed idle on 144 funded settlement paths. Centering the translated mark at 100 also gave no opening on 288 checks across both maintenance fractions. Displacing the midpoint activated the expected orders on the corresponding positive controls. Recheck H06 on implementation.
 
 The longer commitment also has a cost to M08 itself. If free to shorten the low mixed post to $7h/4$ and increase it to two, the extra lot trades only on an early second hit. It then gains $2.5-1.375-4Z$, retaining the ordinary paid exit. Consequently mean rises by $.3125(1-x)\rho$. The factor drops by $.00343605589(1-x)\rho$ from the two conditional exponential sums, verified on all 48 paths. At $.5,.75$ the shorter order gives .95478460. The stated M08 policy applies to size committed through settlement.
 
@@ -9863,3 +9863,135 @@ The production inversion used full support on 13 of 18 cases and bounded wrap ma
 **Runtime of the settlement callbacks.** The first individual check saw a mixed call take 12.8454 ms. The unchanged 10 ms limit applied to a second run of all 28,176 decisions on Darwin arm64, Python 3.9.6. With 9,392 calls per mode, the maxima were 5.409, .167 and .188 ms rounded up for maker, taker and mixed. Preparation took .725 s rounded up. The high-water mark through timing was 121,962,496 bytes. The 33 market and mode profiles and all three Common rows reproduced, with 867 comparisons across eight formula families.
 
 In a separate stress test, use 587 inputs per mode including the last timely callback, with 128 repetitions. Appending timing rows to a growing list gave two misses among 225,408 calls. One call took 21.691 ms with a full collection occupying over 21.55 ms. Preallocating storage and collecting before each group removed all in-group collections. Four of those 225,408 calls still missed the deadline. Each used less than .21 ms on its own thread. In the latter run all three 99th percentiles were below .105 ms. This distinguishes runtime scheduling risk from an expensive pricing branch without establishing the cause of the original mixed miss. Keep cleanup outside the callback and enforce the wall deadline on dispatch.
+
+## When one more lot puts the whole account at risk
+
+### Collateral before and after a forced trade
+
+Use the [isolated appointment](environment.md#an-isolated-account-between-two-margin-marks). The signed opening direction is $\epsilon$. Let $g$ be the gross concession in ticks per filled lot after its execution fee, $c$ the ticket cost, $C_0$ the opening allocation in tick-lots and $n$ the lot count. At an adverse move $j$ the margin buffer is
+$$
+F_n(j)=C_0-c+n(g-j)-n m_{\rm maint}(100-\epsilon j).
+$$
+This follows by marking $\epsilon n$ lots before checking maintenance. At equality the account survives. The slope in $j$ is $-n(1-\epsilon m_{\rm maint})$. An order that covers the largest permitted ordinary shock also covers smaller ones. For the $n$th lot at fixed price the buffer increment is $g-j-m_{\rm maint}(100-\epsilon j)$. In contrast, once that increment puts the account below zero, the venue sells or buys back **all** lots. [arXiv:2603.09164 pp. 5–8] [D:Hyperliquid, Margining]
+
+For a general signed position $q$ at execution price $P_e$, let $C_e$ be collateral net of the opening message and execution fees, excluding unrealized price changes. Bankruptcy occurs at $P_b=P_e-C_e/q$. At actual average closing price $V$ and total closing fees and penalty $K$, the debit beyond zero equity is
+$$
+[-C_e-q(V-P_e)+K]_+=[q(P_b-V)+K]_+ .
+$$
+For a long, sell into bids. For a short, buy against offers. In the cited paper putting the signed liquidation order $-q$ in (5) moves the price in the opposite direction. Use the actual ladder as in Algorithm 1 and Remark 3.3. The deficit measures the uncovered part of the closing loss. Subtracting it from the already signed closing balance would bill the same loss twice. [arXiv:2603.09164 pp. 6–8]
+
+For $C_0=42$, $c=1/16$, $g\in[1.75,2.875]$ at the three presets, two lots on the loose schedule survive 18 even against the short requirement $2(118)/32$. The smallest equity there is $9.4375$. At the tight rate even the highest equity $11.6875$ fails against the smaller requirement $2(82)/8$. The worst single lot survives 27 with at least $16.6875$, against at most $127/8$. At two lots the highest equity on 27 is negative. With $w=1$ the two-lot liquidation pays three ticks in total price concessions, .5 in fees and two in penalties. The three possible deficits are $189/16$, $221/16$ and $225/16$. Subtract 42 from the magnitude of each forced visit loss to recover them.
+
+A reduction first has to reserve the full surviving inventory. Relative to the opening mark let $u\in[-2,2]$ be the change aligned to the position. After both tickets the pre-execution slack is
+$$
+C_0-2c+n(g+u)-.2n(100+\epsilon u).
+$$
+Its slope is positive. Hence screen at $u=-2$. Each reducing fill frees at least $.2(98)$ margin, exceeding its worst execution cost. The screen applies before relying on this relief. In a zero-fee, zero-ticket test with zero reserved crash risk a short immediate entry at offset two has $g=1$. Two lots would retain 40 on recovery against 40.8 required. The policy clips this order to one. All three modes then reconcile without residual inventory. Absence of a forced close does not ensure capacity to send an exit.
+
+### Changes in maintenance, fee and mode
+
+Write $x$ for tight probability, $y$ for the probability of displacement three and $p$ for customer alignment. With the published entry fee $f_M$ and immediate fee $f_T$, the entry hurdle for one lot is $1+f_T+2c$. For two it is $1+f_T+\max(2c,\widehat r(55+2w))$. The severe jump costs 54 for two lots and the execution costs $2w+1$ in spread plus $2(1+f_T)$ in penalties and fees. The two ordinary immediate exit reserves already cover the latter amount. Charging the rest at $\widehat r$ to the marginal lot makes its price sensitive to the residual book even with identical published collateral. This is a prescribed conservative charge against that scenario. Actual expected cost also depends on the missed voluntary reduction and subsequent move.
+
+Let $u$ be added to both execution charges. Entry requires $d-f_M-u$ for a passive fill or $d-1-f_T-u$ for an IOC to meet the respective hurdle, which itself increases by $u$. At $w=1$, $\widehat r=1/128$, a far immediate order can take two lots through $7/256$ and one through $3/16$. A near post keeps two through $23/256$ and one through $1/4$. A far post keeps two through $151/256$ and one through $3/4$. Use the larger eligible size before choosing the mode's permitted role. On every interval between changes every opening lot eventually pays the surcharge twice, including a forced lot. The slope is $-2N$ with $N$ expected opening volume. The prices at equality still authorize the larger size or immediate action. Fee shifts between supported payment ticks describe the continuous interpolation of this piecewise law.
+
+At Sparse contra flow in mixed mode the visit mean at $u=3/16$ is $-289/131072$ with both charges kept exact. Above that point the last one-lot immediate entry switches to a post. Mean jumps to a right limit of $.07103729248046875$. The policy is profitable on $[0,24287/131072)$ and $(3/16,6005/12288)$ only. This illustrates why solving for one fee elasticity and extrapolating it can miss a second profitable interval. The nine sets of fee checks compare actual receipts at seven boundaries and one charge step on each side. At the baseline a wider forced book also changes execution. With $w=5$ the two-lot immediate hurdle rises above 1.75, so a loose far mixed order becomes passive. At $w=13$ even the near post goes down to one lot.
+
+**Mode frontier.** At fixed tier and displacement probabilities, the first two raw moments are affine in $p$ within each tariff cell. Compare positive means using $m_i^2 E[Y_j^2]-m_j^2 E[Y_i^2]$. Isolate roots of the rational polynomials to width $10^{-22}$ and retain ties between positive means. The table gives the changes in the best Sharpe rate as $p$ increases, with all other parameters held fixed.
+
+| Market | First switch | Second switch | Best modes in order |
+|---|---:|---:|---|
+| Loose maintenance | .028744295 | — | taker, maker |
+| Frequent review | .043589932 | — | taker, maker |
+| Sparse contra flow | .032738544 | — | taker, maker |
+| $x=.25,y=.75,a=.125,r=1/2048$ | .107499386 | .159168433 | taker, mixed, maker |
+
+The last experiment retains the original pricing reserve $\widehat r$. At $.155382921$ in this experiment maker and taker also tie, but both trail mixed. All five leading switches have checks of the mean and variance of every mode within $10^{-6}$ on either side. The nine operating laws also pass independent 96-point derivative checks at radii .012 and .018. In each case $E[e^{.018|Y|}-1]<1$, so the transform stays inside the disk of radius one about unity. Relative differences in all four derivatives were below $1.96\times10^{-12}$. Solving for the stationary tilt and the negative root in 65-digit arithmetic gave relative differences below $1.37\times10^{-12}$ in the tilt and $4.88\times10^{-13}$ in the root. The minimized rates agreed at binary64 precision. The largest absolute derivative residual at the calculator's minimizing tilt was $3.52\times10^{-12}$, rounded up.
+
+### Which price compensates for a maintenance change?
+
+Use one visit with equal opening capital 42 and the original fees, depth and penalty. Set $p=1$, $y=a=0$, $r=1/128$ and $w=1$. Keep $x,s\in[.4,.6]$. The opening customer sells into a favorable bid or buys against a favorable ask at displacement two. There is one opening opportunity with at most two lots. All opening tickets expire after the customer. The interim mark is mandatory before any further decision and the last appointment permits reduction only. Use $L(t)=e^{-t/128}$ for signed visit gain $t$ in tick-lots. [T §11.1]
+
+M09 maker sells or buys one lot on tight and two on loose. On survival the respective gains are $13/8$ and $27/8$. A severe two-lot breach pays $-893/16$, including a deficit $221/16$. Let
+$$
+A_1=L(13/8),\qquad B_2=(1-r)L(27/8)+rL(-893/16).
+$$
+Then M09's loss factor is $B_2+x(A_1-B_2)$. Its mean gain is at least $10957/5120$ on this rectangle. The upper bound on the factor uses $x=.6$ since $A_1>B_2$.
+
+A rival whose opening exposure is independent of the maintenance announcement may read the book, choose either side, change price and size, randomize, pay no ticket charges and settle any surviving position at the final mark for free. Admission at initial margin is identical across tiers. A wrong-side trade must cross to receive any shares. Its opening price is worse than the terminal mark, the temporary move is favorable to it and its best payoff is at most zero. A correct-side passive post earns at most $15/8$ per lot. A better price would join behind six lots with only two incoming. An immediate fill earns at most $3/4$. At exit a passive price with a positive concession to the mark joins behind six again. Marking for free dominates every available reducing order.
+
+Even granting $15/8$ on each of two opening lots, the adverse equity after 18 is only $9.75$, below both tight floors. After 27 it is below both loose floors as well. Relative to the opening mark the two adverse close payoffs are at most $-151/4$ and $-223/4$ respectively. Cheaper concession, paid tickets or earlier additional breaches cannot improve those upper bounds. For zero, one or two opening lots the expected loss factors are therefore at least
+$$
+1,\quad L(15/8),\quad (1-xs-r)L(15/4)+xsL(-151/4)+rL(-223/4).
+$$
+Taking mixtures cannot reduce their minimum. The lower bounds are 1, .9854583289045 and 1.0351207361679 rounded down. M09's upper bound is .9838112470136 rounded up. Their strict separation exceeds .00164708. For an outward check on all exponentials, sum the series through degree 29 at argument $z$ and bound the remainder by $|z|^{30}/(30!(1-|z|/31))$. Here $|z|<.44$. The same calculation at $x=.8,s=.5$ favors the free one-lot alternative. At $x=.5,s=.039$ the free two-lot bound falls below M09. These reversals limit the guarantee. They do not show that a particular fee-paying rule attains the free bound.
+
+Replaying nine probability pairs with three modes produced 324 settled paths. The 27 transforms agreed within $3.34\times10^{-16}$ absolute. There were also 36 funded paths for the ideal alternatives and 480 for paid prices and disposals. E06 cannot tell the tiers apart from its current accessible exit ladder. M08 has no signed funding fixing. Check H01 on implementation. If it can take different sizes at identical marked wealth, peak, service obligation, price and initial margin solely because of the announcement, the bound needs revision. In the reverse comparison on E06's split ladder, M09 stays idle. E06 maker and mixed each had loss factors .561677, .625620 and .689562 rounded to six places at split probabilities .1, .5 and .9. [E06 comparison](../easy/E06-underwriting-size-against-a-vanishing-exit-level.md#11-neighbours-and-when-to-choose-it)
+
+### How long can a finite wallet keep trading?
+
+A profitable operating law can support very few uninterrupted accounts. Start with 50 tick-lots, place 42 in the isolated account and retain eight outside. After each appointment return the closing equity to the cashbox, including any debt. Charge a deficit in full even when the cashbox cannot cover it. Stop permanently on a forced trade or when less than 42 remains for the next visit. At 42 exactly, continue. Keep all prior gains, pay no interest and supply no new funds. Reopen at 100 ticks while flat. This extra experiment uses the same [dated cash ledger](#from-executions-to-a-law-of-wealth) with a different capital denominator. The return on the whole wallet is cumulative gain divided by 50.
+
+Let $x=128+16G$ be spare balance in sixteenths after cumulative gain $G$. Split the joint one-visit law by ordinary cash and forced cash, assigning masses $p_j$ and $f_j$ to moves of $j$ sixteenths. Each of the 1,296 physical settlements agrees with its operating kernel in probability and cash. Each forced close leaves a deficit, with three possible forced gains across the nine laws, $-897/16,-893/16,-861/16$. Write $h=\sum f_j$ and $m=\sum j(p_j+f_j)/16$. From live mass $v_0(128)=1$, put
+$$
+v_t(x)=\sum_{y\ge0}v_{t-1}(y)p_{x-y}\quad(x\ge0),\qquad
+d_t=\sum_{y\ge0,\ y+j<0} v_{t-1}(y)p_j .
+$$
+Let $a_0=1$ and $a_t=(1-h)a_{t-1}-d_t$. Each eligible visit has the full conditional cash law, so $V_N=\sum_{t=1}^Na_{t-1}$ gives expected visits, $hV_N$ the probability of forced closure and $mV_N$ the expected gain. The probability of losing renewal funding without a forced trade is $\sum d_t$. Count the condition immediately after each settlement, including the last. The other losses are forced branches satisfying $y+j<128$ and live balances below 128 at the horizon. Hence
+$$
+\Pr(G_N<0)=\sum_{t=1}^N\left(d_t+\sum_{y\ge0,\ y+j<128}v_{t-1}(y)f_j\right)+\sum_{0\le x<128}v_N(x).
+$$
+
+Each pair gives one day and thirty days, 360 and 10,800 visits. Forced close, failed renewal and eligible are disjoint. A forced close can still leave positive total gain.
+
+| Market and mode | Forced close | Failed renewal | Eligible | Expected gain | Strict loss |
+|---|---|---|---|---|---|
+| Loose maintenance maker | 0.7951582622 / 0.9999999995 | 4.633737836e-10 / 4.633737836e-10 | 0.2048417373 / 2.200662904e-21 | 378.6333811 / 476.1736109 | 0.1030349237 / 0.1030349237 |
+| Loose maintenance taker | 0.3449139313 / 0.8130618452 | 0.1854006303 / 0.1869380492 | 0.4696854384 / 1.055846671e-07 | 11.71988796 / 27.62716395 | 0.502197625 / 0.5643395101 |
+| Loose maintenance mixed | 0.7189025142 / 0.8736873276 | 0.1263126562 / 0.1263126724 | 0.1547848296 / 3.57120424e-23 | 41.23896714 / 50.11800944 | 0.4719172022 / 0.471924475 |
+| Frequent review maker | 0.2965329728 / 0.9999738596 | 1.554101794e-13 / 1.554101794e-13 | 0.7034670272 / 2.614040918e-05 | 357.3407656 / 1205.030999 | 0.04418760146 / 0.04418760146 |
+| Frequent review taker | 0.2577861111 / 0.8502824731 | 0.1493057386 / 0.1496955105 | 0.5929081503 / 2.20163749e-05 | 30.75710538 / 101.4493276 | 0.3650411003 / 0.3887775203 |
+| Frequent review mixed | 0.3609913711 / 0.8711628625 | 0.1288226986 / 0.1288370223 | 0.5101859303 / 1.151314884e-07 | 48.8466449 / 117.8792248 | 0.3541625988 / 0.3565309851 |
+| Sparse contra flow maker | 0.1612344323 / 0.9948794953 | 1.148501812e-06 / 1.148502153e-06 | 0.8387644192 / 0.00511935615 | 114.3252896 / 705.4317422 | 0.0721371983 / 0.07214432336 |
+| Sparse contra flow taker | 0.5448472892 / 0.8274168626 | 0.1725726197 / 0.1725831374 | 0.2825800911 / 1.407092895e-14 | 30.13686568 / 45.76649521 | 0.502324875 / 0.5036220646 |
+| Sparse contra flow mixed | 0.5517940555 / 0.8190535229 | 0.1809359848 / 0.1809464771 | 0.2672699597 / 3.70679824e-15 | 29.10851591 / 43.20712097 | 0.512712382 / 0.5138982321 |
+
+For Loose maintenance taker the thirty-day loss probability exceeds one half despite positive mean gain. Failed renewals alone contribute .18693805 and loss-making forced trades contribute .37740146. At most .00512 of accounts in any setting can reopen after thirty days. Since $a_N\le(1-h)^N$, every stopped strategy here has zero asymptotic expected gain per second. Positive probability of an immediate permanent loss also makes its terminal loss exponent zero.
+
+**Numerical bounds.** Keep $0\le x<X$ for computing low-balance flows. The separate scalar $a_t$ continues to count high balances and their forced-close hazard. For $b=517/512$, exact rational substitution gives $\sum_j p_j b^{-j}<.996875$ in all nine cases. Thus $b^{-x}$ set to zero on forcing has nonincreasing conditional mean. On first reaching $x\ge X$, freeze this process on subsequent first return below 1,025 or on termination. Before such a return even the worst force cannot make total gain negative. Conditioning successively from the high balance bounds the probability of such a return while live by $b^{1025-X}$. Only the first departure from the grid matters. [Exponential bound](#edge-risk-and-tails)
+
+Take $X=8{,}704$ and round every next live mass down to a multiple of $1/Q$, $Q=2^{132}$. All step masses are multiples of $2^{-18}$. Use three base-$2^{44}$ digits per stored count. The weighted sum of each digit before carrying is at most $2^{62}$, and prefix sums use at most $X2^{44}$. Accumulate stopped flows exactly on this grid and round $a_t$ upward at resolution $1/(2^{18}Q)$. Discarding at most $X/Q$ probability per step can change an event probability by at most the total discarded mass. Errors on reported probabilities before display are at most
+$$
+b^{1025-X}+NX/Q+N/(2^{18}Q)<2.2\times10^{-32},
+$$
+and the expected gain error is bounded by $N|m|$ times that quantity, below $5\times10^{-28}$. Repeating with $X=6{,}400$ and $Q=2^{88}$ changed probabilities by less than $2\times10^{-21}$ and expected gains by less than $3.4\times10^{-20}$. Direct integer propagation with no truncation through 1, 2, 3, 8, 16 and 32 visits checked 648 outputs, including boundary ties. Its cash mean sums final gains across live and both stopped branches independently of the expected-visit identity.
+
+### Resolving small probabilities of loss
+
+Each operating visit uses 42 tick-lots. Reconstruct its payment polynomial from the two possible opening offsets, one or two lots, the fill law and the actual market charge on a forced close. All nine laws have cash step $1/16$. The one-step probabilities agree exactly as fractions with the shared calculator. For $P(z)=\sum_jp_jz^j$, the coefficient at $j$ of $P(z)^N$ gives the probability of return $j/(16\cdot42)$. Use $N=360$ or $10{,}800$. For a day, convolve 360 times by adding positive shifted copies. For a month, take the thirtieth power of this daily polynomial, padding the transform to $2^{24}$ bins so the entire support fits. This check retains the signed inversion residuals. Their negative mass is below $3.35\times10^{-14}$. With return $R$ and 5% quantile $q$, compute the signed lower mean as $q-20E[(q-R)_+]$ so only the required fraction of the cutoff atom enters. [Finite return conventions](#finite-horizon-distribution-inventory-and-convexity)
+
+For each law solve $\sum_j j p_j e^{tj/16}=0$ for $t<0$, then apply the same two polynomial calculations to the weights $p_je^{tj/16}/M$, where $M=\sum_jp_je^{tj/16}$. Call their $N$-visit coefficients $q_j$. The change of mass on each path gives
+$$
+\log\Pr(G_N<0)=N\log M+\log\sum_{j<0}q_j e^{-tj/16}.
+$$
+The endpoint $j=0$ carries between .0501% and .3427% of the strict-loss mass in the 18 comparisons. Including it changes the result even with an otherwise exact inversion. All nine daily loss probabilities from the tilted calculation agreed with the direct positive sums within $2.18\times10^{-14}$ relative. For Loose maintenance maker at thirty days, the independent probability is $1.3298713333274\times10^{-235}$ against the calculator's $1.3298713333220\times10^{-235}$.
+
+**Numerical precision.** At the ordinary $5\times10^{-9}$ cutoff, inversion roundoff in a small tail could exceed the required relative precision. For instance, the unweighted Frequent review maker daily inversion included all possible cash values but clipped negative mass of $6.66\times10^{-13}$. The net error in the strict loss probability was $3.74\times10^{-13}$. Request tilted lattice inversion for probabilities below $10^{-4}$ on these visits. This affects four additional calculations. The calculator raises an error if any of these four requested inversions fails. Relative errors use independent probabilities as denominators.
+
+| Market, mode and days | Original loss | Refined loss | Tilted bins | Relative error before | Relative error after |
+|---|---:|---:|---:|---:|---:|
+| Frequent review maker, 1 | 1.28447413943e-8 | 1.28443678254e-8 | 65,536 | 2.91e-5 | 6.75e-14 |
+| Frequent review taker, 30 | 4.95034814669e-7 | 4.95033943496e-7 | 262,144 | 1.76e-6 | 3.46e-12 |
+| Sparse contra flow taker, 30 | 6.86495423518e-6 | 6.86495423310e-6 | 262,144 | 3.01e-10 | 2.91e-12 |
+| Sparse contra flow mixed, 30 | 1.09269840934e-5 | 1.09269829969e-5 | 262,144 | 1.00e-7 | 1.80e-12 |
+
+Across all 18 distributions the largest relative differences were below $1.60\times10^{-10}$ for strict loss, $2.63\times10^{-9}$ for ES and $2.23\times10^{-16}$ for the four standardized or scaled moments. All 90 quantiles matched. The smallest distance from a quantile level to either adjacent cumulative probability was above $3.78\times10^{-8}$. The ten tilted loss comparisons differed by less than $1.36\times10^{-11}$ relative. The largest tilted omitted-mass bound divided by its conditional factor was below $1.46\times10^{-12}$. Doubling both native transform periods left every displayed quantile, loss and ES unchanged. Suppressing the tilted inversion in turn for each of the four refinements raised an error every time. All 18 calculations reproduced the original results exactly with the default cutoff.
+
+### What if the reduction misses its deadline?
+
+Across the three illustrative markets and three modes the shared driver produced 1,296 possible histories. Checks of clocks, quantities, settlement grids, zero fees, partial fills and inclusive cutoffs covered 10,800 paths in total. They included 6,408 actual openings, 5,622 voluntary reductions and 786 compulsory closes with a deficit. In 54 cases a two-lot post received only one lot and the rest expired. All reconciled flat. Another 1,278 malformed decisions withheld orders. The timer calculation covered 126,816 visits over 4,737 schedules across modes, with 510 calls precisely on the acceptance boundary. The two appointments used the same lag in each visit.
+
+A missing opening leaves a flat account with no bill. A missing exit is different. For a surviving, filled branch with $n$ lots, withholding the exit leaves wealth at the new mark and apparent gain **higher** by $c+n f_M$ in maker and $c+n(1+f_T)$ in the other modes. The full position remains. This difference cannot be treated as income from faster trading. In Loose maintenance mixed the missed exit leaves inventory with probability .80773926. The additional marked gain averages 1.8159256 tick-lots over all visits and the mean absolute position is 1.4123535 lots. Even with sufficient capital this account cannot begin the next flat visit. On all 7,776 paths comparing normal dispatch and each omission at the first and last admissible callbacks, missed exits preserved the forced-close outcomes and deficits. The operating table assumes timely dispatch.
+
+**Timing.** A taker call in the first individual check took 16.0732 ms. A separate timing experiment used all 1,739 inputs per mode and 32 repetitions with preallocated timing storage, first without intervention and then with garbage collection before each group. Among 333,888 calls three took over 10 ms, with a maximum of 14.330 ms rounded up. All three used under .536 ms on their own thread, and no in-group collection occurred. All six 99th percentiles were below .153 ms. Elapsed time includes delays off the executing thread. There was no thread measurement on the original miss.
+
+The unchanged individual check repeated on Darwin arm64 and Python 3.9.6. Across 27,824 calls per mode the maximum elapsed times were 4.200, .941 and 6.127 ms rounded up for maker, taker and mixed. High-water memory through timing was 121,733,120 bytes and preparation took less than 1.746 s. All 996 numerical comparisons passed. At the nine active settings simulation began flat before the first announcement. Seed 909061 gave 131,072 independent eight-visit histories per case. Mean gain and all eight transforms at tilts $\pm.002,\pm.004,\pm.006,\pm.008$ per currency unit passed the three-standard-error test. The 24 inactive checks used 64 histories each. A fresh calculator run reproduced all 825 entries and three Common rows.

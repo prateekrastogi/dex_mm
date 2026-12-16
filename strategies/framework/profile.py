@@ -917,7 +917,8 @@ class Market:
             use_venue1_rewards=catalogue_common, use_venue1_tiers=catalogue_common,
             dislocation_flip=self.reversion/2, dislocation_ou_vol=self.dislocation*sqrt(2*self.reversion),
             basis_amplitude=0. if isinstance(self.customer_demand, (RenewedMidpointCustomer,
-                              ContinuationSession, PairedSession, TransmissionSession, FundingSession)) else self.half_spread,
+                              ContinuationSession, PairedSession, TransmissionSession, FundingSession,
+                              MarginSession)) else self.half_spread,
             basis_flip=self.reversion/2,
             depth_flip=self.signal_rate, volatility_flip=self.signal_rate, activity_flip=self.signal_rate,
             volatility_scales=(.75,1.25), activity_scales=(.5,1.5),
@@ -1018,6 +1019,16 @@ class Market:
             gross = 2*nu*z*w/h
             expected_news = float(law.active)
             move = self.news_move
+        if product=="perpetual" and isinstance(self.customer_demand, MarginSession):
+            law = self.customer_demand
+            if h != law.at(4):
+                raise ValueError("margin numbers require a whole visit")
+            nu = probability = float(law.contra)
+            gross = 2*nu*z*w/h
+            expected_news = float(law.active)
+            move = self.news_move
+            adverse = move*float(law.active*law.response)
+            displacement = self.grid.tick*sqrt(4+5*float(law.far))
         return dict(u_s=w/p, u_g=self.grid.tick/(2*w), nu=nu, u_k=self.kappa*w,
                     u_sigma=self.sigma*sqrt(h)/w, u_a=adverse/w,
                     u_fM=self.maker_fee/w, u_fT=self.taker_fee/w,
@@ -6085,13 +6096,17 @@ def _conditional_cash_kernel(k, p, mixtures):
 
 def roi_horizon(kernel, horizon, capital, *, initial=0, samples=None, atoms=None, cash_mixtures=None,
                 lattice_tick=None, max_enumeration_ops=150000, max_lattice_bins=262144,
-                max_fourier_bins=8192, wrap_tolerance=1e-9):
+                max_fourier_bins=8192, wrap_tolerance=1e-9, lattice_loss_cutoff=5e-9):
     """Finite-horizon ROI profile. Capital and all cash-support inputs are in quote currency.
 
     Optional atoms=(cash_values, probabilities) certifies the complete atomic component.
     Supplied samples are independent terminal cash, or a simulator PathSample, at this
     exact horizon and initial law. Sampling avoids generic inversion when requested.
+    Increase lattice_loss_cutoff when cancellation in the unweighted Fourier
+    sum compromises a small tail. Extra refinements require a resolved inversion.
     """
+    if not _reported_number(lattice_loss_cutoff) or not 5e-9 <= lattice_loss_cutoff <= .5:
+        raise ValueError("lattice loss cutoff must be in [5e-9, .5]")
     k = kernel
     T = float(horizon)
     C = float(capital)
@@ -6156,7 +6171,7 @@ def roi_horizon(kernel, horizon, capital, *, initial=0, samples=None, atoms=None
         lattice = lattice_spec[0], lattice_spec[3]
         outside = (0 < table.values[0] or 0 > table.values[-1])
         complete = (diag['method'] == 'full-support lattice DFT')
-        if complete and min(ans['loss_probability'], 1 - ans['loss_probability']) >= 5e-9:
+        if complete and min(ans['loss_probability'], 1 - ans['loss_probability']) >= lattice_loss_cutoff:
             return _complete_loss(k, T, p, ans)
         if complete and table.values[0] >= 0:
             ans['loss_probability'] = 0.
@@ -6205,7 +6220,9 @@ def roi_horizon(kernel, horizon, capital, *, initial=0, samples=None, atoms=None
                                 converged=converged, quantile_grid_change_roi=dq,
                                 es05_grid_change_roi=de, loss_grid_change=dl)
         outside = (abs(mean) > R * sd)
-    if outside or min(ans['loss_probability'], 1 - ans['loss_probability']) < 5e-9 or (
+    rare_mass = min(ans['loss_probability'], 1 - ans['loss_probability'])
+    refine = lattice is not None and 5e-9 <= rare_mass < lattice_loss_cutoff
+    if outside or refine or rare_mass < 5e-9 or (
             lattice is None and len(atoms[0]) > 0 and mean != 0):
         if k._downside() == 'monotone':
             ans['loss_probability'] = 0.
@@ -6218,6 +6235,8 @@ def roi_horizon(kernel, horizon, capital, *, initial=0, samples=None, atoms=None
                 if exact_tail is not None:
                     tail = exact_tail
                     estimated = False
+            if refine and estimated:
+                raise ArithmeticError("requested tilted lattice loss did not resolve")
             if tail is not None and lattice is None:
                 ev = _tilted_continuous_loss(k, T, p, tail, atoms, automatic_atoms)
                 if ev is not None:
@@ -8431,6 +8450,8 @@ class _EvaluationTap:
 
 
 def _validate_path(env,product,mode,horizon):
+    if isinstance(env.customer_demand,MarginSession):
+        raise ValueError("use MarginRound for the isolated maintenance calendar")
     if isinstance(env.customer_demand,FundingSession):
         raise ValueError("use FundingRound for the published fixing and eligible balance")
     if isinstance(env.customer_demand,TransmissionSession):
@@ -11624,7 +11645,7 @@ def render_profiles(definitions, evaluations, unavailable, *, additional_markets
     return "\n".join([*result,"","<!-- profile:end -->"])
 
 
-def replace_profile_block(path, rendered, *, check_only=False, name="profile"):
+def replace_profile_block(path, rendered, *, check_only=False, name="profile", expected_source=None):
     """Check or update just the generated block; require one intact marker pair."""
     import os
     import tempfile
@@ -11633,6 +11654,8 @@ def replace_profile_block(path, rendered, *, check_only=False, name="profile"):
         raise ValueError("unknown table kind")
     begin, end = f"<!-- {name}:begin -->", f"<!-- {name}:end -->"
     original=path.read_text(encoding="utf-8")
+    if expected_source is not None and original != expected_source:
+        raise RuntimeError("catalogue changed during the Common calculation; rerun on a fixed version")
     if any(text.count(begin)!=1 or text.count(end)!=1 for text in (original,rendered)):
         raise ValueError("expected one pair of profile markers in source and output")
     left=original.index(begin)
@@ -13313,6 +13336,154 @@ class TransmissionRound(_ScheduledRound):
             if path.resting or path.messages or path.account.holds:
                 raise ValueError("a transmission ticket survived its appointment")
         return self.close(path)
+
+
+@dataclass(frozen=True)
+class MarginSession(_ScheduledFIFO):
+    """An isolated P1 account with a public maintenance schedule and a temporary stress."""
+    slot: float
+    tight: Fraction
+    far: Fraction
+    contra: Fraction
+    stress: Fraction
+    crash: Fraction
+    active: Fraction
+    response: Fraction
+    width: int
+    slots = 4
+    cutoff_quarters = 3
+
+    def __post_init__(self):
+        if (not _reported_number(self.slot) or self.slot < .004
+                or not _integer(self.width) or not 1 <= self.width <= 16):
+            raise ValueError("invalid margin clock or forced-close spread")
+        object.__setattr__(self, "slot", _grid_scalar(self.slot))
+        object.__setattr__(self, "width", int(self.width))
+        for key in ("tight", "far", "contra", "stress", "crash", "active", "response"):
+            x = getattr(self, key)
+            if not _band_input(x) or not 0 <= x <= 1:
+                raise ValueError("expected probabilities and adverse loading in [0,1]")
+            object.__setattr__(self, key, _band_number(x))
+        if self.stress+self.crash > 1:
+            raise ValueError("stress and crash are disjoint")
+        self._check_clock()
+
+    def outcomes(self, env):
+        for sign in (-1, 1):
+            for tight, mass in ((True, self.tight), (False, 1-self.tight)):
+                for offset, weight in ((2, 1-self.far), (3, self.far)):
+                    for hit, fill in ((True, self.contra), (False, 1-self.contra)):
+                        for drop, chance in ((0, 1-self.stress-self.crash), (18, self.stress), (27, self.crash)):
+                            for z in (-1, 0, 1):
+                                move = self.active*(1-z*self.response)/2 if z else 1-self.active
+                                p = mass*weight*fill*chance*move/2
+                                if p:
+                                    yield (sign, tight, offset, hit, drop, z), p
+
+
+def margin_preset(name, *, tight=.5, far=.5, contra=.5, stress=.5, crash=1/128, active=.5,
+                  response=.125, width=1, slot=60., maker=.125, taker=.25, message=1/16):
+    """Opening statement, adverse interim mark, then a new outside book on recovery."""
+    law = MarginSession(slot, tight, far, contra, stress, crash, active, response, width)
+    base = _inventory_service_market(maker=maker, taker=taker, message=message, decision=law.at(4))
+    return replace(base, name=name, customer_demand=law, size_benchmark=2., half_spread=1.,
+                   size_law=((2, 1.),), informed_probability=0., news_move=2., dislocation=0.,
+                   signal_rate=0., reversion=0., initial_margin=.2, maintenance_margin=.125,
+                   observation_delay=law.at(.25), effect_delay=law.at(.25), snapshot_interval=law.slot,
+                   max_orders=1, max_messages=1, message_window=law.slot)
+
+
+class MarginWindow(NamedTuple):
+    report: PathObservation
+    maintenance: float
+    lag: float = 0.
+
+
+class MarginRound(_ScheduledRound):
+    """One funded visit, including the venue's own forced trades and any deficit."""
+    channels = _ScheduledRound.channels+("liquidation_penalty",)
+
+    def states(self, env):
+        law = env.customer_demand
+        if not isinstance(law, MarginSession) or not (
+                self.block_seconds == env.decision == law.at(4)
+                and env.snapshot_interval == env.message_window == law.slot
+                and env.observation_delay == law.at(.25) and .001 <= env.effect_delay <= law.at(.5)):
+            raise ValueError("use the four-slot margin clock")
+        grid = env.grid
+        if (env.batch_interval or env.matching != "continuous" or env.max_messages != 1
+                or env.max_orders != 1 or env.depth_imbalance or env.size_at_depth != 6
+                or env.size_law != ((2, 1.),) or env.size_benchmark != grid.units(2)
+                or grid.minimum_size > grid.lot or grid.minimum_notional or grid.price_origin
+                or env.capital_mark != 100*grid.tick or env.news_move != 2*grid.tick
+                or env.half_spread != grid.tick or env.initial_margin != .2 or env.maintenance_margin != .125
+                or not 0 <= env.maker_fee <= env.taker_fee <= 2*grid.tick
+                or not 0 <= env.new_cost <= grid.cash_unit):
+            raise ValueError("expected the two-lot isolated account and six-deep FIFO appointments")
+        # Keep the actual cash and legal maintenance comparison exact in binary,
+        # including split fills and the subtraction of a short's full principal.
+        if any(not _reported_number(v) or v > 8 or v*8 % 1 for v in (grid.tick, grid.lot)):
+            raise ValueError("margin prices and lots use eighths through eight")
+        for charge, unit in ((env.maker_fee, grid.tick), (env.taker_fee, grid.tick),
+                             (env.new_cost, grid.cash_unit)):
+            if (_band_number(charge)*1024) % _band_number(unit):
+                raise ValueError("margin tariffs use increments of 1/1024 of the respective unit")
+        if any((env.sigma, env.informed_probability, env.informed_by_size, env.informed_move,
+                env.hit_intercept, env.news_rate, env.liquidation_rate, env.drift_amplitude,
+                env.reversion, env.dislocation, env.displayed_supply, env.passive_priority,
+                env.hedge_depth_recovery, env.funding_base, env.funding_slope, env.trade_sign_response)):
+            raise ValueError("the stress visit includes no other exogenous drivers")
+        return (0,)
+
+    def settle(self, env, mode, decision, sign, tight, offset, hit, drop, z, *, lag=0., audit=None):
+        law = env.customer_demand
+        if not callable(decision) or not law.supports_lag(env, lag, (1, 3)):
+            raise ValueError("both callbacks must reach the appointed customer")
+        if (not all(map(_integer, (sign, offset, drop, z))) or abs(int(sign)) != 1
+                or offset not in (2, 3) or drop not in (0, 18, 27) or abs(int(z)) > 1
+                or type(tight) is not bool or type(hit) is not bool):
+            raise ValueError("invalid signed book, margin tier, customer or mark")
+        sign, offset, drop, z = map(int, (sign, offset, drop, z))
+        path = _MarketDriver(env, "perpetual", 0, True, 128, 32, False)
+        grid = env.grid
+        path.account.add_cash(2*grid.cash_unit)
+        path.initial_nav = path.account.cash
+        rate = path.account.maintenance_margin = env.maintenance_margin if tight else 1/32
+
+        def window(slot, center):
+            view = self.deliver(path, slot, center-1, center+1, lag)
+            orders = decision(MarginWindow(view, rate, lag), env, mode)
+            if any(order.reduce_only != (slot == 3) for order in orders):
+                raise ValueError("the second appointment permits reductions only")
+            self.submit(path, mode, slot, orders)
+            if slot == 1:
+                path.external_sweep(-sign if hit else sign, 2, False)
+            else:
+                path.external_sweep(1, 2, False)
+                path.external_sweep(-1, 2, False)
+            path.expire_to(path.now, True)
+            if path.resting or path.messages or path.account.holds:
+                raise ValueError("order outlived its appointment")
+
+        path.advance_price(law.at(1))
+        window(1, 100-sign*offset)
+        path.advance_price(law.at(2))
+        path.sweep_mark_move(path.account.quantity, -sign*drop*grid.tick)
+        center = 100-sign*drop
+        bid, ask = center-law.width, center+law.width
+        path.book.renew_rival_quotes(bid, ask, None, path.reducible)
+        for side, tick in ((1, bid), (-1, ask)):
+            path.book.store(side, tick, [(0, 1)])
+        path.settle_liquidation()
+        path.publish_image()
+        path.advance_price(law.at(3))
+        path.sweep_mark_move(path.account.quantity, sign*(drop*grid.tick+z*env.news_move))
+        path.settle_liquidation()
+        window(3, 100+2*sign*z)
+        result = self.close(path)
+        if audit is not None:
+            audit(path.account.stopped, path.deficit)
+        return result
 
 
 @dataclass(frozen=True)
@@ -15713,9 +15884,11 @@ def calculator_main():
     args = cli.parse_args()
     if args.operation == "catalogue":
         path = Path(__file__).resolve().parents[1] / "catalogue.md"
+        source = path.read_text(encoding="utf-8")
         table = catalogue_block(path)
         if args.write or args.check:
-            if not replace_profile_block(path, table, check_only=args.check, name="comparison"):
+            if not replace_profile_block(path, table, check_only=args.check, name="comparison",
+                                         expected_source=source):
                 raise SystemExit("catalogue comparison differs from the common profiles")
         else:
             print(table)

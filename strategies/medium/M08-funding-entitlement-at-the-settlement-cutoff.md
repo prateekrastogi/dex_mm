@@ -262,7 +262,7 @@ Use $10{,}000U$ each for one visit under the [funded comparison](../framework/me
 | M09 | A maintenance haircut restricts size against the dealer's own liquidation. Changing the funding date leaves that constraint fixed. | Same rectangle with $x\ge.5$ and $\rho\le.7$, centered mark and nonnegative opening haircut, even granting signed passive placement and early expiry. |
 | E15 | A local price concession can change sign without any transfer. Here the midpoint stays on the native mark while the fixing changes. | Same rectangle with $x\ge.5$ and $\rho\le.7$ and zero displacement at both decisions. |
 
-The smallest advantage over the enlarged rival sets exceeds .00076319 in expected loss factor. At $x=.5,\rho=.75$ a passive rival allowed short expiry scores .95562104 against .95607312 for mixed. The guarantee ends before this point. Recheck the two planned neighbours on implementation.
+The smallest advantage over the enlarged rival sets exceeds .00076319 in expected loss factor. At $x=.5,\rho=.75$ a passive rival allowed short expiry scores .95562104 against .95607312 for mixed. The guarantee ends before this point. M09 declines the centered opening in both maintenance tiers. Recheck H06 on implementation.
 
 ## 12. Provenance
 
