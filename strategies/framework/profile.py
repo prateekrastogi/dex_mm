@@ -410,6 +410,7 @@ class ContinuingCustomer:
 
 class _ServiceClock:
     """Exact dated appointments shared by the scheduled FIFO services."""
+    cutoff_quarters = 4
 
     def at(self, slot):
         return float(_decimal(self.slot)*_decimal(slot))
@@ -436,14 +437,15 @@ class _ServiceClock:
         """Use the feed and matcher timestamps, including equality at either boundary."""
         t = _decimal(source)
         delivery = float(t + _decimal(env.observation_delay))
-        end = t + _decimal(self.slot)
+        end = t + _decimal(self.slot)*self.cutoff_quarters/4
         return (0 <= float(t) < delivery <= now <= float(end - _decimal(env.effect_delay))
                 and env.effect_at(now) <= float(end))
 
     def supports_lag(self, env, lag, phases, origin=0):
         """Reserve every callback with the same original lag, before risking a fill."""
         if (not _reported_number(lag) or lag < 0
-                or _band_number(lag) + _band_number(env.effect_delay) > 3*_band_number(self.slot)/4):
+                or _band_number(lag) + _band_number(env.effect_delay)
+                > (self.cutoff_quarters-1)*_band_number(self.slot)/4):
             return False
         def at(k):
             return _add_units(origin, self.at(k)) if origin else self.at(k)
@@ -815,7 +817,7 @@ class Market:
             law = tuple((_grid_scalar(k), _grid_scalar(p)) for k, p in getattr(self, name))
             object.__setattr__(self, name, law)
         if self.anchor_session is not None or isinstance(
-                self.customer_demand, (ContinuationSession, TurnoverSession, CapacitySession)):
+                self.customer_demand, (ContinuationSession, TurnoverSession, CapacitySession, TransmissionSession)):
             # The clock, cash debits and probability masses must use the
             # same published decimals as the policy, also on replacement.
             for name in ("decision", "snapshot_interval", "message_window", "effect_delay",
@@ -823,7 +825,7 @@ class Market:
                          "new_cost", "half_spread", "capital_mark", "size_benchmark", "news_move", "kappa"):
                 value = getattr(self, name)
                 if (name in ("decision", "kappa") or name == "informed_probability" and
-                        isinstance(self.customer_demand, (TurnoverSession, CapacitySession))) and isinstance(value, Fraction):
+                        isinstance(self.customer_demand, (TurnoverSession, CapacitySession, TransmissionSession))) and isinstance(value, Fraction):
                     continue
                 if not _reported_number(value):
                     raise ValueError("scheduled market requires finite numerical inputs")
@@ -841,7 +843,7 @@ class Market:
                 raise ValueError("use the vacancy session as a separate FIFO market")
         if self.customer_demand is not None and not isinstance(self.customer_demand, (
                 MidpointCustomer, WholeOrderCustomer, ResponsiveCustomer, PairedCustomer,
-                SweepRecoveryCustomer, ContinuingCustomer, TurnoverSession, CapacitySession)):
+                SweepRecoveryCustomer, ContinuingCustomer, TurnoverSession, CapacitySession, TransmissionSession)):
             raise ValueError("unsupported scheduled customer law")
         if self.hedge_depth_recovery is not None and not isinstance(self.hedge_depth_recovery,HedgeDepthRecovery):
             raise ValueError("invalid hedge depth recovery contract")
@@ -915,7 +917,7 @@ class Market:
             use_venue1_rewards=catalogue_common, use_venue1_tiers=catalogue_common,
             dislocation_flip=self.reversion/2, dislocation_ou_vol=self.dislocation*sqrt(2*self.reversion),
             basis_amplitude=0. if isinstance(self.customer_demand, (RenewedMidpointCustomer,
-                              ContinuationSession, PairedSession)) else self.half_spread,
+                              ContinuationSession, PairedSession, TransmissionSession)) else self.half_spread,
             basis_flip=self.reversion/2,
             depth_flip=self.signal_rate, volatility_flip=self.signal_rate, activity_flip=self.signal_rate,
             volatility_scales=(.75,1.25), activity_scales=(.5,1.5),
@@ -1008,6 +1010,14 @@ class Market:
             move = law.continuation_move
             adverse = expected_news*move
             displacement = (law.pulse_lots//self.size_at_depth)*self.grid.tick
+        if product=="perpetual" and isinstance(self.customer_demand, TransmissionSession):
+            law = self.customer_demand
+            if h != law.at(law.slots):
+                raise ValueError("transmission numbers use a complete visit")
+            nu = probability = .5
+            gross = z*w/h
+            expected_news = float(law.active)
+            move = self.news_move
         return dict(u_s=w/p, u_g=self.grid.tick/(2*w), nu=nu, u_k=self.kappa*w,
                     u_sigma=self.sigma*sqrt(h)/w, u_a=adverse/w,
                     u_fM=self.maker_fee/w, u_fT=self.taker_fee/w,
@@ -1979,7 +1989,7 @@ def preset_account(market, asset, product, *, check_wallet=True, reserves=0.):
     else:
         raise ValueError("unknown instrument")
     terms = lower, upper, market.capital_mark, market.initial_margin, reserves
-    if isinstance(market.customer_demand, (TurnoverSession, CapacitySession)):
+    if isinstance(market.customer_demand, (TurnoverSession, CapacitySession, TransmissionSession)):
         # Set the opening balance in the same decimal units as the payments.
         terms = tuple(map(_band_number, terms))
     total = float(position_capital(product, *terms))
@@ -3625,6 +3635,7 @@ def verify_service_clock():
                       (PairedSession(30., 1, .9, .94, 9., .75), 1/38),
                       (RecoverySession(24., 16, 5, 5, .875, 6.), 1/3),
                       (TurnoverSession(20., .25), 1/3),
+                      (TransmissionSession(40., .75, .875, .92), 1/3),
                       (CapacitySession(20., 3, .25, 1/16, 15/16), 1/3)):
         try:
             replace(law, slot=slot)
@@ -3643,6 +3654,17 @@ def verify_service_clock():
                   effect_delay=.6010929262432151)
     if not env.customer_demand.supports_lag(env, .1489070737567849, (1, 3)):
         raise ArithmeticError("a valid reduction at the cutoff was dropped")
+
+    # Both transmission appointments must reach their three-quarter cutoff.
+    # In the second case only the closing callback rounds past its deadline.
+    env = replace(transmission_preset("check", slot=10., loading=.92), effect_delay=3.000000000000001)
+    if not env.customer_demand.supports_lag(env, 1.999999999999999, (1, 2)):
+        raise ArithmeticError("transmission reduction at exact matcher equality was dropped")
+    env = replace(transmission_preset("check", loading=.92), effect_delay=6.00400000000001)
+    lag = 13.99599999999999
+    if (not env.customer_demand.supports_lag(env, lag, (1,))
+            or env.customer_demand.supports_lag(env, lag, (1, 2))):
+        raise ArithmeticError("the transmission opening ignored an infeasible reduction")
 
     # No slack remains even when a positive lag rounds away at dispatch.
     env = replace(continuation_preset("check", arrival=.875), effect_delay=15.)
@@ -7360,7 +7382,7 @@ class _MarketDriver:
         self.last_fill = None
         self.last_depletion = None
         self.channel_residuals = {}
-        self.decimal_bills = isinstance(env.customer_demand, (TurnoverSession, CapacitySession))
+        self.decimal_bills = isinstance(env.customer_demand, (TurnoverSession, CapacitySession, TransmissionSession))
         self.flows = dict.fromkeys(("spread","fees","fair_value_basis","fill_mark","inventory_mark",
                                    "funding","rewards","messages","liquidation_penalty"),0.)
         if self.priority is not None:
@@ -8395,6 +8417,8 @@ class _EvaluationTap:
 
 
 def _validate_path(env,product,mode,horizon):
+    if isinstance(env.customer_demand,TransmissionSession):
+        raise ValueError("use TransmissionRound for the delayed follower move")
     if isinstance(env.customer_demand,CapacitySession):
         raise ValueError("use CapacityRound for the whole-order calendar")
     if isinstance(env.customer_demand,TurnoverSession):
@@ -12163,7 +12187,7 @@ def service_grid(env, tick, lot):
     kappa = env.kappa/grid.tick
     if anchor is not None:
         anchor = replace(anchor, center=scaled(anchor.center))
-    if isinstance(law, ContinuationSession) or anchor is not None:
+    if isinstance(law, (ContinuationSession, TransmissionSession)) or anchor is not None:
         # Admission uses 1/kappa in an exact price comparison. A rounded
         # reciprocal can move an equality off the eligible side of the quote.
         kappa = Fraction(str(env.kappa))/Fraction(price)
@@ -13096,11 +13120,182 @@ def _window_receipts(view, env, previous, expected, submitted, cutoff, slices, f
 
 
 @dataclass(frozen=True)
-class _ThreeWindowRound:
-    """Shared renewal, receipt, cutoff and reconciliation for three appointments."""
+class _ScheduledRound:
+    """Shared renewal, receipt, cutoff and reconciliation for dated FIFO appointments."""
     block_seconds: float
     channels = InactivePerpetualAccount.channels
 
+    def observe(self, state, env):
+        if state != 0:
+            raise ValueError("begin before the opening book with zero position and balance")
+        return env.customer_demand
+
+    def holding(self, state, env, decision):
+        return (0.,)*len(self.channels), 0., np.zeros((2, 2)), 0.
+
+    def deliver(self, path, slot, bid, ask, lag):
+        path.book.renew_rival_quotes(bid, ask, None, path.reducible)
+        path.publish_image()
+        path.advance_price(_add_units(path.env.customer_demand.at(slot+.25), lag))
+        return path.observation()
+
+    def submit(self, path, mode, slot, orders):
+        env = path.env
+        if len(orders) > 1 or any(o.size > env.size_benchmark for o in orders):
+            raise ValueError("one instruction within the funded clip per window")
+        path.dispatch(orders, mode)
+        path.advance_price(env.effect_at(path.now))
+        path.expire_to(path.now, False)
+        path.execute_due()
+        path.advance_price(env.customer_demand.at(slot+env.customer_demand.cutoff_quarters/4))
+        path.expire_to(path.now, False)
+
+    def close(self, path):
+        path.advance_price(self.block_seconds)
+        path.observation()
+        if path.known or path.confirmed_q != path.account.quantity:
+            raise ArithmeticError("unreconciled terminal notices")
+        cash = path.paid_channels(self.channels)
+        if not math.isclose(path.account.equity(path.mark())-path.initial_nav, math.fsum(cash),
+                            rel_tol=1.e-11, abs_tol=1.e-11):
+            raise ArithmeticError("visit wealth does not reconcile")
+        return cash, _add_units(path.mark(), -path.initial_mark), path.inventory_seconds, path.account.quantity
+
+    def branches(self, state, env, mode, decision):
+        for outcome, p in env.customer_demand.outcomes(env):
+            cash, move, _, residual = self.settle(env, mode, decision, *outcome)
+            if residual:
+                raise ValueError("unmatched lots require a continuing inventory state")
+            yield MarketBranch(0, p, cash, move)
+
+
+@dataclass(frozen=True)
+class TransmissionSession(_ServiceClock):
+    """Two B1 midpoint publications, a later P1 move and two FIFO customers."""
+    slot: float
+    near: Fraction
+    active: Fraction
+    loading: Fraction
+    slots = 3
+    cutoff_quarters = 3
+
+    def __post_init__(self):
+        if not _reported_number(self.slot) or self.slot < .004:
+            raise ValueError("a slot must support both message delays")
+        object.__setattr__(self, "slot", _grid_scalar(self.slot))
+        for name in ("near", "active", "loading"):
+            x = getattr(self, name)
+            if not _band_input(x) or not 0 <= x <= 1:
+                raise ValueError("expected probabilities and a nonnegative sign loading")
+            object.__setattr__(self, name, _band_number(x))
+        self._check_clock()
+
+    def outcomes(self, env):
+        # The prior leader level and the first customer's sign are independent.
+        for prior in (98, 102):
+            for first in (-1, 1):
+                for width, mass in ((1, self.near), (4, 1-self.near)):
+                    if mass and self.active < 1:
+                        yield (prior, 0, width, first, 0), mass*(1-self.active)/4
+                    for y in (-1, 1):
+                        for sign in (-1, 1):
+                            p = mass*self.active*(1+y*sign*self.loading)/16
+                            if p:
+                                yield (prior, y, width, first, sign), p
+
+
+def transmission_preset(name, *, loading, near=.75, active=.875, move=5, slot=40.,
+                        maker=.125, taker=.25, message=.01):
+    """B1 is observation only. The primary P1 book renews at each appointment."""
+    law = TransmissionSession(slot, near, active, loading)
+    base = _inventory_service_market(maker=maker, taker=taker, message=message, decision=law.at(3))
+    return replace(base, name=name, customer_demand=law, size_benchmark=1., kappa=1.,
+                   size_law=((1, 1.),), informed_probability=0., news_move=move, dislocation=0.,
+                   signal_rate=0., reversion=0., initial_margin=.2, maintenance_margin=.1,
+                   observation_delay=law.at(.25), effect_delay=law.at(.25), snapshot_interval=slot,
+                   max_orders=1, max_messages=1, message_window=slot)
+
+
+class LeaderQuote(NamedTuple):
+    source: float
+    touch: Touch
+
+
+class TransmissionWindow(NamedTuple):
+    follower: PathObservation
+    leader: tuple
+
+
+class TransmissionRound(_ScheduledRound):
+    """A completed midpoint increment arrives before the follower's first customer."""
+
+    def states(self, env):
+        law = env.customer_demand
+        if not isinstance(law, TransmissionSession) or not (
+                self.block_seconds == env.decision == law.at(3)
+                and env.snapshot_interval == env.message_window == law.slot
+                and env.observation_delay == law.at(.25) and .001 <= env.effect_delay <= law.at(.5)):
+            raise ValueError("use the three-slot transmission clock")
+        grid = env.grid
+        if (env.batch_interval or env.matching != "continuous" or env.max_messages != 1
+                or env.max_orders != 1 or env.depth_imbalance or env.size_at_depth != 6
+                or env.size_law != ((1, 1.),) or env.size_benchmark != grid.lot
+                or grid.minimum_size > grid.lot or grid.minimum_notional or grid.price_origin
+                or _decimal(env.capital_mark) % _decimal(grid.tick) or env.kappa <= 0
+                or env.news_move < 0 or _decimal(env.news_move) % _decimal(grid.tick)
+                or not grid.can_report_lots(1) or not grid.can_report_half_ticks(
+                    abs(_decimal(env.capital_mark))+_decimal(env.news_move)+6*_decimal(grid.tick))
+                or not 0 <= env.maker_fee <= env.taker_fee or env.new_cost < 0):
+            raise ValueError("expected a centered six-deep FIFO book and whole-tick transmission")
+        if any((env.sigma, env.informed_probability, env.informed_by_size, env.informed_move,
+                env.hit_intercept, env.news_rate, env.liquidation_rate, env.funding_cap,
+                env.drift_amplitude, env.reversion, env.dislocation, env.displayed_supply,
+                env.passive_priority, env.hedge_depth_recovery)):
+            raise ValueError("unmodelled process on the transmission calendar")
+        return (0,)
+
+    def settle(self, env, mode, decision, prior, y, width, first, sign, *, lag=0.,
+               initial_lots=0, exit_customer=True):
+        """Replay one visit, including a carried position or missing last customer in stress tests."""
+        law = env.customer_demand
+        if not callable(decision) or not law.supports_lag(env, lag, (1, 2)):
+            raise ValueError("late or missing transmission callback")
+        inputs = prior, y, width, first, sign
+        if not all(map(_integer, inputs)):
+            raise ValueError("expected integer transmission outcomes")
+        prior, y, width, first, sign = map(int, inputs)
+        if (prior not in (98, 102) or width not in (1, 4) or first not in (-1, 1)
+                or y not in (-1, 0, 1) or abs(sign) != abs(y)):
+            raise ValueError("invalid leader, follower, customer or book")
+        if not _integer(initial_lots) or abs(int(initial_lots)) > 1 or type(exit_customer) is not bool:
+            raise ValueError("expected a signed starting lot and a customer indicator")
+        path = _MarketDriver(env, "perpetual", 0, False, 128, 32, False)
+        if initial_lots:
+            path.confirmed_q = path.account.quantity = env.grid.shares(initial_lots)
+            path.account.add_cash(-path.account.quantity*path.initial_mark)
+
+        def publication(slot, midpoint):
+            return LeaderQuote(law.at(slot), Touch(midpoint-1, midpoint+1, 6, 6))
+        history = (publication(0, prior), publication(1, prior+2*y))
+        for slot, b, side in ((1, width, first), (2, 1, -first)):
+            path.advance_price(law.at(slot))
+            if slot == 2:
+                path.sweep_mark_move(path.account.quantity, sign*env.news_move)
+            mark = int(_decimal(path.mark())/_decimal(env.grid.tick))
+            view = self.deliver(path, slot, mark-b, mark+b, lag)
+            orders = decision(TransmissionWindow(view, history if slot == 1 else ()), env, mode)
+            if any(order.reduce_only != (slot == 2) for order in orders):
+                raise ValueError("the second appointment permits reductions only")
+            self.submit(path, mode, slot, orders)
+            if slot == 1 or exit_customer:
+                path.external_sweep(side, 1, False)
+            path.expire_to(path.now, True)
+            if path.resting or path.messages or path.account.holds:
+                raise ValueError("a transmission ticket survived its appointment")
+        return self.close(path)
+
+
+class _ThreeWindowRound(_ScheduledRound):
     def states(self, env):
         law = env.customer_demand
         if not isinstance(law, self.session) or not (
@@ -13122,35 +13317,10 @@ class _ThreeWindowRound:
             raise ValueError("unmodelled process on the three-window calendar")
         return (0,)
 
-    def observe(self, state, env):
-        if state != 0:
-            raise ValueError("begin before the opening book with zero position and balance")
-        return env.customer_demand
-
-    def holding(self, state, env, decision):
-        return (0.,)*len(self.channels), 0., np.zeros((2, 2)), 0.
-
     def begin(self, env, decision, lag):
         if not callable(decision) or not env.customer_demand.supports_lag(env, lag, (0, 2, 4)):
             raise ValueError("missing controller or late service callback")
         return _MarketDriver(env, "perpetual", 0, False, 128, 32, False)
-
-    def deliver(self, path, slot, bid, ask, lag):
-        path.book.renew_rival_quotes(bid, ask, None, path.reducible)
-        path.publish_image()
-        path.advance_price(_add_units(path.env.customer_demand.at(slot+.25), lag))
-        return path.observation()
-
-    def submit(self, path, mode, slot, orders):
-        env = path.env
-        if len(orders) > 1 or any(o.size > env.size_benchmark for o in orders):
-            raise ValueError("one instruction within the funded clip per window")
-        path.dispatch(orders, mode)
-        path.advance_price(env.effect_at(path.now))
-        path.expire_to(path.now, False)
-        path.execute_due()
-        path.advance_price(env.customer_demand.at(slot+1))
-        path.expire_to(path.now, False)
 
     def finish_window(self, path):
         path.expire_to(path.now, True)
@@ -13158,24 +13328,6 @@ class _ThreeWindowRound:
             raise ValueError("a ticket survived its service window")
         path.normalize_book()
         path.publish_image()
-
-    def close(self, path):
-        path.advance_price(self.block_seconds)
-        path.observation()
-        if path.known or path.confirmed_q != path.account.quantity:
-            raise ArithmeticError("unreconciled terminal notices")
-        cash = path.paid_channels(self.channels)
-        if not math.isclose(path.account.equity(path.mark())-path.initial_nav, math.fsum(cash),
-                            rel_tol=1.e-11, abs_tol=1.e-11):
-            raise ArithmeticError("visit wealth does not reconcile")
-        return cash, _add_units(path.mark(), -path.initial_mark), path.inventory_seconds, path.account.quantity
-
-    def branches(self, state, env, mode, decision):
-        for outcome, p in env.customer_demand.outcomes(env):
-            cash, move, _, residual = self.settle(env, mode, decision, *outcome)
-            if residual:
-                raise ValueError("unmatched lots require a continuing inventory state")
-            yield MarketBranch(0, p, cash, move)
 
 
 class TurnoverRound(_ThreeWindowRound):

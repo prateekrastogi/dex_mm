@@ -1639,6 +1639,39 @@ For a decision at $t$ on a publication dated $s$, use $0\le t-s-L/4<\Delta$ and 
 
 The [E13 comparison](metrics.md#what-can-a-dealer-learn-about-the-anchor) also uses $A=95$ with initial $y=-1$, so both contracts can open at 100. It randomizes the first width. When varying decision spacing keep the market clocks fixed and permit admission a quarter-period after submission up to the inclusive customer cutoff. The published mark stays fixed until after that cutoff. The eight ordinary presets publish no fixed anchor of the marked asset. Their local spread displacement or perpetual basis can still revert.
 
+### A dated move on a related book
+
+**TransmissionSession** is a finite version of [the shifted increment model](#reference-modules) with B1 leading P1. Here the second instrument is a source of public quotes only. The spread scale is two ticks, the price origin zero and the starting contractual mark 100 ticks. The book and contract use one tick and one share per lot in the examples. Each outside level has six lots. Every P1 order is one lot with one permitted submission per slot, one live order, continuous FIFO, inclusive expiry and a separate private report. Charges in ticks per share are $f_M=.125$, $f_T=.25$ and each submission costs $c=.01$ tick-lots. Initial and maintenance fractions are .2 and .1. Use operating credit, zero basis, no independent price motion, no funding, tier change, reward, liquidation or additional arrivals. [T §2.2] [T §2.5] [T §2.6]
+
+For each fresh visit of length $A=3h$, set $h=40$ seconds. Observation and effect each require $h/4$. The following times are measured from renewal.
+
+| Time | Event |
+|---|---|
+| 0 | B1 publishes a two-tick spread about an equally likely midpoint of 98 or 102 ticks. |
+| $h$ | Publish the same spread after moving its midpoint by $2y$ ticks. Publish a P1 book at mark plus and minus $b$ ticks. |
+| $5h/4$ | Both latest images arrive. A new order can take effect at $3h/2$. |
+| $7h/4$ | An equiprobable buy or sell consumes one lot of actual P1 liquidity. Expire the residual. |
+| $2h$ | Move the P1 mark and oracle together by $Js$ ticks and publish a fresh P1 book one tick on either side. |
+| $9h/4$ | The dealer has the new mark and its previous receipts. A second order can act at $5h/2$. |
+| $11h/4$ | A one-lot customer on the side opposite the first trades. Expire the residual. |
+| $3h$ | Deliver the last receipts. Reconcile all orders and balances. |
+
+At either cutoff process due instructions, then the customer, then inclusive expiry. Both customer sides are those of outside aggressors. The second customer arrives even if the first never reached us. A newly posted order joins behind existing size at a tied price. Neither the dealer's own display nor an immediate purchase makes the common mark rise. [T §2.5]
+
+Independently of the first midpoint, the first customer and the width, the innovation is active with probability $a$. On silence $y=s=0$. Otherwise $y$ is a fair sign and $\Pr(s=j\mid y)=(1+jyg)/2$ for $j=\pm1$. This implements the [sign projection](metrics.md#which-leader-move-can-still-be-traded) of a shifted Gaussian pair. The active sign loading $g$ is an exact decimal input. It differs from the underlying normal correlation. Choose $b=1$ with probability $x$ and 4 otherwise. The time ordering and the dependence of customer signs within a visit are assumptions of this experiment. [arXiv:1712.09854 pp. 7–12]
+
+| Illustrative P1 market | $x$ | $a$ | $J$ in ticks | $g$ | Wrong sign given activity |
+|---|---:|---:|---:|---:|---:|
+| Partial transmission | .75 | .875 | 5 | .86 | .07 |
+| Strong transmission | .75 | .875 | 5 | .92 | .04 |
+| Near-certain transmission | .75 | .875 | 5 | .98 | .01 |
+
+The complete regime uses these inputs and $1/(\kappa\,\mathrm{tick})=1$ for the reservation scale. The usual spread and grid ratios are .02 and .25. One opening order alone at the front sees probability and expected count .5 of opposing customers. The fee ratios are .0625 and .125. The ticket ratio is .01. Diffusion exposure, immediate adverse jump, basis and funding vanish. Scheduled news has count $a$ and magnitude $J/2$ half-spreads. Its RMS move is $J\sqrt a/2$ in those units. The signed forecast adds $ygJ/2$ before the move. The clock and joint distribution replace the ordinary arrival and price modules. In particular the stored intensity scale does not generate extra orders.
+
+**TransmissionRound** compounds marked wealth, retaining the full change of reference between visits. Whole-tick translation lets the calculator center each fresh follower book at the same numerical origin. Adding a level $L$ to each execution price decreases trade cash by $L(q'-q)$ and increases the change in marked holdings by that amount. Fees are fixed per share and admission ignores accumulated gains under operating credit. Thus this model allows signed arithmetic prices and a fixed capital convention. It does not describe a perpetually solvent limited-cash account. Independent B1 visits may change level between publications in different visits. Only the specified within-visit increment leads the P1 change.
+
+For the [exit stress](metrics.md#when-the-second-customer-is-absent), suppress just the last customer independently with probability $r$. Still publish the renewed exit book and process any IOC. Keep signed inventory through subsequent visits. For the [information comparison](metrics.md#how-much-can-a-dealer-earn-without-the-earlier-midpoint), use one visit with $a=1$, $J=6$, $.90\le x\le.97$, $4.5\le gJ\le4.9$. Add A1 and A2 spot books with the same reference, widths, tick, timing, costs and six lots per level. Each has a fair independent first customer and its own reversing customer. Keep the initial spot stock fully funded. Each account may use the public inputs in its signature. The larger information set allowed to the competing policies is specified in that comparison.
+
 ### Illustrative verification contracts
 
 These two fixtures have their own declared clocks. The first reproduces the specification's acceptance case. The second gives an independent block example in which even the finite-horizon ROI quantiles are available in closed form. They are mathematical test environments for the calculator. Catalogue comparisons use the table above.
