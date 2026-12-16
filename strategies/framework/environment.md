@@ -2419,3 +2419,32 @@ Use $a,b,t,\eta\in[0,1]$. In the illustrations $b=1/2$ and $\eta=f=1/8$.
 | Costly retry | 7/8 | 1/4 | 5/8 | 2 |
 
 Carry cash and the translated mark across independent visits. The [calculator](profile.py) partitions the same proposal uniform at $43/64,23/32,3/4$ for every action. It settles 192 signed paths per active preset and mode before combining equal cash vectors and price changes. Only executions transfer inventory. A change in displayed depth earns no cash [T §6.3] [T §8.5].
+
+## One endowed payment for queue priority
+
+**SuffixSession.** [M19](../medium/M19-fee-for-priority-in-an-eligible-recent-queue-suffix.md) adds [paid passive priority](#fee-changes-at-inclusive-expiry) to the [inventory price service](#inventory-price-service) on one non-outcome linear perpetual. An eligible non-reduce-only post can pay to move within the recent tail at its price. The 400 ms window, protection of orders ahead of an aged lot and charge on resting notional come from [D:Hyperliquid, Priority fees](https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/priority-fees). The two rival bids, dates, stake, flow and price law below are synthetic. The experiment gives no speed advantage, paid IOC or priority on market reports. None of the eight [base markets](#illustrative-test-environments) supplies this service. M19 stays flat there, with ordinary one-lot margin and no stake.
+
+Use continuous matching, unit tick $\tau$ and lot $z_0$, $U=\tau z_0$, grid origin zero, minimum one lot and zero minimum notional. At anchor $P_0=100\tau$ fund one lot either way on operating credit, with initial and maintenance fractions .2 and .1. Each dealer also commits $G_0=1/2$ token marked at $P_g=1U$ per token. Capital is $20.5U$ in every active mode. Allow four submissions per slot and four outstanding orders, subject to one instruction for one lot per appointment. Charge $cU$ on submission and $f\tau$ per executed share in either role. Disable other flows, price changes, funding, liquidation, transfers, tiers and rewards.
+
+**Clock.** A visit spans two $h=120$ s slots. In each slot publish the book, mark, account and stake statement at second 1. Deliver images, public events and private notices after .02 s. Dispatch at $1.02+\ell$ with a common extra lag $0\le\ell\le.06$ s, zero at baseline. Apply the instruction at $1.04+\ell$. At 1.10 process any due effect first, then the customer, then inclusive expiry before restoring depleted depth. Reconcile by $A=2h$. [T §2.2] [T §2.5]
+
+**SuffixRound.** Start flat with cash, remaining stake and the preceding terminal mark, initially $P_0$. While flat reset the mark to $P_0$. The reset enters the price change and earns no wealth. Draw a fair dealer side $\epsilon$ (positive for buy), distance $D$, age type, customer size $V$ and news $z$ independently, with fresh draws each visit. Report the side and whether this is the first visit. Infer $D$ from the book and age from the dated additions. Neither true ranks nor future size or news enter the opening report.
+
+| Visit | $\Pr(D=4)$, otherwise $D=2$ | Probabilities of $V=1,2,3,4$ lots in order |
+|---|---:|---|
+| First | 1 | $1/32,3/32,1/4,5/8$ |
+| Later | $a$ | $(1-r)/4,(1-r)/4,(1-r)/2,r$ |
+
+1. Start with one protected lot at $P=P_0-\epsilon D\tau$ on the nominated side, opposite touch $P+\epsilon\tau$ and six lots at every other occupied level. Add one outside lot at $P$ bidding $p_H-1$ at .63 or .84 s with equal probabilities. Add another bidding $p_L-1$ at .94 s. The prescribed rates are public, $p_L=312500$ and $p_H=468750$. Each add produces a public event. At actual effect the first addition is locked in the .63 case and eligible in the .84 case. The second is always eligible. Equal rates preserve time.
+2. Permit omission, an ordinary IOC or a post. A post at $P$ reserves $z_0Pp/(10^8P_g)$ tokens for integer rate $p\ge0$. Release an unused reservation on rejection. Debit on resting with no refund for a miss or expiry. The customer of sign $-\epsilon$ sweeps $V$ lots. The dealer at $P$ needs four lots at zero rate, three at $p_L$, and two at $p_H$ only if the first addition is eligible. Otherwise $p_H$ also needs three. [T §10.3]
+3. Just before the second image move the mark to $S'=P_0+\epsilon Jz\tau$, even if flat. Use $\Pr(z=0)=1/2$ and $\Pr(z=\pm1)=(1\mp\eta)/4$. Renew six outside lots per level from $S'\pm\tau$ outward. Permit only reduction against a confirmed fill. A one-lot customer of sign $\epsilon$ arrives at the second cutoff regardless of entry. A post at $S'$ executes there. An IOC closes at $S'-\epsilon\tau$. Withholding the customer in a stress prevents renewal if inventory remains.
+
+Use $a,r\in[0,1]$, integral $1\le J\le9$, $\eta=f=1/8$ and $c=1/16$ for the funded comparison.
+
+| Additional market | $a$ | $r$ | $J$ in ticks |
+|---|---:|---:|---:|
+| Deep sweeps | 15/16 | 11/16 | 7 |
+| Rare reach | 1/8 | 1/8 | 8 |
+| Split entry | 3/4 | 1/2 | 5 |
+
+The stake never replenishes. Maker and mixed spend at least $0.3U$ on their first placement, leaving at most $0.2U$. Even the cheapest later rank improvement costs at least $0.3U$. The rivals still bid on later visits. Taker keeps its full stake. The [calculator](profile.py) settles 48 paths from launch and 96 from each prior terminal mark at these presets. It carries the mark for price regressions and groups balances only when they give identical continuation. A change that leaves usable stake after launch requires retaining that balance or measuring only the operating visits with their prescribed starting balance.

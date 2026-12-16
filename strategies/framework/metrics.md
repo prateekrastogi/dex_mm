@@ -12390,3 +12390,176 @@ more. Taking the better fixed initial role at $D=5$ attains this bound. Randomiz
 The last two rows test the boundary and reversal as the target falls. If the rival can keep marked inventory, cross only at $D=5$ and omit the reduction. Its entered gain is $5-1-1/8-5/8+2z$. At $H=21/4,a=7/8$ this gives shortfall $161/64$, below M18. The dealer then cannot renew from flat.
 
 **Reproduction.** In [RefillRound](profile.py) use wait, best, second, one tick deeper and IOC. For the four first actions allowing a retry, give independent choices from those five for each later rival outcome. A first IOC ends entry. Test both closing roles for each plan. This gives $2(4\cdot5^2+1)=202$ plans. For each of two directions, two distances, two response types, four proposal intervals, two customer times and three shocks, compare actual cash and the residual position with a signed transaction ledger. The 38,784 settlements matched, as did 192 additional marked-hold cases. For every plan, distance and response type form a one-state AdditiveKernel on 240-second payments $(H-Y)^+$. Minimize after weighting the types for each possible first action. All 808 conditional costs at $H=21/4$ and aggregate risks at 24 target and probability combinations matched direct rational enumeration within $10^{-14}$.
+
+## Checking paid queue priority
+
+[M19](../medium/M19-fee-for-priority-in-an-eligible-recent-queue-suffix.md) starts with one useful priority payment. Under its chosen launch policy every maker and mixed history consumes at least .3 of an initial .5 token at par. None can afford a later rank improvement. Every lower bid is dominated by zero. Taker keeps the full stake, with no use for it in this mode. Thus the [calculator](profile.py) needs only the first-visit indicator and the prior mark after that. Replacing an unspendable residual by .2 in the continuing simulation preserves every subsequent increment and occupation time. Do not change opening wealth or the capital denominator. Abort compilation if an opening maker or mixed plan could leave more than .2. A larger budget or a different launch policy needs another reduction or an explicit balance state.
+
+### Which mode leads after the token payment?
+
+The operating Sharpe rates are in reciprocal square-root seconds. Each visit starts at the mark left by its predecessor. Reset to the anchor when flat, so signed cash is independent of this past mark. All three rows of the recurrent matrix coincide at a fixed wealth tilt. Their common row sum gives the complete nonzero eigenvalue. The first transient payment changes finite returns, including their shape, even though it drops out of the long-run rate.
+
+| Illustrative preset | Maker | Taker | Mixed |
+|---|---:|---:|---:|
+| Deep sweeps | **.03091336** | .01502615 | .02769606 |
+| Rare reach | .00366952 | **.00447904** | .00426660 |
+| Split entry | .03019086 | .02048142 | **.03598094** |
+
+In Rare reach vary $a=\Pr(D=4)$ over $(0,1)$. Maker joins at both distances. Taker crosses only at four. Mixed crosses both times, saving a tick by posting to close. Conditional on distance each cash law is fixed. Mix the first and second raw moments $m,s$ by $1-a,a$.
+
+| Mode | $m$ | $s$ |
+|---|---:|---:|
+| Maker | $(11+32a)/128$ | $(8459+2176a)/2048$ |
+| Taker | $9a/8$ | $2113a/64$ |
+| Mixed | $(1+16a)/8$ | $(2033+288a)/64$ |
+
+All means are positive. Multiply the squared Sharpe difference by the two variances and 240. In order taker against maker, mixed against taker and mixed against maker the signs are those of
+$$
+\begin{aligned}
+&-753664a^2+3993880a-255673,\\
+&517600a^2-97057a+2113,\\
+&4161536a^3+15596544a^2+716832a-178321 .
+\end{aligned}
+$$
+Here the canceled factors are $a/1048576,a/4096,1/1048576$. The first and third polynomials increase, crossing zero at .0648087884 and .0856196855. The second has roots .0251416945 and .1623718294. So the first crossing of taker against maker and the second of mixed against taker change the leader, with top ties at equality. For all 24 rates at consecutive $10^{-8}$ grid points bracketing the four pairwise roots, the calculator agreed on the rankings. The absolute discrepancies for the first two cumulants in tick-lots per visit were below $10^{-13}$.
+
+### Numerical checks on the funded launch
+
+The signed customer and mark histories give 48 launch outcomes and 96 per continuing state. Eight blocks from the endowed state give one initial transform and seven ordinary factors. Test the gain and both signs of .005, .010, .015 and .020 per unit cash with seed 1907013, 65,536 paths per active mode and preset and 64 per idle one. Every first run passed with a largest absolute error below 1.773 standard errors. Compare the first four operating derivatives with [96-node contours](#accuracy-of-a-numerical-profile) at .04 and .065. Each individual exponential has positive real part throughout both disks because $.065\max |Y|<\pi/2$. The scalar row sum therefore has no zero there. Relative discrepancies were below $5.72\cdot10^{-12}$. Bisect the scalar derivative from a negative sign to zero tilt for 80 iterations. Loss rates agreed within $4.76\cdot10^{-14}$ relative and the negative adjustment root transforms differed from one by less than $1.48\cdot10^{-13}$.
+
+Check both launch and operating ledgers (108 channel values), 36 operating cumulants, 36 cumulative eight-visit cumulants, nine calendar occupations and nine regressions. Freeze the forecast for 36 reach changes and change the two actual fees together for the tariff tests. The 54 changes test a nine-tick jump, unit imbalance, quarter-tick fee, and the quoted fee grid of $1/65536$ tick immediately before, at and immediately above the first inactive grid point. Apply these interventions to the operating class with its unspendable stake. Nine [launch risks](#what-are-the-timestamps-of-the-two-rival-orders-worth) use the actual first block. These 297 comparisons agreed within $2.67\cdot10^{-15}$ relative with exact zeros.
+
+A second check adds the launch cumulants to $n-1$ times the recurring ones. The full four-state law agrees within $10^{-8}$ relative on all 216 cumulants at $n=1,2,3,8,360,10800$ over the nine active cases. At launch compare the selected passive mean $59g/64-c-25/64$ with the free join $5g/8-c$ and the better of that join and an ordinary immediate opening $g-1-c$, both closed passively. These are whole-visit gains in tick-lots. Subsequent visits use the same unpaid orders for this comparison.
+
+| Preset | Paid launch mean | Gain over free join | Gain over best ordinary opening |
+|---|---:|---:|---:|
+| Deep sweeps | 651/256 | 147/256 | 91/256 |
+| Rare reach | 2545/1024 | 569/1024 | 369/1024 |
+| Split entry | 1361/512 | 313/512 | 177/512 |
+
+**Computation.** The two individual checks timed 14,000 maker, 8,240 taker and 11,696 mixed decisions per run. The largest wall times were 8.97225 and 1.37458 ms. On Python 3.9.6 preparing verification inputs took at most 2.94978 s, with peak memory at measurement of 130,777,088 bytes. Neither the two-rate search nor the fallback requires an offline solve. Check the deadline again at dispatch.
+
+### What keeps an earned position across a book renewal?
+
+At one price, let $t_i$ be the application time of the order in position $i$ immediately before another event at $t$. Protect the prefix through the last $i$ already locked or satisfying $t\ge t_i+0.4$ s. Apply the event only after this test. Insert a new ALO after every protected order and every remaining order paying at least its rate. The free tail stays in descending rate order by induction. Equal rates retain arrival order. A better price takes precedence regardless of rate. [D:Hyperliquid, Priority fees] [D:Hyperliquid, Order book] [T §2.5]
+
+A renewal can remove the very order that locks a younger one. Suppose outside A arrives at zero, dealer B goes ahead of A at .399 s and A leaves at .400 s. Under the model's persistent-lock convention, a higher bidder C at .401 s must remain behind B. Computing the lock only after removal made the answer depend on whether a snapshot was read at .400 s. Resolve the lock before dropping any outside orders. If no dealer survives, timestamp the two fresh best prices. The implicit deeper ladder stays protected.
+
+* On both sides, test 240 renewals with no dealer present. Vary the new center, entering size and priority and use ages 0, 1, 399, 400 and 401 ms. A new paid ticket passed the fresh lot in 96 cases. Test another 1,440 incumbent histories twice, with and without an extra book read immediately before renewal. All ranks agreed. In 32 crossing renewals the new outside level used its volume only once. Eight left a partial dealer balance.
+* Independently sort the surviving free tail at every arrival. For three orders vary both interarrival gaps over the same five ages and each priority over $0,1,10^8$. Allow the oldest order to survive, depart or lose part of its volume. Execute an unpaid better price first and then consume the tested level. The 18,900 histories included 14,700 with a rate tie, 8,316 with an age exactly at the cutoff and 8,814 partial fills at the first one-lot trade at that level. All 90,450 lot allocations agreed, including when an outside order and a dealer order competed at one price.
+
+**Charges.** In a separate test, put two protected lots ahead of a recent rival, add a dealer order for one to three lots and then add a second rival. Use both directions, a dealer rate in $\{0,1,40000,80000,90000\}$, common rival rate in $\{0,40000,90000\}$, first rival age 399, 400 or 401 ms, second rival delay 0, 399, 400 or 401 ms and customer size 0 through 7. At placement price $P=100-2\epsilon$ ticks, charge the dealer $nPp/10^8$ tick-lots for the entire resting quantity $n$. A real reducing IOC closes the $x$ filled lots one tick from the mark. With $f=1/8$ and $c=1/16$ the final gain is
+$$
+ x(1-2f)-c(1+\mathbf1_{\{x>0\}})-nPp/10^8 .
+$$
+Both cash and stake reconcile over all 8,640 histories. There were 6,912 paid placements, including 3,456 with no fills. Across paid and ordinary orders there were 1,080 partial fills. Each private fill receipt reported only the ordinary fill fee.
+
+For each sign, rate $1,312500,468750,10^8$ and quantity 1, 2 or 3, compare expiry before effect, expiry exactly at effect, later expiry, cancellation after placement, insufficient stake, insufficient trading margin and crossing at effect. All 168 replays charged the ticket once. Only expiry at or after effect and cancellation after placement consumed stake. In eight further cases a second attempt could not spend a pending reservation. An early expiry freed the balance for a later submission. All 24 attempted priority bids on IOC, reduce-only or taker-mode instructions were rejected in this ALO-only experiment.
+
+### Can the dealer pay twice?
+
+For [M19](../medium/M19-fee-for-priority-in-an-eligible-recent-queue-suffix.md) the opening image at one second contains two earlier additions at the same price. Their rates follow the public schedule. At application the first is either 410–470 ms or 200–260 ms old. The second is 100–160 ms old. Only the younger first order can lose priority to a higher bid. Ties remain behind the earlier order. If the customer stops just in front of an unpaid post, remove the remainder by expiry before the outside quote is reset. Otherwise the reset can fabricate a fourth execution for a three-lot customer. [D:Hyperliquid, Priority fees] [T §2.5]
+
+The four possible balances after a paid start are $.5-Pp/10^8\in\{.0125,.05,.175,.2\}$. Even at the lowest price 96 the cheapest improvement costs $.3$. Smaller bids give no improvement. Unspent units remain in wealth and cannot finance a trade. Thus all these balances induce the same continuing orders and gains. Taker keeps the full endowment. The price increment still depends on the previous mark because the flat reset is a price movement.
+
+* Enumerate 48 initial outcomes and 96 for each of the three previous closing marks. On each of the nine active cases compare the separately maximized gain with the policy at lags 0, 30 and 60 ms. Repeat at 60 ms without the final customer. In 12,096 visits the actual orders, private notices, quantities in the public prints, book events, stake, nine payments, mark increment and residence times all agreed. All 36 initial-state and operating-state distributions matched by next state, payment vector and mark increment. A further 17,280 maker and mixed operating visits tested the four balances and zero at both lag endpoints. None spent further stake.
+* Test abstention and all permitted roles. At launch also test each of the two threshold rates and one integer unit either side. Allow both closing roles in mixed mode. The 41,904 settlements at the same delays and interruption included 8,640 paid starts, of which 3,456 missed. These are counts over alternatives. The probability of a miss under the selected paid start is $(1/8+1/32)/2=5/64$.
+* The next higher binary lag after .06 s and $-10^{-6}$ s were refused before the first callback on all 6,048 trials. At the endpoint lags, deduplicate by delivered state within preset and mode. On 192 active opening views and 1,032 active reductions, all 84,840 mutations of timestamps, public opening events, account, price ladder, stake, ticket or fill evidence prevented dispatch.
+* Run a single account from each opening side and age in each case. Set launch volume to one for a short and four for a long, with $z=-1$. Then shuffle all 96 operating outcomes successively for the three lags in increasing order. Use Python seeds 190100–190135 in preset, mode, side $(-1,+1)$ and age (locked, young) order. Keep the actual terminal mark, cash, stake, sequence and previous fill. Across 10,404 visits the 36 accounts submitted 13,884 orders and completed 5,208 pairs. The 24 maker and mixed accounts paid exactly once each. All 8,605 substitutions of a current-visit date on an old fill at opening and 5,172 substitutions of an old fill at reduction were refused.
+
+### What if the last customer disappears?
+
+Keep the reduction ticket expense and mark any residual. A passive exit at the mark earns zero gross price improvement, so a miss saves exactly its execution fee $f$. If the probability of an open position at the last customer is $p$, the interrupted mean exceeds the closed mean by $pf$ and the residual probability is $p$. Active taker reductions have already completed by then. The 1,044 marked residuals in the selected-policy test were all missed exits. Reusing the flat kernel would discard their inventory.
+
+| Visit | Maker $p$ | Taker $p$ | Mixed $p$ |
+|---|---:|---:|---:|
+| Initial, all three presets | 59/64 | 0 | 59/64 |
+| Deep sweeps, continuing | 11/16 | 0 | 251/256 |
+| Rare reach, continuing | 1/8 | 0 | 1 |
+| Split entry, continuing | 1/2 | 0 | 7/8 |
+
+### Can the trading wallet afford the reduction?
+
+The posted stake is separate. For one flat visit write $j=1$ for crossing at entry, zero for joining, and let $D$ be the opening distance in ticks. The [admission test](environment.md#can-the-dealer-afford-to-reduce-inventory) gives these two minimum starting trading balances in tick-lots for an opening instruction and a subsequent reduction respectively.
+$$
+ 20-D+j+f+c,\qquad
+ (100+\epsilon Jz)/5-D+j+f-Jz+2c.
+$$
+The full opening fill binds even for a post that misses. At reduction the zero-fill case binds because each closed lot releases at least $92/5$ against cost at most $1+f$. The worst maintenance level is $108/10$, below the $20-8$ remaining after an admitted opening and the worst jump. Take the maximum over the orders actually sent and zero.
+
+At launch the largest required wallet is $16+6J/5+j+f+2c$, attained by an adverse short. Here $j=1$ only in taker mode. With trading capital 20, the probability of refusal at launch is $531/2048$ in maker and mixed and $9/32$ in taker. The table gives the maximum and refusal probability for a continuing visit starting flat with fresh trading capital 20.
+
+| Illustrative preset | Maker | Taker | Mixed |
+|---|---:|---:|---:|
+| Deep sweeps | 26.65, 99/512 | 25.65, 135/512 | 26.65, 2259/8192 |
+| Rare reach | 27.85, 9/256 | 26.85, 9/256 | 28.85, 9/32 |
+| Split entry | 24.25, 9/64 | 23.25, 27/128 | 24.25, 63/256 |
+
+At the latest lag test all 3,024 branches at 20. On each of the 2,592 submitting branches check the exact bound and $10^{-6}$ either side. The resulting 10,800 finite-wallet trials produced the predicted 1,512 first refusals on entry and 1,620 on reduction, including 540 refusals at 20. These one-visit calculations do not replenish the trading cash on a continuing account.
+
+### Why the first day cannot be repeated thirty times
+
+In [M19](../medium/M19-fee-for-priority-in-an-eligible-recent-queue-suffix.md) one opening visit uses the endowment and the launch flow. Subsequent visits start flat with the ordinary flow. The priority balance remaining after a paid post cannot buy another improvement. Taker preserves its stake and faces the same change in flow. Each visit lasts 240 seconds and opening capital is $20.5U$, including $0.5U$ committed to priority. Price resets while flat. In an independent calculation, price each possible instruction by summing realized net cash over every customer size and price move. Charge a resting priority order even on a miss. The joint probabilities of cash and terminal mark match all four source states of the calculator across nine cases. Grouping by cash leaves 105 launch amounts and 53 ordinary amounts counted across the cases.
+
+Let $L$ and $Y$ denote launch and ordinary cash gains in tick-lots. Write $B_0(x)=E[x^{80L}]$ and $B(x)=E[x^{16Y}]$. The coefficient at $k$ in
+$$
+B_0(x) B(x^5)^{n-1}
+$$
+gives probability at ROI $k/1640$. Indeed, a launch index $j$ and operating sum $h$ add to $j+5h$ on the finer grid, with independent probabilities. The month has one launch and $359+29(360)=10{,}799$ ordinary visits. Repeating the first day's law thirty times changes expected ROI by $29(E[L]-E[Y])/20.5$. For Rare reach maker the two means are $2545/1024$ and $15/128$, giving an overstatement of $70325/20992$ ROI.
+
+Paid launch costs in eightieths are 24, 26, 36 or 39. All other cash flows are multiples of five in those units. Hence maker and mixed can end only at residues 1 and 4 modulo five. Zero is impossible. In taker the highest loss is $-U/8$ and zero occurs. Including zero would raise taker loss probabilities by 0.0275% to 3.05%.
+
+The last loss in the paid modes is $-U/80$ except in Rare reach mixed at thirty days. There each operating increment in eightieths is 50 modulo 160. The launch law shifted by $359(50)$ gives residues $1,121,124,134,136,146,149,159$ modulo 160. Another $10{,}440(50)$ shifts them by 80, leaving $41,44,54,56,66,69,79,81$. The final negative occupied cell moves from $-1$ to $-79$. The calculator still integrates every negative grid cell, including the empty cells near zero.
+
+Power the ordinary polynomial on its actual span by the [integer recurrence](#reconstructing-daily-and-monthly-returns). Convolve with the launch shifts and weights. All 531,688 daily operating coefficients passed exact division and the nine resulting laws normalized exactly. Of 3,743,299 daily cells between the extreme outcomes, 949,649 carry positive probability. At thirty days, for each launch index $j$ sum the operating coefficients with $5h<-j$. Computing through the greatest required cutoff, including any ties at zero, used 5,472,107 coefficients across the nine laws. These integer checks confirm the last occupied loss cells. Four monthly probabilities underflow in binary64. For Deep sweeps maker and mixed the log losses are $-1418.091492$ and $-1031.398152$. For Split entry maker and mixed they are $-1508.720975$ and $-1831.568459$.
+
+As a separate check use positive shifts through 10,799 ordinary visits, then mix the launch shifts. Trim only end cells below $10^{-36}$ every 32 steps and at the horizons. Each pass discarded under $1.46\cdot10^{-31}$ mass. For strict loss tilt both laws by the same $t<0$ centering the ordinary gain. With $X=L+\sum_{i=1}^{n-1}Y_i$, reversing the two normalizations gives
+$$
+\log P(X<0)=\log E[e^{tL}]+(n-1)\log E[e^{tY}]+\log E_t[e^{-tX}\mathbf1_{\{X<0\}}].
+$$
+This recovered all 18 integer log losses to binary64 precision. A full-support product of 359 ordinary visits and 29 ordinary days followed by the launch shifts reproduced every monthly quantile and differed by less than $6.15\cdot10^{-11}$ ROI on signed lower 5% means. Both methods split the quantile atom to fill exactly 5%.
+
+At ordinary wrap tolerance $10^{-14}$ with caps of 131,072 cells for taker and 1,048,576 otherwise, all 90 calculator quantiles matched the reference cash indices and all 198 return fields agreed at eight significant digits. Each quantile level was over $3.66\cdot10^{-8}$ from either edge of its probability step. Absolute differences stayed below $4.49\cdot10^{-9}$ ROI on signed shortfall and $6.39\cdot10^{-12}$ on log loss. Trimming and wrap bounds cover distinct omissions. Neither bounds floating-point roundoff. If more priority can be purchased from the remaining balance, the operating law must retain that balance or prove an equivalent reduction. [Numerical precision](#accuracy-of-a-numerical-profile)
+
+### What are the timestamps of the two rival orders worth?
+
+For [M19](../medium/M19-fee-for-priority-in-an-eligible-recent-queue-suffix.md) use the [one-visit target](#value-of-seeing-the-executed-size) $H=37/8$ tick-lots on net launch gain $Y$. Minimize $E[(H-Y)^+]$ or equivalently maximize $E[\min(Y,H)]$, since their sum is $H$. Each dealer starts flat with $20.5U$, including the half-unit stake at par, and operating credit. Give each one opening lot on the nominated side, one opportunity to close and the option of staying out. The terminal position must be zero through execution. All costs count on the realized path [T §1.2]. This compares information available before submission for a specified horizon [T §3.3].
+
+**Admissible actions.** Every crossing limit trades one at $P+\varepsilon$. The one-tick spread has no inside price [T §18.3]. A deeper post faces three better lots and six protected lots at the next level before it could trade. The customer demands at most four. The legacy lot at $P$ always precedes the dealer. At equal rates the earlier arrival wins. The cheapest rates that can change rank are therefore $p_L=312500$ and $p_H=468750$, since the outside bids are one unit below each. A higher payment at unchanged rank is dominated. A resting order pays even on a miss [D:Hyperliquid, Priority fees].
+
+With no payment the dealer is fourth. At $p_L$ it is third. At $p_H$ it is second when the earlier addition is young and third when that addition is locked. For any allowed lag the earlier addition is either 200–260 ms or 410–470 ms old at effect, and the later is 100–160 ms old. These intervals stay on their respective sides of the 400 ms boundary. Summing the customer probabilities at or beyond rank [T §10.3] gives reaches $5/8,7/8,31/32$ for fourth, third and second. At reduction, posting at the new mark closes for certain and beats crossing by one tick pathwise. No deeper order guarantees closure.
+
+**Scores.** Take $c=1/16$, $f=\eta=1/8$ and integral $1\le J\le9$. A post with reach $q$ and payment $d$ earns $29/8+Jz-d$ on a hit and $-c-d$ on a miss. Crossing then posting earns $21/8+Jz$. As $E[z]=-1/16$, the raw means are $qg-c-d$ and $g-1-c$ with $g=(59-J)/16$. The two payments are $d_L=P/320$ and $d_H=3P/640$ at $P=96,104$. Both fit the endowment.
+
+At $J=1$ nothing exceeds $H$, so put $s=0$. At $J\ge2$ only $z=1$ can contribute excess. Its probability is $s=7/32$, independent of the customer. The excess is $J-1-d$ on a passive hit and $J-2$ on a cross. Subtracting these expectations gives
+$$
+ x=g-s(J-1),\qquad V(q,d)=qx-c-(1-qs)d,\qquad I=x-c-1+s
+$$
+for posting and crossing. Omission gives zero. Write $V_L=V(7/8,d_L)$. The loss from paying high when locked and the gain from paying high when young are
+$$
+ B=(1-7s/8)(d_H-d_L),\qquad A=3(x+s d_H)/32-B.
+$$
+The preference region is
+$$
+ I>0,\qquad V_L-V(5/8,0)=x/4-(1-7s/8)d_L>0,\qquad
+ V_L-I=1-s-x/8-(1-7s/8)d_L>0,\qquad A,B>0.
+$$
+For $J\ge2$, $x=(125-9J)/32$ and each difference is affine in $J,P$. Checking both prices at $J=2,9$ and separately at $J=1$ gives lower bounds $829/10240,1029/10240,123/16384,621/5120$ for the two low-rate advantages, $A$ and $B$, respectively. Here $I\ge17/32$. Setting $s=0$ throughout gives the same strict choices for the mean objective. Hence maker and mixed choose high only when the earlier rival is young.
+
+**Value of the history.** A rival without paid priority does best by crossing for $J\le6$ and posting for $J\ge7$. Now grant all paid rates. Let $\pi$ be the conditional probability of a young earlier rival given every input available to that dealer. Require the joint customer and shock law conditional on those inputs and age to be unchanged. Choosing low loses $\pi A$ against seeing the age, and choosing high loses $(1-\pi)B$. The minimum excess shortfall is therefore
+$$
+ E\big[\min\{\pi A,(1-\pi)B\}\big].
+$$
+Randomization cannot improve this conditional minimum. It is positive exactly when $0<\pi<1$ with positive probability. With $\pi=1/2$ and $J=5$ the rival pays high at $P=96$ and low at $104$. Its excess shortfall is $19191/327680$ tick-lots.
+
+| $J$ | M19 maker or mixed | Best payer with $\pi=1/2$ | Best ordinary order |
+|---:|---:|---:|---:|
+| 1 | 1.73632813 | 1.81445313 | 2.06250000 |
+| 5 | 2.69386292 | 2.75242920 | 2.96875000 |
+| 7 | 3.21241760 | 3.24487305 | 3.47656250 |
+| 8 | 3.47169495 | 3.49096680 | 3.65234375 |
+| 9 | 3.73097229 | 3.73706055 | 3.82812500 |
+
+Every useful payment leaves at most $0.2U$, below the next useful charge of at least $0.3U$. With identical continuation the wealth transform over $n\ge1$ visits is $B_0(\theta)B_{\rm op}(\theta)^{n-1}$, where $B_0$ is the launch transform. Only a finite gain comes from priority. Its mean contribution per second vanishes as $n$ increases. A dealer conserving the stake for a later opportunity would require a separate balance state and a different comparison.
+
+**Reproduction.** In [SuffixRound.settle](profile.py) enumerate $J=1,\ldots,9$, both sides, both ages, four sizes, three shocks and ten entries. Use omission, IOC, zero priority, each threshold and one rate unit on either side of each, and the highest affordable rate. Compare all 4,320 settlements with an independent signed cash and stake ledger. At $J=5$ and lags of 0, 30 and 60 ms, compare 1,440 pairs of closing choices and check 864 additional placements one and two ticks deeper at rates $0,p_L,p_H$. All reconciled within $10^{-14}$ tick-lots. For every conditional plan and the three aggregate choices at each $J$, one-state AdditiveKernel means over 240 seconds for $Y$ and $(H-Y)^+$ matched rational enumeration. The installed policy also matched the ledger on all 3,888 first visits over nine jumps, three modes, three lags and 48 physical outcomes.

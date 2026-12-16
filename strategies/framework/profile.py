@@ -226,7 +226,8 @@ class PriorityStake:
         px=grid.price(order.limit)
         if px<=0:
             return False
-        units=px*grid.units(order.lots)*(order.priority_rate/100_000_000)/self.terms.token_mark
+        units=float(_decimal(px)*_decimal(grid.units(order.lots))*int(order.priority_rate)
+                    /100_000_000/_decimal(self.terms.token_mark))
         if not _covers(self.units,sum(self.pending.values())+units):
             return False
         self.pending[identifier]=units
@@ -237,7 +238,7 @@ class PriorityStake:
 
     def charge(self, identifier):
         units=self.pending.pop(identifier)
-        self.units=max(0.,self.units-units)
+        self.units=max(0.,_add_units(self.units,-units))
         return units*self.terms.token_mark
 
     def statement(self, now):
@@ -922,7 +923,7 @@ class Market:
             basis_amplitude=0. if isinstance(self.customer_demand, (RenewedMidpointCustomer,
                               ContinuationSession, PairedSession, TransmissionSession, FundingSession,
                               MarginSession, TierSession, PoolSession, QuotaSession, ExpirySession,
-                              DepthSession, DisposalSession, RefillSession)) else self.half_spread,
+                              DepthSession, DisposalSession, RefillSession, SuffixSession)) else self.half_spread,
             basis_flip=self.reversion/2,
             depth_flip=self.signal_rate, volatility_flip=self.signal_rate, activity_flip=self.signal_rate,
             volatility_scales=(.75,1.25), activity_scales=(.5,1.5),
@@ -7520,6 +7521,18 @@ class _PriorityQueueBook(_PathQueueBook):
         if len(self.levels)>self.level_cap:
             raise RuntimeError("priority level cap exceeded; increase level_cap")
 
+    def renew_rival_quotes(self, bid, ask, execute, reducible):
+        """Preserve earned locks and timestamp both sides of a new outside pair."""
+        # Removing an aged rival can leave a younger dealer in the locked prefix.
+        for row in self.levels.values():
+            self._protect(row)
+        super().renew_rival_quotes(bid, ask, execute, reducible)
+        if not self.levels:
+            # The plain FIFO fast path represents a fresh pair as implicit depth.
+            # Here implicit depth predates the priority window.
+            self.store(1, bid, [(0, self.depth)])
+            self.store(-1, ask, [(0, self.depth)])
+
     def join(self,side,tick,owner,lots,rate=0):
         if not lots:
             return
@@ -8164,7 +8177,7 @@ class _MarketDriver:
         if self.publish_enabled and not self.book.external(-side, tick):
             self.publish(TouchDepletion(self.now, side))
 
-    def external_sweep(self, side, lots, informed, *, impact_multiple=1):
+    def external_sweep(self, side, lots, informed, *, impact_multiple=1, expire_at_cutoff=False):
         outside=self.book.outside()
         mid=outside.midpoint(self.env.grid, exact=self.exact_mark)
         prev=self.account.quantity
@@ -8179,6 +8192,9 @@ class _MarketDriver:
             self.last_signed_sweep = (self.now,side,lots)
         elif informed:
             self.sweep_mark_move(prev, side*self.env.informed_move)
+        if expire_at_cutoff:
+            # At an inclusive cutoff no residual should trade against the synthetic refresh.
+            self.expire_to(self.now, True)
         self.normalize_book()
         self.record("sweep",side,lots,informed)
 
@@ -13825,7 +13841,7 @@ class _ScheduledRound:
         path.advance_price(_add_units(path.env.customer_demand.at(slot+.25), lag))
         return path.observation()
 
-    def submit(self, path, mode, slot, orders, *, withdraw=False):
+    def submit(self, path, mode, slot, orders, *, withdraw=False, cutoff=None):
         env = path.env
         if len(orders) > 1 or any(o.size > env.size_benchmark for o in orders):
             raise ValueError("one instruction within the funded clip per window")
@@ -13843,7 +13859,9 @@ class _ScheduledRound:
         path.advance_price(due)
         path.expire_to(path.now, False)
         path.execute_due()
-        path.advance_price(env.customer_demand.at(slot+env.customer_demand.cutoff_quarters/4))
+        if cutoff is None:
+            cutoff = env.customer_demand.at(slot+env.customer_demand.cutoff_quarters/4)
+        path.advance_price(cutoff)
         path.expire_to(path.now, False)
 
     def close(self, path):
@@ -13872,10 +13890,10 @@ class _ScheduledRound:
             raise ValueError("expected four-slot incentive periods")
         self.check_service_book(env, extra_ticks)
 
-    def check_service_book(self, env, extra_ticks, *, messages=1):
+    def check_service_book(self, env, extra_ticks, *, messages=1, priority=False):
         law = env.customer_demand
         if not (self.block_seconds == env.decision == law.at(law.slots)
-                and env.snapshot_interval == law.slot and env.observation_delay == law.at(.25)
+                and env.snapshot_interval == law.slot and env.observation_delay == (.02 if priority else law.at(.25))
                 and .001 <= env.effect_delay <= law.at(.5)):
             raise ValueError("expected synchronized appointments and matching cutoffs")
         g = env.grid
@@ -13890,7 +13908,7 @@ class _ScheduledRound:
             raise ValueError("expected a whole-tick six-deep book and equal base fees")
         if any((env.sigma, env.informed_by_size, env.informed_move, env.hit_intercept,
                 env.news_rate, env.liquidation_rate, env.funding_cap, env.drift_amplitude,
-                env.reversion, env.dislocation, env.displayed_supply, env.passive_priority,
+                env.reversion, env.dislocation, env.displayed_supply, env.passive_priority and not priority,
                 env.hedge_depth_recovery)):
             raise ValueError("unexpected market process on the service calendar")
 
@@ -13906,6 +13924,163 @@ class _AggregatedRound(_ScheduledRound):
             masses[key] = masses.get(key, 0)+branch.weight
         for (cash, move), p in masses.items():
             yield MarketBranch(0, p, cash, move)
+
+
+@dataclass(frozen=True)
+class SuffixSession(_ScheduledFIFO):
+    """Public dated additions with deterministic rival rates and one endowed account."""
+    far: Fraction
+    reach: Fraction
+    low = 312500
+    high = 468750
+    slot = 120.
+    slots = 2
+
+    def __post_init__(self):
+        for key in ("far", "reach"):
+            p = getattr(self, key)
+            if not _band_input(p) or not 0 <= p <= 1:
+                raise ValueError("invalid opportunity probability")
+            object.__setattr__(self, key, _band_number(p))
+
+    def outcomes(self, env, launch):
+        sizes = ((1, 32), (3, 32), (1, 4), (5, 8))
+        r = self.reach
+        weights = tuple(Fraction(*p) for p in sizes) if launch else ((1-r)/4, (1-r)/4, (1-r)/2, r)
+        far = 1 if launch else self.far
+        eta = _band_number(env.informed_probability)
+        for side in (-1, 1):
+            for d, a in ((2, 1-far), (4, far)):
+                for young in (0, 1):
+                    for n, q in enumerate(weights, 1):
+                        for z in (-1, 0, 1):
+                            p = a*q*((1-z*eta)/4 if z else Fraction(1, 2))/4
+                            if p:
+                                yield (side, d, young, n, z), p
+
+    @staticmethod
+    def dispatch(env, origin, lag):
+        if (not _reported_number(lag) or not 0 <= _band_number(lag) <= Fraction(3, 50)
+                or not _reported_number(origin) or origin < 0 or origin % 240):
+            return ()
+        dates = []
+        for base in (origin, origin+120):
+            source, end = _add_units(base, 1.), _add_units(base, 1.1)
+            sent = _add_units(_add_units(base, 1.02), lag)
+            if not source < sent < env.effect_at(sent) <= end:
+                return ()
+            dates.append((source, sent, end))
+        return tuple(dates)
+
+
+def suffix_preset(name, *, far, reach, move, fee=.125, adverse=.125, message=.0625):
+    law = SuffixSession(far, reach)
+    base = _inventory_service_market(maker=fee, taker=fee, message=message, decision=240.)
+    return replace(base, name=name, customer_demand=law, half_spread=1., size_benchmark=1.,
+                   size_law=((1, 1.),), informed_probability=adverse, news_move=move,
+                   signal_rate=0., reversion=0., dislocation=0., initial_margin=.2,
+                   maintenance_margin=.1, snapshot_interval=law.slot, message_window=law.slot,
+                   effect_delay=.02, observation_delay=.02, passive_priority=PassivePriority(.5, 1.))
+
+
+class SuffixWindow(NamedTuple):
+    report: PathObservation
+    side: int
+    launch: bool
+    previous: Optional[KnownOrder]
+    lag: float = 0.
+
+
+class SuffixRound(_ScheduledRound):
+    """Start endowed, retain all priority payments, carry the signed terminal price."""
+    channels = _ScheduledRound.channels+("priority_fees",)
+
+    def states(self, env):
+        if (not isinstance(env.customer_demand, SuffixSession) or env.name == "Common"
+                or env.passive_priority != PassivePriority(.5, 1.) or env.grid.tick != 1
+                or env.grid.lot != 1 or env.capital_mark != 100 or env.news_move <= 0
+                or not _band_input(env.informed_probability) or not 0 <= env.informed_probability <= 1
+                or env.max_orders != 4 or env.message_window != 120 or env.effect_delay != .02
+                or env.size_benchmark != 1):
+            raise ValueError("expected the funded two-rate perpetual")
+        self.check_service_book(env, 10, messages=4, priority=True)
+        return (0, 1, 2, 3)
+
+    def observe(self, state, env):
+        if not _integer(state) or not 0 <= state <= 3:
+            raise ValueError("expected a launch or a previous terminal mark")
+        return env.customer_demand
+
+    def settle(self, env, mode, decision, state, side, distance, young, volume, z,
+               *, lag=0., final_exit=True, residue=None, verify_funding=False):
+        law = self.observe(state, env)
+        dates = law.dispatch(env, 0., lag)
+        if (not dates or not callable(decision) or not all(map(_integer, (side, distance, young, volume, z)))
+                or side not in (-1, 1) or distance not in (2, 4) or not state and distance != 4
+                or young not in (0, 1) or not 1 <= volume <= 4 or z not in (-1, 0, 1)
+                or type(final_exit) is not bool):
+            raise ValueError("invalid signed priority appointment")
+        side, distance, volume, z = map(int, (side, distance, volume, z))
+        launch = not state
+        path = _MarketDriver(env, "perpetual", 0, False, 128, 32, False)
+        stake = path.account.priority_stake
+        if state and mode != "taker":
+            # Every balance below the cheapest rank improvement has the same continuation.
+            units = .2 if residue is None else residue
+            if not _reported_number(units) or not 0 <= units <= .2:
+                raise ValueError("unexpected remaining priority balance")
+            stake.initial = stake.units = units
+        previous = (int(state)-2)*env.news_move if state else 0.
+        path.spot = path.initial_mark = _add_units(env.capital_mark, previous)
+        path.initial_nav = path.account.equity(path.mark())
+        path.sweep_mark_move(0., -previous)
+        price = int(env.capital_mark)-side*distance
+        path.book.renew_rival_quotes(min(price, price+side), max(price, price+side), None, path.reducible)
+        path.book.store(side, price, [(path.book.legacy, 1)])
+        for when, rate in ((.84 if young else .63, law.high-1), (.94, law.low-1)):
+            path.advance_price(when)
+            path.book.join(side, price, 0, 1, rate)
+            path.publish(PublicBookEvent(when, "add", side, price, 1))
+        ticket = None
+        for i, (source, sent, cutoff) in enumerate(dates):
+            path.advance_price(source)
+            if i:
+                path.sweep_mark_move(path.account.quantity, side*z*env.news_move)
+                mid = int(path.mark())
+                path.book.renew_rival_quotes(mid-1, mid+1, None, path.reducible)
+            path.publish_image()
+            path.advance_price(sent)
+            view = path.observation()
+            orders = decision(SuffixWindow(view, side, launch, ticket, lag), env, mode)
+            if (i and orders and not view.inventory or any(
+                    o.side != (-side if i else side) or o.reduce_only is not bool(i)
+                    or o.size != 1 or o.good_through != cutoff for o in orders)):
+                raise ValueError("expected one nominated lot through this cutoff")
+            self.submit(path, mode, i, orders, cutoff=cutoff)
+            if not i:
+                if path.known:
+                    ticket = next(iter(path.known.values()))
+                path.external_sweep(-side, volume, False, expire_at_cutoff=True)
+            elif final_exit:
+                path.external_sweep(side, 1, False, expire_at_cutoff=True)
+            else:
+                path.expire_to(path.now, True)
+            if path.resting or path.messages or path.account.holds or stake.pending:
+                raise ValueError("unsettled priority service")
+        if verify_funding and launch and mode != "taker" and stake.units > .2:
+            raise ValueError("the first payment left spendable stake, retain the actual balance as a state")
+        return self.close(path)
+
+    def branches(self, state, env, mode, decision):
+        masses = {}
+        for outcome, p in env.customer_demand.outcomes(env, not state):
+            cash, move, _, residual = self.settle(env, mode, decision, state, *outcome, verify_funding=True)
+            if residual:
+                raise ValueError("a continuing position requires an inventory state")
+            key = (2+outcome[0]*outcome[-1], cash, move)
+            masses[key] = masses.get(key, 0)+p
+        for (target, cash, move), p in masses.items():
+            yield MarketBranch(target, p, cash, move)
 
 
 @dataclass(frozen=True)
@@ -14023,19 +14198,13 @@ class RefillRound(_AggregatedRound):
                 if _band_number(proposal) < law.responses[strong].probability(shown, exact=True):
                     path.depth_change("add", side, 1)
             if i == 1-early:
-                # Depleting both outside lots leaves an order behind them unfilled.
-                # Reanchoring before expiry could cross it with an artificial third lot.
-                before = path.book.outside()
-                execute = path.outer_execution(-side, before.midpoint(grid, exact=True))
-                path.sweep_volume(-side, 2, None, False, execute)
-                path.report_depletion(-side, before)
+                path.external_sweep(-side, 2, False, expire_at_cutoff=True)
             elif i == 2 and final_exit:
-                path.external_sweep(side, 1, False)
-            path.expire_to(path.now, True)
+                path.external_sweep(side, 1, False, expire_at_cutoff=True)
+            else:
+                path.expire_to(path.now, True)
             if path.resting or path.messages or path.account.holds:
                 raise ValueError("unresolved order after the customer cutoff")
-            if i == 1-early:
-                path.normalize_book()
         return self.close(path)
 
 
