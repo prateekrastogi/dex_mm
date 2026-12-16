@@ -1672,6 +1672,35 @@ The complete regime uses these inputs and $1/(\kappa\,\mathrm{tick})=1$ for the 
 
 For the [exit stress](metrics.md#when-the-second-customer-is-absent), suppress just the last customer independently with probability $r$. Still publish the renewed exit book and process any IOC. Keep signed inventory through subsequent visits. For the [information comparison](metrics.md#how-much-can-a-dealer-earn-without-the-earlier-midpoint), use one visit with $a=1$, $J=6$, $.90\le x\le.97$, $4.5\le gJ\le4.9$. Add A1 and A2 spot books with the same reference, widths, tick, timing, costs and six lots per level. Each has a fair independent first customer and its own reversing customer. Keep the initial spot stock fully funded. Each account may use the public inputs in its signature. The larger information set allowed to the competing policies is specified in that comparison.
 
+### A final premium and two matches around settlement
+
+**FundingSession** is a synthetic [linear perpetual](#reference-modules) with fixed settlement notional. A final signed premium sample from an earlier measurement window becomes public one slot before funding. Trades from then on cannot change that fixing. A forecast subject to revision would require another state. The ordinary eight markets sample the basis at payment and do not announce this final value in advance. This experiment separates the time at which the **amount** becomes known from the time at which a **position** qualifies. [arXiv:2212.06888 pp. 11–15] [arXiv:2310.11771 pp. 6–8, 12–13] [arXiv:2605.06405 pp. 7–8]
+
+One visit lasts $A=4h=240$ seconds. Start flat with mark $P_0=8192$ ticks, one share per lot and unit tick. Supply six lots at every outside level, with best bid and ask one tick either side of the current mark. Use continuous FIFO, one live instruction, one message per slot, no cancel cost, inclusive expiry, maker and taker charges .125 and .25 ticks per share and submission charge .05 tick-lots. Delivery and effect each take $h/4$. Initial and maintenance margin fractions are .2 and .1. Use operating credit, no fee tiers, rewards, other news, drift, diffusion, liquidation or unscheduled arrivals. The traded mark and oracle agree. The earlier premium is a separate contractual input.
+
+| Time since renewal | Matching and cash |
+|---|---|
+| $h$ | Publish the centered book, account and signed final sample $sL$ in ticks, with settlement date $2h$. |
+| $5h/4$ | Deliver the report. An immediate response takes effect at $3h/2$. |
+| $7h/4$ | Process any instruction due, then match one external lot and, with probability $\rho$, a second on the same side. |
+| $2h$ | Pay funding on the left-limit balance. Match the second lot if still due. Expire any opening remainder. |
+| $3h$ | Move the common mark by $sJZ$ ticks. Restore the outside book around it and publish the new image. |
+| $13h/4$ | Deliver the image and earlier receipts. A reduction can take effect at $7h/2$. |
+| $15h/4$ | After effect, an outside buyer then seller each sweep two lots, even after a missed opening. Expire any residual. |
+| $4h$ | Reconcile private reports, marked wealth and inventory. |
+
+The sign $s$ is fair and independent of $L$, which is 14 with probability $x$ and 5 otherwise. Apply $F_0=0$, $k_F=1/2$ and $F_{\max}=6/8192$ per settlement. Thus $P_0F=sD$ in ticks, $D=\min(L/2,6)$. Each eligible long lot pays $sD$ tick-lots, and each eligible short receives that amount. Both external opening lots have aggressor sign $s$ with probability $p$ and $-s$ otherwise, with buys positive. Independently of that choice, $L$ and the early indicator, $Z=0$ with probability $1-a$, and $\Pr(Z=j)=a(1+j\eta)/2$ for $j=\pm1$. Use independent draws each visit. The sign dependence of the later mark and the timing of the two orders are assumptions of this particular experiment. [T §2.5] [T §14.3]
+
+| Illustrative market | High premium probability $x$ | Early second lot probability $\rho$ |
+|---|---:|---:|
+| Occasional cap | .25 | .25 |
+| Split settlement | .5 | .5 |
+| Early second lot | .5 | .875 |
+
+Here $J=4$, $p=a=.5$, $\eta=.25$. The half-spread ratio is $1/8192$, the tick to spread ratio $.5$, and a single receiver lot at the front fills with probability $.5$. Two such opportunities give expected opposing volume $2p$ lots. The fee ratios are .125 and .25 and the ticket cost per expected one-lot opportunity is .1. Immediate toxicity and diffusion vanish. The scheduled RMS move in half-spreads is $J\sqrt a$, with mean loss $Ja\eta$ per receiving lot. The average signed rate vanishes. For two eligible receiving lots, the transfer relative to the gross scale $2p$ is $D/p$. When only one lot qualifies halve that ratio. These conditional funding and inventory exposures supplement the zero base-rate and diffusion ratios.
+
+**FundingRound** applies the same funding ledger as the general market driver. Its eligibility record precedes even a trade stamped exactly at settlement. At renewal the strategy must be flat to use the one-state kernel. A missing exit leaves a signed position, which continues to earn or owe the next transfer. Whole-tick translation of an entire visit preserves gain because opening and closing quantities cancel, fees are per share and the transfer uses fixed notional. This permits arithmetic marks and cumulative cash without a price-level grid under operating credit. The [wallet test](metrics.md#capital-needed-to-reach-the-funding-exit) restores admission checks at the actual mark for a single visit. [T §14.4] [arXiv:2605.06405 pp. 7–8]
+
 ### Illustrative verification contracts
 
 These two fixtures have their own declared clocks. The first reproduces the specification's acceptance case. The second gives an independent block example in which even the finite-horizon ROI quantiles are available in closed form. They are mathematical test environments for the calculator. Catalogue comparisons use the table above.

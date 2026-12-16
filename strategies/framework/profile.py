@@ -817,7 +817,7 @@ class Market:
             law = tuple((_grid_scalar(k), _grid_scalar(p)) for k, p in getattr(self, name))
             object.__setattr__(self, name, law)
         if self.anchor_session is not None or isinstance(
-                self.customer_demand, (ContinuationSession, TurnoverSession, CapacitySession, TransmissionSession)):
+                self.customer_demand, (ContinuationSession, _ScheduledFIFO)):
             # The clock, cash debits and probability masses must use the
             # same published decimals as the policy, also on replacement.
             for name in ("decision", "snapshot_interval", "message_window", "effect_delay",
@@ -825,7 +825,7 @@ class Market:
                          "new_cost", "half_spread", "capital_mark", "size_benchmark", "news_move", "kappa"):
                 value = getattr(self, name)
                 if (name in ("decision", "kappa") or name == "informed_probability" and
-                        isinstance(self.customer_demand, (TurnoverSession, CapacitySession, TransmissionSession))) and isinstance(value, Fraction):
+                        isinstance(self.customer_demand, _ScheduledFIFO)) and isinstance(value, Fraction):
                     continue
                 if not _reported_number(value):
                     raise ValueError("scheduled market requires finite numerical inputs")
@@ -843,7 +843,7 @@ class Market:
                 raise ValueError("use the vacancy session as a separate FIFO market")
         if self.customer_demand is not None and not isinstance(self.customer_demand, (
                 MidpointCustomer, WholeOrderCustomer, ResponsiveCustomer, PairedCustomer,
-                SweepRecoveryCustomer, ContinuingCustomer, TurnoverSession, CapacitySession, TransmissionSession)):
+                SweepRecoveryCustomer, ContinuingCustomer, _ScheduledFIFO)):
             raise ValueError("unsupported scheduled customer law")
         if self.hedge_depth_recovery is not None and not isinstance(self.hedge_depth_recovery,HedgeDepthRecovery):
             raise ValueError("invalid hedge depth recovery contract")
@@ -917,7 +917,7 @@ class Market:
             use_venue1_rewards=catalogue_common, use_venue1_tiers=catalogue_common,
             dislocation_flip=self.reversion/2, dislocation_ou_vol=self.dislocation*sqrt(2*self.reversion),
             basis_amplitude=0. if isinstance(self.customer_demand, (RenewedMidpointCustomer,
-                              ContinuationSession, PairedSession, TransmissionSession)) else self.half_spread,
+                              ContinuationSession, PairedSession, TransmissionSession, FundingSession)) else self.half_spread,
             basis_flip=self.reversion/2,
             depth_flip=self.signal_rate, volatility_flip=self.signal_rate, activity_flip=self.signal_rate,
             volatility_scales=(.75,1.25), activity_scales=(.5,1.5),
@@ -1010,12 +1010,12 @@ class Market:
             move = law.continuation_move
             adverse = expected_news*move
             displacement = (law.pulse_lots//self.size_at_depth)*self.grid.tick
-        if product=="perpetual" and isinstance(self.customer_demand, TransmissionSession):
+        if product=="perpetual" and isinstance(self.customer_demand, (TransmissionSession, FundingSession)):
             law = self.customer_demand
             if h != law.at(law.slots):
-                raise ValueError("transmission numbers use a complete visit")
-            nu = probability = .5
-            gross = z*w/h
+                raise ValueError("scheduled numbers use a complete visit")
+            nu = probability = float(law.contra) if isinstance(law, FundingSession) else .5
+            gross = 2*nu*z*w/h
             expected_news = float(law.active)
             move = self.news_move
         return dict(u_s=w/p, u_g=self.grid.tick/(2*w), nu=nu, u_k=self.kappa*w,
@@ -1069,11 +1069,16 @@ class Market:
         return tuple((z, d, p) for (z, d), p in outcomes.items() if p > 0)
 
     def funding_rate(self, observed_basis):
-        raw = self.funding_base + self.funding_slope * observed_basis / self.capital_mark
-        return max(-self.funding_cap, min(self.funding_cap, raw))
+        base, slope, mark, cap = self.funding_base, self.funding_slope, self.capital_mark, self.funding_cap
+        if isinstance(self.customer_demand, FundingSession):
+            base, slope, mark, cap, observed_basis = map(_band_number, (base, slope, mark, cap, observed_basis))
+        return max(-cap, min(cap, base + slope * observed_basis / mark))
 
     def funding_cash(self, held_units, observed_basis):
-        return -held_units * self.capital_mark * self.funding_rate(observed_basis)
+        units, mark = held_units, self.capital_mark
+        if isinstance(self.customer_demand, FundingSession):
+            units, mark = map(_band_number, (units, mark))
+        return -units * mark * self.funding_rate(observed_basis)
 
     def reward(self, maker_volume, other_score=None):
         if other_score is None:
@@ -1989,7 +1994,7 @@ def preset_account(market, asset, product, *, check_wallet=True, reserves=0.):
     else:
         raise ValueError("unknown instrument")
     terms = lower, upper, market.capital_mark, market.initial_margin, reserves
-    if isinstance(market.customer_demand, (TurnoverSession, CapacitySession, TransmissionSession)):
+    if isinstance(market.customer_demand, _ScheduledFIFO):
         # Set the opening balance in the same decimal units as the payments.
         terms = tuple(map(_band_number, terms))
     total = float(position_capital(product, *terms))
@@ -3636,6 +3641,7 @@ def verify_service_clock():
                       (RecoverySession(24., 16, 5, 5, .875, 6.), 1/3),
                       (TurnoverSession(20., .25), 1/3),
                       (TransmissionSession(40., .75, .875, .92), 1/3),
+                      (FundingSession(60., .5, .75), 1/3),
                       (CapacitySession(20., 3, .25, 1/16, 15/16), 1/3)):
         try:
             replace(law, slot=slot)
@@ -6764,7 +6770,11 @@ def _band_number(value):
 
 
 def _reported_number(value):
-    return (_integer(value) or isinstance(value, (float, np.floating))) and isfinite(value)
+    try:
+        return (_integer(value) or isinstance(value, (float, np.floating))) and isfinite(value)
+    except OverflowError:
+        # An integral report can exceed the range of the execution clock.
+        return False
 
 
 def _band_input(value):
@@ -7382,7 +7392,7 @@ class _MarketDriver:
         self.last_fill = None
         self.last_depletion = None
         self.channel_residuals = {}
-        self.decimal_bills = isinstance(env.customer_demand, (TurnoverSession, CapacitySession, TransmissionSession))
+        self.decimal_bills = isinstance(env.customer_demand, _ScheduledFIFO)
         self.flows = dict.fromkeys(("spread","fees","fair_value_basis","fill_mark","inventory_mark",
                                    "funding","rewards","messages","liquidation_penalty"),0.)
         if self.priority is not None:
@@ -7883,7 +7893,7 @@ class _MarketDriver:
 
     def external_sweep(self, side, lots, informed, *, impact_multiple=1):
         outside=self.book.outside()
-        mid=outside.midpoint(self.env.grid)
+        mid=outside.midpoint(self.env.grid, exact=self.exact_mark)
         prev=self.account.quantity
         self.sweep_volume(side,lots,None,False,self.outer_execution(side,mid))
         self.report_depletion(side, outside)
@@ -8110,14 +8120,18 @@ class _MarketDriver:
         self.book.renew_rival_quotes(touch.bid, touch.ask, execute, self.reducible)
         self.record("rival_renewal", touch.bid, touch.ask)
 
+    def funding_boundary(self, basis, due):
+        """Take the left-limit balance before any order or publication at this date."""
+        self.funding_eligibility = (self.now, self.account.quantity, basis, self.account.stopped)
+        if due and not self.account.stopped:
+            cash = self.account.apply_funding(self.env, basis)
+            self.add_flow("funding", cash)
+            self.record("funding", self.account.quantity, basis, cash)
+
     def process(self, keys, mode, policy, horizon, *, publish_mesh=True):
         e=self.env
         if self.product == "perpetual" and ("mesh" in keys or "funding" in keys):
-            self.funding_eligibility = (self.now, self.account.quantity, self.basis(), self.account.stopped)
-        if "funding" in keys and not self.account.stopped:
-            cash=self.account.apply_funding(e,self.basis())
-            self.add_flow("funding", cash)
-            self.record("funding",self.account.quantity,self.basis(),cash)
+            self.funding_boundary(self.basis(), "funding" in keys)
         if "incentive" in keys and not self.account.stopped:
             credit=self.incentives.advance(self.now)
             self.account.add_cash(credit)
@@ -8417,6 +8431,8 @@ class _EvaluationTap:
 
 
 def _validate_path(env,product,mode,horizon):
+    if isinstance(env.customer_demand,FundingSession):
+        raise ValueError("use FundingRound for the published fixing and eligible balance")
     if isinstance(env.customer_demand,TransmissionSession):
         raise ValueError("use TransmissionRound for the delayed follower move")
     if isinstance(env.customer_demand,CapacitySession):
@@ -12868,8 +12884,12 @@ class PairedRound:
                                     yield MarketBranch((nxt,result.score,w),p*half*t*v*a*b,cash,move)
 
 
+class _ScheduledFIFO(_ServiceClock):
+    """Fixed, signed whole-lot services with decimal prices and payments."""
+
+
 @dataclass(frozen=True)
-class TurnoverSession(_ServiceClock):
+class TurnoverSession(_ScheduledFIFO):
     """One urgent transfer followed by two possible disposal windows."""
     slots = 6
     slot: float
@@ -13170,7 +13190,7 @@ class _ScheduledRound:
 
 
 @dataclass(frozen=True)
-class TransmissionSession(_ServiceClock):
+class TransmissionSession(_ScheduledFIFO):
     """Two B1 midpoint publications, a later P1 move and two FIFO customers."""
     slot: float
     near: Fraction
@@ -13295,6 +13315,144 @@ class TransmissionRound(_ScheduledRound):
         return self.close(path)
 
 
+@dataclass(frozen=True)
+class FundingSession(_ScheduledFIFO):
+    """A signed final premium sample and two lots straddling a legal payment date."""
+    slot: float
+    high: Fraction
+    early: Fraction
+    active: Fraction = Fraction(1, 2)
+    response: Fraction = Fraction(1, 4)
+    contra: Fraction = Fraction(1, 2)
+    slots = 4
+    cutoff_quarters = 3
+
+    def __post_init__(self):
+        if not _reported_number(self.slot) or _band_number(self.slot) < Fraction(1, 250):
+            raise ValueError("the quarter-slot feed and order delays must support 1 ms")
+        object.__setattr__(self, "slot", _grid_scalar(self.slot))
+        for name in ("high", "early", "active", "response", "contra"):
+            x = getattr(self, name)
+            if not _band_input(x) or not 0 <= x <= 1:
+                raise ValueError("expected probabilities and a nonnegative response in [0,1]")
+            object.__setattr__(self, name, _band_number(x))
+        self._check_clock()
+
+    def outcomes(self, env):
+        for premium, weight in ((5, 1-self.high), (14, self.high)):
+            for sign in (-1, 1):
+                for customer in (-1, 1):
+                    hit = self.contra if sign == customer else 1-self.contra
+                    for early, prob in ((True, self.early), (False, 1-self.early)):
+                        for move in (-1, 0, 1):
+                            chance = self.active*(1+move*self.response)/2 if move else 1-self.active
+                            p = weight*prob*chance*hit/2
+                            if p:
+                                yield (sign*premium, customer, early, sign*move), p
+
+
+def funding_preset(name, *, high, early, contra=.5, move=4, active=.5, response=.25, slot=60.,
+                   maker=.125, taker=.25, message=.05):
+    """Fixed settlement notional. The last eligible premium is published one slot before payment."""
+    law = FundingSession(slot, high, early, active, response, contra)
+    base = _inventory_service_market(maker=maker, taker=taker, message=message, decision=law.at(4))
+    return replace(base, name=name, customer_demand=law, size_benchmark=2., half_spread=1.,
+                   size_law=((1, 1.),), informed_probability=0., news_move=move, dislocation=0.,
+                   signal_rate=0., reversion=0., initial_margin=.2, maintenance_margin=.1,
+                   funding_period=base.decision, funding_base=0., funding_slope=.5,
+                   capital_mark=8192., funding_cap=6/8192, observation_delay=law.at(.25),
+                   effect_delay=law.at(.25), snapshot_interval=law.slot,
+                   max_orders=1, max_messages=1, message_window=law.slot)
+
+
+class FundingFixing(NamedTuple):
+    source: float
+    settlement: float
+    premium_ticks: int
+
+
+class FundingWindow(NamedTuple):
+    report: PathObservation
+    fixing: Optional[FundingFixing]
+    lag: float = 0.
+
+
+class FundingRound(_ScheduledRound):
+    """The second customer lot may match after funding at the very same timestamp."""
+
+    def states(self, env):
+        law = env.customer_demand
+        if not isinstance(law, FundingSession) or not (
+                self.block_seconds == env.decision == env.funding_period == law.at(4)
+                and env.snapshot_interval == env.message_window == law.slot
+                and env.observation_delay == law.at(.25) and .001 <= env.effect_delay <= law.at(.5)):
+            raise ValueError("use the four-slot funding clock")
+        grid = env.grid
+        if (env.batch_interval or env.matching != "continuous" or env.max_messages != 1
+                or env.max_orders != 1 or env.depth_imbalance or env.size_at_depth != 6
+                or env.size_law != ((1, 1.),) or env.size_benchmark != grid.units(2)
+                or grid.minimum_size > grid.lot or grid.minimum_notional or grid.price_origin
+                or env.half_spread != grid.tick or _decimal(env.capital_mark) % _decimal(grid.tick)
+                or env.news_move < 0 or _decimal(env.news_move) % _decimal(grid.tick)
+                or not grid.can_report_lots(2) or not grid.can_report_half_ticks(
+                    abs(_decimal(env.capital_mark))+_decimal(env.news_move)+6*_decimal(grid.tick))
+                or not 0 <= env.maker_fee <= env.taker_fee or env.new_cost < 0):
+            raise ValueError("expected a centered two-lot contract on a six-deep FIFO book")
+        if (not all(_band_input(z) and z > 0 for z in (env.funding_slope, env.funding_cap))
+                or not _band_input(env.funding_base) or env.funding_base
+                or any((env.sigma, env.informed_probability, env.informed_by_size, env.informed_move,
+                        env.hit_intercept, env.news_rate, env.liquidation_rate, env.drift_amplitude,
+                        env.reversion, env.dislocation, env.displayed_supply, env.passive_priority,
+                        env.hedge_depth_recovery))):
+            raise ValueError("use a symmetric capped fixing without other market processes")
+        return (0,)
+
+    def settle(self, env, mode, decision, premium, customer, early, move, *, lag=0.,
+               initial_lots=0, exit_buy=True, exit_sell=True):
+        law = env.customer_demand
+        if not callable(decision) or not law.supports_lag(env, lag, (1, 3)):
+            raise ValueError("both orders must be able to reach their first customer")
+        if (not all(map(_integer, (premium, customer, move, initial_lots)))
+                or abs(int(premium)) not in (5, 14) or abs(int(customer)) != 1
+                or abs(int(move)) > 1 or abs(int(initial_lots)) > 2
+                or any(type(flag) is not bool for flag in (early, exit_buy, exit_sell))):
+            raise ValueError("invalid premium, customer, move or position")
+        path = _MarketDriver(env, "perpetual", 0, False, 128, 32, False)
+        if initial_lots:
+            path.confirmed_q = path.account.quantity = env.grid.shares(int(initial_lots))
+            path.account.add_cash(-path.account.quantity*path.initial_mark)
+        fixing = FundingFixing(law.at(1), law.at(2), int(premium))
+        for slot in (1, 3):
+            path.advance_price(law.at(slot))
+            if slot == 3:
+                path.sweep_mark_move(path.account.quantity, int(move)*env.news_move)
+            center = env.grid.price_index(path.mark(), "nearest")
+            view = self.deliver(path, slot, center-1, center+1, lag)
+            orders = decision(FundingWindow(view, fixing if slot == 1 else None, lag), env, mode)
+            if any(order.reduce_only != (slot == 3) for order in orders):
+                raise ValueError("only the final appointment permits reductions")
+            self.submit(path, mode, slot, orders)
+            if slot == 1:
+                path.external_sweep(int(customer), 1, False)
+                if early:
+                    path.external_sweep(int(customer), 1, False)
+                path.expire_to(path.now, True)
+                path.advance_price(fixing.settlement)
+                path.funding_boundary(fixing.premium_ticks*_band_number(env.grid.tick), True)
+                path.expire_to(path.now, False)
+                if not early:
+                    path.external_sweep(int(customer), 1, False)
+            else:
+                if exit_buy:
+                    path.external_sweep(1, 2, False)
+                if exit_sell:
+                    path.external_sweep(-1, 2, False)
+            path.expire_to(path.now, True)
+            if path.resting or path.messages or path.account.holds:
+                raise ValueError("order survived its funded window")
+        return self.close(path)
+
+
 class _ThreeWindowRound(_ScheduledRound):
     def states(self, env):
         law = env.customer_demand
@@ -13395,7 +13553,7 @@ class TurnoverRound(_ThreeWindowRound):
 
 
 @dataclass(frozen=True)
-class CapacitySession(_ServiceClock):
+class CapacitySession(_ScheduledFIFO):
     """An announced whole-order opportunity between ordinary acquisition and resale."""
     slots = 6
     slot: float

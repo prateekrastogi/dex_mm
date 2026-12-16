@@ -9761,3 +9761,105 @@ For a held position $L_1=0$. The opportunity to sell a carried long passively de
 With timing storage allocated beforehand and a collection before each mode, no collections occurred in the measured intervals. The maximum thread time was .282 ms rounded up. Three of 188,544 calls were still late, using less than .25 ms of thread time each. Their maximum elapsed time was 16.344 ms rounded up. The respective maker, taker and mixed 99th percentiles were below .064, .072 and .070 ms. These observations support keeping allocation and cleanup outside the decision path and checking the clock at dispatch. They do not identify the cause of the first missed deadline.
 
 With the same policy and 10 ms threshold, the second individual check used Darwin arm64, Python 3.9.6, and 7,856 timed decisions per mode. Maximum elapsed times were 7.941, .422 and 2.111 ms rounded up. Loading and preparing the cases took .550 s and peak process memory through the timed checks was 120,340,480 bytes. In separate input tests 36 pairs of histories agreed on both latest prices and the entire P1 image but had opposite earlier B1 changes. Both openers selected opposite sides or both declined the wide taker entry, as required. Checks included 858 malformed observations, 120 invalid requests, 1,350 fee and tick boundaries, 576 carried positions and 240 shifted dates. The shared clock change also passed the E19 and E20 calendar proofs at 406 parameter points and 6,480 appointment tests.
+
+## Valuing a position at the funding cutoff
+
+### Which side of a payment date changes the order?
+
+Use the [two-match funding experiment](environment.md#a-final-premium-and-two-matches-around-settlement). Gains below are in tick-lots, with $U$ the value of one tick on one lot. A passive order at the mark gets its first lot before the payment or misses entirely. On a hit the second lot always trades if exposed, but participates in the transfer only with probability $\rho$. Moving it from the early match to the match immediately after payment reduces funding by exactly $D$ and keeps the same fee, variation and exit. A two-lot immediate entry has both lots eligible. These are different distributions even with identical volume. [arXiv:2605.06405 pp. 7–8]
+
+At the published charges the maker and mixed second passive lot has a conservative hurdle of $77/40$ ticks. Thus the size steps occur at $\rho=77/240$ on the high fixing and $77/100$ on the low one. To recover the whole Sharpe frontier, condition on the fixing and the opening fill. Let $n$ denote size, $u=0$ for one lot, $u=1$ for two immediate lots and $u=\rho$ for two passive lots. If $K$ includes the two tickets, spread and execution charges, then
+$$
+m_f=D(1+u)-K-n/2,\qquad
+V_f=31n^2/4+D^2u(1-u).
+$$
+Indeed, $E[JZ]=.5$ and $E[(JZ)^2]=8$. The second eligibility draw is independent of $Z$. On a submitted opening with fill probability $l$, mix $(m_f,V_f+m_f^2)$ with $(-.05,.05^2)$ at weights $l,1-l$. Use $(0,0)$ on abstention. Average the two pairs over fixings to get mean $m$ and second moment $r$. Among positive means, comparing $m_i^2r_j-m_j^2r_i$ to zero cancels the common product $m_i^2m_j^2$. For instance at $\rho=.5$, maker has $(.8+2.875x,419/80+6743x/160)$, taker has $(5.9x,65.81x)$ and mixed has $(19/80+453x/80,2569/640+197747x/3200)$.
+
+| Vary $0<x<1$ | Interior ties in increasing order, rounded | Leader as $x$ increases |
+|---|---|---|
+| $\rho=.25$ | maker/mixed .427251836, maker/taker .449605403 | maker then mixed at the first tie |
+| $\rho=.5$ | maker/mixed .266545890, maker/taker .288567105 | maker then mixed at the first tie |
+| $\rho=.875$ | taker/mixed .038051774, maker/taker .398183407, maker/mixed .481356679 | maker then taker at the middle tie |
+
+At fixed $x=.25$ maker leads until $77/240$, where adding the second high-fixing order moves mixed ahead. In this cell the maker advantage has the sign of
+$$
+298952400\rho^2+83475460\rho-67665351.
+$$
+Maker recovers the lead above its positive root .356202624395 and keeps it. At $x=.5$ mixed leads for $\rho<.77$. At equality the newly admitted low-fixing lot reduces mixed Sharpe from .03923106 to .03542599 per square-root second. Taker at .03870671 leads from then on. The later tie at .944611906010 is between the losing alternatives. An improvement in fill timing can reduce Sharpe because the dealer changes size.
+
+For each open cell, isolate all roots of the three rational polynomials in the varying probability to intervals no wider than $10^{-20}$. Compare the signs at one interior point between changes and use the larger size at its admission threshold. Checking the three interior quartile points of each cell and both sides of every interior tie at distance $10^{-7}$ gave 135 kernel evaluations. The two rates agreed within $2.2\times10^{-16}$ relative and every strict ranking agreed. Another 36 mode checks used the exact two size thresholds and probabilities $10^{-16}$ to either side.
+
+**Execution fees.** Increase both charges by $d\ge0$ ticks. The low passive entry survives through $d=.2625$, the high immediate entry through $1.45$ and the high passive through $2.0125$. For additional passive size intersect these ranges with $2d\le\rho D-1.925$. The active extra endpoints are .13125, .5375 and 1.6625 over the three markets. Between changes each whole filled lot costs another $2d$ across both executions. With only the high passive entry left and one lot requested, mixed earns
+$$
+x\{.5[6-.5-1.375-2d-.1]-.5(.05)\}=x(1.9875-d).
+$$
+Thus a customer can meet the reservation requirement on a hit while the strategy loses on average because the unused quotes also cost money. Maker still has a cheaper passive exit. Taker stops submitting above 1.45 with no negative intermediate cell. At 54 intervals across the nine market and mode pairs the matched ledger verified the slope, endpoint signs and size changes. The other checks covered 18,144 settlements in total including the fee tests, both adjacent jump sizes around each zero, the three maker flow thresholds, changes in response and 270 residence probabilities at six combinations of lag and effect delay.
+
+### Capital needed to reach the funding exit
+
+Use actual positive mark $S$ in ticks and wealth in tick-lots. The profile normalizes by the opening two-lot margin $C=.4(8192)=3276.8$ under operating credit. At admission a wallet also needs the fees, ticket and execution loss at the **limit**, even when the displayed touch is better. A two-lot high-fixing IOC with room $6-.5-1.25-.1=4.15$ can pay three ticks through the mark once the taker charge and grid are applied. It requires $.4S+2(3+.25)+.05=.4S+6.55$. A two-lot order resting at the mark needs $.4S+.30$. [Admission ledger](environment.md#wealth-observability-and-admissibility)
+
+The reduction can be the binding order. A passive short of two with only the first lot eligible has gained $D-.25-8-.10$ after a four-tick rise and both submissions, before a reducing fill. The unfilled reduction leaves two lots requiring $.4(S+4)$. Filling a reducing lot releases more margin than its worst execution loss for $S\ge100$. Thus the extra requirement relative to $.4S$ is $9.95-D$. A long facing the adverse fall needs less collateral. A second eligible unit can only help. On an immediate two-lot opening both qualify and gain $12-2.5-8-.1$ before the close fill, leaving a worst excess of .2. A single lot has at least $.2S$ of slack relative to the two-lot allocation, more than any such loss at $S\ge100$. At intermediate times the maintenance fraction is only .1 and these opening and closing bounds also cover the marked loss before a reducing order.
+
+| Extra wallet above two-lot margin for one visit | Maker | Taker | Mixed |
+|---|---:|---:|---:|
+| Occasional cap | 0 | 6.55 | 6.55 |
+| Split settlement | 3.95 | 6.55 | 6.55 |
+| Early second lot | 7.45 | 6.55 | 7.45 |
+
+The wallet replay at the opening mark admits every path at the respective amounts. Each positive extra amount fails on at least one outcome when reduced by $10^{-6}$. In Occasional cap maker the actual requirement is below the two-lot allocation. The test keeps the full two-lot denominator.
+
+**What an extra 24 buys.** Start instead with 3308.25 and stop before a fresh visit if $S<100$ or equity is below $.4S+7.45$. Let $Y_k$ be cumulative gain. Up to that stop, execution agrees with the continuing profile. Across all nine settings the one-visit joint transform $E\exp(.08\Delta S-.2\Delta Y)$ is below .928126. This uses the same signed price and cash on each of 432 branches. For a rational check, divide each exponent by eight, sum the exponential series through degree 22 and bound the remaining terms by $2/23!$ since the reduced magnitude is below one. Raise the two positive endpoints to the eighth power and average. The shared transform agreed within $6.7\times10^{-16}$ absolutely.
+
+Consequently the conditional expected next value of $\exp(.08(S_k-8192)-.2Y_k)$ is at most its current value. Freeze the process at first breach of the cash threshold. By iterated conditioning its expectation at the end is at most one, while on breach it exceeds $e^{.2(24)}$. The probability is at most $e^{-4.8}$. Separately, $E e^{-t\Delta S}=(1+\cosh(4t))/2=\cosh^2(2t)\le e^{4t^2}$ by $(2j)!\ge2^j j!$. Freeze $e^{-t(S_k-8192)-4kt^2}$ at the first price breach through visit $n$. Minimizing the resulting upper bound over $t>0$ gives $\exp[-8092^2/(16n)]$. At $n=10800$ the sum of the two bounds is below .00823. This controls the chance of leaving the operating policy during thirty days. Stopping can still alter the tails materially, especially the probability of a loss. [Exponential bounds](#edge-risk-and-tails)
+
+### What a rival can earn on the same fixing
+
+Compare gains over one visit under the [funding law](environment.md#a-final-premium-and-two-matches-around-settlement) with $.5\le x\le.9$ and $.25\le\rho\le.7$. Keep the other published parameters. Minimize the exponential loss factor $E e^{-Y/64}$, with $Y$ measured in tick-lots. All four start with marked wealth 10,000, allocated before the fixing. The P1-only accounts may leave cash idle and trade at most two lots. There is no borrowing, cross-credit or transfer. All wealth includes the asset value of any initial stock and its subsequent revaluation. A terminal position receives its mark. Every comparator can leave it open instead of paying for a reduction. [T §11.1] [T §14.4]
+
+On this region M08 mixed takes two on the high fixing and posts one on the low. The second low passive lot fails the hurdle even at $\rho=.7$. Write $j=4Z$. The high gain is $12-2j-5.1$ and the low is $2.5-j-1.475$ on a hit or $-.05$ on a miss. The factor is affine in $x$. E15 sees no displacement of the executable midpoint from the native mark. All 144 funded E15 replays across outcomes and modes give zero gain.
+
+**Perpetual plus spot.** Add an A1 book for the same underlying at the same mark, spread, six-lot depth, fees and dates. There are no incoming spot customers. A post receives no fill. An IOC costs at least 1.25 per lot before its ticket. An opening spot order expires before the mark refresh. For a matched unit H06 needs at least 8192 of spot purchasing power or inventory. At 10,000 total, a second perpetual lot cannot be funded in addition. For example earmark 8250 for spot and 1750 for P1. At A1 hold cash or one share plus 58. A change of one spot unit earns at most .5 conditional mean mark advantage before its costs. The initial stock's own expected move given $D$ is zero by sign symmetry, since the stock is chosen before the sign. This averaging must precede the inequality below.
+
+Allow either P1 side, a missed or absent hedge and all execution roles even when no package could result. Given $D$, the highest mean of a single P1 lot is bounded by
+$$
+b_D=\max\{0,D-1.8,(D-.625)/2-.05\}.
+$$
+An immediate order pays one tick plus .25 and the ticket and loses .5 on variation in expectation. A post hits half the time, pays .125 on a fill and always pays the ticket. The opposite side reverses the net transfer and mark and cannot improve this maximum. A reduction at the new mark can only add expense. Hence $b_{2.5}=.8875$ and $b_6=4.2$. Convexity of the exponential conditional on $D$ bounds the rival factor below by $(1-x)e^{-.8875/64}+xe^{-4.2/64}$. This argument allows any dependence of the decision to hedge on observed fills. It would need revision with borrowing or an additional source of spot edge.
+
+**A margin-based price.** At a centered book, a nonnegative risk haircut to the mark cannot authorize an immediate opening against a one-tick half-width with a positive fee. Give M09 substantially more freedom on the passive side. It may choose either sign, zero, one or two lots, and even a shorter lifetime ending after all sweeps stamped $7h/4$, all using the signed final sample. Joining a queue of six cannot attract either of two outside lots. Only posting at the midpoint can fill. A miss loses .05. Write $u=1$ for the receiving side and $-1$ otherwise. On a hit let $n$ be actual size, $P$ the number eligible. The terminal gain under free marking is
+$$
+u(DP-nj)-.125n-.05.
+$$
+For a one-lot post, $(n,P)=(1,1)$. For two lots it is $(2,2)$ on early completion, otherwise $(2,1)$ through settlement or $(1,1)$ under shorter expiry. These choices exhaust the distinct passive outcomes. For a fixed action for each sign and sample, the expected factor is bilinear in $x,\rho$. Each difference from mixed is a weighted average of its four corner values, using the normalized distances to the edges as weights. The same bound applies to a randomized choice by averaging. Checking the minimum over choices at each corner therefore suffices even if the choice varies across the region.
+
+| $x$ | $\rho$ | M08 mixed | Relaxed M09 minimum | H06 lower bound | E15 |
+|---:|---:|---:|---:|---:|---:|
+| .5 | .25 | .95607312 | .96777376 | .96135525 | 1 |
+| .5 | .70 | .95607312 | .95683632 | .96135525 | 1 |
+| .7 | .50 | .93979272 | .95420109 | .95140594 | 1 |
+| .9 | .25 | .92351232 | .95510027 | .94145663 | 1 |
+| .9 | .70 | .92351232 | .93998837 | .94145663 | 1 |
+
+The minimum gap exceeds .00076319. The funded replays covered 48 M08 paths, 1,344 one-lot P1 alternatives, 54 spot paths and 2,112 two-lot-limit alternatives including early expiry. Enclose each exponential at argument $t$ by the degree-24 sum with error at most $|t|^{25}/[25!(1-|t|/26)]$, by comparison of successive omitted terms. Rational calculations at the corners gave errors below $10^{-32}$ per exponential. The shared mixed transform agreed within $10^{-14}$.
+
+At $x=.5$ the stronger passive rival can take a two-lot midpoint post that expires early. At $\rho=.75$ its factor is .95562104, better than .95607312. Interpolating its factor in $\rho$ gives equality near .731400172. This is a limit of the guarantee against the enlarged action set. Recheck the comparison when the planned M09 and H06 policies are implemented.
+
+The longer commitment also has a cost to M08 itself. If free to shorten the low mixed post to $7h/4$ and increase it to two, the extra lot trades only on an early second hit. It then gains $2.5-1.375-4Z$, retaining the ordinary paid exit. Consequently mean rises by $.3125(1-x)\rho$. The factor drops by $.00343605589(1-x)\rho$ from the two conditional exponential sums, verified on all 48 paths. At $.5,.75$ the shorter order gives .95478460. The stated M08 policy applies to size committed through settlement.
+
+### Monitoring a missed settlement order
+
+At the start of a visit let $i$ be carried lots. Let $B_1,B_2$ indicate submitted opening and closing orders, $a$ be actual signed opening fills, $a_-$ the portion before funding, $r$ the absolute number of lots closed. Put $q=i+a$ and $v_i=.125$ for a passive execution or $1.25$ for an immediate execution on leg $i$. Then
+$$
+Y=-sD(i+a_-)+qsJZ-v_1|a|-v_2r-.05(B_1+B_2),\qquad
+q'=q-\operatorname{sgn}(q)r .
+$$
+An opening is possible only from flat. A late dispatch costs no ticket if withheld. A missed closing callback can leave a previously receiving position on the paying side at the next settlement. For example an old one-lot short with $s=-1,D=6,sJZ=4$ loses ten before its exit cost. The five starting positions, four dispatch masks, 48 joint outcomes, three modes and three environments give 8,640 tests of cash, residence times and final inventory. They include 3,708 nonzero destinations, 3,456 funding debits and 48 fills of a second lot after payment. A permanent change to delivery reliability needs these destinations in the recurrent state.
+
+**Distribution verification.** On the nine active laws, express each visit on its exact cash lattice. Add the shifted point masses 360 times with nonnegative weights to obtain the day. For the month zero-pad to at least 30 times the daily index range plus one, transform, raise to the thirtieth power and invert. This independent check used up to 8,388,608 bins. For rare loss use normalized weights $p_y e^{ty}/M(t)$ with $M(t)=E e^{tY}$ and $M'(t)=0$ from 70 bisections in $[-1,0]$. Multiply the mass at each strictly negative total $z$ by $e^{-tz}$ and add $n\log M(t)$ to the log of the sum. The daily calculation also summed the original probabilities directly. Including the zero atom would overstate one of the losses by more than 3% relative.
+
+The production inversion used full support on 13 of 18 cases and bounded wrap mass on five. The largest bound on mass outside the untilted grid was below $5.8\times10^{-16}$. Negative mass clipped for roundoff was below $2.0\times10^{-11}$ on the original grid and $4.6\times10^{-12}$ on the tilted grid. All 90 quantiles agreed at the same cash ticks with adjacent cumulative probabilities more than $10^{-8}$ away from the requested levels. The largest difference in signed shortfall was below $5.34\times10^{-10}$ in ROI, and in log strict loss below $1.23\times10^{-11}$. All nine monthly loss probabilities underflow in ordinary double precision. Their log values remain finite. [Quantile and shortfall conventions](#finite-horizon-distribution-inventory-and-convexity)
+
+**Runtime of the settlement callbacks.** The first individual check saw a mixed call take 12.8454 ms. The unchanged 10 ms limit applied to a second run of all 28,176 decisions on Darwin arm64, Python 3.9.6. With 9,392 calls per mode, the maxima were 5.409, .167 and .188 ms rounded up for maker, taker and mixed. Preparation took .725 s rounded up. The high-water mark through timing was 121,962,496 bytes. The 33 market and mode profiles and all three Common rows reproduced, with 867 comparisons across eight formula families.
+
+In a separate stress test, use 587 inputs per mode including the last timely callback, with 128 repetitions. Appending timing rows to a growing list gave two misses among 225,408 calls. One call took 21.691 ms with a full collection occupying over 21.55 ms. Preallocating storage and collecting before each group removed all in-group collections. Four of those 225,408 calls still missed the deadline. Each used less than .21 ms on its own thread. In the latter run all three 99th percentiles were below .105 ms. This distinguishes runtime scheduling risk from an expensive pricing branch without establishing the cause of the original mixed miss. Keep cleanup outside the callback and enforce the wall deadline on dispatch.
