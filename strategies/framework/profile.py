@@ -918,7 +918,7 @@ class Market:
             dislocation_flip=self.reversion/2, dislocation_ou_vol=self.dislocation*sqrt(2*self.reversion),
             basis_amplitude=0. if isinstance(self.customer_demand, (RenewedMidpointCustomer,
                               ContinuationSession, PairedSession, TransmissionSession, FundingSession,
-                              MarginSession, TierSession, PoolSession, QuotaSession)) else self.half_spread,
+                              MarginSession, TierSession, PoolSession, QuotaSession, ExpirySession)) else self.half_spread,
             basis_flip=self.reversion/2,
             depth_flip=self.signal_rate, volatility_flip=self.signal_rate, activity_flip=self.signal_rate,
             volatility_scales=(.75,1.25), activity_scales=(.5,1.5),
@@ -13855,14 +13855,14 @@ class _ScheduledRound:
             raise ValueError("expected four-slot incentive periods")
         self.check_service_book(env, extra_ticks)
 
-    def check_service_book(self, env, extra_ticks):
+    def check_service_book(self, env, extra_ticks, *, messages=1):
         law = env.customer_demand
         if not (self.block_seconds == env.decision == law.at(law.slots)
                 and env.snapshot_interval == law.slot and env.observation_delay == law.at(.25)
                 and .001 <= env.effect_delay <= law.at(.5)):
             raise ValueError("expected synchronized appointments and matching cutoffs")
         g = env.grid
-        if (env.batch_interval or env.matching != "continuous" or env.max_messages != 1
+        if (env.batch_interval or env.matching != "continuous" or env.max_messages != messages
                 or env.depth_imbalance or env.size_at_depth != 6 or env.size_law != ((1, 1.),)
                 or g.minimum_size > g.lot or g.minimum_notional or g.price_origin
                 or env.half_spread != g.tick or _decimal(env.capital_mark) % _decimal(g.tick)
@@ -13876,6 +13876,124 @@ class _ScheduledRound:
                 env.reversion, env.dislocation, env.displayed_supply, env.passive_priority,
                 env.hedge_depth_recovery)):
             raise ValueError("unexpected market process on the service calendar")
+
+
+@dataclass(frozen=True)
+class ExpirySession(_ScheduledFIFO):
+    """One dated firm quote. A later customer selects the terminal mark."""
+    slot: float
+    far: Fraction
+    early: Fraction
+    near_ticks: int = 8
+    slots = 4
+    cutoff_quarters = 3
+    forecasts = (Fraction(1, 8), Fraction(1))
+
+    def __post_init__(self):
+        if (not _reported_number(self.slot) or self.slot < .004
+                or not _integer(self.near_ticks) or self.near_ticks < 0):
+            raise ValueError("expected a usable quarter-slot and whole ticks")
+        object.__setattr__(self, "slot", _grid_scalar(self.slot))
+        object.__setattr__(self, "near_ticks", int(self.near_ticks))
+        for field in ("far", "early"):
+            p = getattr(self, field)
+            if not _band_input(p) or not 0 <= p <= 1:
+                raise ValueError("invalid book or arrival probability")
+            object.__setattr__(self, field, _band_number(p))
+        self._check_clock(2)
+
+    def outcomes(self, env):
+        eta = _band_number(env.informed_probability)
+        r = self.early
+        for distance, a in ((4, self.far), (2, 1-self.far)):
+            for side in (-1, 1):
+                for u in self.forecasts:
+                    for early, w in ((0, 1-r), (1, r/2), (2, r/2)):
+                        for late in (0, 2):
+                            for z in (-1, 1):
+                                mass = a*w*(1+z*(1-late)*u*eta)/16
+                                if mass:
+                                    yield (side, distance, u, early, late, z), mass
+
+
+def expiry_preset(name, *, far, early, slot=60., fee=.125, message=.0625,
+                  adverse=.875, move=6, near_ticks=8):
+    law = ExpirySession(slot, far, early, near_ticks)
+    base = _inventory_service_market(maker=fee, taker=fee, message=message, decision=law.at(4))
+    return replace(base, name=name, customer_demand=law, half_spread=1., size_benchmark=2.,
+                   size_law=((1, 1.),), informed_probability=adverse, news_move=move,
+                   signal_rate=0., reversion=0., dislocation=0., initial_margin=.2,
+                   maintenance_margin=.1, snapshot_interval=law.slot, message_window=law.slot,
+                   effect_delay=law.at(.25), observation_delay=law.at(.25))
+
+
+class ExpiryWindow(NamedTuple):
+    report: PathObservation
+    forecast: Optional[Fraction]
+    opening: Optional[KnownOrder]
+    lag: float = 0.
+
+
+class ExpiryRound(_ScheduledRound):
+    """Preserve the same FIFO order, its residual and holds through both customers."""
+
+    def states(self, env):
+        law = env.customer_demand
+        if (not isinstance(law, ExpirySession) or env.name == "Common"
+                or not _band_input(env.informed_probability) or not 0 <= env.informed_probability <= 1
+                or env.message_window != law.slot or env.max_orders != 4
+                or env.size_benchmark != env.grid.units(2)):
+            raise ValueError("expected a two-lot service with unused message capacity")
+        self.check_service_book(env, max(4, law.near_ticks), messages=4)
+        return (0,)
+
+    def settle(self, env, mode, decision, side, distance, u, early, late, z,
+               *, lag=0., final_exit=True):
+        law, grid = env.customer_demand, env.grid
+        if not callable(decision) or not law.supports_lag(env, lag, (0, 2)):
+            raise ValueError("reserve opening and reduction callbacks")
+        if (not all(map(_integer, (side, distance, early, late, z)))
+                or not _band_input(u) or u not in law.forecasts or type(final_exit) is not bool):
+            raise ValueError("invalid service report or event")
+        side, distance, early, late, z = map(int, (side, distance, early, late, z))
+        if (abs(side) != 1 or distance not in (2, 4) or early not in (0, 1, 2)
+                or late not in (0, 2) or abs(z) != 1):
+            raise ValueError("invalid book, customer or mark")
+        path = _MarketDriver(env, "perpetual", 0, False, 128, 32, False)
+        mid = int(_decimal(path.mark())/_decimal(grid.tick))-side*distance
+        view = self.deliver(path, 0, mid-1, mid+1, lag)
+        orders = decision(ExpiryWindow(view, u, None, lag), env, mode)
+        if any(o.reduce_only or o.side != side or o.good_through not in
+               (law.at(.75), law.at(1.75)) for o in orders):
+            raise ValueError("expected a dated opening in the service direction")
+        self.submit(path, mode, 0, orders)
+        ticket = next(iter(path.known.values()), None)
+        for slot, size in enumerate((early, late)):
+            if slot:
+                path.advance_price(law.at(1))
+                path.publish_image()
+                path.advance_price(law.at(1.75))
+                path.expire_to(path.now, False)
+            if size:
+                path.external_sweep(-side, size, False)
+            path.expire_to(path.now, True)
+        if path.resting or path.messages or path.account.holds:
+            raise ValueError("executable opening survived its final customer")
+        path.advance_price(law.at(2))
+        move = env.news_move if distance == 4 else grid.price(law.near_ticks)
+        path.sweep_mark_move(path.account.quantity, side*z*move)
+        mid = int(_decimal(path.mark())/_decimal(grid.tick))
+        view = self.deliver(path, 2, mid-1, mid+1, lag)
+        orders = decision(ExpiryWindow(view, u, ticket, lag), env, mode)
+        if any(not o.reduce_only or o.side != -side or o.good_through != law.at(2.75)
+               for o in orders):
+            raise ValueError("expected an opposite reducing instruction")
+        self.submit(path, mode, 2, orders)
+        if final_exit:
+            path.external_sweep(side, 2, False)
+        path.expire_to(path.now, True)
+        return self.close(path)
+
 
 
 @dataclass(frozen=True)

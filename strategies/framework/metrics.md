@@ -11888,3 +11888,53 @@ With no proxy, $\pi=1/2$. The best rival waits on wide and sends early on narrow
 | Frequent passive hits | .97961404 | .98048091 | .98055906 | .98171629 |
 | Even passive odds | .98754567 | .98810555 | .98818370 | .98877798 |
 | Rare dislocations | .99563388 | .99589474 | .99604127 | .99590843 |
+
+## Checking the last eligible customer
+
+For [M15](../medium/M15-pricing-the-last-enforceable-resting-interval.md), the [two-customer calendar](environment.md#one-firm-limit-through-two-customer-times) leaves the dealer with a single commitment between the two sweeps. Replay 96 physical branches per mode and active environment. These are two displacements, two sides, two forecasts, three early quantities, two late quantities and two mark signs. Use lags $0,h/4$, with and without the final customer. Test price and lot grids $(1,1),(.02,.3),(.1,.1),(.0025,.125),(.29,.1)$ with corresponding monetary rescaling. The 17,280 visits gave 2,880 first-date partial fills, including 720 split executions. Only the withheld customer left inventory, on 3,240 visits. Every visit matched a separate signed calculation of cash, holdings, time, receipts and exposure. The 604,560 malformed report tests included removing or altering individual fill evidence. All prevented sending.
+
+For continuity use a single account per mode and preset for 352 visits. Begin with 64 adverse far visits, alternating direction in runs of 32, then permute the complete branch set at each of three lags $0,h/8,h/4$ with seeds 150010–150018 in mode then preset order. Of 5,148 messages, 1,710 arrived at a cutoff. There were 624 surviving posts at the first deadline and 300 split fills. All 3,159 links between visits preserved the level, earnings and paid exposures. Removing a notice from a split fill or substituting the prior ticket or fill prevented the affected reduction. The operating-credit rule is essential after loss runs.
+
+For $h=.004,.1,1,60$ seconds and effect delay $.001,h/4,h/2$, all 10,368 trials at $\ell=h/2-\text{delay}$ completed. The next larger binary64 lag and a negative lag both failed admission. For both clips the terminal mass functions on the five grids matched the lot calculation in 90 cases. Around 102 candidate fee boundaries 12,528 executions or omissions at 522 tariff settings agreed with separately summing customer quantities and marks. Classify the fee by the decimal value published. For example $7099/4288$ ticks is an exact algebraic cutoff. An input rounded to the neighbouring decimal must use its own side of the comparison.
+
+Fixed-start tests used eight visits, 65,536 paths per active case and 64 for constant accounts, seed 1509027. All 297 mean or transform checks passed. The four derivatives at radii .025 and .035 in reciprocal tick-lots agreed with rational central sums within $1.47\cdot10^{-11}$ relatively. Direct derivative bisection and transform substitution gave relative loss-rate errors and absolute drawdown-root residuals below $8\cdot10^{-14}$.
+
+The day distribution was also obtained by positive convolution. Multiply 30 copies two ways using zero-padded products. Repeat with the visit probabilities tilted to zero mean and remove the tilt on the losing side. Positive shift-and-add over all 10,800 visits, trimming both ends below $10^{-36}$ every 32 visits, discarded less than $3.78\cdot10^{-31}$ of mass and confirmed the results. All 90 quantiles agreed. The smallest gap at a requested cumulative probability exceeded $1.72\cdot10^{-8}$. The independent products and calculator differed by less than $3.65\cdot10^{-9}$ in signed ES and $8.19\cdot10^{-12}$ in log loss.
+
+**Strict loss.** In sixteenths of a tick-lot, both policies that post admit $3(-102)+3(-1)+2(154)=-1$ and $-202-102+4(-1)+2(154)=0$. Repeat the second eight-visit block to extend either sum. Taker has zero and steps divisible by six, with $25(-138)+14(246)=-6$. Thus the last strictly negative value is reachable at both horizons. Including zero would raise loss probabilities by between .05% and .92% of the strict probability.
+
+### Can a later instruction replace a signed expiry?
+
+Use expected exponential loss at $\gamma=1/200$ per tick-lot [T §11.1]. The comparison grants extra actions to each rival. Before the current forecast, choose how many of the two available lots have long lives. Allow every earlier predictor and the current book. After the forecast, choose any subset and any order. A single lot receives one lifetime. Selecting between multiple signed deadlines for that same lot *after* the forecast implements M15's control. With probability $p$ no update succeeds between customers. Otherwise grant the dealer knowledge of $K$ and any cancellation or replenishment up to the remaining funded amount. This can improve on the physical market. Charge at most one opening ticket even if split and waive the review charge. Charge the actual closing ticket. Both dealers must close their actual fills in maker mode. Six older lots at each touch prevent a less aggressive opening from earning a better price on the four available lots. A displaced exit cannot obtain a better passive price either.
+
+For each $D,u$, let $W_{n,l}$ be expected loss on $n$ final lots conditional on $L=l$, before paying the opening fee. Direct substitution gives
+$$
+ W_{n,l}=\sum_{s=\pm1}\frac{1+s(1-l)u\eta}{2}
+ \exp\{-\gamma[n(D-2f+J_Ds)-c\,1_{n>0}]\}.
+$$
+For $u=1$ both successive differences of $W_{n,2}$ are positive. For $u=1/8$ both are negative. Their absolute values exceed .002014. From $n$ early lots the best conditional loss before the opening charge is therefore
+$$
+ B_n=(W_{n,0}+W_{t,2})/2,\qquad
+ t=n\text{ if }u=1,\quad t=2\text{ otherwise}.
+$$
+Both decreases $B_n-B_{n+1}$ exceed .005277. M15 attains $Z=e^{\gamma c}E B_K$ even when review is unavailable.
+
+* No early lots gives loss at least $B_0$, with $B_0-Z>.00022675$ even allowing a free fresh entry.
+* One early lot costs at least $e^{\gamma c}r(B_1-B_2)/2>.0001649$ more than $Z$ on average because the second early lot is unavailable when $K=2$.
+* Two early lots with a wrong lifetime pattern for this forecast cost at least $p e^{\gamma c}(1-r)\min_n\lvert W_{n+1,2}-W_{n,2}\rvert/2>.0002517p$ extra when $p>0$. This uses only the branch $K=0,L=2$ with a failed review.
+
+These inequalities hold at $r=1/16,3/4$ and extend by affinity. For the numerical signs expand each exponential through degree 24. At arguments below $1/4$ in magnitude the omitted series is bounded by $(1/4)^{25}/(25!(1-1/104))<5.79\cdot10^{-41}$. Include the opening payment inside the exponential. If $\pi$ is the probability of $u=1$ given all observations at commitment, at least one forecast has a wrong pattern. Excess loss is at least $.0001649p\,E\min(\pi,1-\pi)$. The same one-visit comparison iterates by conditioning on wealth and history when the inputs refresh independently. Perfect prediction or assured free revision can give equality.
+
+| Illustrative preset | M15 | Best enlarged rival at $p=1/2$ |
+|---|---:|---:|
+| Frequent early fills | .98461714 | .98508744 |
+| Scarce early fills | .99513891 | .99556171 |
+| Occasional displacement | .99441968 | .99521722 |
+
+For each long-lot count enumerate the initial ordered subsets. For each $K$ choose a total target between the actual early fills and two if review succeeds and $L=2$. On review failure use the surviving long quantity. This gives 153 plans across the three counts for each book, forecast, $r,p,\gamma$. Test $p=0,1/128,1/4,1/2,3/4,1$ at both $\gamma=.005,.01$. The 22,032 plan evaluations gave 36 best rival comparisons. A separate 1,184 FIFO histories checked payments before waiving the extra opening and review tickets. The shared transform matched the enlarged minima within $2.23\cdot10^{-16}$.
+
+**A limit to the preference claim.** At $.01$ and $p=1/128$ on Occasional displacement, the enlarged rival obtains .99088475 against .99095762. On the near book with weak selection it starts short-lived and targets only $\max(1,K)$ lots after a successful review. Conditional on a late hit, one lot has lower loss than two. This reversal uses the waived charges. To locate it put $t=e^{\gamma/4}$. At $D=2,u=1/8$ the favourable and adverse hit probabilities are $57/128,71/128$. Factoring out the positive common terms from $W_{2,2}-W_{1,2}$ leaves
+$$
+ 71t^{103}(t^{25}-1)-57(t^{39}-1).
+$$
+The ratio of geometric sums $(1+\cdots+t^{38})/[t^{103}(1+\cdots+t^{24})]$ decreases from $39/25$ to zero on $t>1$. Its numerator has logarithmic slope at most 38 and the denominator at least 103. Thus there is one positive tie at ratio $71/57$. The same exponential bounds locate it at $.0093859478829956<\gamma<.0093859478829959$.

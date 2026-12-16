@@ -2323,3 +2323,28 @@ Immediately before slot 2 move the mark by $\epsilon Jz\tau$ even if flat. Condi
 | Rare dislocations | $1/16$ | $1/8$ |
 
 For half-width $w$ the initial half-spread fraction relative to the mark is $w/100$ and the tick to full spread is $1/(2w)$. Expected customer counts conditional on a live opening are the sums in the table. RMS move and adverse displacement along $\epsilon$ in half-spreads are $J/(\sqrt2 w)$ and $J\eta/(2w)$ respectively. Fees per share and tickets per lot in the same units are $f/w,c/w$. A different binding limit, another writer, unreported usage or a rolling expiry history requires a different account state.
+
+## One firm limit through two customer times
+
+**ExpirySession.** Use the [inventory price service](#inventory-price-service) on a continuous FIFO perpetual with operating credit. The [expiry policy](../medium/M15-pricing-the-last-enforceable-resting-interval.md) sets a signed through-time at submission. At equality process arriving instructions, then the outside customer, then expire any remaining quantity. Public timestamps and private notices take a quarter slot to arrive. A failed local timer cannot invalidate an accepted order. The venue releases only the unfilled commitment. The holder keeps any executed lots until a later trade. [T §2.2] [T §2.5] [C1 pp. 21–24]
+
+[D:dYdX Chain, Orders](https://docs.dydx.xyz/concepts/trading/orders) distinguishes short-term good-till-block instructions and best-effort cancellation from stateful good-till-block-time orders. Immediate orders have their own short-term rules. [D:dYdX Chain, Limit Order Book and Matching](https://docs.dydx.xyz/concepts/trading/limit-orderbook) describes local matching and block validation. The inclusive wall-clock appointments, paired customers and FIFO book below are synthetic. The call in [arXiv:2101.06291 pp. 3–4, 11–12, 18–19] illustrates a funded commitment and expiry of unmatched size. Its clearing and pricing rules differ.
+
+Use signed additive prices. Initially $P_0=100\tau$, tick $\tau=1$, lot $z_0=1$, zero grid origin, one-lot minimum and no minimum notional. Initial and maintenance fractions are .2 and .1. Reserve two lots in either direction. Allow four outstanding orders and four submissions per slot. Placements cost $c=1/16$ units of $U=\tau z_0$ even on expiry, cancellations cost zero and execution costs $f=1/8$ tick per share in either role. No other customer stream, funding, diffusion, basis, drift, liquidation, transfers, priority fee, tier or reward operates.
+
+A visit lasts $A=4h$ with $h=60$ s. Draw distance $D=4$ with probability $a$ and 2 otherwise. Draw independent fair signs for dealer direction $\epsilon=\pm1$ and a forecast choice $u\in\{1/8,1\}$ with equal probabilities. At zero disseminate the mark $S$, the outside book centered at $S-\epsilon D\tau$ and the forecast. Install six lots per tick from the two touches outward. Half-width is one tick throughout. Refresh the outside prices only at the reduction date.
+
+1. At $3h/4$ an outside order of sign $-\epsilon$ has size $K=0,1,2$ lots with probabilities $1-r,r/2,r/2$. Publish a second snapshot at $h$ without renewing any price or order.
+2. At $7h/4$ a second outside order of the same sign has size $L=0,2$ with equal probabilities. Both customer sizes are independent of one another and the opening information. Zero size means silence. A surviving dealer lot remains in its original queue.
+3. At $2h$ move the mark by $\epsilon J_D z\tau$ with $(J_2,J_4)=(8,6)$ and $\Pr(z=s\mid L,u)=[1+s(1-L)u\eta]/2$, $s=\pm1$. Set $\eta=7/8$ in the informed probability field. This is the weight on a sign determined by late demand when $u=1$. It applies even to a flat account. Conditional on $L,u$, the sign has no other dependence.
+4. Publish the refreshed book centered on this new mark. Permit only reductions. At $11h/4$ a real outside order of sign $\epsilon$ sweeps two lots whether or not the dealer participated. The remainder of the visit is for reconciliation.
+
+**ExpiryRound.** Provide two decisions at ages $h/4+\ell$ and $2h+h/4+\ell$. The effect delay is $h/4$ at baseline. Keep the opening dispatch record while the first order ages. Process all notices, including any split executions, before reduction. Carry mark and cash over independent visits. An unsettled residual when the exit customer is withheld invalidates the flat renewal.
+
+| Illustrative preset | $a$ | $r$ |
+|---|---:|---:|
+| Frequent early fills | $1/2$ | $3/4$ |
+| Scarce early fills | $1/2$ | $1/16$ |
+| Occasional displacement | $1/4$ | $1/4$ |
+
+At inception half-spread over price is $1/100$ and tick over full spread $1/2$. In half-spreads the RMS jump is $\sqrt{64-28a}$, adverse selection on a late fill is $J_D u\eta$, and execution and submission charges per unit lot are $f,c$. Expected arrivals before the reduction are $r+1/2$. The appointment delay in slots and the last eligible match are distinct inputs. [T §3.3] [T §17.1]
