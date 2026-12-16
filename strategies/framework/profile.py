@@ -918,7 +918,8 @@ class Market:
             dislocation_flip=self.reversion/2, dislocation_ou_vol=self.dislocation*sqrt(2*self.reversion),
             basis_amplitude=0. if isinstance(self.customer_demand, (RenewedMidpointCustomer,
                               ContinuationSession, PairedSession, TransmissionSession, FundingSession,
-                              MarginSession, TierSession, PoolSession, QuotaSession, ExpirySession)) else self.half_spread,
+                              MarginSession, TierSession, PoolSession, QuotaSession, ExpirySession,
+                              DepthSession)) else self.half_spread,
             basis_flip=self.reversion/2,
             depth_flip=self.signal_rate, volatility_flip=self.signal_rate, activity_flip=self.signal_rate,
             volatility_scales=(.75,1.25), activity_scales=(.5,1.5),
@@ -13812,18 +13813,31 @@ class _ScheduledRound:
     def holding(self, state, env, decision):
         return (0.,)*len(self.channels), 0., np.zeros((2, 2)), 0.
 
-    def deliver(self, path, slot, bid, ask, lag):
+    def deliver(self, path, slot, bid, ask, lag, *, thin=0):
         path.book.renew_rival_quotes(bid, ask, None, path.reducible)
+        if thin:
+            tick = path.book.outside_best(thin)
+            path.book.cancel_outside(thin, tick, path.env.size_at_depth//2, path.rank_rng)
         path.publish_image()
         path.advance_price(_add_units(path.env.customer_demand.at(slot+.25), lag))
         return path.observation()
 
-    def submit(self, path, mode, slot, orders):
+    def submit(self, path, mode, slot, orders, *, withdraw=False):
         env = path.env
         if len(orders) > 1 or any(o.size > env.size_benchmark for o in orders):
             raise ValueError("one instruction within the funded clip per window")
         path.dispatch(orders, mode)
-        path.advance_price(env.effect_at(path.now))
+        due = env.effect_at(path.now)
+        if withdraw:
+            # Retire the displayed levels even on an abstention, before equal-time effects.
+            when = env.customer_demand.at(slot+.5)
+            if not path.now <= when <= due:
+                raise ValueError("withdrawal must fall between dispatch and effect")
+            path.advance_price(when)
+            for side in (1, -1):
+                for _ in range(2):
+                    _remove_inside(path, side, "cancel")
+        path.advance_price(due)
         path.expire_to(path.now, False)
         path.execute_due()
         path.advance_price(env.customer_demand.at(slot+env.customer_demand.cutoff_quarters/4))
@@ -13876,6 +13890,148 @@ class _ScheduledRound:
                 env.reversion, env.dislocation, env.displayed_supply, env.passive_priority,
                 env.hedge_depth_recovery)):
             raise ValueError("unexpected market process on the service calendar")
+
+
+@dataclass(frozen=True)
+class DepthSession(_ScheduledFIFO):
+    """Three noisy touch sizes, a possible two-sided withdrawal, then a fresh opening."""
+    slot: float
+    far: Fraction
+    reach: Fraction
+    stay: Fraction = Fraction(15, 16)
+    accuracy: Fraction = Fraction(3, 4)
+    slots = 6
+    cutoff_quarters = 3
+
+    def __post_init__(self):
+        if not _reported_number(self.slot) or self.slot < .004:
+            raise ValueError("expected a usable quarter-slot")
+        object.__setattr__(self, "slot", _grid_scalar(self.slot))
+        for field in ("far", "reach", "stay", "accuracy"):
+            value = getattr(self, field)
+            if not _band_input(value) or not 0 <= value <= 1:
+                raise ValueError("invalid opportunity, transition or emission probability")
+            object.__setattr__(self, field, _band_number(value))
+        self._check_clock(2)
+
+    @lru_cache(maxsize=64)
+    def paths(self):
+        """Enumerate the hidden path separately from the dealer's recursion."""
+        from itertools import product
+        masses = {}
+        for hidden in product((0, 1), repeat=4):
+            weight = Fraction(1, 2)
+            for i in range(3):
+                weight *= self.stay if hidden[i] == hidden[i+1] else 1-self.stay
+            for bits in product((0, 1), repeat=3):
+                mass = weight
+                for i, bit in enumerate(bits):
+                    mass *= self.accuracy if bit == hidden[i] else 1-self.accuracy
+                key = bits, hidden[-1]
+                masses[key] = masses.get(key, 0)+mass
+        return tuple((key, p) for key, p in sorted(masses.items()) if p)
+
+    def outcomes(self, env):
+        eta = _band_number(env.informed_probability)
+        users = ((0, 1-self.reach), (1, self.reach))
+        for (bits, bad), prob in self.paths():
+            for distance, a in ((9, self.far), (6, 1-self.far)):
+                for side in (-1, 1):
+                    for early, r in (((0, 1),) if bad else users):
+                        for late, b in users:
+                            for z, w in ((-1, (1+eta)/4), (0, Fraction(1, 2)), (1, (1-eta)/4)):
+                                p = prob*a*r*b*w/2
+                                if p:
+                                    yield (side, distance, bits, bad, early, late, z), p
+
+
+def depth_preset(name, *, far, reach, slot=40., fee=.125, message=1.125, adverse=.125,
+                 move=6, stay=.9375, accuracy=.75):
+    law = DepthSession(slot, far, reach, stay, accuracy)
+    base = _inventory_service_market(maker=fee, taker=fee, message=message, decision=law.at(6))
+    return replace(base, name=name, customer_demand=law, half_spread=1., size_benchmark=1.,
+                   size_law=((1, 1.),), informed_probability=adverse, news_move=move,
+                   signal_rate=0., reversion=0., dislocation=0., initial_margin=.2,
+                   maintenance_margin=.1, snapshot_interval=law.slot, message_window=law.slot,
+                   effect_delay=law.at(.25), observation_delay=law.at(.25))
+
+
+class DepthRecord(NamedTuple):
+    source: float
+    touch: Touch
+    mark: float
+
+
+class DepthWindow(NamedTuple):
+    report: PathObservation
+    side: int
+    history: tuple
+    opening: Optional[KnownOrder]
+    lag: float = 0.
+
+
+class DepthRound(_ScheduledRound):
+    """Only the visible side, delivered history and sent ticket enter the policy."""
+
+    def states(self, env):
+        law = env.customer_demand
+        if (not isinstance(law, DepthSession) or env.name == "Common"
+                or not _band_input(env.informed_probability) or not 0 <= env.informed_probability <= 1
+                or env.message_window != law.slot or env.max_orders != 4
+                or env.size_benchmark != env.grid.lot or env.effect_delay < law.at(.25)):
+            raise ValueError("expected two one-lot opportunities after the three depth reports")
+        self.check_service_book(env, 12, messages=4)
+        return (0,)
+
+    def branches(self, state, env, mode, decision):
+        """Sum exact path weights only after matching, preserving every cash leg and price move."""
+        masses = {}
+        for branch in super().branches(state, env, mode, decision):
+            key = branch.cash, branch.price_move
+            masses[key] = masses.get(key, 0)+branch.weight
+        for (cash, move), p in masses.items():
+            yield MarketBranch(0, p, cash, move)
+
+    def settle(self, env, mode, decision, side, distance, bits, bad, early, late, z,
+               *, lag=0., final_exit=True):
+        law, grid = env.customer_demand, env.grid
+        if not callable(decision) or not law.supports_lag(env, lag, (2, 3, 4)):
+            raise ValueError("reserve both openings and the reduction appointment")
+        if (not isinstance(bits, tuple) or len(bits) != 3 or type(final_exit) is not bool
+                or not all(map(_integer, (side, distance, *bits, bad, early, late, z)))
+                or abs(int(side)) != 1 or distance not in (6, 9) or abs(int(z)) > 1
+                or any(i not in (0, 1) for i in (*bits, bad, early, late)) or bad and early):
+            raise ValueError("invalid liquidity record, customer or shock")
+        side, distance, z = int(side), int(distance), int(z)
+        path = _MarketDriver(env, "perpetual", 0, False, 128, 32, False)
+        history, ticket = (), None
+        for slot in range(5):
+            path.advance_price(law.at(slot))
+            if slot == 4:
+                path.sweep_mark_move(path.account.quantity, side*z*env.news_move)
+            offset = 0 if slot == 4 else distance-int(slot == 3)
+            mid = int(_decimal(path.mark())/_decimal(grid.tick))-side*offset
+            thin = side if slot < 3 and bits[slot] else 0
+            view = self.deliver(path, slot, mid-1, mid+1, lag, thin=thin)
+            if slot < 3:
+                history += (DepthRecord(view.image.source, view.image.touch, view.image.perp_mark),)
+            if slot < 2:
+                continue
+            orders = decision(DepthWindow(view, side, history, ticket, lag), env, mode)
+            reduce = slot == 4
+            if any(o.reduce_only != reduce or o.side != (-side if reduce else side)
+                   or o.good_through != law.at(slot+.75) for o in orders):
+                raise ValueError("expected a dated instruction for the nominated lot")
+            self.submit(path, mode, slot, orders, withdraw=slot == 2 and bad)
+            if not reduce and path.known:
+                ticket, = path.known.values()
+            lots = (early, late, int(final_exit))[slot-2]
+            if lots:
+                path.external_sweep(side if reduce else -side, 1, False)
+            path.expire_to(path.now, True)
+            if path.resting or path.messages or path.account.holds:
+                raise ValueError("surviving commitment after an appointment")
+        return self.close(path)
 
 
 @dataclass(frozen=True)

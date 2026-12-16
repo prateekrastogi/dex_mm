@@ -11938,3 +11938,116 @@ $$
  71t^{103}(t^{25}-1)-57(t^{39}-1).
 $$
 The ratio of geometric sums $(1+\cdots+t^{38})/[t^{103}(1+\cdots+t^{24})]$ decreases from $39/25$ to zero on $t>1$. Its numerator has logarithmic slope at most 38 and the denominator at least 103. Thus there is one positive tie at ratio $71/57$. The same exponential bounds locate it at $.0093859478829956<\gamma<.0093859478829959$.
+
+
+## Checking the depth filter
+
+The [M16 companion](../medium/M16-waiting-for-executable-depth-under-hidden-liquidity-risk.py) uses the [two opening dates](environment.md#two-openings-after-three-depth-reports). The reference policy predicts the fourth hidden state after observing three noisy sizes. For verification, sum the sixteen possible hidden paths and compare all four combinations of attempt flags. At each observation word the weight of a missed first post includes both withdrawal and ordinary lack of demand. Charge its ticket even if the second post later trades.
+
+Start before nomination, flat, at the eight-visit horizon with seed 1609027. Use 65,536 paths in each active case and 64 in each constant case. All 33 means and 264 nonzero transforms passed at the first seed. The moment checks compare four exact rational cumulants with the derivatives of the log transform on two circles of radii .025 and .035 per tick-lot. The relative differences were below $3\cdot10^{-11}$. A separate bisection of the tilted mean and substitution of the drawdown root into the one-visit mass function gave relative loss-rate errors below $10^{-14}$ and absolute root residuals below $3.43\cdot10^{-13}$.
+
+**Live timing.** A first wall-clock test over 118,800 policy calls recorded maxima of 12.389375, 14.791875 and 11.521083 ms in maker, taker and mixed. All three exceeded the 10 ms allowance despite 99th percentiles below .183 ms. Repeating all inputs with a per-thread clock and collection callbacks gave respective wall maxima of 7.44, 9.038417 and 9.099334 ms. Each of those calls used less than .226 ms of thread time. No collection ran inside the measured calls and maximum thread time was below .491 ms. The original stalls were uninstrumented. Enforce the actual dispatch deadline and reserve the closing call before taking risk.
+
+Other development runs measured late mixed calls of 21.7024, 12.6844 and 15.9189 ms and late taker calls of 10.4407 and 12.381 ms. An instrumented repeat also saw a mixed decision take 15.144209 ms with .251583 ms of thread time and no collection. The additional tracing itself can affect elapsed time. The difference between clocks measures time outside the executing thread. Its cause is unresolved.
+
+The policy now prepares the three appointments together and uses those dates to validate subsequent dispatches and receipts. Reuse a calendar only for the same immutable environment, visit origin and lag. Reuse a prediction on the same ordered observations and filter parameters. Check current position, ledger and evidence independently of both. Collect unused setup objects before measurement, leaving automatic collection active. The two complete individual checks each exercised 39,344 maker, 40,112 taker and 39,344 mixed decisions under the original elapsed deadline. Maxima over each pass were .219 and 1.15721 ms respectively. Clearing all three policy caches before **each** of the 7,425 distinct timing inputs gave the same decisions as warm evaluation. The largest cold elapsed time was 3.824209 ms. The tests establish feasibility on this machine. They do not guarantee scheduling.
+
+**Behaviour at the last profitable fee.** The cutoff is a rational value in ticks. Test the nearest binary64 input and both adjacent inputs, comparing their published decimal values with that rational boundary. Examine paid ticket mass because near zero a floating cash mean can lose the sign. All 27 checks reproduced the final admission decision. At Scarce reach maker, for example, the nearest printed decimal to $8073/3932$ is still below the boundary and the next input above it suppresses every order. At the four active arrival thresholds, rerun on each side at distance .0001 with the original dispatch flags. Every pair reversed the sign of gain. The 18 adjacent whole-tick news amplitudes across all nine cases gave the predicted mean within $10^{-11}$ tick-lots.
+
+### Can a failed depth order be retried safely?
+
+For [M16](../medium/M16-waiting-for-executable-depth-under-hidden-liquidity-risk.md) enumerate the two sides, two distances, eight observed words, three possible withdrawal and early customer pairs, two later customer indicators and three mark shocks. All 576 branches have positive probability in each of the three active presets. Sum the sixteen hidden paths for each word, then compare the conditional expected payments for sending and deferring with the option of a later order on a miss. Check the resulting instructions against the physical book, keeping actual dispatch times, delivered notices, execution prices, eight cash channels, inventory time and terminal holdings. [Execution and admission](environment.md#wealth-observability-and-admissibility)
+
+Use tick and lot pairs $(1,1),(.29,.1),(.0025,.125),(.1,.1),(.02,.3)$. Run all modes with lag zero and ten seconds and rerun the latter withholding the exit customer. The 77,760 visits gave 233,280 callbacks and 150,480 instructions. Of 19,440 early IOCs, 12,960 improved by two ticks and 6,480 paid the limit after withdrawal. There were 11,520 retries after confirmed passive misses, of which 5,760 filled. Of 61,200 openings, 25,200 filled early and 36,000 later. All 7,440 residual positions came from withholding the final customer on passive exits. Those branches cannot use the flat renewal. These are counts across an enumeration with unequal weights.
+
+* Vary slot $h$ over .004, .1, 1 and 60 seconds and effect delay $d_e$ over $h/4,3h/8,h/2$. Lag $h/2-d_e$ permits all 62,208 visits and 48,960 round trips. The next higher binary lag and $-10^{-6}$ seconds were refused before dispatch in 124,416 trials.
+* On the unit grid with the final customer, deduplicate whole delivered windows separately by preset, mode and lag. There were 272 early orders, 912 deferred openings, 256 retries and 4,224 reductions. The policy withheld the order on all 1,269,440 malformed reports. Changes covered nomination, dates, depth history, prices, private account and fee fields, commitments, dispatch record, instruction, fills and notices. A retry needs both the live and expiry notices.
+* Carry one account per mode and active preset over 64 adverse near visits followed by independent permutations of all 576 branches at each lag 0, 5 and 10 seconds. Use seeds 160010 through 160018 in mode then preset order. Carry cash, mark, ticket sequence and previous fill. Across 16,128 visits the 12,816 round trips matched the ledger with 714,240 lot-squared seconds of exposure. The policy submitted 18,423 openings while the account still displayed a previous visit’s fill. Substituting either a prior visit's ticket or its fill blocked reduction in all 12,807 applicable cases. Under the signed additive price law and operating credit, 742 visits began with nonpositive marks and 1,764 with negative equity.
+
+#### How often is the margin allocation insufficient for reduction?
+
+Start one visit at 100 ticks. Count equity in tick-lots. A filled opening earns at least three ticks before fees even through a withdrawal. Two opening tickets and the fee therefore need at most $20+2(9/8)+1/8-3=19.375$ at admission including margin. The first ticket has expired before a retry. At reduction the mark is $S'=100+6\epsilon z$ for nominated side $\epsilon$ and shock $z$. A full execution costs at most $1+1/8$, whereas a complete miss still requires $S'/5\ge18.8$. Thus the zero-fill branch binds the [partial-fill test](#when-does-the-first-order-fail). Let $g$ be the signed gross opening gain against the original mark and $I$ the number of opening tickets. After the closing ticket the available balance from deposit $w$ is $w+g+6z-1/8-(I+1)9/8$. Admission requires
+$$
+ w\ge S'/5+1/8+(I+1)9/8-g-6z.
+$$
+These bounds cover maintenance between orders since its rate is half the initial margin rate and the only mark change precedes reduction.
+
+The worst short faces a six-tick rise after a near opening. Maker and mixed can miss early and fill later with $I=2,g=5$, requiring **25.7**. Mixed crosses only at the farther distance, where even withdrawal leaves $g\ge6$ with one opening ticket. Taker can pay the stressed early limit with $I=1,g=3$, requiring **26.575**. The all-thick word allows each worst case in all three presets.
+
+| Probability of a refused reduction per visit at $w=20$ | Maker | Taker | Mixed |
+|---|---:|---:|---:|
+| Frequent reach | .20356733 | .25435925 | .24266347 |
+| Scarce reach | .11750429 | .27452731 | .13541991 |
+| Even reach | .13649225 | .25435925 | .19749212 |
+
+Sum branch probabilities where an opening fills and the inequality fails. Replaying with finite funds at 20, at each mode's bound and $10^{-6}$ either side gave 20,736 visits. At 20 the three modes had 272, 528 and 404 refusals respectively. Just below the bound the counts were 20, 24 and 20. None failed at or above it. These deposits cover one visit at the initial mark. The reported ROI uses 20 as its margin denominator under continuing credit.
+
+#### Checking the return law after a deferred opening
+
+Start flat before the depth record with $P_0=100$ ticks, a one-lot limit and $C=20U$. The 240-second service gives 360 visits in one day and 10,800 in thirty days. On Frequent reach, Scarce reach and Even reach, sum the sixteen hidden paths for each three-bit record. Price the actual early execution, any retry and one common mark shock on the lot held. Pay for every instruction, including a missed first post. Aggregating 5,184 FIFO branches over the nine cases reproduced each independent cash law exactly. There are eight distinct laws because the two half-frequency far books give identical taker gains in distribution.
+
+The strict loss boundary matters. In eighths of a tick-lot both maker and mixed can realize $-37-20-20+76=-1$ and $-28+28=0$. Taker gains are half-integers in tick-lots, so at either even horizon the last negative value is $-1$, attainable with two $-1/2$ visits and offsetting pairs thereafter. Across the 18 distributions the probability at zero was between .00347 and .10189 times the strict loss probability. Six thirty-day losses underflow in binary64. Their logs remain finite. [Finite returns](#finite-horizon-distribution-inventory-and-convexity)
+
+Independently convolve 360 visits by positive shifts. Multiply the resulting polynomial to power thirty along two different product chains, padding each convolution to its full support. For strict loss repeat with probabilities proportional to $p_y e^{ty}$, choosing $t<0$ for zero tilted mean. For one-visit gain $Y$ and total gain $X$ over $n$ visits, both in tick-lots, use $\log P(X<0)=n\log E e^{tY}+\log E_t[e^{-tX}\mathbf 1_{\{X<0\}}]$. A separate positive recursion through all 10,800 visits trimmed outside the first and last masses of at least $10^{-36}$ every 32 visits and at the horizons. It discarded less than $7.11\cdot10^{-32}$ per pass. All quantiles agreed and the signed lower 5% means differed by less than $5.63\cdot10^{-11}$ ROI. Include just enough of the fifth-percentile atom to reach 5%.
+
+The initial inversion retained every signed outcome. Its maximum absolute signed shortfall discrepancy of $1.118\cdot10^{-8}$ exceeded a $10^{-8}$ diagnostic on Frequent reach mixed at thirty days. Exact summation of probabilities after matching reduces the 5,184 branches to 306 distinct combinations of cash channels and price change across the nine cases. This preserves both regression inputs, all cash channels and the starting law. With at most 131,072 bins and wrap tolerance $10^{-14}$, recomputing gave a maximum absolute shortfall discrepancy below $1.35\cdot10^{-9}$ and log loss discrepancy below $6.60\cdot10^{-12}$. All 90 quantiles and 198 displayed fields matched independently, with no change to the printed table. The smallest gap to a requested cumulative probability exceeded $3.86\cdot10^{-7}$. On Scarce reach maker the one-day fifth percentile is .325 but the worst 5% average is $-1.0047915$. [Numerical precision](#accuracy-of-a-numerical-profile)
+
+### How much is the earliest depth report worth?
+
+Compare [M16](../medium/M16-waiting-for-executable-depth-under-hidden-liquidity-risk.md) maker with a dealer free to change roles from one instruction to the next. Use the same signed one-lot mandate, full charges, operating credit and $40U$ allocation. One lot requires $20U$ margin here. The common mandate leaves the surplus idle. Both start flat and must finish flat by genuine fills. Use $g=1/200$ in inverse tick-lots. Minimize expected $e^{-gY}$ for net cash gain $Y$ in tick-lots over the visit [T §11.1]. Fix $(f,c,\eta)=(1/8,9/8,1/8)$, move six, persistence $15/16$, accuracy $3/4$, $7/8\le r\le1$ and $0<a<1$.
+
+**What information is missing?** Give the rival the nominated side, displacement $d$, last two thin indicators $x_2,x_3$, all its other inputs and any private randomization. Conditional on all three indicators, side and $d$, the extra inputs must leave the joint law of withdrawal, customers and mark unchanged. They may help predict $x_1$. The prior visit is independent. The current two outside levels, unchanged mark history and absence of previous dealer instructions provide no further evidence about $x_1$ once the last two indicators are given. These are the inputs of the three neighbouring controls on this opportunity. The comparison grants them a new timing choice even when their own sizing rule would fix the order. It does not cover an extra predictor that reveals which of two conflicting recent reports has the majority.
+
+**Can a different limit buy the missing observation?** The first two publications allow observation only. At each opening the dealer may omit its order or send one instruction for the still unfilled lot. A withdrawal occurs halfway through the early slot before equal-time effects. A report of this event cannot arrive before the early customer's cutoff at three quarters. A new instruction takes another quarter. Even a limit that misses immediately cannot be replaced before this cutoff. A dealer that waits gets the fresh book one tick less favourable. On that decision reveal everything about the early appointment. This leaves the independent later customer and mark laws unchanged. No previous order survives to that appointment. [T §2.2] [T §2.5]
+
+The only passive price that can trade is the midpoint. Joining or falling behind at least three older lots misses a one-lot customer, and there is no early customer after withdrawal. An early IOC limited to one or two ticks past the midpoint trades only on intact depth. A limit of three or more trades either way at the actual first price. Later every crossing IOC fills at one tick. On reduction the midpoint post always fills and improves on the IOC by a tick with the same fees. Closing elsewhere passively cannot ensure flatness. A submission certain to miss pays $c$ without improving the next choice.
+
+Put $s=e^g$, $D=e^{gc}$ and
+$$
+ X=\sum_{z=-1}^1 p_z e^{-g(d-2f-2c+6z)},\qquad
+ p_0=1/2,\quad p_{\pm1}=(1\mp\eta)/4.
+$$
+This is the loss conditional on an early passive fill. Late passive entry costs one tick more if filled and just its ticket if missed. Its risk $W=r sX+(1-r)D$ beats abstention and late IOC because $W<\min(1,s^2X)$ at $r=7/8$ and decreases with $r$. The same continuation is best after any early miss. The paid early ticket then multiplies loss by $D$. For withdrawal probability $u$ the possible early risks with optimal continuation are
+$$
+\begin{array}{ll}
+ \text{wait} & W,\\
+ \text{post inside} & P(u)=r(1-u)X+[1-r(1-u)]DW,\\
+ \text{IOC at one or two ticks} & (1-u)sX+uDW,\\
+ \text{IOC at three or more ticks} & (1-u)sX+u s^3X.
+\end{array}
+$$
+At $u=0$, $sX-P(0)>.003084$. At $u=1$, the narrower IOC ties the post and $s^3X-DW>.000436$. Check both at $r=7/8$. The differences can only increase since $DW>X$ and $W$ decreases. Affinity in $u$ rules out either IOC improving on the post. This includes buying information by sending a narrow order and deciding anew after seeing the miss.
+
+**Does the mean rule minimize this risk?** Use the synthetic two-state law for the depth signal motivated by [arXiv:2011.10930 pp. 3–4, 9–10]. Starting with probability $1/2$, each bit has likelihood $3/4$ in its matching state and $1/4$ otherwise. Normalize, then predict through the transition with stay probability $15/16$, including after the last bit. The table covers histories with at most one thin report. Complementing the bits preserves mass and sends $u$ to $1-u$.
+
+| Reports | Probability | Withdrawal probability $u$ |
+|---|---:|---:|
+| 000 | $417/2048$ | $129/1112$ |
+| 001 | $207/2048$ | $71/184$ |
+| 010 | $193/2048$ | $471/1544$ |
+| 100 | $207/2048$ | $143/552$ |
+
+Write $V=d-2f-2c-3\eta$ and $L=r(V-1)-(1-r)c\ge1.71875$ for conditional early fill and unconditional late means. The mean benefit of posting early and the difference in risks are
+$$
+ B(u)=r(1-u)(V+c-L)-c,\qquad
+ G(u)=P(u)-W=(D-1)W-r(1-u)(DW-X).
+$$
+The first decreases and the second increases in $u$. For each $d$, at either value of $u$ given by $71/184$ or $113/184$, $B$ is concave in $r$ and $G$ convex. At $r=7/8$ their derivatives are respectively below $-.1205$ and above $.000504$, from
+$$
+ B_r=(1-u)[V+2c-2r(V+c-1)],\qquad
+ G_r=(D-1)(sX-D)+(1-u)[2rD(D-sX)-D^2+X].
+$$
+Thus the endpoint checks suffice. At $u=71/184$, $B>.1437$ and $G<-.000718$ throughout. At $u=113/184$, $B<-.1437$ and $G>.000718$. For the signs enclose each exponential separately by its degree-30 sum with remainder at most $(1/16)^{31}/[31!(1-1/512)]<5.73\cdot10^{-72}$ by ratios of successive terms. All arguments in $X,s,D$ have magnitude at most $1/16$. Rational interval arithmetic gives the stated strict margins. The maker mean rule posts on a majority of intact reports and otherwise waits. It also minimizes loss against the full price menu and earns at least $L$ in conditional mean.
+
+When $x_2\ne x_3$, the optimal choice reverses with $x_1$. Let $\pi$ be the probability of $x_1=1$ given everything the rival uses. After replacing each IOC by the weakly better post, any choice between posting and waiting misses at least $\min(\pi,1-\pi)$ of this conditional mass, with risk penalty above .000718 on a mistake. Randomizing cannot lower the minimum. With only the last two sizes informative the pairs are $001,101$ and $010,110$. Summing the smaller mass of each pair gives $193/1024$. Thus the excess risk exceeds .000135. This is a bound for these inputs. Counting thin reports alone ties on this region.
+
+| $(a,r)$ | M16 maker | Best with last two sizes | Best without sizes |
+|---|---:|---:|---:|
+| $(1/2,7/8)$ | .98350702 | .98375104 | .98485355 |
+| $(1/4,15/16)$ | .98578176 | .98603517 | .98713502 |
+| $(3/4,31/32)$ | .97804062 | .97829208 | .97944649 |
+| $(1/2,1)$ | .98106270 | .98130356 | .98228501 |
+
+**Reproduction.** Run the [calculator](profile.py) on the six-slot FIFO at $h=40$ seconds. Measure each limit in ticks from the current midpoint toward the far side. Enumerate early omission and offsets $-1,0,1,2,3,4$. Permit omission or $-1,0,1$ after a miss, dropping the redundant alternatives after $3,4$. Close actual fills at $0$ or $1$. These 44 schedules on all 576 signed outcomes gave 25,344 exact cash, price move and flatness checks. Weight each outcome by the indicated $(a,r)$. Group by $d$ and the available reports, minimize weighted loss over schedules within each group and run each selected policy in mixed mode. Compare all three information sets and the actual maker policy using the one-visit transform at $-.005$ and its mean at zero. The 624 conditional action risks and 32 transform or mean checks agreed to absolute error below $2.1\cdot10^{-15}$.
+
+**When does order matter even at fixed count?** On Scarce reach $(a,r)=(1/8,3/8)$ restrict both sides to maker service. At $d=6$, $W=.99964503<1$. The risk and mean cutoffs from $G=0$ and $B=0$ are .268909 and $37/133$. Both select immediate entry on $100$ and waiting on $010$ despite identical count and last size. A dealer seeing just count and last size assigns $u=9/32$ to this pair. Grouping the same signed paths by $d$, count and final bit gives calculator risk .99856282 for the best such dealer against .99855610 for M16. This smaller-reach comparison is specific to the passive role.
