@@ -207,7 +207,7 @@ For the paper's ask-only execution rule there is an exact repair. When prices ar
 
 ## Search log
 
-Queries were run on 11 December 2026. API results were retrieved from the [arXiv Atom endpoint](https://export.arxiv.org/api/query).
+Screening queries ran on 11 December 2026. Q75–Q79 restored the saved metadata on 17 December 2026 (India time) using the [arXiv Atom endpoint](https://export.arxiv.org/api/query). For each recovery query, join the versioned IDs from the stated rows of the [bibliography](#bibliography) with commas, numbering the papers from 1. The five batches returned all 499 requested editions. They add no new papers to the screen.
 
 | Query | Source and parameters | Results returned | Purpose |
 |---|---|---:|---|
@@ -286,6 +286,11 @@ Queries were run on 11 December 2026. API results were retrieved from the [arXiv
 | Q72 | arXiv API. `(ti:"fleeting orders" OR ti:"fleeting liquidity" OR ti:"quote lifetimes" OR abs:"crumbling quote" OR (ti:"speed bump" AND (abs:trading OR abs:liquidity)) OR (ti:"limit order" AND ti:lifetime) OR ti:"latency and liquidity provision")`, relevance, offset 0, limit 9 | 3 | The original cited titles in Q71 had no arXiv hits. Seek closely related work on ephemeral displayed liquidity, delayed orders, or speed bumps to separate a trader’s optional pause from a venue-wide matching delay (2011.10930v1, pp. 2–4, 12–13). The search returned the previously read Bonart–Gould study, a laboratory speed-bump experiment, and a later simulated quote-erosion detector. None is a Brigida citation. |
 | Q73 | arXiv API. `((ti:"trade duration" OR ti:"inter-trade durations" OR ti:"intertrade durations" OR ti:"order durations" OR ti:"order lifetimes") AND (abs:liquidity OR abs:"order book" OR abs:"price changes" OR abs:"market microstructure")) OR (ti:durations AND ti:"market orders")`, relevance, offset 0, limit 7 | 0 (HTTP Error 429: Too Many Requests) | Seek event-time models after Q71 did not return Easley–O’Hara’s trade-time paper. Brigida conditions his liquidity regression on book updates; elapsed time and changes in the arrival process can change the duration in seconds of an inferred state. The endpoint rate-limited the request; it supplied no records to screen. |
 | Q74 | arXiv API. `(ti:"adaptive market making via online learning" OR ti:"nonstochastic bandits and experts with arm-dependent delays" OR ti:"stochastic bandit models for delayed conversions" OR ti:"online learning under delayed feedback" OR (au:Koolen AND au:Vovk AND ti:"buy low") OR ti:"how to hedge an option against an adversary")`, relevance, offset 0, limit 9 | 0 (HTTP Error 429: Unknown Error) | Follow the inventory-sensitive online maker, action-dependent feedback, delayed conversions, upcrossings and adversarial hedging actually cited by 2611.06159v1, pp. 2–4, 14–15. Its closest expiring-order paper and public-no-trade feedback comparison are already screened via Q30. The endpoint returned HTTP 429 with no Retry-After header and supplied no records. |
+| Q75 | arXiv API. versioned `id_list` from bibliography rows 1–100 in order, inclusive, offset 0, limit 100 | 100 | Verify the original editions against saved citations. |
+| Q76 | arXiv API. versioned `id_list` from bibliography rows 101–200 in order, inclusive, offset 0, limit 100 | 100 | Verify the original editions against saved citations. |
+| Q77 | arXiv API. versioned `id_list` from bibliography rows 201–300 in order, inclusive, offset 0, limit 100 | 100 | Verify the original editions against saved citations. |
+| Q78 | arXiv API. versioned `id_list` from bibliography rows 301–400 in order, inclusive, offset 0, limit 100 | 100 | Verify the original editions against saved citations. |
+| Q79 | arXiv API. versioned `id_list` from bibliography rows 401–499 in order, inclusive, offset 0, limit 99 | 99 | Verify the original editions against saved citations. |
 
 ## Bibliography
 
