@@ -918,7 +918,7 @@ class Market:
             dislocation_flip=self.reversion/2, dislocation_ou_vol=self.dislocation*sqrt(2*self.reversion),
             basis_amplitude=0. if isinstance(self.customer_demand, (RenewedMidpointCustomer,
                               ContinuationSession, PairedSession, TransmissionSession, FundingSession,
-                              MarginSession, TierSession, PoolSession)) else self.half_spread,
+                              MarginSession, TierSession, PoolSession, QuotaSession)) else self.half_spread,
             basis_flip=self.reversion/2,
             depth_flip=self.signal_rate, volatility_flip=self.signal_rate, activity_flip=self.signal_rate,
             volatility_scales=(.75,1.25), activity_scales=(.5,1.5),
@@ -13849,16 +13849,21 @@ class _ScheduledRound:
 
     def check_incentive_book(self, env, extra_ticks):
         law = env.customer_demand
-        if not (
-                self.block_seconds == env.decision == law.at(law.slots)
-                and env.reward_period == env.tier_period == law.at(4)
-                and env.snapshot_interval == env.message_window == law.slot
-                and env.observation_delay == law.at(.25) and .001 <= env.effect_delay <= law.at(.5)):
+        if (env.reward_period != law.at(4) or env.tier_period != law.at(4)
+                or env.message_window != law.slot or env.max_orders != 1
+                or env.size_benchmark != env.grid.units(2)):
             raise ValueError("expected four-slot incentive periods")
+        self.check_service_book(env, extra_ticks)
+
+    def check_service_book(self, env, extra_ticks):
+        law = env.customer_demand
+        if not (self.block_seconds == env.decision == law.at(law.slots)
+                and env.snapshot_interval == law.slot and env.observation_delay == law.at(.25)
+                and .001 <= env.effect_delay <= law.at(.5)):
+            raise ValueError("expected synchronized appointments and matching cutoffs")
         g = env.grid
         if (env.batch_interval or env.matching != "continuous" or env.max_messages != 1
-                or env.max_orders != 1 or env.depth_imbalance or env.size_at_depth != 6
-                or env.size_law != ((1, 1.),) or env.size_benchmark != g.units(2)
+                or env.depth_imbalance or env.size_at_depth != 6 or env.size_law != ((1, 1.),)
                 or g.minimum_size > g.lot or g.minimum_notional or g.price_origin
                 or env.half_spread != g.tick or _decimal(env.capital_mark) % _decimal(g.tick)
                 or env.news_move < 0 or _decimal(env.news_move) % _decimal(g.tick)
@@ -13870,7 +13875,126 @@ class _ScheduledRound:
                 env.news_rate, env.liquidation_rate, env.funding_cap, env.drift_amplitude,
                 env.reversion, env.dislocation, env.displayed_supply, env.passive_priority,
                 env.hedge_depth_recovery)):
-            raise ValueError("unexpected market process on the incentive calendar")
+            raise ValueError("unexpected market process on the service calendar")
+
+
+@dataclass(frozen=True)
+class QuotaSession(_ScheduledFIFO):
+    """Two customer opportunities share one instruction. A fresh allowance buys an exit."""
+    slot: float
+    narrow: Fraction
+    reach: Fraction
+    wide_ticks: int = 8
+    slots = 4
+    cutoff_quarters = 3
+    forecasts = (Fraction(1, 8), Fraction(3, 8))
+
+    def __post_init__(self):
+        if (not _reported_number(self.slot) or self.slot < .004
+                or not _integer(self.wide_ticks) or self.wide_ticks < 0):
+            raise ValueError("expected a usable quarter-slot and a whole-tick wide-book shock")
+        object.__setattr__(self, "slot", _grid_scalar(self.slot))
+        object.__setattr__(self, "wide_ticks", int(self.wide_ticks))
+        for name in ("narrow", "reach"):
+            x = getattr(self, name)
+            if not _band_input(x) or not 0 <= x <= 1:
+                raise ValueError("invalid opportunity frequency")
+            object.__setattr__(self, name, _band_number(x))
+        self._check_clock(2)
+
+    def customers(self, narrow, slot):
+        """Dealer side that would intercept the external lot, relative to the public sign."""
+        if narrow:
+            return ((1, self.reach), (0, 1-self.reach))
+        main = -1 if slot else 1
+        return ((main, Fraction(3+slot, 10)), (-main, Fraction(1, 5)), (0, Fraction(5-slot, 10)))
+
+    def outcomes(self, env):
+        for narrow, a in ((True, self.narrow), (False, 1-self.narrow)):
+            bad = _band_number(env.informed_probability) if narrow else Fraction(1, 2)
+            for sign in (-1, 1):
+                for dry in self.forecasts:
+                    late = [(None, dry)]+[(s, (1-dry)*w) for s, w in self.customers(narrow, 1)]
+                    for first, p in self.customers(narrow, 0):
+                        for second, v in late:
+                            for z, u in ((-1, bad/2), (0, Fraction(1, 2)), (1, (1-bad)/2)):
+                                mass = a*p*v*u/4
+                                if mass:
+                                    yield (narrow, sign, dry, first, second, z), mass
+
+
+def quota_preset(name, *, narrow, reach, slot=60., fee=.125, message=.0625,
+                 adverse=.625, move=4, wide_ticks=8):
+    law = QuotaSession(slot, narrow, reach, wide_ticks)
+    base = _inventory_service_market(maker=fee, taker=fee, message=message, decision=law.at(4))
+    return replace(base, name=name, customer_demand=law, size_benchmark=1., half_spread=1.,
+                   size_law=((1, 1.),), informed_probability=adverse, news_move=move, dislocation=0.,
+                   signal_rate=0., reversion=0., initial_margin=.2, maintenance_margin=.1,
+                   observation_delay=law.at(.25), effect_delay=law.at(.25), snapshot_interval=law.slot,
+                   max_orders=2, max_messages=1, message_window=law.at(2))
+
+
+class QuotaWindow(NamedTuple):
+    report: PathObservation
+    sign: int
+    dry: Optional[Fraction]
+    opening: Optional[KnownOrder]
+    lag: float = 0.
+
+
+class QuotaRound(_ScheduledRound):
+    """The opening admission belongs to MessageWindow, even on an unfilled post."""
+
+    def states(self, env):
+        law = env.customer_demand
+        if (not isinstance(law, QuotaSession) or self.block_seconds != law.at(4)
+                or env.name == "Common" or not 0 <= env.informed_probability <= 1
+                or env.message_window != law.at(2) or env.max_orders != 2
+                or env.size_benchmark != env.grid.lot):
+            raise ValueError("expected two independent two-slot message windows")
+        self.check_service_book(env, max(6, law.wide_ticks))
+        return (0,)
+
+    def settle(self, env, mode, decision, narrow, sign, dry, first, second, z,
+               *, lag=0., final_exit=True):
+        law, grid = env.customer_demand, env.grid
+        if not callable(decision) or not law.supports_lag(env, lag, range(3)):
+            raise ValueError("reserve both openings and the reduction callback")
+        if (type(narrow) is not bool or type(final_exit) is not bool or not _band_input(dry)
+                or dry not in law.forecasts or not all(map(_integer, (sign, first, z)))
+                or abs(int(sign)) != 1 or abs(int(z)) > 1 or first not in dict(law.customers(narrow, 0))
+                or second is not None and (not _integer(second) or second not in dict(law.customers(narrow, 1)))):
+            raise ValueError("invalid forecast, customer or mark")
+        sign, z = int(sign), int(z)
+        path = _MarketDriver(env, "perpetual", 0, False, 128, 32, False)
+        ticket = None
+        for slot, customer in enumerate((first, second, None)):
+            path.advance_price(law.at(slot))
+            if slot == 2:
+                move = env.news_move if narrow else grid.price(law.wide_ticks)
+                path.sweep_mark_move(path.account.quantity, sign*z*move)
+            live = customer is not None
+            half = 3 if live and not narrow else 1
+            distance = (5+slot) if live and narrow else 0
+            mid = int(_decimal(path.mark())/_decimal(grid.tick))-sign*distance
+            view = self.deliver(path, slot, mid-half, mid+half, lag)
+            orders = decision(QuotaWindow(view, sign, dry if slot == 0 else None, ticket, lag), env, mode)
+            if any(o.reduce_only != (slot == 2) or o.good_through != law.at(slot+.75) for o in orders):
+                raise ValueError("expected a dated opening or a reduction at the reset")
+            self.submit(path, mode, slot, orders)
+            if slot < 2 and path.known:
+                ticket, = path.known.values()
+            if customer:
+                path.external_sweep(-sign*int(customer), 1, False)
+            if slot == 2 and final_exit:
+                # Independent outside orders on each side, even when the dealer is flat.
+                for side in (1, -1):
+                    path.external_sweep(side, 1, False)
+            path.expire_to(path.now, True)
+            if path.resting or path.messages or path.account.holds:
+                raise ValueError("executable commitment survived the cutoff")
+        return self.close(path)
+
 
 
 @dataclass(frozen=True)

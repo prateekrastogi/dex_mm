@@ -2295,3 +2295,31 @@ Apply each move even without execution. Here $J=4,\eta=1/2$. At slot 2 deliver w
 | Frequent first sweep | $7/8$ | $7/8$ | 6 |
 
 The initial half-spread fraction is $1/100$, tick to full spread $1/2$, expected opening sweep counts $r,p$ per epoch and root mean square moves $J_a/\sqrt 2,J/\sqrt 2$ in half-spreads. The last expected adverse change is $J\eta/2$. Fees, tickets and pool in half-spread units are $f,c,4$ per share, placement and epoch respectively, using lot volume for the latter two. These parameters describe a synthetic contract. Withholding the last sweep tests a failure of the exit assumption and leaves actual inventory on the ledger.
+
+## Two openings under one message allowance
+
+**Venue evidence.** The dYdX Chain block rate rules group attempted short-term placements and cancellations across an account's subaccounts. Both successful and failed attempts count. Every applicable limit must pass. Stateful placements have their own constraints. A short-term cancel can fail to reach a later proposer. A good-through block bounds fill eligibility independently of quota. [D:dYdX Chain, Rate Limits](https://docs.dydx.xyz/concepts/trading/limits/rate-limits) [D:dYdX Chain, Orders](https://docs.dydx.xyz/concepts/trading/orders) [D:dYdX Chain, Limit Order Book and Matching](https://docs.dydx.xyz/concepts/trading/limit-orderbook)
+
+**QuotaSession.** The [message policy](../medium/M14-opportunity-cost-of-the-last-message-slot.md) uses a synthetic fixed window and an authoritative account report. The venue evidence establishes the shared allowance only. Assume one writer and no overlapping limit. Use the [inventory price service](#inventory-price-service) with one continuous FIFO linear perpetual, operating credit, signed additive prices, unit tick $\tau$, unit lot $z_0$, zero origin and no minimum notional. The opening mark is $P_0=100\tau$, initial and maintenance margin fractions .2 and .1. Fund two lots either way and allow two resting orders. The service takes one lot per instruction. Independent arrivals, diffusion, basis, additional drift, funding, priority bids, rewards, liquidation and transfers are off. Each execution costs $f=1/8$ tick per share and each placement costs $c=1/16$ in units of $U=\tau z_0$. [T §1.2] [T §9.8]
+
+A visit lasts $A=4h$, $h=60$ s. Use `MessageWindow` with one attempted placement or cancellation on $[0,2h)$ and one on $[2h,4h)$ relative to the visit start. The allowance renews before requests at equality. An admitted placement pays even if it expires unfilled. A locally filtered or throttled request pays nothing. Expiry consumes no message. Any unconfirmed order remains reserved independently of the reset. [T §17.1] [T §18.2]
+
+Choose the narrow family with probability $a$ and wide otherwise. Publish a fair sign $\epsilon=\pm1$ and, at the first opening, a forecast $u=1/8$ or $3/8$ with equal probabilities. Slot 1 has no opportunity with probability $u$. On that outcome publish a centered book with half-width one and no customer. Otherwise use the appropriate row below. At each live opening the table gives the side of a dealer post reached by a one-lot incoming order, which trades in the opposite direction. The remaining probability gives no arrival. These arrivals are independent across openings conditional on the family and availability. The book in slot 1 discloses availability before the next decision. No forecast discloses an actual future trade.
+
+| Family | Slot $i$ | Outside midpoint | Half-width in ticks | Dealer side and probability |
+|---|---|---|---:|---|
+| Wide | 0 | $S$ | 3 | $\epsilon$ with $3/10$, $-\epsilon$ with $1/5$ |
+| Wide | 1 | $S$ | 3 | $-\epsilon$ with $2/5$, $\epsilon$ with $1/5$ |
+| Narrow | 0 or 1 | $S-\epsilon(5+i)\tau$ | 1 | $\epsilon$ with $r$ |
+
+Immediately before slot 2 move the mark by $\epsilon Jz\tau$ even if flat. Conditional on family, $z=-1,0,1$ has masses $(1+\eta)/4,1/2,(1-\eta)/4$. Use $(J,\eta)=(4,1/4)$ on narrow and $(8,0)$ on wide. The parameter `informed_probability` is $(1+\eta)/2$ conditional on a nonzero narrow move. No other dependence is present. Reset the outside midpoint to the new mark, half-width one. Allow reductions only. At cutoff an external market buy and then an external market sell each trade one lot regardless of dealer inventory. Withholding both is an exit failure test. Slot 3 allows only reconciliation.
+
+**QuotaRound.** Before each of the three trading slots install six outside lots at every occupied level from the touch outwards. Publish the book, signed mark and account at the slot boundary. The report takes $h/4$ and the instruction another $h/4$ at baseline. Apply messages due at age $3h/4$ before the customer, then expire all surviving orders. Carry the original dispatch record through the visit. The last slot drains reports. Cash and the translated price persist. The next opportunity draws new independent inputs. [T §2.2] [T §2.5] [arXiv:1806.05849 pp. 5–9]
+
+| Illustrative preset | $a$ | $r$ |
+|---|---:|---:|
+| Frequent passive hits | $1/2$ | $7/8$ |
+| Even passive odds | $1/2$ | $1/2$ |
+| Rare dislocations | $1/16$ | $1/8$ |
+
+For half-width $w$ the initial half-spread fraction relative to the mark is $w/100$ and the tick to full spread is $1/(2w)$. Expected customer counts conditional on a live opening are the sums in the table. RMS move and adverse displacement along $\epsilon$ in half-spreads are $J/(\sqrt2 w)$ and $J\eta/(2w)$ respectively. Fees per share and tickets per lot in the same units are $f/w,c/w$. A different binding limit, another writer, unreported usage or a rolling expiry history requires a different account state.
