@@ -2368,3 +2368,29 @@ Use $h=40$ seconds per slot and $A=6h$ per visit. Install six lots at each outsi
 | Through $6h$ | Reconcile expiry and executions. A missing closing customer in a stress leaves any unexecuted position in the account and prevents renewal. |
 
 Illustrative $(a,r)$ are **Frequent reach** $(1/2,7/8)$, **Scarce reach** $(1/8,3/8)$ and **Even reach** $(1/2,1/2)$. The eight unmodified markets lack this nominated service and its observation clock. The [shared matcher](profile.py) enumerates the sixteen hidden paths and the displayed books separately from the dealer's filter. It combines probabilities only when the completed visit has the same full channel vector and price change.
+
+## One nominated block with three disposal dates
+
+**DisposalSession.** For [M17](../medium/M17-principal-concession-for-a-financed-disposal-program.md), extend the [inventory price service](#inventory-price-service) to a principal trade with a dated commitment to finish flat. The firm opening price must cover the cost of handling the whole executed position. Disposals consume actual liquidity and each mark change acts on the remaining balance [T §16.1] [T §16.3] [G8 pp. 147–151] [C6 pp. 132–136]. The opportunity calendar, customer sizes and bounded mark changes below define an illustrative law.
+
+Use the continuous price-time perpetual book. Each independent visit renews at the prevailing mark with no dealer position or pending instruction. Carry cash forward on operating credit. Use an additive zero-origin grid with unit tick $\tau$ and lot $z_0$, initial reference $P_0=100\tau$, initial and maintenance fractions .2 and .1, a one-lot minimum, zero minimum notional and four lots of authorized exposure. One placement costs $U/2$, $U=\tau z_0$, in addition to execution fees of $\tau/4$ per share in either role. Permit four placements per slot and four open orders, subject to one service instruction per appointment. Disable funding, liquidation, subsidies, other price and flow processes and transfers.
+
+Announce independent draws for the nominated dealer side $\epsilon$ (a fair sign), initial discount $D$ (seven ticks with probability $a$, otherwise four) and future costs $H$ (the vector $(3,2,0)$ with probability $b$, otherwise $(0,1,3)$). Publish the three offsets contractually. A forecast of unannounced future quotes would require a different observation law. At date $i=0,1,2,3$ renew six outside lots per level starting one tick each side of $S_i/\tau-\epsilon d_i$, where $(d_0,d_1,d_2,d_3)=(D,H_1,H_2,H_3)$. Before each renewal after the first, change the mark by $\epsilon J\tau z_i$. Draw the three signs independently with $P(z_i=s)=(1-s\eta_i)/2$ for $s=\pm1$, $(\eta_1,\eta_2,\eta_3)=(1/8,0,0)$. The changes occur even after declining or exiting early.
+
+| Date | Dealer opportunity | Possible outside order at cutoff | Probability |
+|---|---|---|---:|
+| 0 | Open in direction $\epsilon$, up to four lots | Four lots, direction $-\epsilon$ | $p$ |
+| 1 and 2 | Reduce by up to two lots at each date | Two lots, direction $\epsilon$ | $r$ each |
+| 3 | Reduce by up to four lots | Four lots, direction $\epsilon$ | One |
+
+Outside orders are independent conditional on the nomination, drawn independently of prices, terms and dealer decisions. They sweep in price-time order whether or not the dealer trades. A better midpoint post can fill before all outside lots. A join behind six cannot. An immediate order crosses the available touch. A final sweep is guaranteed in this model only. Withholding it in a stress leaves unsold inventory marked and prevents a flat restart. [T §1.5] [T §2.2]
+
+The visit spans five slots of $h=48$ seconds. Publish at $ih$, deliver after $h/4$, dispatch after a common extra lag $\ell$ and process effects $h/4$ later. Reserve all appointments with $0\le\ell\le h/4$ before opening. At $(i+3/4)h$ process due effects, the customer, then inclusive expiry. Acknowledge each event after $h/4$. The last slot is for reconciliation. Start with zero lag at the visit timer $A=5h$. The [calculator](profile.py) settles 512 signed paths per active case before summing weights at identical channel vectors and price changes. It verifies the remaining balance on each path.
+
+| Illustrative market | $p$ | $r$ | $a$ | $b$ | $J$ in ticks |
+|---|---:|---:|---:|---:|---:|
+| Frequent blocks | 7/8 | 7/8 | 63/64 | 1/2 | 2 |
+| Shallow moves | 1/4 | 5/8 | 7/8 | 1/8 | 1 |
+| Rare blocks | 1/4 | 1/4 | 1/2 | 1/2 | 2 |
+
+None of the eight base markets offers this service. The four-lot mandate, pair of intermediate size caps and three known offsets are joint requirements for admission.

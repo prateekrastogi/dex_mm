@@ -12051,3 +12051,194 @@ When $x_2\ne x_3$, the optimal choice reverses with $x_1$. Let $\pi$ be the prob
 **Reproduction.** Run the [calculator](profile.py) on the six-slot FIFO at $h=40$ seconds. Measure each limit in ticks from the current midpoint toward the far side. Enumerate early omission and offsets $-1,0,1,2,3,4$. Permit omission or $-1,0,1$ after a miss, dropping the redundant alternatives after $3,4$. Close actual fills at $0$ or $1$. These 44 schedules on all 576 signed outcomes gave 25,344 exact cash, price move and flatness checks. Weight each outcome by the indicated $(a,r)$. Group by $d$ and the available reports, minimize weighted loss over schedules within each group and run each selected policy in mixed mode. Compare all three information sets and the actual maker policy using the one-visit transform at $-.005$ and its mean at zero. The 624 conditional action risks and 32 transform or mean checks agreed to absolute error below $2.1\cdot10^{-15}$.
 
 **When does order matter even at fixed count?** On Scarce reach $(a,r)=(1/8,3/8)$ restrict both sides to maker service. At $d=6$, $W=.99964503<1$. The risk and mean cutoffs from $G=0$ and $B=0$ are .268909 and $37/133$. Both select immediate entry on $100$ and waiting on $010$ despite identical count and last size. A dealer seeing just count and last size assigns $u=9/32$ to this pair. Grouping the same signed paths by $d$, count and final bit gives calculator risk .99856282 for the best such dealer against .99855610 for M16. This smaller-reach comparison is specific to the passive role.
+
+## Checking a financed disposal
+
+The [principal block policy](../medium/M17-principal-concession-for-a-financed-disposal-program.md) prices the block on the [announced calendar](environment.md#one-nominated-block-with-three-disposal-dates) before receiving any inventory. Each side gets the same mark-relative cash after reversing the signed shocks and prices. Compare the analytical polynomial with all 512 physical branches in each of the nine illustrative cases. The calculator matches the actual orders before merging branches. Only states with identical payment channels and mark increments are combined. The same aggregation leaves the entire M16 profile unchanged.
+
+Start flat before nomination and simulate eight visits from the scalar kernel, using 65,536 paths in each active case and 64 on each base market, seed 1709027. For wealth in currency units test the mean and both signs of .0025, .005, .0075 and .01 per currency unit. All 297 comparisons passed at the first seed. The largest discrepancy on active markets was under 1.35 standard errors. Independent rational cumulants gave the same four coefficients on every active market. At contour radii .0125 and .02 the [calculator](profile.py) agreed within $3.77\cdot10^{-11}$ relative error using 96 nodes per circle. The largest absolute cash gain or loss is at most $4(7+3J)$ tick-lots on the supplied law. On either circle the terms in the one-visit transform therefore have arguments bounded by $1.04<\pi/2$, keeping the real part positive. Bisection of the exact cash law's tilted mean gave relative loss exponent discrepancies below $1.12\cdot10^{-15}$. Substitution of the reported drawdown roots before rounding gave absolute transform residuals below $1.94\cdot10^{-12}$.
+
+### How much cash keeps the disposal feasible?
+
+For [M17](../medium/M17-principal-concession-for-a-financed-disposal-program.md) take one visit starting at a mark of 100 ticks. Work in tick-lots, with intake $n\in\{1,2,3,4\}$, opening side $\epsilon$, concession $D$, disposal markdowns $b_i$, fees $f=1/4$ and ticket charge $c=1/2$. Let $j_i$ indicate an IOC, with date zero the intake. The operating-credit profile commits $80$ at the four-lot position limit. A finite wallet must also preserve the actual reduction opportunities. [T §16.1] [T §16.3] [Admission ledger](#when-does-the-first-order-fail)
+
+The opening requires $c+n(20-D+j_0+f)$, even for a post that will miss. Initial margin exceeds the gain per lot at the protected opening price, so a full fill sets this requirement. Once filled, denote lots sold at date $i$ by $x_i$ and residual lots after that date by $q_i$, with $q_0=n$. The mark at date $k$ is $S_k=100+\epsilon J\sum_{i=1}^k z_i$. Count all tickets through the proposed reduction in $N_k$. Immediately after paying this ticket the gain is
+$$
+ G_k=n(D-j_0-f)-\sum_{i<k,\ i\ge1}x_i(b_i+j_i+f)
+       +J\sum_{i=1}^k z_iq_{i-1}-cN_k.
+$$
+A proposed reduction of $v$ lots from $q=q_{k-1}$ requires starting funds
+$$
+ w\ge\max_{u=0,\ldots,v}\{(q-u)S_k/5+u(b_k+j_k+f)\}-G_k
+   =qS_k/5-G_k.
+$$
+The zero-fill case binds since each executed lot releases at least $94/5$ against a cost of at most $4.25$. At marks with no order also check maintenance $qS_k/10$ against current equity. After any authorized fill the initial requirement covers maintenance until the next mark.
+
+**All disposal schedules.** The largest deposit needed over admissible actions, including schedules that wait for the last customer, is
+$$
+ w_{\rm all}=n\left[(100+3J)/5+3J-D+j_0+f\right]+cN,
+ \quad (j_0,N)=(0,4),(1,2),(1,4)
+$$
+for maker, taker and mixed respectively. Retaining a lot instead of disposing of it earlier increases the later margin need by at least $18.8$, against at most $4.25$ saved on execution, $4$ of favourable subsequent marks and $.5$ of avoided ticket cost. Thus the largest requirement occurs with all lots still held. Before any reduction the adverse contribution through $k$ jumps is bounded by $nkJ$, and the mark by $100+kJ$. These simultaneous bounds increase with $k$ and dominate the corresponding maintenance checks. A short with three adverse jumps attains both at the final date. Maker and mixed can pay for two earlier missed posts. Taker must skip both dates to preserve the full block. At $n=4,D=4,J=2$ the three amounts are **95.8, 98.8 and 99.8**. A four-lot intake at $D=7$ reduces each by 12.
+
+Enumerate both jump sizes, directions, distances, schedules of markdowns, eight customer triples and eight shock paths. For each positive intake size try every allowed role, then at each disposal date wait or submit any size through the smaller of the remaining stock and the date limit, in every permitted role. The physical matcher admitted all 527,616 paths at their respective bounds. There were 230,784 flat endings and 296,832 with marked inventory under deliberately incomplete controls. On every binding path check lags 0, 6 and 12 s and the bound itself and $10^{-6}$ either side. All 6,360 runs below it failed on the last reduction and all 12,720 others passed. At 80 on the 254,464 four-lot paths, 10,192 first refusals occurred. These are enumeration counts with repeated actions across modes.
+
+**Optimized schedules.** For each branch take the largest admission or maintenance requirement along the chosen schedule, zero on abstention. Each cell shows the maximum over branches and the probability that the branch requirement exceeds 80, weighted by the physical law.
+
+| Illustrative preset | Maker | Taker | Mixed |
+|---|---:|---:|---:|
+| Frequent blocks | 95.8, 16695/524288 | 86.8, 567/16384 | 94.8, 4095/131072 |
+| Shallow moves | 81.4, 1143/2097152 | 84.4, 9/8192 | 84.4, 9/8192 |
+| Rare blocks | 94.8, 513/32768 | 86.8, 9/512 | 94.8, 27/1024 |
+
+Replaying each submitted opening branch at its own threshold, $10^{-6}$ below it and at 80 gave 11,520 finite-wallet visits. All first failures agreed with the calculation. The table covers a single visit at the stated initial mark. Carrying wealth and marks into another visit changes the funding test.
+
+### When is the position actually carried?
+
+At date $i$ set $t_i=ih+h/4+\ell+d_e$ for an IOC, $t_i=ih+3h/4$ for a post, with lag $\ell$ and effect delay $d_e$. Use the latter time for silence. On a branch ending flat, add $(t_{i+1}-t_i)/(5h)$ to the mass at signed inventory $\epsilon q_i$ lots for $i=0,1,2$ and assign unused time to zero. On a miss the inventory on both sides of the assigned time is identical. This proves that the choice of time for silence has no effect. For a residual also count its duration from $t_3$ through $5h$. A mark shock acts on the position before that date's trade. [T §15.4] [T §15.6]
+
+At $h=48$ s and $d_e=12$ s moving the lag from 0 to 12 s leaves the pure-mode occupation laws unchanged since all fill times within a mode shift equally. Mixed mean squared inventory changes from 6.34033203125 to 6.24599609375 on Frequent blocks, 4.8 to 4.7 on Shallow moves and 4.2 to 4 on Rare blocks. The intermediate value at 6 s is the arithmetic mean, since each duration is affine and no decision changes.
+
+* At zero lag on the unit grid, all 36 combinations of clip, active preset and mode gave exact agreement of the full gain histogram and calendar masses by absolute position with the calculator. This used 18,432 visits.
+* Check all 512 branches per active preset and mode on tick and lot pairs $(1,1),(.29,.1),(.0025,.125),(.1,.1),(.02,.3)$ at both endpoint lags. Repeat the late case without the final customer. Across 69,120 visits the independent calculation matched all eight payment channels, prices, dates, holdings and integrated exposure. The 6,480 residuals occurred only on missed final posts. Reusing the flat profile in that case would discard inventory.
+* On slots of .004, .1, 1 and 60 seconds with effect delays $h/4,3h/8,h/2$, all 55,296 endpoint visits at $\ell=h/2-d_e$ settled flat. The next higher binary lag and $-10^{-6}$ s were rejected in 110,592 trials before the first decision.
+* If a disposal is skipped or expires, the last fill retained by the account must support the still-held quantity. A full clip requires the opening receipt. At date three only two prior marks remain, so test both possible intake marks one jump from the earlier of them. A smaller balance after an idle or missed second disposal requires a first-date reduction. On 5,680 eligible windows deduplicated within clip, preset, mode and endpoint lag, including 448 with reduced stock, all 81,168 changes to receipt fields, mark history or identifier ordering blocked the sale.
+* Carry a single account through 64 adverse filled visits, 32 per direction, then separate permutations of all 512 branches at lags 0, 6 and 12 seconds. Use seeds 170100 through 170108 in mode then preset order. The 14,400 visits produced 9,216 completed blocks and 16,198,704 lot-squared seconds. All 14,943 substitutions of a prior visit's fill for the current reduction evidence were rejected. The stress allows signed additive prices and operating credit, with 186 visits starting at nonpositive marks and 1,124 starting at negative equity.
+
+### When does a tariff change the block order?
+
+For [M17](../medium/M17-principal-concession-for-a-financed-disposal-program.md) with four lots, average over the two early customer indicators and three shocks conditional on a filled intake. This recovers each opening loss as a rational affine function of $x=G^{16f}$, since the eight execution fees cost $8f$ on every completed block. The missed post pays only its ticket. Intersect these lines and the constant one, retaining crossings on the lower envelope for $x>1$. Across the nine active cases there were eight switches from IOC to post and 31 withdrawals for particular terms.
+
+Bracket each crossing with adjacent binary64 fees interpreted at their printed decimal values. Integrating the finite geometric expansion of $1/(1+t)$ from 0 to $1/16$ bounds $\log G$ between its alternating sums through terms 24 and 25. For $u=4f\log G<1$ use the exponential series through degree 24. Each term after the first omitted one is at most $1/26$ times its predecessor, so add at most $(26/25)u^{25}/25!$. Raise both bounds to the fourth power. These rational intervals had width below $1.03\cdot10^{-28}$ and distance above $2.07\cdot10^{-18}$ from the corresponding crossing in $x$. All nine reported shutdown fees gave no order and their immediate predecessors still traded on some terms. Rounding the Frequent blocks maker threshold to 2.0350269 would still authorize a post.
+
+For the other sensitivities freeze the forecast. Test the two integer jump sizes around each interpolated zero and $\eta=0,1$. All nine jump pairs changed the sign of mean gain and all nine toxicity zeros exceeded one. Vary $p,r$ separately at $0,1/4,3/4,1$. Only maker intake had a zero. In preset order the roots were $128/5729,512/18191,48/1633$. Replay each exact root and its two adjacent decimal inputs. The gains were zero at equality, negative below and positive above. All 39,936 fee, 16,128 mark and 29,952 flow visits matched the intended orders and cash channels. The weighted gain masses and inventory times agreed exactly with the calculator.
+
+### Reconstructing daily and monthly returns
+
+Start [M17](../medium/M17-principal-concession-for-a-financed-disposal-program.md) flat. At 240 seconds per visit, 360 visits span one day and 10,800 span thirty days. Normalize by $80U$ at the four-lot limit and $P_0=100$ ticks. Price complete disposal plans by exact rational expectation of $(17/16)^{-2Y}$ for gain $Y$ in tick-lots [T §11.1] [G8 pp. 149–151]. A plan can react to the first disposal fill before selecting the second instruction. The last certain order clears the remainder. Independently debit every ticket, buy or sell at the executed price and pay both fees on actual lots. The 4,608 signed paths reproduce every probability of the 502 compiled combinations of eight cash channels and mark change. Summing by cash gives 182 amounts counted separately across the nine cases.
+
+Each visit closes flat before an independent nomination. On the half-tick-lot grid let $H(z)=\sum_y p(y)z^{2y}$. Multiplication adds the cash indices and multiplies independent probabilities. Induction gives $P(X=k/2)=[z^k]H(z)^n$ for total gain $X$ over $n$ visits, including all declines and missed tickets. Divide index $k$ by 160 to obtain ROI.
+
+Check every daily coefficient in integers. Put $m=\min 2Y$ over the support, let $D$ clear all probability denominators and set $A(z)=Dz^{-m}H(z)=\sum_j a_jz^j$. For $B=A^n=\sum_k b_kz^k$ the product rule gives $AB'=nA'B$. Equating coefficients of $z^{k-1}$ gives
+$$
+ b_0=a_0^n,\qquad
+ b_k=\frac{\sum_{j=1}^{k}((n+1)j-k)a_j b_{k-j}}{ka_0}.
+$$
+The probability at half-unit index $nm+k$ is $b_k/D^n$. Across 337,329 coefficients all divisions were exact and all nine integer totals were $D^{360}$. The independent daily convolution below recovered all 45 quantiles. Comparing its outputs directly with these exact fractions gave relative loss probability errors below $3.85\cdot10^{-16}$ and absolute differences in lower 5% means below $8.15\cdot10^{-15}$ ROI.
+
+The last negative cash value is $-U/2$. Starting with $S_0^{\rm supp}=\{0\}$, form $S_{j+1}^{\rm supp}=\{a+2y:a\in S_j^{\rm supp},\ P(Y=y)>0\}$. Every case has both $-1$ and $0$ in $S_6^{\rm supp}$. For Frequent blocks taker, $50-14-14-14-14+5=-1$ and six zero outcomes also occur. Append zero-sum groups of six to either horizon. Including zero would inflate loss probabilities by 3.59% to 16.11%. All nine monthly losses underflow in binary64.
+
+For strict loss repeat the inversion under $p_t(y)=p(y)e^{ty}/M(t)$, $M(t)=E e^{tY}$. The independent check centers the tilted distribution at zero by solving $M'(t)=0$. Both signs occur, so $M''(t)>0$, and the positive mean puts the unique root below zero. For a path with gain $X$, its original probability divided by its tilted probability is $M(t)^ne^{-tX}$. Summing only negative paths gives
+$\log P(X<0)=n\log M(t)+\log E_t[e^{-tX}\mathbf1_{\{X<0\}}]$.
+The calculator tilts to the last loss. Under each law independently propagate the daily mass by positive shifts, then raise the daily polynomial to power thirty in two multiplication orders, padding to full support. A third check continued positive shifts for all 10,800 visits, trimming tails below $10^{-36}$ per cell every 32 steps and at both horizons. It discarded under $5.28\cdot10^{-32}$ mass per pass. Quantiles matched and lower 5% means differed by at most $1.01\cdot10^{-10}$ ROI, splitting the quantile atom to include exactly 5%.
+
+With a 131,072-bin cap and $10^{-14}$ ordinary wrap tolerance, the calculator matched all 90 quantiles and all 198 return fields at eight significant digits. Maximum absolute differences were below $1.64\cdot10^{-9}$ ROI for the lower 5% means and $1.37\cdot10^{-11}$ for log losses. Combining identical cash outcomes first reduced those bounds to $4.68\cdot10^{-10}$ and $3.64\cdot10^{-12}$ respectively.
+
+The polynomial identity is exact. The inversion is numerical. The two monthly products differed by less than $2.28\cdot10^{-14}$ in the sum of absolute coefficient differences. Every quantile level lay over $6.04\cdot10^{-7}$ from either edge of its probability step. The trim estimate covers deliberate omissions only. These comparisons do not certify floating-point roundoff. Raising a single visit law to a power relies on independent flat resets. A missed terminal close carrying inventory requires state transitions instead. [Numerical precision](#accuracy-of-a-numerical-profile)
+
+### When does a better disposal price lower Sharpe?
+
+For [M17](../medium/M17-principal-concession-for-a-financed-disposal-program.md), compare Sharpe per square-root second at equal capital. Each cell gives Sharpe followed by expected exponential loss on one visit [T §5.2] [T §11.1]. Bold marks the highest Sharpe. Mixed minimizes the loss on all three presets.
+
+| Preset | Maker | Taker | Mixed | Chance mixed fills in both roles |
+|---|---:|---:|---:|---:|
+| Frequent blocks | **.09040284** / .29683080 | .07984758 / .40756948 | .08858275 / .29312570 | $511/1024$ |
+| Shallow moves | .02937907 / .84905043 | **.13128731** / .29240781 | .13010852 / .27960974 | $1/8$ |
+| Rare blocks | .01994231 / .94619047 | .04298173 / .69908291 | **.04720967** / .65089908 | $1/4$ |
+
+Vary only the probability $b$ of $(3,2,0)$ on Shallow moves. The dealer sees the schedule before choosing, so the conditional decisions stay fixed. Taker and mixed cross four at intake. On $(0,1,3)$ both cross two at each interim date for net gain $4D-13.5+4z_1+2z_2$ in tick-lots. On $(3,2,0)$ both wait until the last date. Taker crosses four for $4D-11+4\sum_i z_i$. Mixed posts four and fills at the midpoint, gaining four more. The larger gain occurs on the more profitable schedule, increasing variance across schedules.
+
+Write $m=E[Y],s=E[Y^2]$. Averaging the signed gains gives
+$$
+ (m_T,s_T)=((25+5b)/2,(767+387b)/4),\qquad
+ (m_X,s_X)=((25+13b)/2,(767+931b)/4).
+$$
+Both rates $m/\sqrt{240(s-m^2)}$ exceed .09 since the two conditional variances are $35.5,63.5$ and the between-schedule contribution is at most $6.5^2/4$. Maker misses intake with probability $3/4$ and loses half a tick-lot on a miss. Conditioning on entry gives variance at least $3(m+1/2)^2$ and Sharpe below .038.
+
+The sign of the mixed advantage is the sign of $m_X^2s_T-m_T^2s_X=b(2633b^2+8078b-2075)$. They tie at zero. Taker leads until the positive root .2383527930, then mixed leads. At $b=1/5$ the [calculator](profile.py) gives .12932923 against .12876182 in taker and mixed order. At $1/4$ it gives .12820140 against .12840246. It also confirms the reversal at .23835279 and .23835280. An independent signed ledger matched all 18,432 scheduled decisions and 4,608 final balances over the nine baseline runs. Including seven additional $b$ values, the 30 compiled kernels agreed with direct Sharpe and loss within $10^{-15}$.
+
+### What is the disposal schedule worth before a block trade?
+
+Compare [M17](../medium/M17-principal-concession-for-a-financed-disposal-program.md) mixed with a dealer free to resize the opening. Start both flat with the same $80U$ allocation, operating credit, nominated side, opportunities and charges. Over one $5h=240$ second visit minimize $E[G^{-2Y}]$ for $G=17/16$ and gain $Y$ in tick-lots [T §11.1]. With $D=7$ of probability $a$ and $D=4$ otherwise, draw the future concessions independently as $H^0=(0,1,3)$ or $H^1=(3,2,0)$ with probability $b$ for the latter.
+
+**What can the rival do?** Permit any single opening from zero through four lots and any legal limit in either role. Permit only reductions thereafter with limits two, two and four, requiring flatness after the last opportunity. Allow omission at any date consistent with this requirement. Reveal the schedule to the rival just after its opening decision and let it optimize each reduction. It may use the full ledger and history. Conditional on the initial direction and $D$, its opening inputs jointly preserve the law of the schedule, customers and news. A deadline, private invoice history, turnover record or later intake class could violate this hypothesis by predicting the schedule. We test partial predictability below.
+
+Six lots at the outside touch suffice to fill every crossing order at the first level. A midpoint post is the only passive order that can trade. Six older lots ahead at the touch exhaust the maximum customer size of four. A certain miss pays the ticket and gives no information useful at the next decision beyond the granted history. Thus the opening menu reduces to nine actions, omission or one to four lots posted or crossed. There is only one ticket per opportunity. A miss at intake ends trading. [T §1.5] [T §3.3] [C6 pp. 132–136]
+
+**Price every feasible continuation.** Write $j=0$ for a post and $j=1$ for an immediate order. At either role a ticket costs $1/2$ and an executed lot costs $f=1/4$. Given actual closure, charge both fees at the intake fill for the calculation. The ledger still charges each on execution. Translation invariance makes sunk cash a common positive factor in the loss. Conditional news on the remaining $q$ lots contributes
+$$
+ R_i(q)=\tfrac12[(1+\eta_i)G^{2Jq}+(1-\eta_i)G^{-2Jq}],
+ \qquad(\eta_1,\eta_2,\eta_3)=(1/8,0,0).
+$$
+For a known $H$ let $F_i(q)$ be the minimum remaining loss factor just after news at date $i$. Set $F_4(0)=1$ and $F_4(q>0)=\infty$. Write $V_i(q)=R_{i+1}(q)F_{i+1}(q)$ for $i<3$, $V_3(q)=F_4(q)$. Take the least of $V_i(q)$ for omission and
+$$
+ G[(1-t)V_i(q)+tG^{2v(H_i+j)}V_i(q-v)]
+$$
+for each permissible positive size $v\le q$. Use $t=r$ for an interim post, one for an IOC or last midpoint post. Drop zero-weight branches. This prices every sale of an acquired lot and every unsuccessful ticket, including a miss followed by a new order [T §11.4] [T (16.7)] [C6 pp. 135–136]. The conditional intake cost for $n>0$ with $t=p$ for a post and one for an IOC is
+$$
+ L_{D,H}(n,j)=G[1-t+tG^{-2n(D-j-2f)}R_1(n)F_1(n)].
+$$
+Omission costs one. M17 minimizes over omission and the two four-lot actions conditional on $H$. The rival minimizes the conditional **average** over $H$ using all sizes. Randomization averages these risks and cannot improve the minimum.
+
+For $p=r=7/8,J=2$ the following costs are rounded from rational values. P denotes a midpoint post and I an IOC.
+
+| Intake | $4,H^0$ | $4,H^1$ | $7,H^0$ | $7,H^1$ |
+|---|---:|---:|---:|---:|
+| Omit | 1 | 1 | 1 | 1 |
+| P1 | .84320550 | .85896222 | .62658289 | .63753485 |
+| I1 | .91653382 | .93686280 | .63705197 | .65118197 |
+| P2 | .67622020 | .76002922 | .39534225 | .43583185 |
+| I2 | .79146823 | .91353530 | .38237212 | .44134485 |
+| P3 | .70988492 | .75270855 | .32659271 | .34097283 |
+| I3 | .94884637 | 1.01925875 | .31862145 | .34226584 |
+| P4 | .77683343 | .81193979 | .28312858 | .29132249 |
+| I4 | 1.19542803 | 1.26059226 | .27901587 | .29422536 |
+
+On $H^0$ cross two at the first disposal date when holding four, otherwise post up to two. At the second date post up to two. On $H^1$ skip both dates. Post every remaining lot on the last date in either case. Mixed M17's four conditional net means in table order are $6.0078125,10.4375,14.9375,20.9375$. Thus it earns a strictly positive mean at every mixture.
+
+**When does the information pay for the size restriction?** At $D=7$, P4 and I4 each beat every other choice for both schedules. Picking the wrong one adds $\delta_0=.00411271259$ under $H^0$ and $\delta_1=.00290286871$ under $H^1$, by subtraction from the better of those two. At $D=4$, M17 uses P4 and only P2 or P3 can minimize rival risk. Let $g_{nk}=L_{4,H^k}(4,0)-L_{4,H^k}(n,0)$ for $n=2,3$. Put
+$$
+ B(b)=\min\{(1-b)\delta_0,b\delta_1\},
+ \qquad C(b)=\max_{n=2,3}\{(1-b)g_{n0}+bg_{n1}\}.
+$$
+The enlarged rival's excess loss is $aB(b)-(1-a)C(b)$. Thus the preferred region is $0<b<1$ and $C(b)/[C(b)+B(b)]<a<1$. It has positive width for each such $b$. At $b=1/2$ the benefit is .00145143435 and cost .07626189606. The risk advantage reverses if smaller opportunities are too frequent.
+
+| $b$ | Tie $a$ | M17 at $a=63/64$ | Best rival there |
+|---:|---:|---:|---:|
+| 1/4 | .99186081 | .28995999 | .28929253 |
+| 1/2 | .98132323 | .29312570 | .29336287 |
+| 3/4 | .98420967 | .29629142 | .29630219 |
+| 7/8 | .99153205 | .29787428 | .29743978 |
+
+**What if the inputs reveal part of the schedule?** Let $\pi$ be the posterior probability of $H^1$ given everything available at entry. Preserve the conditional law of customers and news given the schedule, side and $D$. Replace $B(b),C(b)$ in the difference by $E[B(\pi)\mid D=7],E[C(\pi)\mid D=4]$. At Frequent blocks, give the rival the exact schedule at $D=4$, saving .07992223 conditionally. At $D=7$ let the sole informative report flip the true schedule independently with probability $u\in[0,1/2]$. Then $\pi=u,1-u$ with equal chances. Expected benefit is $u(\delta_0+\delta_1)/2$ until $u=\delta_1/(\delta_0+\delta_1)$ and $\delta_1/2$ thereafter. M17 wins above $u=.36165409$ rounded. At $u=1/4,3/8,1/2$ the rival's losses are .29274017, .29317179 and .29330568. Perfect advance knowledge lets the rival use P2 or P3 at $D=4$ and match M17 at $D=7$.
+
+**Can the rival keep the position?** If a terminal mark suffices, cross four at $D=7$, otherwise omit. Never reduce. The entered position earns $4(7-1-f)-1/2+4J\sum_i z_i$ including one fee per lot and one ticket. Its loss $(1-a)+aG^{-45}R_1(4)R_2(4)^2$ beats M17 at every preset. A dealer still holding these lots cannot restart from flat. A missed final customer also leaves any unclosed quantity with the dealer.
+
+| Preset | M17 mixed | Rival | Rival informed at entry | Hold to mark |
+|---|---:|---:|---:|---:|
+| Frequent blocks | .29312570 | .29336287 | .29187692 | .25708982 |
+| Shallow moves | .27960974 | .27524458 | .27221889 | .20983258 |
+| Rare blocks | .65089908 | .61361266 | .61361266 | .62264880 |
+
+**Reproduction.** Use [DisposalRound and AdditiveKernel](profile.py) over one 240 second visit at transform argument $-2\log G$. At each preset enumerate both signs, both $D$, both schedules, eight customer triples and eight news triples. Settle all nine intake actions with the minimizing reductions on each of the 512 outcomes, then the actual mixed policy and the marked hold. The 13,824 rival settlements reproduced the independent conditional cash distributions for all 108 opening cases. The 1,536 M17 and 1,536 hold settlements reproduced the selected distribution and marked residuals respectively. Separately start each reduction at every $q=0,\ldots,4$ and compare every feasible first action followed by minimizing choices. Offset the future fee already included at intake by crediting $qf$ to the initial marked account for this check. Exact signed cash enumeration matched the recursion on 282 continuation and 108 opening risks. The calculator's absolute discrepancies in risk and mean were below $2\cdot10^{-15}$. Reweight at $b=1/16,1/8,1/4,1/2,3/4,7/8,15/16$ and the two rival decision switches. At each $b$ evaluate $a=63/64$, the exact tie and $10^{-6}$ either side. All 36 comparisons reproduced the differences within $10^{-15}$.
+
+### What if a disposal callback is late?
+
+For [M17](../medium/M17-principal-concession-for-a-financed-disposal-program.md), interrupt the service just before date $i$ and withhold all remaining instructions. Process earlier receipts, continue marking exposure and bar new blocks. For a failure before intake the account stays flat. Otherwise let $x_k$ be actual sales at the earlier dates, $q_k$ the residual after date $k$, $q_0$ the acquired quantity and $K$ tickets already submitted. Keep $q_k=q_{i-1}$ for $k\ge i$. Write $j_k=1$ for crossing and zero for posting. The marked gain in tick-lots is
+$$
+ q_0(D-j_0-f)-\sum_{1\le k<i}x_k(H_k+j_k+f)
+ +J\sum_{k=1}^3 q_{k-1}z_k-K/2.
+$$
+Only completed sales incur exit fees. Across the four interruption dates, 18,432 physical settlements matched the independent gain, price change, remaining balance and total residence time. Before the final sale the probabilities of still carrying inventory are as follows.
+
+| Preset | Maker | Taker | Mixed |
+|---|---:|---:|---:|
+| Frequent blocks | 553/1024 | 63/128 | 4095/8192 |
+| Shallow moves | 337/2048 | 1/8 | 1/8 |
+| Rare blocks | 47/256 | 1/4 | 5/16 |
+
+For example, under Frequent blocks mixed the marked gain averages 18.87860107421875 with the final call suppressed, above the completed program's 17.78570556640625. The incomplete service leaves an average absolute balance of 7679/4096 lots. It cannot repeat with the same initial state. The table gives exposure **if** that time is lost. It does not estimate the incidence of late dispatches or their correlation with positions.
+
+**Computation.** An initial check over 86,288 decisions passed with maximum 4.53287 ms. Two subsequent checks saw a 17.06 ms taker call and a 10.8113 ms maker call. In a separate diagnostic with wall and thread clocks the maximum elapsed time was 4.821667 ms and the largest thread time was .395042 ms. That diagnostic cannot determine the cause of either earlier miss.
+
+Reuse exact conversions for repeated values on the same tick, quantity and time grids. Reuse the disposal table for the same immutable market, mode, schedule, mandate and forecast. Check the current position, reported fees, eligibility and receipts on every call. The 5,393 distinct inputs gave identical decisions before and after the change. A stand-alone timing run still saw an 18.302917 ms maker call despite 99th percentiles below .067 ms in all three modes. In the complete check on Python 3.9.6, maxima across 36,784 maker, 22,448 taker and 27,056 mixed calls were 9.02525, .850084 and .128041 ms respectively. Preparing the verification cases took 7.29399 seconds and peak memory at measurement was 129,564,672 bytes. Keep the 10 ms dispatch guard even on a machine passing this check.

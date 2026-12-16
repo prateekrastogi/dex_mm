@@ -919,7 +919,7 @@ class Market:
             basis_amplitude=0. if isinstance(self.customer_demand, (RenewedMidpointCustomer,
                               ContinuationSession, PairedSession, TransmissionSession, FundingSession,
                               MarginSession, TierSession, PoolSession, QuotaSession, ExpirySession,
-                              DepthSession)) else self.half_spread,
+                              DepthSession, DisposalSession)) else self.half_spread,
             basis_flip=self.reversion/2,
             depth_flip=self.signal_rate, volatility_flip=self.signal_rate, activity_flip=self.signal_rate,
             volatility_scales=(.75,1.25), activity_scales=(.5,1.5),
@@ -13892,6 +13892,129 @@ class _ScheduledRound:
             raise ValueError("unexpected market process on the service calendar")
 
 
+class _AggregatedRound(_ScheduledRound):
+    """Retain the full execution record until the last live order has settled."""
+
+    def branches(self, state, env, mode, decision):
+        """Sum exact path weights only after matching, preserving every cash leg and price move."""
+        masses = {}
+        for branch in super().branches(state, env, mode, decision):
+            key = branch.cash, branch.price_move
+            masses[key] = masses.get(key, 0)+branch.weight
+        for (cash, move), p in masses.items():
+            yield MarketBranch(0, p, cash, move)
+
+
+@dataclass(frozen=True)
+class DisposalSession(_ScheduledFIFO):
+    """A nominated block, two limited disposal dates and one terminal customer."""
+    slot: float
+    far: Fraction
+    back: Fraction
+    intake: Fraction
+    reach: Fraction
+    slots = 5
+    cutoff_quarters = 3
+    schedules = ((0, 1, 3), (3, 2, 0))
+    limits = (4, 2, 2, 4)
+
+    def __post_init__(self):
+        if not _reported_number(self.slot) or self.slot < .004:
+            raise ValueError("expected a usable quarter-slot")
+        object.__setattr__(self, "slot", _grid_scalar(self.slot))
+        for key in ("far", "back", "intake", "reach"):
+            p = getattr(self, key)
+            if not _band_input(p) or not 0 <= p <= 1:
+                raise ValueError("invalid schedule or sweep probability")
+            object.__setattr__(self, key, _band_number(p))
+        self._check_clock(2)
+
+    def outcomes(self, env):
+        from itertools import product
+        eta = _band_number(env.informed_probability)
+        for distance, a in ((4, 1-self.far), (7, self.far)):
+            for costs, b in zip(self.schedules, (1-self.back, self.back)):
+                for opening, first, second in product((0, 1), repeat=3):
+                    w = a*b*(self.intake if opening else 1-self.intake)
+                    for hit in (first, second):
+                        w *= self.reach if hit else 1-self.reach
+                    for side in (-1, 1):
+                        for signs in product((-1, 1), repeat=3):
+                            prob = w*(1-signs[0]*eta)/16
+                            if prob:
+                                yield (side, distance, costs, opening, first, second, signs), prob
+
+
+def disposal_preset(name, *, far, back, intake, reach, slot=48., fee=.25, message=.5,
+                    adverse=.125, move=2):
+    law = DisposalSession(slot, far, back, intake, reach)
+    base = _inventory_service_market(maker=fee, taker=fee, message=message, decision=law.at(5))
+    return replace(base, name=name, customer_demand=law, half_spread=1., size_benchmark=4.,
+                   size_law=((1, 1.),), informed_probability=adverse, news_move=move,
+                   signal_rate=0., reversion=0., dislocation=0., initial_margin=.2,
+                   maintenance_margin=.1, snapshot_interval=law.slot, message_window=law.slot,
+                   effect_delay=law.at(.25), observation_delay=law.at(.25))
+
+
+class DisposalWindow(NamedTuple):
+    report: PathObservation
+    side: int
+    costs: tuple
+    before: float
+    previous: Optional[KnownOrder]
+    lag: float = 0.
+
+
+class DisposalRound(_AggregatedRound):
+    """The current account, signed mandate and disposal terms are observable at each date."""
+
+    def states(self, env):
+        law = env.customer_demand
+        if (not isinstance(law, DisposalSession) or env.name == "Common"
+                or not _band_input(env.informed_probability) or not 0 <= env.informed_probability <= 1
+                or env.message_window != law.slot or env.max_orders != 4
+                or env.size_benchmark != env.grid.units(4)):
+            raise ValueError("expected a four-lot disposal mandate")
+        self.check_service_book(env, 10+2*int(_decimal(env.news_move)/_decimal(env.grid.tick)), messages=4)
+        return (0,)
+
+    def settle(self, env, mode, decision, side, distance, costs, opening, first, second, shocks,
+               *, lag=0., final_exit=True):
+        law, grid = env.customer_demand, env.grid
+        if not callable(decision) or not law.supports_lag(env, lag, (0, 1, 2, 3)):
+            raise ValueError("reserve all four appointments before acquisition")
+        if (not isinstance(costs, tuple) or not isinstance(shocks, tuple) or type(final_exit) is not bool
+                or not all(map(_integer, (side, distance, *costs, opening, first, second, *shocks)))
+                or side not in (-1, 1) or distance not in (4, 7) or costs not in law.schedules
+                or len(shocks) != 3 or any(s not in (-1, 1) for s in shocks)
+                or any(i not in (0, 1) for i in (opening, first, second))):
+            raise ValueError("invalid disposal calendar")
+        side, costs = int(side), tuple(map(int, costs))
+        path = _MarketDriver(env, "perpetual", 0, False, 128, 32, False)
+        before, ticket = 0., None
+        demand = (opening, first, second, final_exit)
+        for i, concession in enumerate((int(distance), *costs)):
+            path.advance_price(law.at(i))
+            if i:
+                path.sweep_mark_move(path.account.quantity, side*int(shocks[i-1])*env.news_move)
+            mid = int(_decimal(path.mark())/_decimal(grid.tick))-side*concession
+            view = self.deliver(path, i, mid-1, mid+1, lag)
+            orders = decision(DisposalWindow(view, side, costs, before, ticket, lag), env, mode)
+            direction = -side if i else side
+            if any(o.reduce_only is not bool(i) or o.side != direction
+                   or o.good_through != law.at(i+.75) or o.size > grid.units(law.limits[i])
+                   or i and o.size > abs(view.inventory) for o in orders):
+                raise ValueError("expected one funded acquisition or capped reduction")
+            self.submit(path, mode, i, orders)
+            before, ticket = view.inventory, next(iter(path.known.values()), None)
+            if demand[i]:
+                path.external_sweep(-direction, law.limits[i], False)
+            path.expire_to(path.now, True)
+            if path.resting or path.messages or path.account.holds:
+                raise ValueError("unresolved exposure at disposal cutoff")
+        return self.close(path)
+
+
 @dataclass(frozen=True)
 class DepthSession(_ScheduledFIFO):
     """Three noisy touch sizes, a possible two-sided withdrawal, then a fresh opening."""
@@ -13970,7 +14093,7 @@ class DepthWindow(NamedTuple):
     lag: float = 0.
 
 
-class DepthRound(_ScheduledRound):
+class DepthRound(_AggregatedRound):
     """Only the visible side, delivered history and sent ticket enter the policy."""
 
     def states(self, env):
@@ -13982,15 +14105,6 @@ class DepthRound(_ScheduledRound):
             raise ValueError("expected two one-lot opportunities after the three depth reports")
         self.check_service_book(env, 12, messages=4)
         return (0,)
-
-    def branches(self, state, env, mode, decision):
-        """Sum exact path weights only after matching, preserving every cash leg and price move."""
-        masses = {}
-        for branch in super().branches(state, env, mode, decision):
-            key = branch.cash, branch.price_move
-            masses[key] = masses.get(key, 0)+branch.weight
-        for (cash, move), p in masses.items():
-            yield MarketBranch(0, p, cash, move)
 
     def settle(self, env, mode, decision, side, distance, bits, bad, early, late, z,
                *, lag=0., final_exit=True):
