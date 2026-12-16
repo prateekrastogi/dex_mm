@@ -918,7 +918,7 @@ class Market:
             dislocation_flip=self.reversion/2, dislocation_ou_vol=self.dislocation*sqrt(2*self.reversion),
             basis_amplitude=0. if isinstance(self.customer_demand, (RenewedMidpointCustomer,
                               ContinuationSession, PairedSession, TransmissionSession, FundingSession,
-                              MarginSession)) else self.half_spread,
+                              MarginSession, TierSession)) else self.half_spread,
             basis_flip=self.reversion/2,
             depth_flip=self.signal_rate, volatility_flip=self.signal_rate, activity_flip=self.signal_rate,
             volatility_scales=(.75,1.25), activity_scales=(.5,1.5),
@@ -1955,6 +1955,9 @@ class IncentiveClock:
         if self.market.reward_period!=self.market.tier_period:
             raise ValueError("use independent clocks for unequal reward/tier periods")
         phase = int((_decimal(now)/_decimal(self.market.reward_period)).to_integral_value(rounding=ROUND_FLOOR))
+        return self._rotate(phase)
+
+    def _rotate(self, phase):
         if phase<self.epoch:
             raise ValueError("epoch clock cannot move backwards")
         if phase==self.epoch:
@@ -2011,6 +2014,48 @@ class MessageWindow:
             return False
         self.used += weight
         return True
+
+
+@dataclass
+class TierClock(IncentiveClock):
+    """Both execution roles earn lots toward next period's fees. No reward pool."""
+    lots: int = 0
+    previous_lots: int = 0
+
+    def __post_init__(self):
+        if (self.reward_enabled or not self.tier_enabled
+                or not isfinite(self.market.tier_period) or self.market.tier_period <= 0):
+            raise ValueError("expected a positive fee period with rewards disabled")
+        self.lots, self.previous_lots = _count(self.lots), _count(self.previous_lots)
+
+    def advance(self, now):
+        phase, _ = MessageWindow(self.market.tier_period, 1).bounds(now)
+        elapsed = phase - self.epoch
+        self._rotate(phase)
+        if elapsed:
+            self.previous_lots = self.lots if elapsed == 1 else 0
+            self.lots = 0
+        return 0.
+
+    def record_fill(self, role, lots):
+        """Count only settled lots after advancing to the execution timestamp."""
+        n = _count(lots)
+        if role == "maker":
+            self.maker_volume = _add_units(self.maker_volume, self.market.grid.units(n))
+        elif role != "taker":
+            raise ValueError("unknown execution role")
+        self.lots += n
+
+    def record_maker_fill(self, now, units):
+        n = self.market.grid.lot_count(units)
+        if self.market.grid.units(n) != units:
+            raise ValueError("maker volume must represent whole unsigned lots")
+        self.advance(now)
+        self.record_fill("maker", n)
+        return 0.
+
+    def fee(self, kind):
+        return self.market.customer_demand.fee(self.market, kind, self.previous_lots)
 
 
 def preset_account(market, asset, product, *, check_wallet=True, reserves=0.):
@@ -7721,20 +7766,27 @@ class _MarketDriver:
                 raise RuntimeError("policy command cap exceeded")
             self.submit(intent,mode)
 
-    def maker_fee_bound(self,intent):
-        # A confirmed period's cheaper fee is binding only if this order can
-        # never execute on or beyond the reset that ends that period.
-        fallback=self.env.trading_fee("maker")
-        image=self.image.account
-        if image is None or not image.tier_eligible or intent.good_through is None:
+    def order_fee_bound(self, intent, role):
+        # An IOC can fill only at effect. A post may also fill at its
+        # inclusive expiry. Neither can rely on a discount at the reset.
+        fallback=self.env.trading_fee(role)
+        if ((role=="taker" and not isinstance(self.incentives, TierClock)) or
+                (role=="maker" and intent.good_through is None)):
             return fallback
+        image=self.image.account
+        if image is None or not image.tier_eligible or image.fee_until is None:
+            return fallback
+        if self.env.effect_at(self.now)>=image.fee_until:
+            return fallback
+        if role=="taker":
+            return image.taker_fee
         expiry=_decimal(intent.good_through)
         if intent.expiry_clock=="height":
             expiry*=_decimal(self.env.batch_interval)
-        if (self.env.effect_at(self.now)>=image.fee_until or
-                expiry>=_decimal(image.fee_until)):
-            return fallback
-        return image.maker_fee
+        return image.maker_fee if expiry<_decimal(image.fee_until) else fallback
+
+    def maker_fee_bound(self,intent):
+        return self.order_fee_bound(intent, "maker")
 
     def submit(self, intent, mode):
         if self.confirmed_stop or (self.image is not None and self.image.account is not None
@@ -7753,10 +7805,10 @@ class _MarketDriver:
                 raise ValueError("reduce-only requires a perpetual")
             if intent.expiry_clock=="height" and not self.env.batch_interval:
                 raise ValueError("height expiry requires block matching")
-            # Use a confirmed improved fee only with binding, pre-reset expiry.
             maker_fee=self.maker_fee_bound(intent)
+            taker_fee=self.order_fee_bound(intent, "taker")
             order = mode_order(mode,intent.side,intent.reservation,intent.size,self.image.touch,
-                               self.env.grid,maker_fee,self.env.trading_fee("taker"),
+                               self.env.grid,maker_fee,taker_fee,
                                intent.reduce_only,intent.good_through,intent.expiry_clock)
             rate=_count(intent.priority_rate)
             if rate and (self.priority is None or intent.reduce_only or mode=="taker"):
@@ -7805,7 +7857,7 @@ class _MarketDriver:
             if expiry is not None and expiry<self.now:
                 self.notice(identifier,"expired",order)
                 return
-            fee=self.env.trading_fee("taker") if kind=="ioc" else maker_fee
+            fee=taker_fee if kind=="ioc" else maker_fee
             mark=self.mark() if self.wallet else self.env.capital_mark
             if not self.account.reserve(identifier,order,fee,mark):
                 self.notice(identifier,"risk_reject",order)
@@ -7842,6 +7894,8 @@ class _MarketDriver:
         hold = self.account.holds[owner]
         order = hold.order
         role = "maker" if order.kind=="post_only" else "taker"
+        if isinstance(self.incentives, TierClock):
+            self.incentives.advance(self.now)
         pieces = self.account.fill(owner,tick,n,self.incentives.fee(role),midpoint,self.mark(),
                                    decimal_bill=self.decimal_bills)
         for k,v in pieces.items():
@@ -7850,11 +7904,14 @@ class _MarketDriver:
         self.max_q=max(self.max_q,self.account.quantity)
         if role=="maker":
             self.maker_lots+=n
+        else:
+            self.taker_lots+=n
+        if isinstance(self.incentives, TierClock):
+            self.incentives.record_fill(role, n)
+        elif role=="maker":
             credit=self.incentives.record_maker_fill(self.now,self.env.grid.units(n))
             self.add_flow("rewards", credit)
             self.account.add_cash(credit)
-        else:
-            self.taker_lots+=n
         remain=hold.remaining-n
         if not remain:
             self.resting.pop(owner,None)
@@ -8368,6 +8425,8 @@ class _MarketDriver:
         if not self.has_account:
             return None
         c=self.incentives
+        if isinstance(c, TierClock):
+            c.advance(self.now)
         current,reset=self.window.bounds(self.now)
         spent=self.window.used if self.window.window==current else 0
         fee_until=float((c.epoch+1)*_decimal(self.env.tier_period)) if c.tier_enabled else None
@@ -13763,6 +13822,148 @@ class _ScheduledRound:
             if residual:
                 raise ValueError("unmatched lots require a continuing inventory state")
             yield MarketBranch(0, p, cash, move)
+
+
+@dataclass(frozen=True)
+class TierSession(_ScheduledFIFO):
+    """Qualifying executions in a completed interval set both next-period charges."""
+    slot: float
+    early: Fraction
+    late: Fraction
+    second: Fraction
+    discount: Fraction
+    slots = 8
+    cutoff_quarters = 3
+
+    def __post_init__(self):
+        if not _reported_number(self.slot) or self.slot < .004:
+            raise ValueError("each quarter slot must support the minimum latency")
+        object.__setattr__(self, "slot", _grid_scalar(self.slot))
+        for name in ("early", "late", "second", "discount"):
+            x = getattr(self, name)
+            if not _band_input(x) or not 0 <= x <= 1:
+                raise ValueError("invalid customer probability or fee reduction in ticks")
+            object.__setattr__(self, name, _band_number(x))
+        self._check_clock(2)
+
+    def fee(self, env, kind, previous_lots):
+        base = env.trading_fee(kind)
+        if _count(previous_lots) < 6:
+            return base
+        return Fee(float(_band_number(base.per_share)-self.discount*_band_number(env.grid.tick)))
+
+    def outcomes(self, env):
+        from itertools import product
+        def pair(left, right, p):
+            return ((left, p), (right, 1-p))
+        half = Fraction(1, 2)
+        adverse = _band_number(env.informed_probability)
+        changes = ((0, half), (-1, adverse/2), (1, (1-adverse)/2))
+        for draw in product(pair(1, -1, half), pair(1, 2, half), pair(True, False, self.early),
+                            pair(-1, 1, half), pair(True, False, self.late),
+                            pair(2, 1, self.second), changes):
+            event, mass = zip(*draw)
+            p = math.prod(mass)
+            if p:
+                yield event, p
+
+
+def tier_preset(name, *, early, late, second=.5, discount=.375, slot=30., fee=.5,
+                adverse=.5625, move=4, message=.0625):
+    """Three round trips. Only the first two can qualify the third for lower fees."""
+    law = TierSession(slot, early, late, second, discount)
+    base = _inventory_service_market(maker=fee, taker=fee, message=message, decision=law.at(8))
+    return replace(base, name=name, customer_demand=law, size_benchmark=2., half_spread=1.,
+                   size_law=((1, 1.),), informed_probability=adverse, news_move=move, dislocation=0.,
+                   signal_rate=0., reversion=0., initial_margin=.2, maintenance_margin=.1,
+                   observation_delay=law.at(.25), effect_delay=law.at(.25), snapshot_interval=law.slot,
+                   max_orders=1, max_messages=1, message_window=law.slot,
+                   tier_period=law.at(4), reward_period=law.at(4))
+
+
+class TierWindow(NamedTuple):
+    report: PathObservation
+    lots: int
+    previous_lots: int
+    lag: float = 0.
+
+
+class TierRound(_ScheduledRound):
+    """Six traded windows and two quiet ones. Advances use the published fee clock."""
+
+    def states(self, env):
+        law = env.customer_demand
+        if not isinstance(law, TierSession) or not (
+                self.block_seconds == env.decision == law.at(8)
+                and env.reward_period == env.tier_period == law.at(4)
+                and env.snapshot_interval == env.message_window == law.slot
+                and env.observation_delay == law.at(.25) and .001 <= env.effect_delay <= law.at(.5)):
+            raise ValueError("expected two four-slot tariff periods")
+        g = env.grid
+        if (env.batch_interval or env.matching != "continuous" or env.max_messages != 1
+                or env.max_orders != 1 or env.depth_imbalance or env.size_at_depth != 6
+                or env.size_law != ((1, 1.),) or env.size_benchmark != g.units(2)
+                or g.minimum_size > g.lot or g.minimum_notional or g.price_origin
+                or env.half_spread != g.tick or _decimal(env.capital_mark) % _decimal(g.tick)
+                or env.news_move < 0 or _decimal(env.news_move) % _decimal(g.tick)
+                or not g.can_report_lots(6) or not g.can_report_half_ticks(
+                    abs(_decimal(env.capital_mark))+_decimal(env.news_move)+13*_decimal(g.tick))
+                or env.maker_fee != env.taker_fee or env.maker_fee < 0 or env.new_cost < 0
+                or _band_number(law.fee(env, "maker", 6).per_share) !=
+                _band_number(env.maker_fee)-law.discount*_band_number(g.tick)):
+            raise ValueError("expected a whole-tick six-deep book and representable fee schedule")
+        if any((env.sigma, env.informed_by_size, env.informed_move, env.hit_intercept,
+                env.news_rate, env.liquidation_rate, env.funding_cap, env.drift_amplitude,
+                env.reversion, env.dislocation, env.displayed_supply, env.passive_priority,
+                env.hedge_depth_recovery)):
+            raise ValueError("unexpected market process on the fee calendar")
+        return (0,)
+
+    def settle(self, env, mode, decision, side, size, first, shock, last, depth, move,
+               *, lag=0., final_exit=True):
+        law, g = env.customer_demand, env.grid
+        if not callable(decision) or not law.supports_lag(env, lag, range(6)):
+            raise ValueError("all six dated callbacks must be feasible before admission")
+        inputs = side, size, shock, depth, move
+        if not all(map(_integer, inputs)) or any(type(x) is not bool for x in (first, last, final_exit)):
+            raise ValueError("expected signed ticks, integer sizes and customer indicators")
+        side, size, shock, depth, move = map(int, inputs)
+        if (abs(side) != 1 or size not in (1, 2) or abs(shock) != 1
+                or depth not in (1, 2) or abs(move) > 1):
+            raise ValueError("invalid fee session outcome")
+        path = _MarketDriver(env, "perpetual", 0, False, 128, 32, False)
+        clock = path.incentives = TierClock(env, False, True)
+        for slot, distance in enumerate((6-size, 0, 3, 0, 5, 0)):
+            path.advance_price(law.at(slot))
+            if slot in (3, 5):
+                change = 2*shock*g.tick if slot == 3 else move*env.news_move
+                path.sweep_mark_move(path.account.quantity, side*change)
+            mid = int(_decimal(path.mark())/_decimal(g.tick))-side*distance
+            view = self.deliver(path, slot, mid-1, mid+1, lag)
+            orders = decision(TierWindow(view, clock.lots, clock.previous_lots, lag), env, mode)
+            cap = (size, size, 1, 1, 2, 2)[slot]
+            if any(o.reduce_only != bool(slot%2) or o.side != (side if distance else -side)
+                   or o.size > g.units(cap) for o in orders):
+                raise ValueError("order outside the nominated side, size or reduction mandate")
+            if slot == 4:
+                # The previously displayed contra thins before effect. A single
+                # price-bounded IOC cannot reach the next tick.
+                path.book.store(-side, mid+side, [(0, depth)])
+            self.submit(path, mode, slot, orders)
+            if distance:
+                hit = (first, shock < 0, last)[slot//2]
+                if hit:
+                    path.external_sweep(-side, (size, 1, depth)[slot//2], False)
+            elif slot != 5 or final_exit:
+                path.external_sweep(side, cap, False)
+            path.expire_to(path.now, True)
+            if path.resting or path.messages or path.account.holds:
+                raise ValueError("a fee appointment left an executable commitment")
+        result = self.close(path)
+        clock.advance(path.now)
+        if clock.previous_lots > 4 or clock.fee("taker") != env.trading_fee("taker"):
+            raise ArithmeticError("the next visit cannot inherit a discount")
+        return result
 
 
 @dataclass(frozen=True)
