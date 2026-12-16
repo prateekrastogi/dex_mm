@@ -923,7 +923,7 @@ class Market:
             basis_amplitude=0. if isinstance(self.customer_demand, (RenewedMidpointCustomer,
                               ContinuationSession, PairedSession, TransmissionSession, FundingSession,
                               MarginSession, TierSession, PoolSession, QuotaSession, ExpirySession,
-                              DepthSession, DisposalSession, RefillSession, SuffixSession)) else self.half_spread,
+                              DepthSession, DisposalSession, RefillSession, SuffixSession, ReplacementSession)) else self.half_spread,
             basis_flip=self.reversion/2,
             depth_flip=self.signal_rate, volatility_flip=self.signal_rate, activity_flip=self.signal_rate,
             volatility_scales=(.75,1.25), activity_scales=(.5,1.5),
@@ -13924,6 +13924,186 @@ class _AggregatedRound(_ScheduledRound):
             masses[key] = masses.get(key, 0)+branch.weight
         for (cash, move), p in masses.items():
             yield MarketBranch(0, p, cash, move)
+
+
+@dataclass(frozen=True)
+class ReplacementSession(_ScheduledFIFO):
+    """A release date predicts the old fill without revealing its realized size."""
+    distance: int
+    reach: Fraction
+    slot = 60.
+    slots = 4
+    cutoff_quarters = 3
+    release_weights = (1, 2, 1)
+    fill_weights = ((6, 1, 1), (1, 6, 1), (1, 1, 6))
+
+    def __post_init__(self):
+        if (not _integer(self.distance) or self.distance <= 0
+                or not _band_input(self.reach) or not 0 <= self.reach <= 1):
+            raise ValueError("expected a positive tick concession and a probability of reaching the new order")
+        object.__setattr__(self, "distance", int(self.distance))
+        object.__setattr__(self, "reach", _band_number(self.reach))
+
+    def release(self, mode, i):
+        """Transmission time of the instruction committed before the release draw."""
+        return self.at((.65, .675, .70)[i] if mode == "taker" else (.35, .40, .45)[i])
+
+    def outcomes(self, env):
+        eta = _band_number(env.informed_probability)
+        for side in (-1, 1):
+            for i, a in enumerate(self.release_weights):
+                for x, b in enumerate(self.fill_weights[i]):
+                    for reach, r in ((0, 1-self.reach), (1, self.reach)):
+                        for z in (-1, 0, 1):
+                            p = Fraction(a*b, 64)*r*((1-z*eta)/4 if z else Fraction(1, 2))
+                            if p:
+                                yield (side, i, x, reach, z), p
+
+
+def replacement_preset(name, *, distance, reach, move, adverse=.125, fee=.125, message=.0625):
+    law = ReplacementSession(distance, reach)
+    base = _inventory_service_market(maker=fee, taker=fee, message=message, decision=law.at(4))
+    return replace(base, name=name, customer_demand=law, half_spread=1., size_benchmark=4.,
+                   size_law=((1, 1.),), informed_probability=adverse, news_move=move,
+                   signal_rate=0., reversion=0., dislocation=0., initial_margin=.2,
+                   maintenance_margin=.1, snapshot_interval=law.slot, message_window=law.slot,
+                   effect_delay=law.at(.1), observation_delay=law.at(.25), cancel_cost=message)
+
+
+class ReplacementWindow(NamedTuple):
+    report: PathObservation
+    side: int
+    stage: int
+    old: Optional[KnownOrder]
+    new: Optional[KnownOrder]
+    lag: float = 0.
+
+
+class ReplacementRound(_AggregatedRound):
+    """Two distinct entry tickets with overlapping local exposure and two disposal dates."""
+
+    def states(self, env):
+        law = env.customer_demand
+        if (not isinstance(law, ReplacementSession) or env.name == "Common"
+                or not _band_input(env.informed_probability) or not 0 <= env.informed_probability <= 1
+                or env.grid.tick != 1 or env.grid.lot != 1 or env.capital_mark != 100
+                or env.size_benchmark != 4 or env.max_orders != 4 or env.cancel_cost != env.new_cost
+                or env.message_window != law.slot or env.effect_delay != law.at(.1)):
+            raise ValueError("expected four funded lots and a separate charged cancellation")
+        self.check_service_book(env, max(8, law.distance+1), messages=4)
+        return (0,)
+
+    @staticmethod
+    def _place(path, mode, orders, stage, direction, level, expiry):
+        """Record the original transmission before subsequent notices can amend local state."""
+        if not orders:
+            return None
+        if len(orders) != 1 or not isinstance(orders[0], QuoteIntent):
+            raise ValueError("one distinct ticket per appointment")
+        order = orders[0]
+        if (order.side != direction or order.reduce_only is not (stage >= 3)
+                or order.size not in (1, 2) or stage == 0 and order.size != 2
+                or order.good_through != expiry):
+            raise ValueError("invalid replacement size, direction or expiry")
+        identifier = path.sequence+1
+        path.dispatch(orders, mode)
+        ticket = path.known.get(identifier)
+        if ticket is None or (stage != 2 and (ticket.order.kind == "ioc") != (mode == "taker")):
+            raise ValueError("invalid role for this appointment")
+        if ticket.order.limit != level+direction*int(ticket.order.kind == "ioc"):
+            raise ValueError("expected the designated price or its adjacent contra touch")
+        return ticket
+
+    def settle(self, env, mode, decision, side, i, x, reach, z, *, lag=0.):
+        law = env.customer_demand
+        if (not callable(decision) or mode not in MODE_NAMES or not _reported_number(lag)
+                or not 0 <= lag <= law.at(.05) or not all(map(_integer, (side, i, x, reach, z)))
+                or side not in (-1, 1) or i not in (0, 1, 2) or x not in (0, 1, 2)
+                or reach not in (0, 1) or z not in (-1, 0, 1)):
+            raise ValueError("invalid replacement appointment or initial lag")
+        side, i, x, z = map(int, (side, i, x, z))
+        path = _MarketDriver(env, "perpetual", 0, False, 128, 32, False)
+        at = law.at
+        price = int(path.mark())-side*law.distance
+        bid, ask = sorted((price, price+side))
+        old = new = None
+
+        def call(stage, when):
+            path.advance_price(at(when))
+            return decision(ReplacementWindow(path.observation(), side, stage, old, new, lag), env, mode)
+
+        path.book.renew_rival_quotes(bid, ask, None, path.reducible)
+        path.publish_image()
+        path.advance_price(_add_units(at(.25), lag))
+        orders = decision(ReplacementWindow(path.observation(), side, 0, None, None, lag), env, mode)
+        if not orders:
+            path.advance_price(at(2))
+            path.sweep_mark_move(0., side*z*env.news_move)
+            return self.close(path)
+
+        # The first decision is irrevocable. Only the sender learns when it was released.
+        take = mode == "taker"
+        if take:
+            path.advance_price(at(.60))
+            path.publish_image()
+        path.advance_price(law.release(mode, i))
+        old = self._place(path, mode, orders, 0, side, price, at(1.5))
+        if take:
+            path.advance_price(at(.74))
+            path.book.cancel_outside(-side, price+side, 6-x, path.rank_rng)
+            path.publish(PublicBookEvent(path.now, "cancel", -side, price+side, 6-x))
+        path.advance_price(env.effect_at(old.submitted))
+        path.execute_due()
+        if not take:
+            path.advance_price(at(.58))
+            path.depth_change("add", side, 1)
+            path.advance_price(at(.60))
+            path.publish_image()
+            path.advance_price(at(.81))
+            path.external_sweep(-side, 6+x, False)
+            cancel = call(1, .82)
+            if len(cancel) != 1 or cancel[0] != CancelIntent(old.identifier):
+                raise ValueError("cancel the old post even if its entire fill is in flight")
+            path.dispatch(cancel, mode)
+
+        # The .60 image arrives exactly now. No fill or depletion distinguishing x has arrived.
+        orders = call(2, .85)
+        new = self._place(path, mode, orders, 2, side, price, at(1.04))
+        if not take:
+            path.advance_price(at(.92))
+            path.execute_due()
+        path.advance_price(at(.94))
+        path.book.renew_rival_quotes(bid, ask, None, path.reducible)
+        path.advance_price(at(.95))
+        path.execute_due()
+        path.advance_price(at(1.04))
+        if reach:
+            path.external_sweep(-side, 8, False, expire_at_cutoff=True)
+        else:
+            path.expire_to(path.now, True)
+        path.advance_price(at(1.5))
+        path.expire_to(path.now, True)
+        if path.resting or path.messages or path.account.holds:
+            raise ValueError("unsettled opening commitment")
+
+        for slot in (2, 3):
+            path.advance_price(at(slot))
+            if slot == 2:
+                path.sweep_mark_move(path.account.quantity, side*z*env.news_move)
+            mid = int(path.mark())-side*5*(slot-2)
+            path.book.renew_rival_quotes(mid-1, mid+1, None, path.reducible)
+            path.publish_image()
+            orders = call(slot+1, slot+.25)
+            if orders and (len(orders) != 1 or orders[0].size > abs(path.confirmed_q)):
+                raise ValueError("reduction exceeds confirmed size")
+            self._place(path, mode, orders, slot+1, -side, mid, at(slot+.75))
+            path.advance_price(at(slot+.35))
+            path.execute_due()
+            path.advance_price(at(slot+.75))
+            path.external_sweep(side, 2, False, expire_at_cutoff=True)
+            if path.resting or path.messages or path.account.holds:
+                raise ValueError("unsettled disposal commitment")
+        return self.close(path)
 
 
 @dataclass(frozen=True)

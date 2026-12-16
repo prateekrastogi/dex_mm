@@ -2448,3 +2448,36 @@ Use $a,r\in[0,1]$, integral $1\le J\le9$, $\eta=f=1/8$ and $c=1/16$ for the fund
 | Split entry | 3/4 | 1/2 | 5 |
 
 The stake never replenishes. Maker and mixed spend at least $0.3U$ on their first placement, leaving at most $0.2U$. Even the cheapest later rank improvement costs at least $0.3U$. The rivals still bid on later visits. Taker keeps its full stake. The [calculator](profile.py) settles 48 paths from launch and 96 from each prior terminal mark at these presets. It carries the mark for price regressions and groups balances only when they give identical continuation. A change that leaves usable stake after launch requires retaining that balance or measuring only the operating visits with their prescribed starting balance.
+
+## Two orders before the first fill report
+
+**ReplacementSession.** [M20](../medium/M20-sizing-a-replacement-against-an-uncertain-cancel-outcome.md) admits an independently funded second ticket while the first ticket's final execution amount is unknown. The customer needs an immediate counterparty on one side. A second customer may arrive before a dealer who waits for confirmation can obtain a place. [T §17.1] [T §17.5] [T §18.2] [arXiv:1806.05849 pp. 5–9, 13–15, 26–28]
+
+[D:dYdX Chain, Limit Order Book and Matching](https://docs.dydx.xyz/concepts/trading/limit-orderbook) distinguishes two client identifiers from the venue's recommended replacement using the same identifier and a later good-til-block height. With distinct identifiers a proposer missing a cancellation may match both. Passing the final eligible height removes any later execution opportunity while leaving earlier executions to be reconciled. The continuous FIFO experiment here isolates the information delay. Even a successful cancellation cannot retrieve already sold lots. No proposer failure or change of chain state is necessary.
+
+The comparison uses independent flat visits to one P1 book with [operating credit](#inventory-price-service), four funded lots either way, tick $\tau$ and lot $z_0$ both one, $U=\tau z_0$, inclusive timestamps, minimum one lot, no minimum notional, $P_0=100\tau$, initial and maintenance fractions $.2,.1$. Bank each visit's gain or loss, retaining it in wealth. Reset the service account and its identifiers only after authoritative settlement. Each newly nominated contract starts at $P_0$. Use its own change of mark for the regression. All times below are fractions or multiples of one $h=60$ s slot from the start of that visit. Four slots make a visit. Allow four messages per slot, four open orders, two lots per ticket and one ticket at each of four trading opportunities. Both fees are $f=1/8$ ticks per share and each placement or cancellation costs $c=1/16$ in $U$. No other shocks, interest, rewards, tiers, forced sales or funding.
+
+**ReplacementRound.** Draw a fair dealer sign $\epsilon$ and a private release class $i$ with masses $(1,2,1)/4$, independently. Conditional on $i$, the old executed quantity $X=0,1,2$ has probabilities given by row $i$ of
+$$
+\frac18\begin{pmatrix}6&1&1\\1&6&1\\1&1&6\end{pmatrix}.
+$$
+This illustrative joint law links release timing and customer depth. It holds the quantity distribution fixed across two different ways of filling the first order. The independent new customer arrives with probability $r$. The signed news variable $z$ is independent with probabilities $(1-z\eta)/4$ for $z=\pm1$ and $1/2$ for zero. Use $\eta=1/8$. At every renewal put six outside lots per level. The effect delay is $.10h$ and delivery delay $.25h$, inclusive for book publications, public events and private reports.
+
+| Visit time in slots | Settlement and observations |
+|---|---|
+| $0$ | Publish mark, ledger and outside touches $P=P_0-\epsilon D\tau$ on the nominated side and $P+\epsilon\tau$ opposite. Enrol at $.25+\ell/h$, $0\le\ell\le h/20$. Skipping forfeits both openings. Later decisions are scheduled separately. |
+| $.35,.40,.45$ | If posting, release two lots at $P$ at the time indexed by $i$. Join behind six. Add another outside lot behind this ticket at $.58$. Publish an image at $.60$ for either role. |
+| $.65,.675,.70$ | If taking, release an IOC for two lots limited to the opposite touch at the indexed time. Withdraw $6-X$ opposite lots at $.74$. Exactly $X$ lots trade at effect. Discard the remainder. |
+| $.81,.82$ | On the post branch sweep $6+X$ lots at the nominated level. At $.82$ send the cancellation. Its effect at $.92$ removes any residual, even though the trader has yet to see the sweep. |
+| $.85$ | The $.60$ image arrives. The latest own record is a post with cancellation due or an IOC awaiting its outcome. Permit one fresh ticket with a new identifier. Reserve for all earlier exposure. |
+| $.94,.95,1.04$ | Renew the two original touches after the old cancellation. The new order acts at $.95$. A new IOC can take both lots. A new post joins behind six. At $1.04$ the optional eight-lot sweep precedes inclusive expiry. Give the original ticket a backstop expiry of $1.5$. |
+| $2,3$ | At $2$ move the reference to $S'=P_0+\epsilon Jz\tau$ even if flat. Publish books centred at $S'$ then $S'-5\epsilon\tau$, each one tick to either touch. At each date plus $.25$ reduce as many confirmed lots as possible up to two. IOC executes at the touch after $.10$. A post at centre takes priority for a two-lot buyer or seller at the date plus $.75$, before expiry. |
+| $4$ | Reconcile through the last private notice. Renewal requires zero position and no unsettled commitments. |
+
+The second closing price reflects a worse scheduled opportunity, independent of the dealer's inventory. A dealer may neither open there nor reschedule a reduction. The permitted opportunities and their sizes are part of this synthetic service. The quantities do not estimate a venue. [T §12.5] [T §13.7] [T §20.3]
+
+| Illustrative service | $D$ in ticks | $r$ | $J$ in ticks |
+|---|---:|---:|---:|
+| Deep service | 6 | 51/64 | 1 |
+| Thin service | 4 | 1/4 | 6 |
+| Uncertain service | 5 | 1/2 | 4 |
