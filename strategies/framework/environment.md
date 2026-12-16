@@ -1775,6 +1775,39 @@ Each outside half-line starts with four older lots at every occupied tick. Renew
 
 For the [regime numbers](#regime-numbers) use a reference half-spread of eight ticks independently of these displayed spreads. Thus $u_s=.08$, $u_g=1/16$, the A1 fee ratios are $1/64,1/32$, the A2 ratios twice those, and the delay ratios for reports, A1 effect and A2 effect are $1,1,2$. At the original 95 bid even a front order cannot meet the customer’s 96 floor. The touch rate is zero and ratios with that rate in the denominator are undefined. Use $r,p$ as additional dimensionless probabilities of reaching the inside improvements. The service is a single comparison from specified wallets. Repetition would require carrying actual balances or paying to restore them.
 
+#### One appointment on two locations
+
+A dealer can commit one customer service interval to A1 or A2. The same spot asset trades on independent FIFO books. A prospective reach probability describes an eligible customer's arrival at the **selected** price. It carries no promise that an offsetting order will also arrive. The [M06 comparison](metrics.md#the-value-of-choosing-the-service-location) uses a single one-second interval. The [mode frontier](../medium/M06-location-of-a-single-customer-liquidity-commitment.md#6-modes) uses successive intervals with actual balances carried through. The laws below are illustrative. They adapt the routing problem to one indivisible service and specify the joint demand needed to value it. [T §17.2] [T §17.6] [L1 pp. 71–73] [LA pp. 253–260]
+
+Use tick and lot one, reference half-spread eight, fixed mark 100 and four older lots at each tick from each outside touch outward. Thus $u_s=.08$, $u_g=1/16$. Write $(m,u,g)$ for the maker, taker and placement charges on A1 in tick-lots for a single lot. Take $(1/8,1/4,1/8)$ unless varied, double each at A2. No tiers, rewards, transfer, carry, drift, information jump or unscheduled flow. Quotes start at 96/104 unless specified. The reference width stays fixed when the screen changes. With zero background touch rate, use the additional customer probabilities below instead of ratios dividing by that rate. [T §10.5] [T §2.5]
+
+In each second open at .25, with timers every .25 and feed and receipt delays .25. Use four steps per service. Orders arrive at .5 on A1 and .75 on A2. Permit one bid and one offer of one lot each across all books combined. Both can be submitted together, with two messages available. No later decision in this interval, even after a receipt. Process scheduled changes, due orders in submission order, customers, inclusive expiry one timer after effect, then publication and decision. A buyer sends one IOC capped at 102, a seller one IOC floored at 98. In a pair, draw either ordering fairly and send the two separately. Dealer price protection, fees and price-time priority apply throughout. Expiry itself is free. [T §2.2] [T §2.3] [T §2.6]
+
+**One opening for comparison.** Add a second name B1 on the A1 calendar and tariff, with the same outside ladder and fixed mark. Start each book with one share, bounded between zero and two. Give A2 150 cash. A1 and B1 share a further 150 in one escrow, the entire amount eligible for bids. A bid at 98 on either consumes 98.125 plus the ticket, so the two compete for cash. If a mandate excludes B1 orders, freeze B1's spending authority and expose the unencumbered 150 as the dedicated A1 opening statement. Posting still uses the same funds. No credit or double counting. Total capital including B1 is 600. Publish every 1/64 s. Use zero displacement input. [Portfolio funding](#portfolio-decisions-and-private-reports)
+
+At opening give everyone a fair public indication $i\in\{1,2\}$ of the A book with possible paired demand. Draw exactly one subsequent outcome conditional on it.
+
+| Order at | Probability | Time in seconds |
+|---|---:|---|
+| Indicated A book | $r/2$ per pair ordering | .625 and .6875 if A1, .875 and .9375 if A2 |
+| Other A book | $a$ per singleton side | .625 if A1, .875 if A2 |
+| B1 | $b$ per singleton side | .625 |
+| None | $1-r-2a-2b$ | — |
+
+Use $.30\le r\le.38$, $.10\le a,b\le.15$. Pass $r$ at the indicated location and $a$ at the other as the per-side reach forecasts. Only the distribution is known. Value settled wealth and inventory at second one without further trading or a wallet reset.
+
+**Five successive services.** Omit B1. Start each A book with three shares and 300 cash, $C=1200$. Publish every 1/16 s. Set the forecast displacement cap to 13 ticks and the reversion rate to one per second. The actual outside changes below are scheduled. Renew the outside ladders at each whole second before publication, keeping all owned balances. Repeat the following five seconds independently. Entries are relative to each second's start.
+
+| Service | A1 and A2 outside prices | Forecast pair of passive reaches | Customer or change before execution |
+|---|---|---|---|
+| 1 | 96/104 on both | $(1,0)$ | A1 pair at .625 and .6875 for certain |
+| 2 | 96/104 on both | $(r,0)$ | A1 pair at .625 and .6875 with probability $r$ |
+| 3 | 96/104 on both | $(0,1)$ | A2 pair at .875 and .9375 for certain |
+| 4 | 83/91 and 109/117 | $(0,0)$ | At .5, with probability $q$, replace A1 with 89/97 |
+| 5 | 109/117 and 83/91 | $(0,0)$ | At .5, with probability $q$, replace A1 with 103/111 |
+
+The three uncertain outcomes are independent. No customer arrives in the last two intervals. Allow $1/4\le r<1$, $0<q<1$ and $1/16\le m,g\le1/8$, $1/8\le u\le3/8$. These restrictions give both positive submissions and a funded restoration of principal on every branch. No physical wallet earns a renewal credit.
+
 #### Losing one displayed exit price
 
 Use the one-second inventory service above with a two-lot cap, $w=2$ ticks, unit lot and tick, fees $.03,.07$, no funding or incentives and equal initial equity of 500 tick-lots. Start flat. The perpetual mark and oracle coincide at 100. At each publication, draw $k=1$ with probability $h\in(0,1)$, otherwise $k=2$. Both sides display $4-k$ lots at the best price, $k$ one tick deeper and six at each subsequent tick. One dealer side $e$ is requested, buy or sell with equal probability. The published book can reveal this sign in the displaced case below. The customer has direction $-e$. These laws vary the **price** bearing the depth. They assume no knowledge of which provider owns each lot. [T §2.3] [T §16.1] [arXiv:2603.09164 pp. 5–9, 24–25]

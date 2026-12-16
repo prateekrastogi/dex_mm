@@ -9799,6 +9799,66 @@ INVENTORY_COL = {key: j for j,key in enumerate(INVENTORY_COLUMNS)}
 INVENTORY_OPENING = ("fresh account",)
 
 
+def _funded_leg(state, env, venue, require_slot):
+    """Read a current unencumbered statement. Never mark a spot wallet from private equity."""
+    view = state.decision_book(("A1","A2")[venue-1])
+    image = new_cohort_image(view, env)
+    if (image is None or not current_mesh_image(image.source, view.time, env)
+            or not _reported_number(view.inventory) or image.touch.bid >= image.touch.ask):
+        return None
+    account = image.account
+    wallet = account.spot_cash
+    if (not isinstance(wallet, SpotCashImage)
+            or not all(_reported_number(x) for x in wallet)
+            or wallet.source != image.source or wallet.reserved != 0
+            or wallet.free != wallet.balance or wallet.free < 0
+            or (require_slot and not account.message_slots and view.time < account.message_reset)
+            or not fixed_share_fee(account.taker_fee, env.trading_fee("taker", venue).per_share)
+            or (account.tier_eligible and
+                (venue != 1 or not _reported_number(account.previous_maker_units)
+                 or account.previous_maker_units < 0))
+            or (not account.tier_eligible and account.fee_until is not None)
+            or not fixed_share_fee(account.maker_fee, env.trading_fee(
+                "maker", venue, account.previous_maker_units, account.tier_eligible).per_share)):
+        return None
+    levels = image.best_two_levels()
+    if levels is None:
+        return None
+    deviation = (_band_number(view.inventory)-_band_number(env.size_benchmark))/_band_number(env.grid.lot)
+    if deviation not in (-1, 0, 1):
+        return None
+    expiry = float(_band_number(env.effect_at(view.time, venue))+_band_number(env.decision))
+    maker = account.maker_fee
+    if account.tier_eligible and expiry >= account.fee_until:
+        maker = env.trading_fee("maker", venue)
+    return image, levels, int(deviation), expiry, maker
+
+
+def funded_pair_views(state, env, *, require_slots=True):
+    """Synchronized flat or one-lot deviations on two unpooled spot accounts.
+
+    Reject either pending cohort, invalid account or inconsistent feed. Policies
+    that choose only one site may check its ticket allowance after selection.
+    """
+    grid = env.grid
+    if (not isinstance(state, PortfolioObservation) or state.pending_transfers
+            or state.transfers or state.spot_quote is not None
+            or grid.minimum_size > grid.lot or grid.minimum_notional
+            or not env.max_orders or not env.max_messages or env.passive_priority is not None
+            or not all(_reported_number(x) and x >= 0 for x in (
+                env.observation_delay, env.effect_delay, env.second_effect_delay,
+                env.taker_fee, env.new_cost, env.decision, env.size_benchmark, env.half_spread))
+            or env.size_benchmark < grid.lot or _band_number(env.size_benchmark) % _band_number(grid.lot)
+            or not grid.can_report_lots(grid.lot_count(env.size_benchmark)+1)
+            or env.decision < .001 or env.half_spread <= 0
+            or not _reported_number(env.maker_fee) or env.maker_fee > env.taker_fee):
+        return None
+    local, remote = _funded_leg(state, env, 1, require_slots), _funded_leg(state, env, 2, require_slots)
+    if local is None or remote is None or local[0].source != remote[0].source:
+        return None
+    return local, remote
+
+
 def funded_pair_options(env, books):
     """Keep all four sources of Common news. Trade only the two named spot accounts."""
     return dict(books=tuple(PORTFOLIO_BOOKS) if env.name=="Common" else books,
@@ -9900,6 +9960,144 @@ def funded_pair_regression(env, mode, policy, horizon, seed, *, books=("A1","A2"
         sample.append(np.subtract(values[1],values[0]))
     y,x = np.asarray(sample).T
     return fit_convexity(PathSample(y,x,None))
+
+
+def funded_pair_rows(mode, role, *, lost, rare, interval):
+    """Shared rows for two funded spot books with one-lot exposure and a positive cycle.
+
+    U, V, L₃ and L₄ refer to a paid cycle in tick-lots. The rare-event
+    scaling requires independent bounded debits with probabilities aᵢε.
+    """
+    rows = {
+        "Sources of edge": (
+            "Signed fill v at P contributes v(m−P)+v(S−m)−|v|f+vΔS. "
+            "Add (q₁+q₂)₋ΔS, paid rewards and all submission debits. "+role,
+            "Execution ±Θ(distance × filled volume rate) per venue. Fee −Θ(f × volume), reversed for rebates. "
+            "Messages −Θ(charge × submission rate), old marks signed by exposure. "+
+            lost+" No funding or transit."+
+            ("" if mode=="taker" else " Informed loss −Θ(j_I × informed fill rate), reward +Θ(score share) at fixed pool."),
+            "numeric"),
+        "Variance rate": ("Λ″(0), (z₀τ)² V/H on cycles.",
+                          "As pᵢ=aᵢε↓0, +Θ((z₀τ)² ε/H) at fixed positive aᵢ.", "numeric"),
+        "Sharpe rate": ("μ/√c₂, cycle U/√(HV).",
+                        "Sign of μ, +Θ((Hε)⁻¹ᐟ²) on cycles at small ε.", "numeric"),
+        "Signed skew time": ("c₃|c₃|/c₂³, cycle H L₃|L₃|/V³.",
+                             rare+" −Θ(H/ε). Sign changes with L₃.", "numeric"),
+        "Kurtosis time": ("c₄/c₂², cycle H L₄/V².",
+                          rare+" +Θ(H/ε). Sign changes with L₄.", "numeric"),
+        "Terminal loss exponent": ("ι=−min over θ≤0 of Λ(θ) on the regular branch.",
+                                   "Infinite for positive bounded cycles. Near regular positive break-even +Θ(μ²/c₂). "
+                                   "Zero for negative edge.", "numeric"),
+        "Drawdown exponent": ("Positive solution of Λ(−R*)=0 on the regular branch.",
+                              "Infinite for bounded cycle drawdown. At a regular positive crossing +Θ(μ/c₂). "
+                              "Zero for negative edge.", "numeric"),
+        "Tail class": ("Fixed-date physical support and exponential moments, retaining both endowments.",
+                       "Both signs −log Pr(±Y_T>u w z₀)=+Θ_T(u log u) on presets. Bounded on the cycle.", "exact"),
+        "Inventory": ("Time law of (q₁,q₂,q₁+q₂), componentwise √E q². Phase relaxation −B/log|λ₂|.",
+                      "RMS and bounds +Θ(Kz₀) for K≥2, residual at most z₀. Slow phase +Θ(B/(1−|λ₂|)).", "numeric"),
+        "Capital": ("Both wallets C=4Kz₀P₀, counting base and purchase cash once each.",
+                    "+Θ(Kz₀P₀), including idle reserves.", "exact"),
+        "Capacity": ("For request n lots clip to min(n,1). μ₀=0 by fair opening exposure, μₙ=μ₁ at n≥1.",
+                     "First marginal sign μ₁ and Θ(|μ₁|), then exactly zero. Elasticities 1 and 0 if μ₁≠0.", "numeric"),
+        "Latency class": ("sup{Δ: μ>0} holding external clocks fixed, with tested brackets.",
+                          "Finite positive cutoff +Θ(t) under a t-fold dilation of all durations.", "numeric"),
+    }
+    for name,clock in (("Decision","Δ"),("Relaxation","−B/log|λ₂|")):
+        rows[name+"-horizon convexity"] = (
+            f"h={clock}, X=ΔS, Y=ΔW. Let rⱼ be Xʲ residualized on the other columns of (1,X,X²). "
+            "β=Cov(Y,r₁)/Var(r₁), Γ=2Cov(Y,r₂)/Var(r₂).",
+            "At fixed regular standardized shape, sign ρⱼ=Corr(Y,rⱼ), magnitude Θ(|ρⱼ| SD(Y)/SD(X)ʲ). "
+            "Endowed shares add 2Kz₀ to β.", "numeric")
+    for name,days in (("One-day",1),("Thirty-day",30)):
+        rows[name+" ROI"] = (
+            f"Local operating projection only (§8 wallet bounds). T={days}×86400 s. Differentiate log[e₀ᵀM(θ/C)^(T/B)1] for cumulants. Invert for strict "
+            "loss, lower quantiles and bottom 5% mean with fractional boundary mass.",
+            "Mixing, nonzero rates. Mean sign μ and Θ(T|μ|/C), SD +Θ(√(Tc₂)/C), skew ~sgn(c₃)√(|T₃|/T), "
+            "excess ~T₄/T. Q01,Q05,ES05 below and Q95,Q99 above mean by Θ(SD), median within o(SD). "
+            "Regular positive edge loss exp(−ιT+o(T)), negative edge loss →1.", "numeric")
+    for name,axis,direct in (
+            ("Volatility","Brownian scale","Variance contribution +Θ(σ² E(q₁+q₂)²), direct mean zero."),
+            ("Toxicity","informed jump","Fixed executions lose Θ(j_I × informed passive volume rate) on new stock."),
+            ("Flow","outside intensity","At a fixed cycle law, frequency multiplies edge with sign U."),
+            ("Fee","taker scale with equal absolute maker shift at A1, double shifts at A2",
+             "Direct slope −Θ(f_T × weighted execution rate)."),
+            ("Interval","decision spacing",interval)):
+        rows[name+" sensitivity"] = (
+            "Vary "+axis+". Use paired scale slopes at ±⅛ and ±¼ for xμ′/μ and sign brackets for zeros.",
+            direct+" Repricing can change the sign. At smooth simple positive x*, elasticity ~x/(x−x*), Θ(x*/|x−x*|) in magnitude.",
+            "numeric")
+    return rows
+
+
+class FundedPairProjection:
+    """Numeric projection at complete fee dates. Retain both inventories and the endowment."""
+
+    def __init__(self, env, mode, algorithm, *, seed, supplement):
+        self.seed, self.supplement = seed, supplement
+        self.env, self.mode, self.algorithm = env, mode, algorithm
+        self.capital = 4*env.size_benchmark*env.capital_mark
+        self.options = {}
+        self.diagnostics = {}
+
+    def fit(self, env, mode, algorithm):
+        records = [funded_pair_trace(env, mode, algorithm, 480*env.decision, s)
+                   for s in range(self.seed, self.seed+48)]
+        return self.project(records)
+
+    def project(self, records):
+        env = self.env
+        kernel, diagnostic = funded_pair_grid(env, records)
+        _, recurring = kernel.long_run_class()
+        c = recurring.cumulants()
+        radius = .23/math.sqrt(c[1]*kernel.block_seconds)
+        derivatives = check_cauchy_derivatives(recurring, (radius, 1.35*radius), nodes=32)
+        np.testing.assert_allclose(derivatives, np.tile(c, (2, 1)), rtol=1e-6, atol=0.)
+        diagnostic["contour_error"] = float(np.max(abs((np.asarray(derivatives)-c)/c)))
+        coarse, auxiliary = funded_pair_grid(env, records, stride=120)
+        diagnostic["coarse"] = coarse.long_run_class()[1].cumulants()
+        diagnostic["coarse_counts"] = auxiliary["row_counts"]
+        self.diagnostics.update(diagnostic)
+        time = {}
+        increments = []
+        for rows, occupancy in records:
+            for (x, y), seconds in occupancy.items():
+                position = x, y, x+y
+                time[position] = time.get(position, 0.)+seconds
+            increments.append(np.diff(rows[:, 3:5], axis=0))
+        total = math.fsum(time.values())
+        price, gain = np.vstack(increments).T
+        decision_fit = fit_convexity(PathSample(gain, price, None))
+
+        def regression(h):
+            if h == env.decision:
+                return decision_fit
+            return funded_pair_regression(env, self.mode, self.algorithm, h, self.seed+100000)
+
+        k, lot = env.size_benchmark, env.grid.lot
+        tail = "exponential (all finite tilts)"
+        self.options.update(inventory_extrema=(k+lot, k+lot, 2*k+lot),
+                            calendar_inventory={q: v/total for q, v in time.items()},
+                            convexity_at=regression, tail=dict(lower=tail, upper=tail,
+                            basis="bounded exposure with repeatable signed informed jumps"),
+                            roi_options={1: dict(max_fourier_bins=32768), 30: dict(max_fourier_bins=32768)})
+        return kernel
+
+    def experiment(self):
+        env = self.env
+        def initial(view):
+            if (view["gain"] or any(view["inventory"][k] != env.size_benchmark
+                                    or view["books"][k]["holds"] for k in ("A1","A2"))):
+                raise ValueError("expected two unencumbered endowed wallets")
+            return 0
+        scale = 2*env.size_benchmark*env.half_spread*math.sqrt(120)
+        trial = dict(initial=0, starting_state="equal spot holdings and quote cash, no open orders",
+                     horizon_seconds=120*env.decision, paths=48, seed=self.seed+200000,
+                     cash_unit="settlement currency", tilt_unit="1/settlement currency",
+                     tilts=tuple(t/scale for t in (-.06, -.03, .03, .06)))
+        return dict(kind="projection", initial=0, capital=self.capital, fit=self.fit,
+                    physical=dict(engine="portfolio", initial_phase=initial,
+                                  options=funded_pair_options(env, ("A1","A2"))),
+                    trial=trial, profile_options=self.options, supplement=self.supplement)
 
 
 class FundedPairInterventions(PerpetualInterventions):
