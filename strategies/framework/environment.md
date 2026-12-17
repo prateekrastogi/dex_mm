@@ -2992,3 +2992,32 @@ On a reduction use concession $E=e$ at the first opportunity or $E=\ell$ at the 
 | Fleeting exits | 13 | 2 | 2 | 1 | 5 | 15/16 | 3/8 | 49/64 | 1/8 | 15/16 | 0 | 2 | 3 |
 
 Use $f=1/2$, $c=1/8$ in settlement units. The opening cash balance is 229,376, alongside two shares of each asset. [Cash and stock cover](metrics.md#funding-the-four-sides-of-a-spot-pair) assumes pooled cash available at the next window and no use of simultaneous sale proceeds. No loans, income on stock, funding, rewards or other price or order processes operate. The benchmark is a single A opportunity with half-spread $3/2$, absolute midpoint displacement $|g-3/2|$ and near passive probability $xh$. Report the price difference and its two persistences separately. The news stress uses $v$ and the post-purchase stress uses $a$. At the eight ordinary presets there is no such two-spot service. The unenrolled dealer remains in cash.
+
+## Initial margin after a change in open interest
+
+`InterestSession` and `InterestRound` describe a synthetic hourly market for one linear perpetual. The contract has unit multiplier, tick and lot. Let $Z$ count open base contracts on **one** side, $M$ be the oracle and $N=MZ$ the open notional in currency. For base initial fraction $I_0$, notional caps $L_N<U_N$ and fixed maintenance fraction $m_{\rm maint}$, set
+$$
+ I(N)=I_0+(1-I_0)\min\left(1,\max\left(0,\frac{N-L_N}{U_N-L_N}\right)\right).
+$$
+At signed position $s$ and quote balance $X$, equity is $X+sM$. Required opening and maintenance collateral are $|s|MI(N)$ and $|s|Mm_{\rm maint}$. The rate schedule, equity test and distinction between opening and maintaining a position come from [D:dYdX Chain, Margining](https://docs.dydx.xyz/concepts/trading/margin). The dating, order reservations, fees, service book and report law below are illustrative choices. [T §2.8] [H7 p. 156]
+
+Use $P=8192$, $L_N=10P$, $U_N=16P$, $I_0=1/5$, $m_{\rm maint}=1/10$. At each new hour start flat with $4096$ in the active account. Rebalance to that amount from a separately committed reserve only between visits and record the opposite cash movement there. Total starting capital for 720 visits is $20P$. A shortfall stops further admissions. The intrahour reserve cannot meet the matcher’s initial requirement. Previous losses remain in consolidated wealth.
+
+| Source second | Rule of the illustrative market |
+|---|---|
+| 600 | Set the oracle to $P$ while flat. Publish $Z_0=8$ or $10$ with probability $1-u$ or $u$. Draw the dealer’s eligible side $d=\pm1$ equally. An opening of $y$ contracts changes $Z_0$ to $Z_0+y$ with probability $\omega$ and otherwise leaves it unchanged. With no fill $Z_0$ persists. |
+| 1560 | Publish $Z_1$ from the previous trade and make the new rate effective. Draw $e=1$ with probability $p$ and $-1$ otherwise. Offer the dealer one customer lot on side $de$. This counterparty closes an old position. Retire one contract only if the dealer also reduces. |
+| 2700 | Publish the resulting interest and move the oracle to $P+d(-a+v\xi)$ where $\xi=\pm1$ equally. Apply variation before closing. A funded outside counterparty opens the other side of each reduction, transferring the remaining exposure. |
+| 3600 | Require confirmations and a flat account. At the funding date there is no position to charge. Retain the last mark for the next return measurement. New visits have independent outside positions and service books. |
+
+All exogenous draws are independent except for the stated conditioning. Outside accounts have sufficient existing long and short positions, collateral and settlement authority. Unrelated trades have zero net effect on interest between announcements. The first rate holds through the first order and the next rate through the remainder of that visit. On a new customer instruction reserve its cost, every possible execution fee and the full resulting initial requirement before crediting a concession. Protect maintenance through all changes. A strict reduction uses only the maintenance test. No crossing through zero and no second instruction while a receipt is pending. A matched buyer can acquire an existing long or face the creation of a new short. The market-wide stock can therefore differ at identical execution volume. [H17 p. 375] [arXiv:2402.03953 pp. 5–7, 12, 15–19]
+
+At each source the dealer receives the dated state and outside FIFO touch after 12 s. One ticket sent then takes effect at source plus 24 s. Report each result 12 s after its event. Expire unused quantities after matching through second 55 of that window. At each of the first two books the eligible contra touch is $P-sG$ for order side $s=\pm1$ and gap $G=g,b$ respectively. The same-side touch lies a further three ticks in the direction $-s$. Display two lots each side at the first book and one at the second. At level zero the contra quote survives until IOC effect with probability $x$. Otherwise it withdraws without replacement inside that limit. At levels one and two improve the dealer’s execution by one and two ticks inside the spread. There is no earlier queue at those prices. At second 54 a price-limited customer of the displayed size reaches the first level with probability $xh$ and the second with probability $xhr$, where $r=\exp(-\kappa\,{\rm tick})$. Nest the two reaches with one uniform draw per date. On a hit all submitted lots execute. These are conditional probabilities at an appointment. [T §2.2] [T §2.5] [C10 pp. 234–235, 244–246]
+
+The closing touch is one tick either side of the new mark with two lots each. The dealer may take at that touch or post at the mark against a firm later customer of two. Charge $f$ on every traded lot and $c$ on every submission, even if nothing executes. Set $8f=1$ in the three presets. The eligibility conditions are $g,b\in\{1,\ldots,16\}$ ticks, $a,v\in\{1,\ldots,32\}$ ticks, $x,h,\omega,p,u\in[0,1]$, $0<r<1$, and integer $8f\in[0,128]$, $8c\in[0,6]$. The half-spread benchmark is $1.5$ ticks. Set $\nu=xh/2$ per opening side, $u_k=1.5\kappa$, no diffusion and one innovation of $v/1.5$ half-spreads, with an opening-direction response of $a/1.5$ half-spreads. A response also occurs on a miss. [T §14.1] [C10 pp. 248–250]
+
+| Illustrative preset | $g,b$ | $x,h,r$ | $\omega,p,u$ | $a,v$ | $c$ |
+|---|---|---|---|---|---|
+| Rising margin | 4, 11 | 7/8, 3/4, 49/64 | 3/4, 3/4, 1/2 | 1, 3 | 1/8 |
+| Reliable contact | 5, 13 | 15/16, 15/16, 225/256 | 7/8, 3/4, 1/2 | 1, 2 | 1/4 |
+| Volatile close | 3, 11 | 15/16, 15/16, 49/64 | 7/8, 1/2, 1/2 | 1, 7 | 1/8 |

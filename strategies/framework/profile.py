@@ -1036,6 +1036,15 @@ class Market:
             move = self.news_move
             adverse = move*float(law.active*law.response)
             displacement = self.grid.tick*sqrt(4+5*float(law.far))
+        if product == "perpetual" and isinstance(self.customer_demand, InterestSession):
+            law = self.customer_demand
+            if h != law.at(law.slots):
+                raise ValueError("use a full interest calendar")
+            nu = probability = float(law.activity*law.contact/2)
+            gross = 2*nu*z*w/h
+            displacement = (law.gap+1.5)*self.grid.tick
+            expected_news = 1.
+            move, adverse = self.news_move, self.informed_move
         if product == "spot" and isinstance(self.customer_demand, ResidualSession):
             law = self.customer_demand
             nu = probability = float(law.activity*law.contact)
@@ -15954,6 +15963,282 @@ class RaceRound:
                     roi_options={days:dict(max_enumeration_ops=512,max_lattice_bins=524288,
                                           wrap_tolerance=1.e-14,lattice_loss_cutoff=.5)
                                  for days in (1,30)})
+
+
+@dataclass(frozen=True)
+class InterestSession(_ScheduledFIFO):
+    """Two customer dates with a new effective initial fraction between them."""
+    gap: int
+    later_gap: int
+    activity: Fraction
+    contact: Fraction
+    reach: Fraction
+    create: Fraction
+    same: Fraction
+    high: Fraction = Fraction(1, 2)
+    par = 8192
+    wallet = 4096
+    capital = 163840
+    slot = 60
+    slots = 60
+    dates = (600, 1560, 2700)
+
+    def __post_init__(self):
+        for g in (self.gap, self.later_gap):
+            if type(g) is not int or not 1 <= g <= 16:
+                raise ValueError("customer concession must be an integer in 1–16 ticks")
+        for k in ("activity", "contact", "reach", "create", "same", "high"):
+            x = getattr(self, k)
+            if not _band_input(x) or not 0 <= x <= 1:
+                raise ValueError("invalid interest or customer probability")
+            object.__setattr__(self, k, _band_number(x))
+        if not 0 < float(self.reach) < 1:
+            raise ValueError("invalid passive decay")
+        self._check_clock()
+
+    def initial(self, contracts, oracle):
+        share = Fraction(contracts*oracle-10*self.par, 6*self.par)
+        return Fraction(1, 5)+Fraction(4, 5)*max(0, min(1, share))
+
+    def permits(self, contracts, equity8, q, change, fee8, cost8, cap):
+        """Single outstanding customer ticket. Reserve every lot before any concession."""
+        target = abs(q+change)
+        if target > cap or q*(q+change) < 0:
+            return False
+        remaining = equity8-cost8-fee8*abs(change)
+        if remaining < 8*max(target, abs(q))*self.par*Fraction(1, 10):
+            return False
+        return target < abs(q) or remaining >= 8*target*self.par*self.initial(contracts, self.par)
+
+    @lru_cache(maxsize=128, typed=True)
+    def touch(self, stage, direction, mark):
+        if stage == 2:
+            return Touch(mark-1, mark+1, 2, 2)
+        g = self.later_gap if stage else self.gap
+        p = mark-direction*g
+        r = p-3*direction
+        return Touch(min(r, p), max(r, p), 2-stage, 2-stage)
+
+    def hit(self, level, reach):
+        if level == -1:
+            return Fraction(0)
+        return self.activity*(1, self.contact, self.contact*reach)[level]
+
+    @staticmethod
+    def levels(mode):
+        return (1, 2) if mode == "maker" else (0,) if mode == "taker" else (0, 1, 2)
+
+    def receipts(self, start, action, fee8, cost8, reach):
+        """Return confirmed quantity, contract stock and account after the first expiry."""
+        i, n = action
+        prob = self.hit(i, reach)
+        wallet = 8*self.wallet-cost8*bool(n)
+        yield 0, start, wallet, 1-prob
+        if n:
+            wallet += n*(8*(self.gap+i)-fee8)
+            yield n, start, wallet, prob*(1-self.create)
+            yield n, start+n, wallet, prob*self.create
+
+    def settled(self, stock, y, wallet, e, j, fee8, cost8):
+        """The second customer closes one existing contract on execution."""
+        hit = self.hit(j, self.reach)
+        for k, share in ((0, 1-hit), (1, hit)):
+            if share:
+                left = stock-int(k and y and e < 0)
+                paid = wallet-cost8*(j >= 0)+k*(8*(self.later_gap+j)-fee8)
+                yield k, left, y+e*k, paid, share
+
+
+def interest_preset(name, *, news, adverse, fee=.125, cost=.125, **inputs):
+    law = InterestSession(**inputs)
+    v, a = _count(news), _count(adverse)
+    if (not 1 <= min(v, a) <= max(v, a) <= 32 or
+            any(not _reported_number(z) or not 0 <= z <= 16 or (8*_band_number(z)) % 1
+                for z in (fee, cost)) or cost > .75):
+        raise ValueError("expected whole shocks and charges in eighths within the funded range")
+    base = _inventory_service_market(maker=fee, taker=fee, message=cost, decision=3600.)
+    return replace(base, name=name, customer_demand=law, half_spread=1.5, size_benchmark=2.,
+                   kappa=-log(float(law.reach)), informed_move=a, news_move=v,
+                   informed_probability=1., size_at_depth=2, size_law=((2, 1.),),
+                   dislocation=0., signal_rate=0., reversion=0., max_orders=1, max_messages=1,
+                   snapshot_interval=60., message_window=60., observation_delay=12., effect_delay=12.,
+                   capital_mark=law.par, initial_margin=.2, maintenance_margin=.1,
+                   funding_period=3600., funding_slope=0., funding_base=0., funding_cap=0.)
+
+
+class InterestWindow(NamedTuple):
+    source: int
+    time: int
+    effective: int
+    opening: int
+    contracts: int
+    side: int
+    relative: int
+    position: int
+    equity8: int
+    mark: int
+    touch: Touch
+    pending: tuple = ()
+    secured: bool = False
+
+
+class InterestVisit(NamedTuple):
+    weight: Fraction
+    side: int
+    opening: int
+    first: tuple
+    filled: int
+    contracts: int
+    relative: int
+    second: int
+    served: int
+    residual: int
+    move: int
+    cash: tuple
+
+
+@dataclass(frozen=True)
+class InterestRound(_ScheduledRound):
+    """Admission against dated aggregate interest followed by an actual reduce-only close."""
+    block_seconds: float = 3600.
+
+    def states(self, env):
+        law = env.customer_demand
+        v, a = env.news_move, env.informed_move
+        if (self.block_seconds != 3600 or not isinstance(law, InterestSession)
+                or env != interest_preset(env.name, news=v, adverse=a, fee=env.maker_fee,
+                                          cost=env.new_cost, **vars(law))):
+            raise ValueError("expected the open-interest calendar")
+        return (0,)+tuple(sorted({a*i+v*j for i in (-1, 1) for j in (-1, 1)}-{0}))
+
+    def observe(self, state, env):
+        return env.customer_demand
+
+    @staticmethod
+    def _order(env, mode, stage, view, intents):
+        if (type(intents) is not tuple or len(intents) > 1
+                or stage == 2 and len(intents) != int(bool(view.position))):
+            raise ValueError("one customer order or exact final reduction required")
+        if not intents:
+            return (-1, 0)
+        intent, = intents
+        law = env.customer_demand
+        side = view.side*view.relative if stage < 2 else (-1 if view.position > 0 else 1)
+        reduce = side*view.position < 0
+        if (type(intent) is not QuoteIntent or type(intent.side) is not int or intent.side != side
+                or type(intent.size) is not int or not 1 <= intent.size <= (1 if stage == 1 else 2)
+                or not _band_input(intent.reservation) or intent.reduce_only is not reduce
+                or not _integer(intent.good_through) or intent.good_through != view.source+55
+                or intent.expiry_clock != "time" or type(intent.priority_rate) is not int
+                or intent.priority_rate or env.effect_at(view.time) != view.source+24):
+            raise ValueError("invalid dated margin ticket")
+        order = mode_order(mode, side, intent.reservation, intent.size, view.touch, env.grid,
+                           env.trading_fee("maker"), env.trading_fee("taker"),
+                           reduce_only=reduce, good_through=intent.good_through)
+        if order is None or order.lots != intent.size:
+            raise ValueError("wrong protected quantity")
+        take = order.kind == "ioc"
+        discount = side*(view.mark-order.limit)
+        if stage == 2:
+            if (order.lots != abs(view.position) or take != (mode == "taker")
+                    or discount != -int(take)):
+                raise ValueError("missing or mispriced close")
+            return int(take), order.lots
+        i = discount-(law.gap if stage == 0 else law.later_gap)
+        if (i not in law.levels(mode) or take != (i == 0)
+                or not law.permits(view.contracts, view.equity8, view.position, side*order.lots,
+                                   int(8*env.maker_fee), int(8*env.new_cost), 2)):
+            raise ValueError("ineligible outward position or price")
+        return i, order.lots
+
+    @lru_cache(maxsize=64)
+    def visits(self, env, mode, decision, trace=None):
+        self.states(env)
+        law = env.customer_demand
+        a, v = env.informed_move, env.news_move
+        f8, c8 = int(8*env.maker_fee), int(8*env.new_cost)
+
+        @lru_cache(None)
+        def send(stage, start, stock, d, e, q, wallet, mark):
+            src = law.dates[stage]
+            view = InterestWindow(src, src+12, law.dates[min(stage, 1)], start, stock,
+                                  d, e, d*q, wallet, mark, law.touch(stage, d*e, mark), secured=True)
+            action = self._order(env, mode, stage, view, decision(view, env, mode))
+            if trace is not None:
+                trace(view, action)
+            return action
+
+        rows = []
+        for start, prior in ((8, 1-law.high), (10, law.high)):
+            if not prior:
+                continue
+            for d in (-1, 1):
+                first = send(0, start, start, d, 1, 0, 8*law.wallet, law.par)
+                i, n = first
+                for y, stock, wallet, prob in law.receipts(start, first, f8, c8, law.reach):
+                    if not prob:
+                        continue
+                    for e, chance in ((1, law.same), (-1, 1-law.same)):
+                        if not chance:
+                            continue
+                        j, size = send(1, start, stock, d, e, y, wallet, law.par)
+                        for k, left, q, paid, share in law.settled(stock, y, wallet, e, j, f8, c8):
+                            tickets = bool(n)+size+bool(q)
+                            for sign in (-1, 1):
+                                move = d*(sign*v-a)
+                                equity = paid+8*d*q*move
+                                role, lots = send(2, start, left, d, e, q, equity, law.par+move)
+                                cost = lots*(8*role+f8)+c8*bool(q)
+                                if equity-cost < 8*abs(q)*(law.par+move)*Fraction(1, 10):
+                                    raise ArithmeticError("maintenance reserve exhausted")
+                                cash = (Fraction((2*i-3)*y+(2*j-3)*k, 2)-role*lots,
+                                        -Fraction(f8*(y+k+lots), 8),
+                                        Fraction((2*law.gap+3)*y+(2*law.later_gap+3)*k, 2),
+                                        -a*q, sign*v*q, 0, 0, -Fraction(c8*tickets, 8))
+                                if equity-cost != 8*(law.wallet+sum(cash)):
+                                    raise ArithmeticError("customer ledger failed to reconcile")
+                                rows.append(InterestVisit(prior*prob*chance*share/4, d, start, first,
+                                                          y, stock, e, j, k, q, move, cash))
+        if sum(r.weight for r in rows) != 1:
+            raise ArithmeticError("incomplete interest update tree")
+        return tuple(rows)
+
+    def branches(self, state, env, mode, decision):
+        for row in self.visits(env, mode, decision):
+            yield MarketBranch(row.move, row.weight, row.cash, row.move-state)
+
+    def timing(self, env, mode, algorithm, trace=None):
+        law = env.customer_demand
+        rows = self.visits(env, mode, algorithm(law, env, mode), trace)
+        held = {0: Fraction(1)}
+        last = law.dates[2]+(24 if mode == "taker" else 54)
+        for row in rows:
+            start = law.dates[0]+(24 if row.first[0] == 0 else 54)
+            mid = law.dates[1]+(24 if row.second == 0 else 54)
+            for q, dt in ((row.filled, mid-start), (row.residual, last-mid)):
+                if q:
+                    mass = row.weight*dt/3600
+                    held[row.side*q] = held.get(row.side*q, 0)+mass
+                    held[0] -= mass
+        if held[0] < 0 or sum(held.values()) != 1:
+            raise ArithmeticError("invalid interest inventory clock")
+        a, v = env.informed_move, env.news_move
+        exposed = sum(row.weight*row.residual for row in rows)
+
+        def fit(seconds):
+            if seconds != self.block_seconds:
+                raise ValueError("expected a complete margin calendar")
+            scale = 2*(a*a+v*v)**2+4*a*a*v*v
+            return dict(beta=0., gamma=float(-2*a*v*v*exposed/scale), status="exact")
+
+        options = dict(calendar_inventory=held, inventory_extrema=max(map(abs, held)), convexity_at=fit,
+                       roi_options={days: dict(lump_cash=True, max_enumeration_ops=0,
+                                              max_lattice_bins=524288, wrap_tolerance=1.e-14,
+                                              lattice_loss_cutoff=.5) for days in (1, 30)})
+        if all(r.first[0] == r.second == -1 for r in rows):
+            options["tail"] = dict(lower="bounded", upper="bounded", constant_wealth_path=True,
+                                   basis="Neither customer ticket was sent. The dealer stayed flat.")
+        return options
 
 
 @dataclass(frozen=True)

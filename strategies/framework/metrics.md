@@ -15853,3 +15853,111 @@ The live check now reads permissible receipt sets prepared from the physical ord
 The revised receipt check also saw a late order. On Fleeting exits mixed at 1.5 times the response forecast, input 288 on repetition 9 took 15.273292 ms with .057375 ms of enclosing thread time. The opening levels were $(0,-1)$, the renewed A bid had filled for two and the dealer owed a two-share B IOC at 8201 before fees. Given this report, a B fill improves expected cash by $2(13\cdot3/4-5-2-1)-1/8=27/8$ including its later repurchase ticket. It removes the unmatched risk charge $3^2\cdot4/16=9/4$. With $15/16$ survival, withholding the sale costs $(15/16)(27/8)-1/8=389/128$ expected cash and $659/128$ in the objective. An independent check conditioned on the report of mass $2205/65536$ and on the subset with a missed sale of mass $2205/1048576$, refunding the unsubmitted message. Both differences agreed exactly. This measures the cost of omitting just that order with A restoration intact. A late callback does not itself establish that an exchange failed to fill an order.
 
 The first complete individual run and the revised dispatcher run each met the 10 ms limit on 461,616 calls. Their largest times were 2.23537 and 7.58696 ms on Darwin arm64 with Python 3.9.6. The larger reported process high-water mark was 228,933,632 bytes and the longest measured preparation was 1.31532 s. Each complete check reproduced 33 baseline profiles, 54 physical evaluations with changed forecasts, 332 formula comparisons and 864 fixed-start checks. Retain the three earlier deadline misses when assessing operational risk.
+
+## Pricing a later admission after contract creation
+
+The [H17 policy](../hard/H17-reserving-initial-margin-for-changes-in-open-interest.md#4-policy) makes a first choice before the counterparty’s effect on interest is known. The [illustrative margin law](environment.md#initial-margin-after-a-change-in-open-interest) holds the opening rate until the second decision. The calculations below distinguish a change in required collateral, a change in available action and a payment.
+
+### Which interest report governs the order?
+
+For signed size $m$, the new contract count follows the change in the two absolute positions divided by two. I checked the identity against the change in positive holdings for 2,197 triples of initial dealer position, other position and signed execution in $-6,\ldots,6$. For a positive trade the same change is $m$ less the quantity covering the buyer’s short and less the quantity closing the seller’s long. A negative trade exchanges the two roles. Reprice the **whole** resulting position when the new initial fraction takes effect. [H17 p. 375] [arXiv:2402.03953 pp. 5–7] [D:dYdX Chain, Margining]
+
+A useful test at fixed mark $P$ starts exactly at the lower cap. Let the old fraction be $b_0$ and the fraction one lot higher be $b_1>b_0$. For a first single followed by another single, choose available equity, after the ticket reserves, strictly between $P\max(2b_0,b_1)$ and $2Pb_1$. The first single can survive creation. The second expansion can be admitted only after transfer. Require the second customer to close so its own trade cannot change the test. The strict inequalities tolerate small charges or concessions. The corresponding inward trade remains admissible. A separate check varied the mark, base fraction, lower threshold and width across 81 paired examples. Nothing in the calculation identifies the actual effective date of a live venue’s risk rule.
+
+On Rising margin, changing creation probability alone to $1/4$ produces just this refusal after an optimal far single at ten contracts. It costs $1963/256$ in conditional continuation score whenever the next customer repeats the side. The probability of the whole path is $3087/65536$. At stock eleven the dealer can still accept a reducing order. Its gross position after a full reduction is zero. Compare the two conditional scores against the [receipt calculation](../hard/H17-reserving-initial-margin-for-changes-in-open-interest.md#when-the-next-contract-becomes-unaffordable).
+
+**Timing stress.** Recompute the optimal openings and later decisions after changing only the date used in the initial test. In the early rule reserve as though the whole requested outward size could create new contracts before that same instruction is approved. In the late rule retain the opening rate until after both opportunities. The following figures are one-visit mixed scores after risk charges.
+
+| Service | Early reserve | Dated update | Late update |
+|---|---:|---:|---:|
+| Rising margin | 9.505005 | 10.080615 | 10.521729 |
+| Reliable contact | 13.101815 | 14.135482 | 15.137711 |
+| Volatile close | 9.480826 | 9.492131 | 10.215192 |
+
+Under early reservation a two-lot opening requires $2P/5$ at eight versus $14P/15$ at ten. The menu itself separates the states. A rival observing current permissions can distinguish them and earn the full score. Under late updating the two future menus coincide. Both changes remove the strict information advantage. A fourth rule reserves worst creation at the first appointment but uses the guaranteed closing status of the second customer. It leaves the mixed scores in the first column unchanged. On Rising margin maker it lets a far single replace waiting at ten, raising the early score from 8.012421 to 8.129857. Replacing only the count used in admission and replaying all opening alternatives with reoptimized continuations gave 3,456 early, 4,080 dated, 4,320 late and 3,612 fourth-rule histories across the three modes and services. These stresses are hypothetical sequencing rules. [D:dYdX Chain, Margining]
+
+**Collateral stress.** Reallocate one visit’s wallet while keeping total committed capital fixed. At stock eleven the single filled at $g+i$ leaves another lot affordable precisely when
+$$
+ E_0\ge 2P/3-g-i+2c+2f.
+$$
+The first ticket pays $c+f$, delivers $g+i$ and the second must reserve $c+f$. On Rising margin the far single requires at least $32735/6$ tick-lots of initial equity. On the eighth-tick grid the first admissible allocation is $43647/8$. Thus the best common opening loses .44111323 at $4096$, .00172234 at $5456$ and nothing at $5457$, when the near single also passes. The fully informed policy then chooses the near single in both states. At $5460$ even an immediate single leaves room for a second lot on all three services. Creation after a single can raise the count to eleven at most.
+
+### How much can the interest service lose?
+
+Let $y,k$ be the initial and later fills. The closing position has absolute size $|q|\le y+k$. The least concession of one tick per customer lot covers the final crossing loss even in taker mode. With two first lots the next lot can only reduce. With one or zero, the total paid executions including closure are at most four. Hence the largest possible loss, over all eligible instructions on the full stress grid, obeys
+$$
+ -Y\le 4(16)+3(3/4)+2(32+32)=194.25 .
+$$
+For a direct attainment test use the opening stock eight, both concessions one tick, both price movements 32 ticks, submission cost .75 and fee 16. Sell one lot at 8193 on each date. The adverse closing mark is 8256. Buy both back at 8257. The execution principals cost 128 and the charges cost 66.25. These are allowed instructions, without a claim of optimality. Replaying 3,224 stress histories against the shared book gave the same bound and a smallest final maintenance surplus of 2250.55 after reserving the close. At earlier times maximum maintenance is $2P/10$ and even reserving all fees and costs before credit for trades leaves at least $4096-66.25$.
+
+An initial allocation plus 720 full replenishments therefore needs $4096+720(194.25)=143956$. The declared $163840$ covers that amount. Transfers to and from the reserve cancel in the ledger. Gains cannot enlarge the next intrahour wallet and an unfavorable sequence cannot use the same starting cash twice. A fall in the mark with missed restoration or a new execution between appointments would invalidate this support bound.
+
+### When the initial count changes the mode
+
+For each mode $i$ condition on the first aggregate stock. Denote mean gain by $M_i$ and second raw moment by $A_i$. These are affine in $u=\Pr(Z_0=10)$ because the first order sees the actual count. The continuation after that observation ignores the prior. For positive means compare
+$$
+ D_{ij}(u)=M_i(u)^2 A_j(u)-M_j(u)^2 A_i(u).
+$$
+The sign is that of Sharpe rate $i$ minus Sharpe rate $j$. All endpoints in this experiment have positive variance and positive mean. Mixtures retain both. The coefficients below use the paid histories in increasing powers of $u$. Round only after comparison.
+
+| Market and order of comparison | Constant | Linear | Quadratic | Cubic |
+|---|---:|---:|---:|---:|
+| Rising margin, maker versus taker | −1232.8045 | 26.0782 | −335.8412 | 12.0863 |
+| Rising margin, taker versus mixed | −1240.6932 | 1923.2951 | −72.1027 | −7.1035 |
+| Reliable contact, maker versus taker | −323.3705 | −2123.8140 | −203.4943 | 76.4705 |
+| Volatile close, maker versus taker | 5824.1146 | −7514.4187 | 2668.5331 | −269.4966 |
+| Volatile close, maker versus mixed | 0 | 6159.3300 | −1303.6422 | 155.0128 |
+
+On Rising margin the first polynomial is negative even after dropping the negative quadratic term. The second has derivative above 1757 throughout. Exact evaluation gives $D_{TX}(.66262210)<-9.80\cdot10^{-6}$ and $D_{TX}(.66262211)>8.38\cdot10^{-6}$. Mixed leads below the root, taker above it. On Reliable contact maker and mixed execute identical orders. The third polynomial is negative throughout. On Volatile close the first derivative of the fourth row’s cubic with respect to $u$ is at most $-7514+2(2669)<0$. The polynomial ends positive. The last row is positive for $u>0$, giving maker the lead and a tie with mixed at zero. Taker and mixed also switch places between .63029624 and .63029625 while both trail maker. Re-solving at all four bracketing probabilities reproduced both conditional-moment interpolations. A first scratch evaluation used floating-point arguments for the polynomial and failed an exact equality check. Using the stored rational coefficients and summing their powers directly gave equality without changing the test.
+
+### What is the value of the opening count?
+
+On Rising margin in mixed mode, the unconditional scores from committing to the same action in both states can be read from this table. Put $z=u\omega$ with $p=3/4$ and hold the remaining inputs fixed. The slope of an opening single is $-H_i p(1963/256)$, since that is the loss from giving up an eligible second expansion. The change is zero for abstention and for two lots. [Optimality and lost admission](../hard/H17-reserving-initial-margin-for-changes-in-open-interest.md#why-the-finite-decision-rule-is-optimal)
+
+| First order | Value at $z=0$ | Value at $z=3/4$ |
+|---|---:|---:|
+| Abstain | 8.488281 | 8.488281 |
+| Immediate one | 10.366211 | 6.592133 |
+| Immediate two | 7.085815 | 7.085815 |
+| Near one | 10.521729 | 7.691170 |
+| Near two | 8.717682 | 8.717682 |
+| Far one | 10.518284 | 8.351137 |
+| Far two | 9.639502 | 9.639502 |
+
+Intersect the near and far singles, then the far single and far double. The switches are $344/88335$ and $597/1963$. Check each remaining line at the endpoints of these three intervals, ending at one, to exclude a better interior action. An observer of the opening count uses $z=0$ or $z=\omega$. The gain from that observation is strict for $0<u<1$ and $\omega>344/88335$. At equality a common action can still be optimal. A noisy count also has a measurable price. With a half prior and symmetric error $\epsilon$, the posterior high probabilities are $\epsilon$ and $1-\epsilon$, each with mass one half. Evaluate the upper envelope at their products with $\omega=3/4$. At errors $1/16,1/8,1/4,1/2$ the losses relative to full information are .069446, .137169, .272616 and .441113.
+
+An independent optimization sent every fixed opening and the informed opening through the shared calculator, granting the best later decision in all cases. It compared initial views after removing both copies of the opening count. Every other field agreed. On the three baseline services this covered 4,080 histories. Eight corners per service with varying prior, creation and direction probabilities gave another 14,384 histories in mixed mode. Each policy pair faced equal funded opportunities. At the Rising margin center, the differences in expected gain after the innovation charge are .204744 maker, .692871 taker and .441113 mixed. On the [full preference box](../hard/H17-reserving-initial-margin-for-changes-in-open-interest.md#11-neighbours-and-when-to-choose-it), the fixed two-action rule beats every common mixed choice by at least .10045748.
+
+**Reverse tests.** Restore the earlier service obligations in each case.
+
+* On the [M09 maintenance boundary](#which-price-compensates-for-a-maintenance-change) with 42 committed and $x=s=.5$, the paid maker has $\mathbb E\exp(-Y/128)=.98291783$ versus .98545833 for the enlarged alternative whose exposure is independent of the maintenance announcement. Changing both probabilities independently over $.4,.5,.6$ retained a gap above .00164708. Keep initial fraction and aggregate count unchanged. A choice based only on affordability cannot condition exposure on that maintenance announcement.
+* On [M11’s split market](#can-either-name-alone-match-the-pooled-bids), use $800$ committed, second-lot probabilities $.5,.75$ and equal probabilities for the two B quotes. The two bids give $\mathbb E\exp(-Y/16)=.45785165$. Give the alternative a choice of either spot after the B report, a combined two-lot passive and immediate allowance and a free final mark. With two endowed lots of the chosen asset it achieves .50112891. Even converting the initial portfolio entirely to cash gives .47575942. The best single book then posts one A at 93 and takes one at 94. At cheap-B probability .25 the paid two-book value rises to .47898178, losing to that all-cash alternative. Changing the endowment changes the comparison.
+* On [H01’s peak-dependent service](../hard/H01-inventory-under-a-running-drawdown-service-budget.md#11-neighbours-and-when-to-choose-it) keep aggregate interest fixed by transfers and do not reveal the earlier peak through another feed. With 500 committed, the three maker and mixed comparisons give $5999/1024$, $888521/131072$ and $101/16$ against $23/4$, $6451/1024$ and $6$ for alternatives that pay neither per-lot fees nor ticket charges but cannot condition on the peak. The smallest improvement is $111/1024$. Current equity, position and open interest alone cannot recover that path-dependent input.
+
+### Checking the interest return distribution
+
+Group the receipts in the [H17 gain law](../hard/H17-reserving-initial-margin-for-changes-in-open-interest.md#distribution-over-one-or-many-visits) by integer eighths $g=8Y$. Write $l$ for the smallest index and $s$ for the greatest common divisor of the differences from $l$. Apply the [integer power recursion](#checking-the-competition-return-distribution) to exponents $(g-l)/s$. Coefficient $k$ now contributes at $(Nl+sk)/(8C)$ after $N$ hours. Test $Nl+sk<0$ for a strict loss and equality separately. The 126 plans at two inventory limits have 26 distinct cash laws. At 24 and 720 hours respectively, 108,024 and 3,240,720 integer divisions gave exact quotients, nonnegative masses, the correct total and the first four cumulants equal to $N$ times their hourly values. Direct multiplication also reproduced the 24-hour powers.
+
+The zero outcome carries mass in 43 daily and 112 monthly distributions. All 126 monthly laws give strictly positive loss probabilities. Of these, 48 at the two-lot limit and 54 at one lot round to zero in binary64. On Reliable contact with two lots, maker and mixed at the physical estimates give about $5.40985249\cdot10^{-984}$ below zero and $1.10427578\cdot10^{-984}$ at zero. Counting the boundary would inflate the loss probability by about a fifth. Across all 252 distributions the absolute error in log probability was below $4.623\cdot10^{-13}$. For the 150 representable probabilities relative error was below $2.865\cdot10^{-13}$.
+
+For each ordered support take the first coefficient bringing the cumulative mass up to the target. All 1,260 quantiles agreed with the calculator and every target was more than $4.7908\cdot10^{-9}$ from either adjacent cumulative boundary. All signed lower shortfalls required a fractional final atom. Absolute discrepancies in shortfall were below $6.134\cdot10^{-14}$ of capital. Relative errors in nonzero moment summaries were below $1.240\cdot10^{-12}$.
+
+Use $F(z)=\sum_g p_g z^g$ for the one-visit transform. Test $F(z)-1$ and $zF'(z)$ on a grid of denominator $2^{96}$ after clearing positive factors. At the minimum bound the positive and negative powers at opposite endpoints of the bracket and round outwards in units of $2^{-112}$. In the [logarithm bound](#checking-the-competition-return-distribution) use 40 odd terms and remainder at most $2t^{81}/(81(1-t^2))$. This bounds $-\log F(z_{\min})/3600$ and $-8\log z_{\rm root}$. Relative bracket widths were below $9.980\cdot10^{-28}$ and $3.405\cdot10^{-28}$ respectively. The calculator differed by less than $9.832\cdot10^{-17}$ and $3.908\cdot10^{-13}$ in relative terms. The profile reports the calculator’s numerical inversions and root searches.
+
+### Checking the interest receipts
+
+The independent calculation pays each signed principal and all charges before adding the current position times the oracle. At the final report the difference between the two possible news outcomes divided by two gives the innovation exposure. Its square times $1/32$ is the charge in the optimization. At each second decision, keep separate wallets until their admissible choices and incremental scores agree. This verified 1,008 opening and 9,912 continuation values across the three markets, three modes, two caps and seven forecasts. No maximizing choice tied. The policy and the independent journal agreed on all 7,000 paid histories, 56,000 cash components, 500 residence probabilities and 252 regression coefficients. The regression averages over both the prior and current closing marks. A separate reconstruction at the two-lot limit matched all 1,575 printed cells, including 1,386 finite-return numbers.
+
+Varying all three estimates together over factors $1/2,1,3/2$ gives 486 plans. Repricing 3,888 opening and 38,232 later choices yielded a different first decision across opening counts in 219 plans. Exactly those plans valued the opening report strictly above the best common decision under their own forecasts. All 486 realized positive mean gains under the physical law. Across 27,120 histories the journal matched 216,960 cash components, 36,176 decision inputs, 1,920 residence probabilities and 972 regression coefficients. The largest absolute discrepancy across 4,374 six-visit means and log transforms was below $8.735\cdot10^{-16}$. These are deterministic comparisons of the laws. The fixed-start simulation tests draw separate paths.
+
+A first execution can add at most two to the initial eight or ten contracts. A second counterparty can retire at most one. Thus $7\le Z\le12$ and the dealer’s position must lie inside its chosen cap. Reject violations before looking up the book. For a proposed order still require the exact protected touch, dated permission, marked balance and settled holdings. Comparing the earlier and revised policies on 115,416 timing inputs and 9,336 reachable reports gave identical decisions, including 6,322 orders. Shifting every timestamp by an hour shifted the expiry by the same amount. The dispatcher withheld on 121,368 broken reports. The matcher rejected 37,932 altered orders and 4,448 omitted mandatory closes.
+
+| Earlier late decision | Inconsistent closing report | Elapsed ms | Enclosing CPU ms |
+|---|---|---:|---:|
+| Reliable contact maker, high slope estimate | 17 contracts | 18.606 | .067542 |
+| Volatile close taker, baseline | 17 contracts | 25.0203 | .092292 |
+| Rising margin maker, low slope estimate | Dealer long three against a two-lot cap | 15.838125 | .032 |
+
+All three required withholding. The reported times exceed the 10 ms limit even though no ticket was due. An inconsistent closing report does not establish a flat account. Preserve the last confirmed position and reserves and suspend until the venue resolves the discrepancy.
+
+After the change both complete H17 runs met the limit on 1,065,920 calls each. Maxima were 1.95083 and 4.72512 ms on Darwin arm64 with Python 3.9.6. The larger process high-water mark was 186,417,152 bytes and the longest measured preparation took .661365 seconds. These observations give no guarantee against scheduler delays. Each run reproduced 33 baseline profiles, all 54 separate changes of forecast, 318 formula comparisons and 864 fixed-start mean and transform checks. The largest standardized difference was below 1.449. The active control is checked again alongside the six forecast changes. Do not pool the repeated paths as independent evidence.
