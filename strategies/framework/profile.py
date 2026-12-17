@@ -14909,6 +14909,239 @@ class ProbeRound(_ScheduledRound):
 
 
 @dataclass(frozen=True)
+class PairSession(_ScheduledFIFO):
+    """A displaced touch, then two independent size marks given the common news and selection law."""
+    gaps: tuple
+    contact: tuple
+    immediate: Fraction
+    reach: Fraction
+    activity: Fraction
+    primary_risk: Fraction
+    slots = slot = 60
+    capital = 4096
+    none = (-1, 0)
+
+    def __post_init__(self):
+        if (len(self.gaps) != 2 or not all(_integer(g) and 1 <= g <= 32 for g in self.gaps)
+                or len(self.contact) != 2):
+            raise ValueError("expected two positive concessions and two reach probabilities")
+        object.__setattr__(self, "gaps", tuple(map(int, self.gaps)))
+        for p in (*self.contact, self.immediate, self.reach, self.activity, self.primary_risk):
+            if not _band_input(p) or not 0 <= p <= 1:
+                raise ValueError("invalid appointment probability")
+        if not 0 < float(self.reach) < 1:
+            raise ValueError("positive finite reach slope required")
+        for key in ("immediate", "reach", "activity", "primary_risk"):
+            object.__setattr__(self, key, _band_number(getattr(self, key)))
+        object.__setattr__(self, "contact", tuple(map(_band_number, self.contact)))
+        self._check_clock()
+
+    def touch(self, mark, direction):
+        center = mark-direction*(self.gaps[0]+2)
+        w = 2 if direction else 1
+        return Touch(center-w, center+w, 2, 2)
+
+    def probability(self, side, code, reach):
+        if code == -1:
+            return Fraction(0)
+        if code == 0 and side == 0:
+            return self.immediate
+        if code in (1, 2):
+            return self.contact[side]*(1 if code == 1 else reach)
+        raise ValueError("price outside contact menu")
+
+    @staticmethod
+    def _sizes(lots, p):
+        if not lots:
+            return (1,)
+        return (1-p, p) if lots == 1 else (1-p, p/4, 3*p/4)
+
+    def allocations(self, pair, reach, vertex):
+        """Conditional on an active appointment and the law fixed before the private draw."""
+        (i, z), (j, y) = pair
+        p, q = self.probability(0, i, reach), self.probability(1, j, reach)
+        for sign in (-1, 1):
+            first = self._sizes(z, p-sign*p*(1-p) if vertex == 0 else p)
+            second = self._sizes(y, q+sign*q*(1-q) if vertex == 1 else q)
+            for b, u in enumerate(first):
+                for s, w in enumerate(second):
+                    if u*w:
+                        yield sign, b, s, Fraction(u*w, 2)
+
+
+def pair_preset(name, *, news, adverse, fee=.125, cost=.125, **inputs):
+    law = PairSession(**inputs)
+    news, adverse = _count(news), _count(adverse)
+    if (news > 64 or adverse > 256 or any(not _reported_number(x) or not 0 <= x <= 64
+                                      or (8*_band_number(x)) % 1 for x in (fee, cost))):
+        raise ValueError("expected bounded marks and charges in eighths")
+    base = _inventory_service_market(maker=fee, taker=fee, message=cost, decision=3600.)
+    return replace(base, name=name, customer_demand=law, half_spread=2., size_benchmark=2.,
+                   kappa=-log(float(law.reach)), informed_move=adverse, news_move=news,
+                   informed_probability=1., size_law=((1,.25),(2,.75)), size_at_depth=2,
+                   dislocation=0., signal_rate=0., reversion=0., max_orders=2, max_messages=2,
+                   snapshot_interval=60., message_window=60., observation_delay=12., effect_delay=12.,
+                   capital_mark=8192., initial_margin=.2, maintenance_margin=.1, funding_period=3600.,
+                   funding_slope=0., funding_base=0., funding_cap=0.)
+
+
+class PairWindow(NamedTuple):
+    source: int
+    time: int
+    direction: int
+    mark: int
+    touch: Touch
+    position: int
+    ticket: int
+    pending: tuple = ()
+    secured: bool = True
+
+
+class PairVisit(NamedTuple):
+    weight: Fraction
+    pair: tuple
+    direction: int
+    sign: int
+    fills: tuple
+    move: int
+    cash: tuple
+
+
+@dataclass(frozen=True)
+class PairRound(_ScheduledRound):
+    """Reset to par only with a flat account. Keep the prior close in the price increment."""
+    block_seconds: float = 3600.
+    clip: int = 2
+
+    def states(self, env):
+        law = env.customer_demand
+        a, v = env.informed_move, env.news_move
+        if (not isinstance(law, PairSession) or type(self.clip) is not int or self.clip not in (1, 2)
+                or self.block_seconds != 3600 or env != pair_preset(
+                    env.name, news=v, adverse=a, fee=env.maker_fee, cost=env.new_cost, **vars(law))):
+            raise ValueError("expected hourly selection market with net cap two")
+        return (0,)+tuple(sorted({a*j+v*k for j in (-1, 1) for k in (-1, 1)}-{0}))
+
+    def observe(self, state, env):
+        return env.customer_demand
+
+    def _orders(self, env, mode, view, intents):
+        law = env.customer_demand
+        final = not view.direction
+        pair = [law.none, law.none]
+        if type(intents) is not tuple or len(intents) > (int(bool(view.position)) if final else 2):
+            raise ValueError("invalid number of orders")
+        for intent in intents:
+            if (type(intent) is not QuoteIntent or not _integer(intent.side) or intent.side not in (-1, 1)
+                    or not _integer(intent.size) or not 1 <= intent.size <= self.clip
+                    or not _band_input(intent.reservation) or intent.reduce_only is not final
+                    or intent.good_through != view.source+42 or intent.expiry_clock != "time"
+                    or intent.priority_rate or env.effect_at(view.time) != view.source+24):
+                raise ValueError("invalid price, clip, role or expiry")
+            d = intent.side
+            order = mode_order(mode, d, intent.reservation, intent.size, view.touch, env.grid,
+                               env.trading_fee("maker"), env.trading_fee("taker"),
+                               reduce_only=final, good_through=intent.good_through)
+            if order is None or order.lots != intent.size:
+                raise ValueError("missing executable order")
+            gap = d*(view.mark-order.limit)
+            immediate = order.kind == "ioc"
+            if final:
+                if (d*order.lots != -view.position or immediate != (mode == "taker")
+                        or gap != -int(immediate)):
+                    raise ValueError("invalid restoration")
+                return ()
+            side = int(d != view.direction)
+            code = gap-law.gaps[side]
+            if (pair[side] != law.none or (immediate and (side or code))
+                    or (not immediate and code not in (1, 2)) or (not side and pair[1][1])):
+                raise ValueError("wrong price, side, role or priority")
+            pair[side] = (code, order.lots)
+        if (final and view.position) or sum(z for _, z in pair) > 3:
+            raise ValueError("uncovered position or excess gross authorization")
+        return tuple(pair)
+
+    @lru_cache(maxsize=32)
+    def visits(self, env, mode, decision, trace=None):
+        self.states(env)
+        law = env.customer_demand
+        fee, cost = map(_band_number, (env.maker_fee, env.new_cost))
+        par = int(env.capital_mark)
+        v, a = env.news_move, env.informed_move
+        t = decision.first
+        if type(t) is not Fraction or not 0 < t <= 1:
+            raise ValueError("expected exact private ticket probabilities")
+
+        @lru_cache(None)
+        def send(direction, mark, position, ticket):
+            s = 0 if direction else 60
+            view = PairWindow(s, s+12, direction, mark, law.touch(mark, direction), position, ticket)
+            intents = decision(view, env, mode)
+            if trace is not None:
+                trace(view, intents)
+            return self._orders(env, mode, view, intents)
+
+        rows = []
+        for d in (-1, 1):
+            for ticket, w in enumerate((t, 1-t)):
+                if not w:
+                    continue
+                pair = send(d, par, 0, ticket)
+                (i, z), (j, y) = pair
+                masses = {(sign,0,0): (1-law.activity)/2 for sign in (-1, 1)}
+                for vertex, u in enumerate((law.primary_risk, 1-law.primary_risk)):
+                    for sign, b, s, p in law.allocations(pair, law.reach, vertex):
+                        key = sign, b, s
+                        masses[key] = masses.get(key, 0)+law.activity*u*p
+                for (sign, b, s), p in masses.items():
+                    if not p:
+                        continue
+                    q = b-s
+                    spread = b*(i-2)+s*(sum(law.gaps)+j+2)-abs(q)*(mode == "taker")
+                    basis = q*(law.gaps[0]+2)
+                    charges = -fee*(b+s+abs(q))
+                    messages = -cost*(bool(z)+bool(y)+bool(q))
+                    for k in (-1, 1):
+                        move = d*(a*sign+v*k)
+                        send(0, par+move, d*q, 0)
+                        cash = (spread, charges, basis, q*a*sign, q*v*k, 0, 0, messages)
+                        rows.append(PairVisit(w*p/4, pair, d, sign, (b,s), move, cash))
+        if sum(r.weight for r in rows) != 1:
+            raise ArithmeticError("incomplete joint selection law")
+        return tuple(rows)
+
+    def branches(self, state, env, mode, decision):
+        for r in self.visits(env, mode, decision):
+            yield MarketBranch(r.move, r.weight, r.cash, r.move-state)
+
+    def timing(self, env, mode, algorithm, trace=None):
+        held = {}
+        rows = self.visits(env, mode, algorithm(env.customer_demand, env, mode), trace)
+        for r in rows:
+            b, s = r.fills
+            first = 24 if r.pair[0][0] == 0 else 30
+            finish = 84 if mode == "taker" else 90
+            for q, seconds in ((0, first+3600-finish), (r.direction*b, 36-first),
+                               (r.direction*(b-s), finish-36)):
+                held[q] = held.get(q, 0)+r.weight*seconds/3600
+        if sum(held.values()) != 1:
+            raise ArithmeticError("lost holding time")
+        # Independent par resets. Symmetry removes the linear term exactly.
+        second = sum(r.weight*r.move**2 for r in rows)
+        fourth = sum(r.weight*r.move**4 for r in rows)
+        cov = sum(r.weight*sum(r.cash)*(r.move**2-second) for r in rows)
+
+        def fit(seconds):
+            if seconds != self.block_seconds or not second:
+                raise ValueError("expected the hourly price regression with positive move variance")
+            return dict(beta=0., gamma=float(cov/(fourth+second**2)), status="exact")
+
+        return dict(calendar_inventory=held, inventory_extrema=max(map(abs, held)), convexity_at=fit,
+                    roi_options={d: dict(max_enumeration_ops=0, max_lattice_bins=524288,
+                                         wrap_tolerance=1.e-14, lattice_loss_cutoff=.5) for d in (1,30)})
+
+
+@dataclass(frozen=True)
 class ClientSession(_ScheduledFIFO):
     """Two independent customer streams with correlated mark innovations."""
     gaps: tuple

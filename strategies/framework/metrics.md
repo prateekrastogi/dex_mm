@@ -14729,3 +14729,98 @@ The taker in Patient spot customers crosses the 5% decision at the stated 32 tic
 For each clock the backward calculation uses $F_n(x)=1$ at $x<-\max u$ for $n>0$ and $F_n(x)=0$ for $x\ge-\min u+(n-1)\max(0,-\min y)$. The first bound follows from certain immediate failure, the second by adding the largest possible loss before the last visit. Couple two different initial buffers on the same sequence of visits. Increasing the buffer cannot increase the probability of breach, so checking both adjacent lattice points certifies the minimum. Separately propagate mass **forward** from $8B$, removing all $x<-u$ on a draw and shifting the survivors by $y$. Total removed mass agreed with the backward values through all 24 dates within $3.06\cdot10^{-16}$. Direct rational sums for one and two visits also agreed within $10^{-14}$ absolutely.
 
 The projected one-step masses are exactly representable multiples of $2^{-42}$ or coarser. With 24 steps the smallest positive exact summand is at least $2^{-1008}$, still normal in binary64. Each backward step sums at most 1,378 nonnegative terms, so each contributing product encounters at most $24(1378+1)$ rounded additions and multiplications through the recurrence. Bounding each rounding factor by $1\pm2^{-53}$ and expanding the products gives relative error below $3.68\cdot10^{-12}$. Zero stays exact. The smallest distance of either adjacent probability to 5% exceeded $4.05\cdot10^{-5}$.
+
+## Checking the private dispatcher
+
+[H08](../hard/H08-two-sided-quotes-against-one-adverse-joint-law.md) prices an entire order pair against a single adverse law. Both laws leave the probabilities of obtaining each pair of quantities unchanged. They change which positions are held when the selection move is unfavorable. The independent verification enumerated each direction, selection sign, innovation sign, size and price. It credited only actual opening and closing principal, deducted all fees and billed each submission. In an early calculation the taker close lost one tick on every nonzero position. Selling two contracts a tick below the mark costs two ticks. On Competing exposures the correction lowers the two-lot taker score by $(3/4)(14/16)(3/4)=63/128$ under both laws.
+
+The optimizer now tests 21 maker rows, three taker and 29 mixed at the two-lot cap. At cap one the counts are nine, two and twelve. Each forecast has two endpoint scores per row. The $3\times7\times2\times(21+3+29+9+2+12)=3192$ entries matched an independent rational ledger. The finite-game certificate agreed at all 126 solutions including the cutoff integers selecting the live ticket. Of those, 37 strictly improved on every deterministic pair. Removing that choice would affect the baseline of five of the nine active policies.
+
+A separate ledger using the continuous FIFO matcher checked 11,448 ordered cases including both signs, four moves, nine possible pairs of available quantities and every two-lot menu row on all three markets. There were 24,000 sends, 18,240 fill events, 6,720 closes, 1,872 cases of a partially filled post expiring and 288 partial IOCs. Gross authorization never exceeded three and peak position never exceeded two. On the optimized menus, 5,816 weighted records represented 1,992 distinct executions. Cash by channel and the time spent at each position agreed. The dispatcher also accepted 652 valid openings and 4,032 closing windows and withheld orders on 44,112 invalid views at the first and last month appointments.
+
+The first and second adjacent grid values around every continuous tariff and adverse-response break gave opposite signs. On 63 two-lot controls including changes of forecast, the continuous tariff breaks lay between 1.194740 and 7.193478 ticks and the amplitude breaks between 26.250665 and 246.820862 ticks. The larger amplitude is far beyond the three illustrative moves. Keeping a 64-tick cap on the adverse stress input would have made several of these checks impossible. The market interface admits through 256 for that experiment. Activity zero, the calculated break and one gave negative, exactly zero and positive gain in every case. Varying the independent news alone left the mean unchanged. The 1,176 checks covered 68,912 weighted outcomes and 21,702 distinct funded settlements. Peak required funds were 3900.9 on Competing exposures taker at an adverse move of 256 ticks. The test includes one change at a time.
+
+Both the planned and drafted checks reproduced 33 baseline profiles, nine controls and 54 changed forecasts with 1,350 stressed entries. Each run checked 291 formula comparisons in 37 families. For each active policy, start flat at par and simulate six hours on 131,072 paths with seed 5802103. On each idle market use six decision intervals and 64 paths. The wealth mean and transforms at $\theta=\pm 1/960,\pm 2/960,\pm 3/960,\pm 4/960$ gave 864 comparisons per run. The largest discrepancy was below 1.421 standard errors. No retry was needed. For the 63 active cases the largest relative discrepancy through the fourth derivative with 96 nodes on each of the circles of radii .006 and .009 was $5.468\times10^{-10}$ or less.
+
+Each run timed 186,752 decisions in 66 groups on Darwin arm64, Python 3.9.6. Maximum elapsed times were .084417 and .082750 ms respectively. Maximum CPU times were .074292 and .075834 ms. The largest worker used 212,516,864 and 214,433,792 bytes respectively. The longest measured preparations took .444010 and .476492 seconds. These measurements cover the dispatcher on reconciled inputs. The time to receive a missing report is outside that measurement.
+
+### Which side of the book predicts the bad mark?
+
+Let $t$ be the physical probability that only the primary allocation is associated with the sign of the later selection move. Hold the uncertainty set fixed. No ticket changes. Let $m_i(t)$ be mean hourly cash for mode $i$, $N_i(t)$ its raw second moment. Both interpolate linearly between their values conditional on law B and law A. The variance generally does not. For all three markets and all roles, both endpoint means are positive and each endpoint has nonzero conditional variance. This suffices on the whole interval by conditioning on the chosen law.
+
+In [the mode comparison](../hard/H08-two-sided-quotes-against-one-adverse-joint-law.md#6-modes), the sign of $m_i^2N_j-m_j^2N_i$ determines whether $i$ beats $j$. Expanding the exact endpoint sums gives the following coefficients in ascending powers of $t$, rounded here. The comparison uses price and cash in the unit grid.
+
+| Market | First minus second | Constant | Linear | Quadratic | Cubic |
+|---|---|---:|---:|---:|---:|
+| Competing exposures | Maker, taker | 10752.731 | 366.999 | −59.017 | −.472 |
+| | Maker, mixed | −412.752 | −229.099 | 0 | 0 |
+| | Taker, mixed | −10817.480 | −392.718 | 72.102 | −.593 |
+| Rare second buyer | Maker, taker | 977.772 | 184.158 | 15.402 | −27.674 |
+| | Maker, mixed | 338.898 | −250.311 | 0 | 0 |
+| | Taker, mixed | −858.247 | −463.810 | 124.724 | 5.180 |
+| Deep discount | Maker, taker | −1524.577 | 335.350 | −12.982 | .037 |
+| | Maker, mixed | −1659.133 | −30.788 | .652 | −.00027 |
+| | Taker, mixed | 297.412642 | −330.813216 | 13.152983 | −.024337 |
+
+Except in the last row, the constant exceeds the sum of the absolute values of all terms of the opposite sign. The last polynomial decreases strictly because the derivative is at most $-330.81+2(13.16)<0$. Direct rational evaluation gives opposite signs at .933632246554 and .933632246556. For Deep discount, raising the probability above this interval changes the preferred mode to mixed. At $t=3/8$ the taker advantage is only .0000533584 per square-root second. For each equalizing lottery the news variance charge is the same under both laws. Its mean cash is therefore constant even when its Sharpe rate moves.
+
+### When the order identity leaks
+
+For an optimal two-row lottery write $p$ for the first weight, $d_i=A_i-B_i$ for each row's score difference and $G$ for the common expected score. Then $p d_1=-(1-p)d_2$. If an observer receives a signal before choosing the law, let $K_i(y)$ be the signal probabilities conditional on the row. Require that the remaining execution distribution given the row and law be unaffected by learning the signal. Conditional selection of the worse law gives the sum over $y$ of the smaller of the two unnormalized score sums. Twice the minimum of two numbers is their sum less their absolute difference. That difference at signal $y$ is $|p d_1|\,|K_1(y)-K_2(y)|$. The new guarantee for the unchanged lottery is exactly
+$$
+G-|p d_1|\,T,\qquad T=\tfrac12\sum_y |K_1(y)-K_2(y)|.
+$$
+Any disclosure occurring after the selection law is fixed cannot give nature this advantage. The contract must settle which timing applies.
+
+On Competing exposures at $x=3/4$ the best competitor with fixed affirmative prices and otherwise private sizes and omissions guarantees 7.49879240. The maker and mixed values of $|p d_1|$ are .29872230 and .36645776. The unchanged policies beat a perfectly concealed competitor for $T<.23146726$ and $T<.36475972$, respectively, rounded. These thresholds persist on $5/8\le x\le7/8$ because the competing optimal rows all pay the same entry bill and each score difference scales with activity. Independent transmitted sides with a positive chance of two lots on each would breach the gross limit. Giving an independent controller any joint lottery with the first side capped at one, or the second side capped at one, gives maxima $122669/16384$ and $119885/16384$ at baseline. Neither reaches the best price-restricted value.
+
+If an independent coin reveals the entire row with probability $e$ and gives no information otherwise, the dealer can **change** the lottery. Score each row in column $z$ by $(1-e)U_{iz}+e\min(A_i,B_i)$. The slope difference scales by $1-e$, so every prior equalizer retains its weights until full disclosure. Compare the affine candidate lines. At Competing exposures the mixed optimum changes first at $243501799/15250729851$ to the pair $0:1\,/\,1:2$ and $2:2\,/\,1:1$ with first probability $1010049/1669505$. At $509846/1010049$ the first row alone is optimal. Checking every candidate at both ends of each segment proves the upper envelope. This reoptimized policy beats even the fully private price rival until $e\simeq .463876$. A general noisy signal needs its own calculation.
+
+### Losing one of the two orders
+
+Suppress a single send **before** charging it, preserve the original draw, let the other instruction stand and require a complete reconciliation in time to close. This tests separate loss of either instruction in transit to the sender. A dropped second send is possible even when the first has already left. The omission of the first while preserving the second also tests an independently failed route. The probabilities at $x=3/4$ use $t=3/8$. The score uses the worse law. The volume column measures the position exposed to the mark at second 48.
+
+| Mode and sends | Gain | Gain variance | Probability of two lots | Strict hourly loss | Guaranteed score |
+|---|---:|---:|---:|---:|---:|
+| Maker, both | 8.429194 | 128.911863 | .087645 | .411199 | 7.567937 |
+| Maker, secondary alone | 4.452666 | 123.359102 | .235594 | .596842 | 2.873184 |
+| Maker, primary alone | 3.813342 | 98.209655 | .153317 | .613513 | 2.308049 |
+| Mixed, both | 8.416295 | 121.499244 | .060007 | .389616 | 7.632461 |
+| Mixed, secondary alone | 4.223177 | 112.699265 | .197932 | .591084 | 2.771377 |
+| Mixed, primary alone | 4.016531 | 111.103934 | .188082 | .581194 | 2.403160 |
+
+Deleting an order can lower variance while **raising** both the loss frequency and the chance of needing the largest authorized close. Recompute each branch by setting the missing side's size and contact probability to zero and removing just its entry charge. Keep the scheduled move on every branch. The independent reconstruction and shared engine agreed on 3,168 records at $x=5/8,3/4,7/8$ and $t=0,3/8,1$ across the 54 experiments. A missing acknowledgement gives no evidence of a suppressed send.
+
+### Funding a private quote pair
+
+There are two relevant constraints before pricing a monthly stream of independent visits.
+
+1. The outside depth must really leave. For a primary buy in Competing exposures, removing only the ask at 8187 leaves older offers at 8188 ahead of the dealer sale at 8198. Two external buying lots can then give our order zero. The scheduled withdrawal through the secondary limit removes these older offers. In a separate test, a stale bid at 8186 matched the new closing book at 8179/8181 after a twelve-tick decline. Expiry must take effect before that renewal. The mirrored cases produced the same failures.
+2. Equity must still cover the holdings when the close is reserved. The bare two-lot margin is $2(.2)8192=3276.8$. A two-lot short initiated at premium $g$ can face a price rise $a+v$, lowering wealth by $2(a+v)$ and increasing margin by $.4(a+v)$. Before the closing order is secured there can already be three message charges and two opening fees. On the worst full-menu short substitute the smaller available premium $\min(g,h+1)$. The resulting required balance is $3276.8+2.4(a+v)-2\min(g,h+1)+5/8$ in the three markets. Exhausting both orientations, partial and complete executions, reservations and every branch of closure verified that no other stage requires more at these inputs. Whole eighths must be rounded up. The first safe grid balances are 3296.25, 3291.125 and 3281.125. One eighth less gave a closing refusal in each case.
+
+For an already chosen policy use only its actual support. Let $H$ be the maximum over visits of the amount needed at entry to meet every dated obligation, allowing credit for confirmed fills, and let $D$ be the greatest loss over a complete visit. To guarantee $N$ successive visits from capital $C$, require $C\ge H+(N-1)D$. Sufficiency follows by subtracting the worst preceding losses. Necessity follows because the worst loss can occur on each of the first $N-1$ independent visits and then the largest requirement can arise. No single hour needs to attain both extrema.
+
+| Market | Mode | $H$ | $D$ | Guaranteed visits from 4096 |
+|---|---|---:|---:|---:|
+| Competing exposures | Maker | 3292.225 | 10.875 | 74 |
+| | Taker | 3296.100 | 16.750 | 48 |
+| | Mixed | 3292.225 | 10.875 | 74 |
+| Rare second buyer | Maker | 3287.025 | 6.875 | 118 |
+| | Taker | 3290.900 | 12.750 | 64 |
+| | Mixed | 3291.025 | 10.875 | 75 |
+| Deep discount | Maker | 3259.025 | .625 | 1340 |
+| | Taker | 3260.900 | .125 | 6681 |
+| | Mixed | 3261.025 | .625 | 1336 |
+
+The last three thresholds benefit from immediate gains when a margin-increasing order actually executes. A desk that separately reserves all initial collateral regardless of price improvement must keep its additional constraint. Checking each of the 63 physical two-lot plans at the first safe eighth and one lower confirmed that all can fund 24 appointments. Only the 21 associated with Deep discount can guarantee 720. Losing the guarantee does not mean the dealer typically exhausts the account.
+
+### Integer verification for the private lottery
+
+The joint analysis keeps the price at the last boundary and the gain on every possible mark. For the return distribution alone the prior mark is irrelevant. Write the exact one-hour payments as $l+ui$ with integer $i\ge0$, $u>0$ and minimum $l$. Clear a common denominator $D$ from the probabilities and write $P(z)=\sum_i w_i z^i$, $w_0>0$. The coefficient $b_k$ of $P(z)^N$ is the unnormalized probability at $Nl+uk$. Differentiate the power and multiply by $P$. Comparing terms of degree $k-1$ yields
+$$
+b_0=w_0^N,\qquad
+k w_0 b_k=\sum_{i=1}^{\min(k,\deg P)}((N+1)i-k)w_i b_{k-i}.
+$$
+Every division was exact. The coefficient sum was $D^N$. A loss requires $Nl+uk<0$. If the cumulative count before the current atom is $s$, use $\max(0,\min(20b_k,D^N-20s))$ as its weight in the worst five percent after multiplying by twenty. Divide the weighted cash by $CD^N$. This retains precisely the required fraction of a tied cutoff.
+
+The 126 menu solutions gave 39 distinct hourly cash laws. At both 24 and 720 hours all 390 quantiles agreed exactly with the calculator. The absolute ROI discrepancy in signed shortfall was at most $2.585\cdot10^{-12}$. Mean and standard deviation agreed at binary64 precision, and the largest absolute errors in skew and excess were below $5.56\cdot10^{-17}$ and $1.39\cdot10^{-17}$. The most difficult loss calculation was Deep discount taker at 720 hours, approximately $1.4778099781\cdot10^{-317}$. Binary64 spacing there limits relative accuracy. Treat the last printed digits as rounded. Across all tests the maximum relative error was $1.019\cdot10^{-7}$ and the maximum absolute log-probability discrepancy was below $4.55\cdot10^{-13}$. These are numerical comparisons within a particular model.
