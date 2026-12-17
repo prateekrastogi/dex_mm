@@ -2824,3 +2824,41 @@ At the last date the firm customers guarantee any required passive close at $S$.
 | Costly delay | 4 | 6 | 15 | 3 | 9,7,9 | 10,7,13 | 36/64 | 1/2 |
 
 Use `impact_preset` with $g=18$, $x=3/4$ and $r=\exp(-\kappa\Delta_{\rm tick})$. Lengths in the first four columns are ticks, $H$ per lot. At opening the half-spread is two ticks, $u_s=1/4096$, $u_g=1/4$, $u_\kappa=-2\log r$. Basis magnitudes in half-spreads are $(g+2)/2,(b+2)/2$. The adverse jump scale is $a/2$, its conditional mean on a positive sale is $a/8$, and the independent move scale is $v/2$. Both role fees have ratio $f/2$. The first post reaches with probability $xp_0$ at cost ratio $c/(2xp_0)$ and the immediate level survives with probability $xU_0$. Expected lots multiply these probabilities by one for a one-lot ticket or $7/4$ for two. Recovery and $H/2$ per purchased lot specify the extra supply risk. The inventory charge is $v^2q^2/32$ tick-lots at each independent revision for residual lots $q$. The account multiples, timing fractions, zero funding and last-sale commitments complete the presets.
+
+## A second dealer responds to the first firm quote
+
+**CompetitionSession.** The first supplier in [H11](../hard/H11-pricing-a-firm-quote-against-a-competing-dealer-with-limited-capacity.md) names price and size before the other supplier. One urgent customer can trade with both. Strict price and time priority and the price paid to each resting limit follow [T §2.5]. Dealers in [arXiv:2610.30891 pp. 4–6] compete for a compulsory trade with a sign determined by their midpoint. Here the sign is nominated earlier. Arrival, priority, available stock and competing suppliers' separate costs matter even when quotes cannot change that sign. The following calendars, signals, preferences and allocations are synthetic assumptions.
+
+Take the continuous FIFO [inventory price service](#inventory-price-service) on linear P1 with unit tick and lot, one-lot minimum, zero minimum notional, post-only, protected IOC, inclusive expiry and reduce-only. Each supplier has a separate 4096 tick-lot account and credit for later visits. Initial and maintenance fractions are .2 and .1 against the current index. Each may have one live order and send once per half-open minute. Every submission costs $c=1/8$ tick-lot, even on a miss. The actual role costs $f=1/8$ tick per share on either leg. Supplier two also pays $w$ per share filled at opening. The hourly funding transfer is zero. There is no other price, fee, flow, transfer, incentive or liquidation process. Before each hour confirm coverage of all authorized fills. [T §2.2] [T §2.8]
+
+Record the old endpoint and restore par $P=8192$ while flat. The public side $d=+1$ for a dealer purchase or $-1$ for a sale is fair. The only other supplier can offer $K=1$ lot with probability $u$ and two otherwise. The capacity and premium are known before either supplier decides, as on a published service schedule. Keep these independent of the customer and of one another's private orders. All draws renew each hour. The first dealer can offer up to two lots. Both can decline.
+
+| Seconds from hour start | Book, messages and settlement |
+|---|---|
+| 0, 12 | Publish the external midpoint $P-d(g+3)$ with two lots at each touch, three ticks either side. Deliver to dealer one at 12. |
+| 24 | The first order arrives. The contra level at $P-dg$ survives with probability $xs$, otherwise it is gone before matching. An IOC there fills the whole elected size on survival and zero otherwise. A passive code $i=1,2,3,4$ posts at $P-d(g+i)$. |
+| 24 after match, 36, 48 | Renew both external touches symmetrically at the original prices, preserving any dealer post. An event notice of the standing display or its absence reaches dealer two at 36. Its post at code one through four reaches the book at 48. It cannot trade immediately. Neither supplier can revise. |
+| 54, 55 | A customer with side $-d$ and size $1+2B$ hits only levels through $U$. Trade each order at its own price. At equal price the first dealer is earlier. Any unexecuted customer balance cancels. Expire all remaining dealer interest after second 55. |
+| 60, 72 | Set the index to $P+X$ with $X=d((1-2B)a+vj)$ even if no dealer traded. Publish a new external book with four lots on each side one tick from this mark. Deliver at 72. All private reports have 12 seconds of delay, including the previous expiry due at 67. |
+| 84, 90, 102 | At 84 a taker closes against the firm touch at cost one tick. All other closings are passive at the mark. A separate four-lot order reaches that mark at 90, clearing all such interest. Residual customer quantity cancels. The inclusive close expiry is 102. |
+| 114 through 3600 | Reconcile the final expiry by 114. Hold the new index, no position and no orders to hour-end. The next reset changes no wealth. |
+
+The new external touches after the first release cannot meet the late customer. Their same-side price is level six and its maximum reach is four. Exclude both suppliers from the external midpoint. The two early allocations and this outside renewal use separate interest. The closing customer must reach the **mark**. Four displayed lots one tick away only guarantee an IOC. Both suppliers reduce in the same direction. Two early IOC lots plus two later passive lots can require four resting reductions.
+
+**Allocation law.** Independently draw the late large-size indicator $B$ with probability $p$, the fair sign $j$, early survival and the late reach. Use one $U$ for both suppliers,
+$$
+\Pr(U\ge i)=xb r^{i-1},\qquad 1\le i\le4,\qquad r=\exp(-\kappa\Delta_{\rm tick}).
+$$
+Difference adjacent tails with endpoints one and zero. This uses the exponential distance ratio of [GLF pp. 4–5] for nested reach in one visit. $U=0$ means no eligible order. The large mark $B$ still affects $X$ in this case. Allocate by increasing $i$, reducing the customer's balance once per fill. The early IOC has its own counterparty. For selection and credit, inventory and mark are signed and one common $B$ drives both suppliers' late sizes and marks. [T §3.3] [T §9.1]
+
+**Response.** Both suppliers value a ticket by expected marked cash less $v^2 E[Y^2]/32$ tick-lots on their own opening fill $Y$. This charges the conditional variance from the independent sign. For each possible firm display maximize the second dealer's score across its passive orders and silence. A missing display includes an immediate trade, whose success conveys no information about $B,U,j$. Tie order is silence, then smaller price code, then smaller size. The second dealer always uses true inputs in the physical law, including after a mispriced first order. The first dealer can forecast another response. The dealers make decisions separately. [T §11.1] [arXiv:2610.30891 pp. 5–6]
+
+| Illustrative market | $g$ | $p$ | $s$ | $b$ | $a$ | $v$ | $w$ |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Residual sale | 4 | 3/4 | 3/4 | 5/8 | 4 | 2 | 0 |
+| Expensive news | 7 | 57/64 | 13/16 | 1/2 | 1 | 8 | 0 |
+| Costly competition | 4 | 7/8 | 3/4 | 1/2 | 1 | 2 | 2 |
+
+In `competition_preset` take $x=7/8$, $r=225/256$, $u=1/2$. Lengths and charges per share are ticks. Opening half-spread is three ticks, so $u_s=3/8192$, $u_g=1/6$, $u_\kappa=-3\log r$. Immediate and nearest passive contact have probabilities $xs,xb$. Expected passive size at $i$ is contact times $E[\min(n,(1+2B-h)^+)]$ for $h$ lots ahead. Fee, markout amplitude and news groups are $f/3,a/3,v/3$. Message burden for the first passive lot with no queue is $c/(3xb)$. Basis magnitude is $(g+3)/3$. The opening cap, public capacity probabilities, charge $w/3$, absence of diffusion and carry, hold times and margin multiples complete the regimes. The eight ordinary presets have no such appointments.
+
+**CompetitionRound.** Enumerate signs, capacity and all reachable customer outcomes, including both suppliers' fills. Keep all eight first-dealer gain channels and use $X-X_{\rm old}$ for the change in reference price. The state at time zero is zero. The independent new endpoint becomes the next state. Accumulate signed holdings over actual fill-to-reduction intervals. The market accepts a prepared dispatch, validates its side, quantity, expiry and role and requires complete reduction. Unsecured balances, lost notices and missed decisions fall outside this timely service.

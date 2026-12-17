@@ -15208,3 +15208,122 @@ The planned, drafted and final wording checks each reproduced 33 baseline cases 
 | Final wording | 972,544 | .83325 | .119 | 217137152 | 1.33838 |
 
 These 66 groups per check ran on Python 3.9.6. The first maximum was on Slow refill taker with volatility underestimated by half. That call took .022959 ms of thread CPU. Its elapsed time left less than one millisecond of margin against the 10 ms decision limit. A successful run is evidence on the exercised inputs and host. It cannot guarantee timely scheduling of the next release.
+
+## A firm price before the competing order
+
+[H11](../hard/H11-pricing-a-firm-quote-against-a-competing-dealer-with-limited-capacity.md) faces a second dealer that can choose a better price, join or withdraw. In the [competition service](environment.md#a-second-dealer-responds-to-the-first-firm-quote) both post against one late customer. Each account must pay separately to close. All results below use illustrative inputs. The sequential deviation test builds on the distinction between a posted price and an executable allocation in [T §2.5] and the competing dealer payoffs in [arXiv:2610.30891 pp. 4–6].
+
+### When a smaller rival favours taking
+
+Conditional on capacity $K$, let $m_{ik},N_{ik}$ be the first two raw gain moments for mode $i$. The other supplier's capacity is observable before the first order. Varying $u=\Pr(K=1)$ changes the frequency of these decisions without changing either conditional optimization. The mean and second raw moment are therefore affine in $u$. Each conditional mean and variance is strictly positive at both capacities in all nine controls. In the comparison of squared Sharpe, the products of squared means cancel. For $t'=u/(1-u)$ and $u<1$, the sign for mode $i$ over mode $h$ is that of
+$$
+(m_{i2}+t'm_{i1})^2(N_{h2}+t'N_{h1})
+-(m_{h2}+t'm_{h1})^2(N_{i2}+t'N_{i1}).
+$$
+Calculate the four coefficients in increasing powers by multiplying the two affine factors. Use M for maker, T for taker and X for mixed. The last three columns give the actual Sharpe rates per square-root second at $u=1/2$.
+
+| Inputs | M over T | M over X | T over X | M | T | X |
+|---|---|---|---|---:|---:|---:|
+| Residual sale | ++++ | +++0 | −−−− | .0081330701 | .0019890389 | .0061157449 |
+| Expensive news | −−−− | −−−0 | −−++ | .0073256070 | .0077756198 | .0076400534 |
+| Costly competition | ++++ | −−−0 | −−−− | .0108069902 | .0103929028 | .0119759523 |
+
+When $u=1$, maker and mixed choose identical tickets. For the sole sign change divide the polynomial with signs $-,-,+,+$ by $t'>0$. Its derivative is positive and its limits have opposite signs. In Expensive news the one-lot taker ticket has the same cash law for either capacity. Expressed directly in $u$, the comparison of taker over mixed is approximately
+$$
+-240.141960147856+583.191979431955u-58.0936966120234u^2 .
+$$
+Exact rational moments give opposite signs at .43020804478141 and .43020804478142. The mixed choice at $K=1$ posts two behind one rival lot and has mean and raw second moment about 5.001 and 165.766. At $K=2$ it takes one and the corresponding figures are 4.030 and 69.032. Increasing the weight on the first outcome lifts both mean and dispersion. Taker wins above the crossing even though the mixed order has a higher inventory-adjusted score at either capacity. The direct and compiled checks agreed across 87 cases with 9,360 allocated records, including all eighths of the capacity probability and the two rational bounds. Relative error in nonzero mean, variance and Sharpe stayed below $4.45\,10^{-16}$.
+
+### What the second dealer can change
+
+On Residual sale the [neighbour proof](../hard/H11-pricing-a-firm-quote-against-a-competing-dealer-with-limited-capacity.md#11-neighbours-and-when-to-choose-it) uses each realized display to compute the opponent's best order. It then evaluates 441 first-dealer plans. The minimum strictly positive coefficient of the difference in squared-mean products is
+$$
+1533181274409876993686806875/1237940039285380274899124224.
+$$
+The comparison with a one-lot rule gives that rule all four posting prices. The two-level rule can use both sizes and either closing method. Each ceiling below is calculated by maximizing conditional plans on the same funding and calendar at the endpoints $s=1/2,3/4$. Both endpoints give identical maxima, which also bound the intermediate laws by the mixture proof. All the optimizing plans shown here post passively and close passively.
+
+| Chance of a one-lot rival | H11 maker | One-lot ceiling | Two-level ceiling | Ceiling without (2,1) at K=2 |
+|---|---:|---:|---:|---:|
+| 1/4 | .0081248970 | .0078516912 | .0077918352 | .0076079349 |
+| 1/2 | .0081330701 | .0076144534 | .0074799177 | .0076079349 |
+| 3/4 | .0081578582 | .0076079349 | .0072056285 | .0078846407 |
+
+Why consider the fourth column of results? Grant a planner both sizes and all four passive prices. Suppose it treats the competitor's order as drawn from a fixed distribution conditional on public sign and capacity, independent of its own decision, private draw and all customer and mark shocks. At capacity two, compare $(2,1)$ with an equal lottery on $(1,2)$ and $(2,2)$, restoring passively. The three possible numbers of better-priced lots are zero, one and two. Ties with this later dealer go to the first order. Compute the score of the lottery minus the score of $(2,1)$ by weighting the two possible customer sizes as in H11 §4.
+
+| Lots ahead at level two | No variance debit | Debit coefficient 1/32 |
+|---:|---:|---:|
+| 0 | 165585/524288 | 175315/1048576 |
+| 1 | 937545/1048576 | 773815/1048576 |
+| 2 | 606795/1048576 | 128485/262144 |
+
+For every intermediate risk coefficient the difference is positive by linearity. Under any mixture of these independent rival orders, a planner maximizing expected score, or its minimum over a fixed set of such mixtures, improves by replacing any weight on $(2,1)$ with this lottery. The best possible actual Sharpe for these remaining decisions is bounded by the last column. This comparison is additional to the direct two-price restriction in H08.
+
+With an optimizing supplier the scores on $(1,2),(2,2),(2,1)$ at the original inputs are $2859/2048,54491/131072,51029/32768$. The lottery now **loses** $170765/262144$. The rival leaves our first lot alone at level two when we post one. When we offer two it competes ahead at level one. The reversal is caused by a different allocation even though the customer size law has not changed. At $s=1/2$ a rise in $w$ from zero to one and then to $3/2$ changes the mixed pair by capacity from $((4,2),(2,1))$ to $((4,2),(3,1))$ and then $((2,2),(2,2))$. That last pair fits in the two-level menu. The strict comparison has an economic boundary.
+
+An outside order correlated with customer size can also defeat the exclusion. Put $(1,2)$ on large orders and $(2,2)$ on small ones, regardless of our ticket. At $s=1/2$ with the original inventory price, $(2,1)$ and $(2,2)$ both earn $51029/32768$ in score and the smaller one wins the tie. A common adverse law assigned before private randomization need not imply independent rival supply. The direct H08 comparison permits arbitrary mixing within its primary menu.
+
+### Where a competitor changes the break-even point
+
+Fix the first-dealer tickets for the two capacities and change the physical experiment. Both the authorization list and fee-inclusive dispatch must match the changed service. Reoptimize the rival for each input. For the 63 plans including controls, the 64 volatility values, 64 markout values and 129 fee values give 16,191 cases. An independent calculation integrated each ticket at unit activity, charging for the first message whether or not the customer arrived. For the continuous activity variable it intersected every pair of rival score lines and evaluated each cell, each cut and each interior cash zero. It also checked the actual priority allocation under the response selected by the shared calculator. The 16,191 grid and 575 activity checks used 8,982 distinct physical replays. All 252 profitable sets agreed, including endpoint conventions.
+
+* At $a=7$ in Residual sale maker the old replies imply gain $39660765283/68719476736$. The true second dealer with capacity two moves from $(4,2)$ to $(1,1)$, cutting first-dealer gain to $-12464930717/68719476736$. At $f=4$ in Expensive news maker the sign reverses the other way. The fixed replies give $-1514368783/274877906944$, while withdrawal at both capacities gives $246687353/4294967296$. The first nonpositive fee on the grid is $33/8$.
+* On Residual sale maker with one-lot rival, $x=131072/2278125$ makes the rival indifferent between silence and $(3,1)$. Silence wins on equality. Averaging both capacities, our mean at that point is $2341063/66355200$. The right limit is $-25999/132710400$. The drop of $2325/65536$ is a discontinuity. A sensitivity based on one smooth zero would miss the short intervening loss region.
+* Among 63 plans, 24 have a nonzero jump as activity changes and eight have more than one profitable interval. Two have disconnected fee sets. On Residual sale maker and mixed with half the estimated decay, the plan posts $((4,2),(3,1))$. At $8f=17$ it loses $5498012717/68719476736$. At $8f=18$ it gains $300336419/2147483648$ because the one-lot supplier withdraws. All 62 plans placing an order have positive gain on the entire news grid.
+
+Under forecast error keep the physical service fixed. For example, with $K=2$ on Costly competition consider our $(2,2)$. The rival prefers $(1,2)$ at the stated reach. It instead prefers $(4,1)$ at the half-decay forecast. Replaying both responses against the actual customers, our conditional expected gain drops by $502425/262144$ and the operating score by $467775/262144$ when we substitute the actual rival for the forecast one. An independent solver checked both clips in all three modes for all 27 joint forecast combinations at all three markets. Its 486 plans matched the shared law on 55,120 records after combining irrelevant survival outcomes, and its 1,782 continuation menus covered 12,474 rival choices. In 163 plans the forecast reply differed from the realized one for at least one capacity. Only the single-input changes appear in the standard robustness tables.
+
+### Can both competing dealers keep trading?
+
+Check the two wallets separately under the [perpetual reservation test](environment.md#funding-the-opening-tickets). For a given dealer write $n$ for the order, $Y$ for the actual fill, $i$ for its code and $w'$ for its own premium per opening share. With $Z=(1-2B)a+vj$, the closing mark is $S=P+dZ$. In tick-lots define
+$$
+O=c+n(P/5-g-i+f+w'),\qquad
+R=2c+Y(S/5-g-i+f+w'-Z).
+$$
+The entry admission needs $O$ for positive size, zero otherwise. Each possible additional lot increases required initial cover. Once filled, the mark-to-index gain before the second submission equals $Y(g+i+Z-f-w')-c$. Deducting this from initial margin on $Y$ plus the reduction message gives $R$. A reducing lot can lose at most one tick plus the fee, less than the margin released, so the test binds before any reduction. Every maintenance and partial-fill test is covered at the stated inputs. Confirmed by replaying 604 distinct optimized wallet histories and 888 histories over the enlarged menus. On the admissible balance grid each binding positive threshold was also tested one eighth lower.
+
+Put $H$ equal to the worst required balance over the selected histories, using $R$ only after an actual fill. Let $D$ be the largest per-visit loss including zero. The least starting balance guaranteeing $N$ visits on these actions is $H+(N-1)D$. Prior losses are bounded by $(N-1)D$. A path can attain repeated worst losses followed by the largest reservation because visits renew independently. If a specific service guarantees an eighth-unit funding grid, round required balances upward on that grid. The following columns show the first account's exact requirements at the policy, then excess credit above 4096 rounded up to an eighth. They measure a guarantee over the full support, without assigning a likelihood to the extremizing path.
+
+| Service | Mode | H | D | Day required | Month required | Extra for month |
+|---|---|---:|---:|---:|---:|---:|
+| Residual sale | Maker | 3275.7 | .5 | 3287.2 | 3635.2 | 0 |
+| Residual sale | Taker | 3283.7 | 6.75 | 3438.95 | 8136.95 | 4041 |
+| Residual sale | Mixed | 3283.7 | 4.75 | 3392.95 | 6698.95 | 2603 |
+| Expensive news | Maker | 3282.9 | 2.75 | 3346.15 | 5260.15 | 1164.25 |
+| Expensive news | Taker | 1642.575 | 3.5 | 1723.075 | 4159.075 | 63.125 |
+| Expensive news | Mixed | 3276.9 | 2.5 | 3334.4 | 5074.4 | 978.5 |
+| Costly competition | Maker | 3274.5 | .125 | 3277.375 | 3364.375 | 0 |
+| Costly competition | Taker | 3276.5 | .75 | 3293.75 | 3815.75 | 0 |
+| Costly competition | Mixed | 3276.5 | .125 | 3279.375 | 3366.375 | 0 |
+
+The rival's 4096 covers all nine baseline plans through day thirty. When the first dealer estimates $\kappa$ at half its true value on Expensive news maker and mixed, it posts two at level two when the rival has room for two. The actual rival improves to level one. Its worst loss becomes 2.75 and it needs 1164.25 extra while the first dealer needs none. Financing only the first account would change the opponent's feasible choices.
+
+To preserve the entire menu at the current date after following the policy, replace $H$ by the supremum $H^*$ over legal deviations. For arbitrary earlier deviations replace $D$ too. A worst short sells at the smallest permitted $i$, carries $n$ lots through $Z=-a-v$ and repurchases after the index rises. The full opening is feasible against a silent leader for the second dealer or with first priority for the leader. At these inputs
+$$
+H^*=2c+n(P/5+6(a+v)/5-g-i+f+w').
+$$
+For the worst loss also compare an unfilled submission. On Expensive news taker, 63.125 additional tick-lots preserve the selected orders. Retaining the two-lot option after those same losses needs 1705.5 extra. Allowing arbitrary earlier orders needs 4042.25 extra. For mixed the corresponding amounts are 978.5, 986.5 and 2604.25. Across all 63 controls and forecast cases the first wallet alone guarantees a month in 37 cases on the selected actions, 34 with the full current menu and 21 with unrestricted legal histories. The rival counts are 61, 61 and 21. Both accounts cover one day even on the last test.
+
+Closing liquidity has its own constraint. In Residual sale and Costly competition mixed the first supplier takes two at $K=2$ and the other posts two at level four. Both fill when the IOC survives, the late order is large and reaches level four. This has probability $(1-u)x^2spbr^3$, approximately .09137266943 and .08528115814 respectively. A three-lot customer at the closing mark would leave one lot open. Neither passive quote can use an immediate bid or offer one tick away at the same price. If the buyer or seller unexpectedly offers only three closing lots at every appointment, freeze the original choices and stop at the first shortfall. Before that first failure the ordinary renewal law applies. For single-visit probability $p_4$, the probability of stopping within 24 appointments is $1-(1-p_4)^{24}$. It is .899710 on Residual sale mixed and .882266 on Costly competition mixed. Thirteen of the 63 plans can exhaust three closing lots. At equal closing prices the sequence at the matcher decides who keeps the unmatched lot. There is no realized fourth sale to credit to either supplier.
+
+### Checking the competition return distribution
+
+An independent summation of 77,760 joint histories, retaining both possible early survival events even on a post, checked each allocation, recorded gain, inventory time and price change across 486 plans. For the 63 controls and one-input forecast cases combine identical cash payments. There are 29 distinct hourly laws. Use the [integer power calculation](#bounding-the-hedge-service-return-distribution) with integer cash $g$ in eighths, weights $w_g$ on denominator $d$, and smallest index $l$. Write $P(z)=\sum_g w_g z^{g-l}$, $B(z)=P(z)^N$. In $PB'=NP'B$ match the coefficients at $k-1$ to obtain
+$$
+b_0=w_l^N,\qquad
+kw_l b_k=\sum_{j=1}^k ((N+1)j-k) w_{l+j} b_{k-j}.
+$$
+Missing coefficients are zero. Verify nonnegative integer quotients and total $d^N$. This required 121,824 divisions at 24 visits and 3,654,720 at 720 visits. Use $k+Nl<0$ for strict loss. In 107 of the 126 distributions an exact zero had positive mass. To verify a fifth-percentile boundary with earlier total $r$, include only $(d^N/20-r)$ units of its weight in the bottom tail.
+
+All 630 quantiles matched exactly. The nearest probability boundary was more than $5.6435\,10^{-8}$ from its target. All 126 signed lower shortfalls needed a fractional boundary atom. Among trading plans the fractions ranged from .01317943 to .98401212. The largest absolute shortfall discrepancy was below $1.664\,10^{-12}$ of capital. The largest relative discrepancies were below $4.825\,10^{-12}$ across 504 moment entries where defined and $2.464\,10^{-13}$ on positive loss probabilities. Check zeros separately. The smallest positive monthly probability was about $3.883915454307\,10^{-246}$ on Costly competition mixed at high decay, low volatility or low markout estimates separately. None underflowed. The idle taker under high markout on Residual sale has zero loss at both horizons.
+
+For nonconstant $F(z)=\sum_g w_g z^g/d$, substitute $z=\exp(\theta/8)$. Bracket the minimum by the sign of $\sum_g g w_g z^g$ and bracket the lower crossing by $F(z)-1$. On Costly competition mixed the baseline $R^*\simeq5.49779$ gives $z\simeq .503$. Estimating $\kappa$ at 150%, volatility at 50% or markout at 50%, one change at a time, gives $R^*\simeq8.54267$ and $z\simeq .344$, below the original lower trial of .5. Use verified sign changes in $[1/4,1]$ and bisect with integer arguments over $2^{100}$. Multiply by a common positive denominator and $z^{-l}$ to test signs exactly. Bound the value at the minimum with the increasing and decreasing terms evaluated separately at opposite endpoints. For each required negative logarithm, double its argument into $[1/2,1]$, accounting for the powers of two. For a reduced value $y$ put $t=(1-y)/(1+y)$. Integrate the geometric series for $2/(1-t^2)$ through 36 terms. The remaining positive integral is at most $2t^{73}/(73(1-t^2))$. Bound $\log 2$ with the same formula. Relative bracket widths were below $3.590\,10^{-27}$ for the terminal loss exponent and $1.572\,10^{-28}$ for the drawdown root. Calculator discrepancies were below $7.342\,10^{-17}$ and $4.125\,10^{-13}$ respectively. The shared calculator still uses numerical return and root methods, so the four corresponding rows retain that status.
+
+### Checking the first dealer's orders
+
+The H11 dispatcher binds a forecast, clip, calendar, market and mode before handling statements. Invalid clips must be rejected before the cache lookup. Python equates a true Boolean with one and an integral float with the corresponding integer. An early version let these values recall a plan even though a cold preparation rejected them. Regression cases include both aliases, an empty table, an illegal level and 900 lots against a two-lot cap. The dispatcher rejects damaged instructions before sending. An independent journal must establish the joint consistency and freshness of the receipts. The trusted input layer delivers the authorization only after these tests.
+
+The first individual check passed all 141,248 elapsed decisions. A later check under load recorded one **13.44725 ms** call on Residual sale maker at 150% of the true news forecast. The enclosing processor interval was .02275 ms. Input 20 in repetition 15 was a closing statement at second 72 with mark 8186, zero position and no touch. The valid result is silence regardless of the missing book. A slow rejection with that balance neither opens an order nor loses a required reduction. Keep the time violation. Repeating the exact input 8,192 times gave a maximum of .546417 ms and repeating its 2,240-call group gave 4.292625 ms. A confirmed long position of two and a valid closing touch at the same index instead produce a two-lot reduce-only sale at 8186, with reservation 8185.875. Missing that release would leave the long position on the books.
+
+The next complete check verified the 33 baseline profiles, nine repeated controls and 54 changed forecasts. It met the deadline on all 141,248 calls in 66 groups, with a maximum of 2.29542 ms and maximum thread time .091125 ms. The first and this later check used Python 3.9.6. Each measured less than 184 million bytes of process memory and under .863 seconds for preparation. These are measurements on the development machine.
+
+In each check 33 formula families supplied 291 comparisons. The 864 finite-horizon comparisons included 225 exact zeros of the standard error. The other 639 were within 2.275 standard errors. A second run with the same seeds reproduces those comparisons without increasing the number of independent paths.

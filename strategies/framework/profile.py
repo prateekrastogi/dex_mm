@@ -15655,6 +15655,267 @@ class ClientRound:
 
 
 @dataclass(frozen=True)
+class CompetitionSession(_ScheduledFIFO):
+    """A first firm offer, a capacity-constrained rival, then one price-limited customer."""
+    gap: int
+    activity: Fraction
+    large: Fraction
+    reach: Fraction
+    survival: Fraction
+    narrow: Fraction
+    premium: Fraction
+    passive: Fraction
+    slots = slot = 60
+    capital = 4096
+
+    def __post_init__(self):
+        if (not _integer(self.gap) or not 1 <= self.gap <= 32
+                or not _band_input(self.premium) or not 0 <= self.premium <= 16
+                or (8*_band_number(self.premium)) % 1):
+            raise ValueError("need a whole-tick customer gap and a rival charge in eighths")
+        object.__setattr__(self, "gap", int(self.gap))
+        object.__setattr__(self, "premium", _band_number(self.premium))
+        for key in ("activity", "large", "reach", "survival", "narrow", "passive"):
+            p = getattr(self, key)
+            if not _band_input(p) or not 0 <= p <= 1:
+                raise ValueError("invalid dealer competition probability")
+            object.__setattr__(self, key, _band_number(p))
+        if not 0 < float(self.reach) < 1:
+            raise ValueError("require positive finite distance decay")
+        self._check_clock()
+
+    def touch(self, mark, side):
+        if not side:
+            return Touch(mark-1, mark+1, 4, 4)
+        middle = mark-side*(self.gap+3)
+        return Touch(middle-3, middle+3, 2, 2)
+
+    @staticmethod
+    def actions(mode, clip):
+        if mode not in MODE_NAMES or type(clip) is not int or clip not in (1, 2):
+            raise ValueError("invalid order role or capacity")
+        codes = range(int(mode == "maker"), 1 if mode == "taker" else 5)
+        return ((0, 0),)+tuple((i, n) for i in codes for n in range(1, clip+1))
+
+    def contact(self, i, reach):
+        return self.activity*(self.passive*reach**(i-1) if i else self.survival)
+
+    def fills(self, order, ahead, reach):
+        """The marginal law of one fill. Return E[y], E[y²], E[y(1−2B)], P(y>0)."""
+        i, n = order
+        p = self.contact(i, reach)
+        low = min(n, max(0, 1-ahead)) if i else n
+        high = min(n, 3-ahead) if i else n
+        s, t = p*(1-self.large), p*self.large
+        return (s*low+t*high, s*low**2+t*high**2, s*low-t*high,
+                s*bool(low)+t*bool(high))
+
+    def rival(self, capacity, first, reach, news, adverse, fee, cost):
+        """The later dealer optimizes after seeing any standing order. Ties favor earlier menu entries."""
+        i, n = first
+        def value(second):
+            l, z = second
+            y, y2, signed, hit = self.fills(second, n if 0 < i <= l else 0, reach)
+            return ((self.gap+l-2*fee-self.premium)*y+adverse*signed
+                    -cost*(bool(z)+hit)-news**2*y2/32)
+        return max(self.actions("maker", capacity), key=value)
+
+    def allocations(self, first, second):
+        """Visit actual limit and size marks. Both orders spend the same late customer's lots."""
+        i, n = first
+        l, z = second
+        survival = self.activity*self.survival if n and not i else 0
+        tail = [1]+[self.contact(k, self.reach) for k in range(1, 5)]+[0]
+        for big, p in ((0, 1-self.large), (1, self.large)):
+            for survives, s in ((0, 1-survival), (1, survival)):
+                if not s*p:
+                    continue
+                for limit in range(5):
+                    mass = s*p*(tail[limit]-tail[limit+1])
+                    if not mass:
+                        continue
+                    left = 1+2*big
+                    filled = [n*survives, 0]
+                    for level, priority, size in sorted(((i, 0, n), (l, 1, z))):
+                        if 0 < level <= limit:
+                            filled[priority] = min(left, size)
+                            left -= filled[priority]
+                    yield big, filled[0], filled[1], mass
+
+
+def competition_preset(name, *, news, adverse, fee=.125, cost=.125, **inputs):
+    law = CompetitionSession(**inputs)
+    news, adverse = _count(news), _count(adverse)
+    if (max(news, adverse) > 64 or not news or not adverse or
+            any(not _reported_number(x) or not 0 <= x <= 16 or (8*_band_number(x)) % 1
+                for x in (fee, cost))):
+        raise ValueError("need positive bounded revisions and nonnegative charges in eighths")
+    base = _inventory_service_market(maker=fee, taker=fee, message=cost, decision=3600.)
+    return replace(base, name=name, customer_demand=law, half_spread=3., size_benchmark=2.,
+                   kappa=-log(float(law.reach)), informed_move=adverse, news_move=news,
+                   informed_probability=float(law.large), size_at_depth=2,
+                   size_law=tuple((k, float(p)) for k,p in ((1, 1-law.large), (3, law.large)) if p),
+                   dislocation=0., signal_rate=0., reversion=0., max_orders=1, max_messages=1,
+                   snapshot_interval=60., message_window=60., observation_delay=12., effect_delay=12.,
+                   capital_mark=8192., initial_margin=.2, maintenance_margin=.1, funding_period=3600.,
+                   funding_slope=0., funding_base=0., funding_cap=0.)
+
+
+class CompetitionWindow(NamedTuple):
+    source: int
+    time: int
+    side: int
+    mark: int
+    touch: Touch
+    position: int
+    capacity: int
+    pending: tuple = ()
+    secured: bool = False
+
+
+class CompetitionVisit(NamedTuple):
+    weight: Fraction
+    capacity: int
+    side: int
+    first: tuple
+    second: tuple
+    big: int
+    filled: int
+    rival_filled: int
+    move: int
+    cash: tuple
+
+
+@dataclass(frozen=True)
+class CompetitionRound(_ScheduledRound):
+    """Apply the first dealer's actual orders and the later dealer's true best response."""
+    block_seconds: float = 3600.
+    clip: int = 2
+
+    def states(self, env):
+        law = env.customer_demand
+        a, v = env.informed_move, env.news_move
+        if (not isinstance(law, CompetitionSession) or type(self.clip) is not int
+                or self.clip not in (1, 2) or self.block_seconds != 3600
+                or env != competition_preset(env.name, news=v, adverse=a, fee=env.maker_fee,
+                                              cost=env.new_cost, **vars(law))):
+            raise ValueError("expected the funded hourly dealer competition")
+        return (0,)+tuple(sorted({a*j+v*k for j in (-1, 1) for k in (-1, 1)}-{0}))
+
+    def observe(self, state, env):
+        # The previous endpoint affects the price regression only.
+        return env.customer_demand
+
+    def _order(self, view, intents, env, mode):
+        closing = view.side == 0
+        if (type(intents) is not tuple or len(intents) > 1
+                or closing and len(intents) != int(bool(view.position))):
+            raise ValueError("expected one authorized ticket or no trade and a full restoration")
+        if not intents:
+            return (0, 0)
+        intent, = intents
+        if (type(intent) is not QuoteIntent or not _integer(intent.side) or intent.side not in (-1, 1)
+                or not _integer(intent.size) or not 1 <= intent.size <= self.clip
+                or not _band_input(intent.reservation) or intent.reduce_only is not closing
+                or not _integer(intent.good_through)
+                or intent.good_through != view.source+(42 if closing else 55)
+                or intent.expiry_clock != "time" or intent.priority_rate
+                or env.effect_at(view.time) != view.source+24):
+            raise ValueError("wrong competition quantity, expiry or authorization")
+        side = intent.side
+        order = mode_order(mode, side, intent.reservation, intent.size, view.touch, env.grid,
+                           env.trading_fee("maker"), env.trading_fee("taker"),
+                           reduce_only=closing, good_through=intent.good_through)
+        if order is None or order.lots != intent.size:
+            raise ValueError("missing executable contract")
+        distance = side*(view.mark-order.limit)
+        take = order.kind == "ioc"
+        if closing:
+            if (side*order.lots != -view.position or take != (mode == "taker")
+                    or distance != -int(take)):
+                raise ValueError("incorrect disposal quantity, price or role")
+            return (0, 0)
+        i = distance-env.customer_demand.gap
+        if (side != view.side or take != (i == 0) or not 0 <= i <= 4):
+            raise ValueError("wrong side or concession at opening")
+        return i, order.lots
+
+    @lru_cache(maxsize=32)
+    def visits(self, env, mode, decision, trace=None):
+        self.states(env)
+        law = env.customer_demand
+        par = int(env.capital_mark)
+        fee, cost = map(_band_number, (env.maker_fee, env.new_cost))
+        v, a = env.news_move, env.informed_move
+
+        @lru_cache(None)
+        def send(side, mark, q, capacity):
+            source = 0 if side else 60
+            view = CompetitionWindow(source, source+12, side, mark, law.touch(mark, side),
+                                     q, capacity, secured=True)
+            action = self._order(view, decision(view, env, mode), env, mode)
+            if trace is not None:
+                trace(view, action)
+            return action
+
+        rows = []
+        for cap, chance in ((1, law.narrow), (2, 1-law.narrow)):
+            if not chance:
+                continue
+            for d in (-1, 1):
+                first = send(d, par, 0, cap)
+                i, z = first
+                second = law.rival(cap, first, law.reach, v, a, fee, cost)
+                for big, y, other, p in law.allocations(first, second):
+                    selection = (1-2*big)*a
+                    for j in (-1, 1):
+                        move = d*(selection+j*v)
+                        send(0, par+move, d*y, 0)
+                        cash = (y*(i-3-int(mode == "taker")), -2*fee*y, y*(law.gap+3),
+                                y*selection, y*j*v, 0, 0, -cost*(bool(z)+bool(y)))
+                        rows.append(CompetitionVisit(chance*p/4, cap, d, first, second, big,
+                                                     y, other, move, cash))
+        if sum(r.weight for r in rows) != 1:
+            raise ArithmeticError("lost probability at the competing quotes")
+        return tuple(rows)
+
+    def branches(self, state, env, mode, decision):
+        for row in self.visits(env, mode, decision):
+            yield MarketBranch(row.move, row.weight, row.cash, row.move-state)
+
+    def timing(self, env, mode, algorithm, trace=None):
+        rows = self.visits(env, mode, algorithm(env.customer_demand, env, mode), trace)
+        held = {0: Fraction(1)}
+        for row in rows:
+            if row.filled:
+                start = 24 if not row.first[0] else 54
+                finish = 84 if mode == "taker" else 90
+                mass = row.weight*(finish-start)/3600
+                q = row.side*row.filled
+                held[q] = held.get(q, 0)+mass
+                held[0] -= mass
+        if held[0] < 0 or sum(held.values()) != 1:
+            raise ArithmeticError("invalid competition holding time")
+        second = sum(row.weight*row.move**2 for row in rows)
+        fourth = sum(row.weight*row.move**4 for row in rows)
+        covariance = sum(row.weight*sum(row.cash)*(row.move**2-second) for row in rows)
+
+        # For independent symmetric endpoints X and X', Var((X-X')²) = 2(E[X⁴]+E[X²]²).
+        def fit(seconds):
+            if seconds != self.block_seconds or not second:
+                raise ValueError("expected the hourly stationary regression")
+            return dict(beta=0., gamma=float(covariance/(fourth+second**2)), status="exact")
+
+        options = dict(calendar_inventory=held, inventory_extrema=max(map(abs, held)), convexity_at=fit,
+                    roi_options={d: dict(lump_cash=True, max_enumeration_ops=0, max_lattice_bins=524288,
+                                         wrap_tolerance=1.e-14, lattice_loss_cutoff=.5) for d in (1, 30)})
+        if not any(row.first[1] for row in rows):
+            options["tail"] = dict(lower="bounded", upper="bounded", constant_wealth_path=True,
+                                   basis="Both capacity reports lead to no first order. Account flat throughout.")
+        return options
+
+
+@dataclass(frozen=True)
 class ImpactSession(_ScheduledFIFO):
     """P1 customer service and two opportunities to buy A1 from a recovering supplier."""
     opening: int
