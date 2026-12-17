@@ -2481,3 +2481,35 @@ The second closing price reflects a worse scheduled opportunity, independent of 
 | Deep service | 6 | 51/64 | 1 |
 | Thin service | 4 | 1/4 | 6 |
 | Uncertain service | 5 | 1/2 | 4 |
+
+## Three appointments on a continuing perpetual account
+
+**DrawdownSession.** [H01](../hard/H01-inventory-under-a-running-drawdown-service-budget.md) serves one P1 contract on a continuous FIFO book. The contract has a public mark and zero basis. The appointment law below is an illustrative joint law of customer sizes, withdrawals and mark moves. Its risk mandate belongs to the dealer. The exchange only enforces order terms and account rules. [T §2.2] [T §2.5] [T §3.1] [T §3.3] [T §4.3] [GLF pp. 4–5]
+
+Measure prices in ticks $\tau$, inventory in lots $z_0$ and gains in $U=\tau z_0$. Use the [signed price grid and operating credit](#inventory-price-service), minimum one lot, two lots maximum per ticket and a two-lot signed position cap. Allow two orders and two placement messages per slot. A fresh ticket costs $cU$ even without a fill. The per-share maker and taker fee is $f\tau$ in either role. Live quantities, executions, residual cancellations at inclusive expiry and the next outside renewal are distinct events. There are no cancellations initiated by this dealer, other message charges, rewards, fees on holdings, funding payments, transfers, liquidations under the credit assumption or extra market shocks.
+
+**DrawdownRound.** Each window contains three slots of length $h=240$ s indexed $0,1,2$. Choose a fair eligible dealer sign $e\in\{-1,1\}$ for the first slot and its opposite for the second. The signed quantities on buy and sell are respectively positive and negative. In the last slot choose an independent fair dealer sign without disclosing it. A new fair opening sign starts the next window independently. Write $M$ for the statement mark in ticks. At every slot start renew both outside quotes with two lots at each level. In the first two slots centre a two-tick spread at $M-3e$. At the last use $M-4,M+4$. No resting owner order survives to renewal.
+
+Let $x$ be the probability of an active invitation, $R$ the chance of a second lot given activity, and $p$ the early passive follow-up probability. Independently in each slot, draw $N=0,1,2$ with probabilities $1-x,x(1-R),xR$. Conditional on activity, start with an exponential size mapped into price depth as in [C8 pp. 178–180] [T §13.3]. Require one additional tick of reach for a second unit, put all positive depths through the first tick in lot one, and cap total size at two. Thus $R=\exp(-\kappa\tau)$. This choice of depth thresholds and cap is part of the example. No probability of activity is inferred from that conditional survival function.
+
+| Time from slot start | Book, trader or account action |
+|---|---|
+| $0$ | Publish the dated mark, outside book and confirmed account statement. The mark change from the preceding slot is already included. |
+| $h/4$ | The image reaches the trader. On the nominal clock dispatch the eligible orders and deduct the ticket costs. Reserve submitted quantities through authoritative final reports. |
+| $h/2$ | In either early slot cancel $2-N$ outside lots at $M-2e$ before processing the dealer's messages. An IOC limited to that price can take at most $N$. An eligible post rests at $M-3e$, one tick inside the original spread. In slot 2 posts rest at $M\mp2$. |
+| $3h/4$ | In either early slot, with probability $p$, an opposite customer sweeps up to $N$ lots through $M-3e$. At the last appointment the sweep always requests the drawn $N$ through $M-2e$. Use the matching queue, then expire residuals. A depleted outside level can refresh and trade with the customer after an IOC. Neither that trade nor a residual that missed the price limit counts as a further dealer fill. |
+| $h$ | Deliver the last private notices. Move the mark by $JZ-eA\mathbf1_{N>0}$ ticks, with an independent fair sign $Z$. Revalue every held lot. Record the closing equity, also the opening equity of the next slot. |
+
+All notices have the same $h/4$ delay. The customer, innovation and activation draws are independent across slots conditional on the announced signs. The shock amplitude $J$ is also the conditional standard deviation of the independent news component. The move $A$ is against a newly filled unit. It occurs on activity even when the dealer did nothing. This coupling links surviving depth, later demand and information without conditioning the reference on the dealer's order. The execution and the later mark are two events. The [cash ledger](metrics.md#from-executions-to-a-law-of-wealth) attributes their sum to the opening position and new lots separately. [T §5.3] [T §20.7] [GOM pp. 4–5]
+
+**Illustrative presets.** Start flat with $P_0=100\tau$, $\tau=z_0=1$, $f=1/8$, $c=1/16$, $J=4$, $A=1$. Initial and maintenance fractions are .2 and .1. The committed opening margin on two lots is 40. Continuous operation assumes the ability to meet all later calls. A finite account can run out of collateral. The tests against a funded matcher start with 500 in the same units. A constant cash translation leaves H01's equity differences unchanged. Only the booking origin moves when calculating a new window. No cash, position or margin deficit is discarded in a continuing account.
+
+| Name | $x$ | $R$ | $p$ | Eligible passive hits per side per slot $\nu$ |
+|---|---:|---:|---:|---:|
+| Persistent offers | 3/4 | 49/64 | 7/8 | 11/32 |
+| Thin passive follow-up | 3/4 | 9/16 | 1/4 | 3/16 |
+| Sparse invitations | 3/8 | 25/64 | 1/2 | 1/8 |
+
+For the benchmark half-spread $w=2\tau$, $u_g=1/4$, $u_s=.02$, $u_\kappa=-2\log R$, $\nu=x(2p+1)/6$, $u_c=c/(2\nu)$, $u_{fM}=u_{fT}=f/2$ and $u_a=A/2$. The multiplier $1/6$ averages three dates and two sides. The RMS displacement in half-spreads is $\sqrt6/2$. One innovation per slot gives $J/2$ in half-spreads. Diffusive movement, its inventory ratio and carry are zero. For exposure to discrete news use $2J/(4\nu)$, the news on two lots divided by the reference spread income per slot in tick-lots. Keep $p$ as a separate input since the same average passive flow can imply different IOC depth.
+
+**Closing mandate.** For the conditional comparison in H01 §11 use an account funded with 500, the same three slots, outside prices 96 and 104 throughout, and statement marks $100,108,100$. The first two orders are already committed. Buy one at 98 and sell one at 102 in random order, selling first with probability $\pi_s$. A customer for one lot fills each at the scheduled time. The dealer may choose only at the last appointment. There use the ordinary last-slot demand, $J=4,A=0$, with no prior commitment left. For probabilities $(x,R,\pi_s)$ use $(7/8,7/8,1/2),(15/16,29/32,13/16),(1,1,1/2)$ respectively. In the middle test use fee $1/16$. Keep $1/8$ in the others. Each ticket costs $1/16$. The fee-waiver comparison sets all charges to zero for the rival. Holding the first two trades fixed prevents a dealer from using an earlier order to encode the unobserved history in a later position.

@@ -923,7 +923,8 @@ class Market:
             basis_amplitude=0. if isinstance(self.customer_demand, (RenewedMidpointCustomer,
                               ContinuationSession, PairedSession, TransmissionSession, FundingSession,
                               MarginSession, TierSession, PoolSession, QuotaSession, ExpirySession,
-                              DepthSession, DisposalSession, RefillSession, SuffixSession, ReplacementSession)) else self.half_spread,
+                              DepthSession, DisposalSession, RefillSession, SuffixSession, ReplacementSession,
+                              DrawdownSession)) else self.half_spread,
             basis_flip=self.reversion/2,
             depth_flip=self.signal_rate, volatility_flip=self.signal_rate, activity_flip=self.signal_rate,
             volatility_scales=(.75,1.25), activity_scales=(.5,1.5),
@@ -1034,6 +1035,14 @@ class Market:
             move = self.news_move
             adverse = move*float(law.active*law.response)
             displacement = self.grid.tick*sqrt(4+5*float(law.far))
+        if product == "perpetual" and isinstance(self.customer_demand, DrawdownSession):
+            law = self.customer_demand
+            # Average per side per appointment, for an eligible passive single lot.
+            nu = probability = float(law.arrival*(2*law.follow+1)/6)
+            gross = 2*nu*z*w/h
+            expected_news = 1. if self.news_move else 0.
+            adverse = self.informed_move
+            displacement = self.grid.tick*sqrt(6)
         return dict(u_s=w/p, u_g=self.grid.tick/(2*w), nu=nu, u_k=self.kappa*w,
                     u_sigma=self.sigma*sqrt(h)/w, u_a=adverse/w,
                     u_fM=self.maker_fee/w, u_fT=self.taker_fee/w,
@@ -2851,7 +2860,25 @@ class AdditiveKernel:
             if t == 2*width:
                 # A persistent phase can retain a geometric transient.
                 # Power the remaining truncated transform without extrapolation.
-                v = product(v, _repeat_product(series, steps-t, product))
+                remaining = steps-t
+                # On a common lattice every entry can share one denominator
+                # per step. Carry integer coefficients through the power, so
+                # the inner products need no repeated fraction reductions.
+                # Avoid expanding unrelated denominators on large grids.
+                den = 1
+                for x in series.flat:
+                    den = math.lcm(den, x.denominator)
+                    if den.bit_length()*remaining*series.size > 8*64*1024**2:
+                        v = product(v, _repeat_product(series, remaining, product))
+                        break
+                else:
+                    start, nums = _cash_integers(v.ravel())
+                    base = np.array([x.numerator*(den//x.denominator) for x in series.flat],
+                                    dtype=object).reshape(series.shape)
+                    initial_row = np.array(nums, dtype=object).reshape(v.shape)
+                    raw = product(initial_row, _repeat_product(base, remaining, product))
+                    scale = start*den**remaining
+                    v = np.array([Fraction(x, scale) for x in raw.flat], dtype=object).reshape(v.shape)
                 break
         if part:
             dt = Fraction(horizon)-steps*Fraction(self.block_seconds)
@@ -12136,12 +12163,43 @@ def render_profiles(definitions, evaluations, unavailable, *, additional_markets
     return "\n".join([*result,"","<!-- profile:end -->"])
 
 
+def render_robustness(markets, truth, evaluate):
+    """Vary one of three forecasts at a time while keeping the physical market fixed."""
+    axes = ("κ", "Volatility", "Markout")
+    shifts = [(j, m, f"{axis} ×{m/2:.1f}") for j, axis in enumerate(axes) for m in (1, 3)]
+    lines = ["<!-- robustness:begin -->"]
+    for name, env in markets.items():
+        actual = tuple(truth(env))
+        if len(actual) != 3 or not all(_band_input(x) and x > 0 for x in actual):
+            raise ValueError("need positive reach slope, volatility and markout")
+        k, v, a = (number(float(x)) for x in actual)
+        lines.extend(["", f"### {name}", "",
+                      f"Fixed physical inputs κ = {k}, volatility = {v}, markout = {a}. "
+                      "Each column changes one policy estimate. The control is in §7."])
+        for mode in MODE_NAMES:
+            rows = []
+            for j, multiplier, _ in shifts:
+                estimate = list(actual)
+                estimate[j] = actual[j]*multiplier/2
+                cells = evaluate(env, mode, tuple(estimate))
+                if set(cells) != set(PROFILE_METRICS):
+                    raise ValueError(f"{mode}/{name}: incomplete robustness profile")
+                rows.append(cells)
+            lines.extend(["", f"**{mode.capitalize()}**", "",
+                          "| Metric | "+" | ".join(label for _, _, label in shifts)+" |",
+                          "|---|"+"---|"*len(shifts)])
+            for metric in PROFILE_METRICS:
+                values = (markdown_cell(row[metric]) for row in rows)
+                lines.append("| "+metric+" | "+" | ".join(values)+" |")
+    return "\n".join([*lines, "", "<!-- robustness:end -->"])
+
+
 def replace_profile_block(path, rendered, *, check_only=False, name="profile", expected_source=None):
     """Check or update just the generated block; require one intact marker pair."""
     import os
     import tempfile
     path = Path(path)
-    if name not in ("profile", "comparison"):
+    if name not in ("profile", "comparison", "robustness"):
         raise ValueError("unknown table kind")
     begin, end = f"<!-- {name}:begin -->", f"<!-- {name}:end -->"
     original=path.read_text(encoding="utf-8")
@@ -13924,6 +13982,384 @@ class _AggregatedRound(_ScheduledRound):
             masses[key] = masses.get(key, 0)+branch.weight
         for (cash, move), p in masses.items():
             yield MarketBranch(0, p, cash, move)
+
+
+@dataclass(frozen=True)
+class DrawdownSession(_ScheduledFIFO):
+    """Two opposing customer appointments and one anonymous closing sweep."""
+    arrival: Fraction
+    second: Fraction
+    follow: Fraction
+    slot = 240
+    slots = 3
+    cutoff_quarters = 3
+
+    def __post_init__(self):
+        for name in ("arrival", "second", "follow"):
+            value = getattr(self, name)
+            if not _band_input(value) or not 0 <= value <= 1:
+                raise ValueError("invalid customer probability")
+            object.__setattr__(self, name, _band_number(value))
+        if not self.second:
+            raise ValueError("finite reach slope required")
+        self._check_clock()
+
+    def touch(self, mark_tick, side):
+        """Side is the eligible *dealer* sign. The closing sign is hidden."""
+        if not side:
+            return Touch(mark_tick-4, mark_tick+4, 2, 2)
+        mid = mark_tick-3*_side(side)
+        return Touch(mid-1, mid+1, 2, 2)
+
+    def events(self, side, second):
+        """Depth at effect, later sweep size, dealer sign and innovation sign."""
+        for e in ((side,) if side else (-1, 1)):
+            for n, w in ((0, 1-self.arrival), (1, self.arrival*(1-second)),
+                         (2, self.arrival*second)):
+                if not w:
+                    continue
+                follow = self.follow if side and n else 1
+                for swept, p in ((n, follow), (0, 1-follow)):
+                    if p:
+                        for sign in (-1, 1):
+                            yield (n, swept, e, sign), w*p/(2 if side else 4)
+
+
+def drawdown_preset(name, *, arrival, second, follow, move=4, adverse=1,
+                    fee=.125, message=.0625):
+    """One P1 contract, whole ticks, firm outside reservations and dated equity."""
+    law = DrawdownSession(arrival, second, follow)
+    base = _inventory_service_market(maker=fee, taker=fee, message=message, decision=law.slot)
+    return replace(base, name=name, customer_demand=law, size_benchmark=2., size_at_depth=2,
+                   kappa=-log(float(law.second)), size_law=((1, 1-law.second), (2, law.second)),
+                   informed_probability=1., informed_move=adverse, news_move=move,
+                   dislocation=0., reversion=0., signal_rate=0., max_messages=2, max_orders=2,
+                   initial_margin=.2, maintenance_margin=.1, snapshot_interval=law.slot)
+
+
+class DrawdownWindow(NamedTuple):
+    """Current statement plus distinct earlier statement dates and balances in this window."""
+    time: float
+    source: float
+    mark: float
+    inventory: float
+    equity: Fraction
+    touch: Touch
+    earlier: tuple
+    served: bool
+    pending: tuple = ()
+    stopped: bool = False
+
+
+class DrawdownStep(NamedTuple):
+    position: int
+    cash: tuple
+    move: Fraction
+    fill_quarter: int
+    probability: Fraction
+
+
+@dataclass(frozen=True)
+class DrawdownRound(_ScheduledRound):
+    """Conditional window kernel. The closing position becomes the next opening position."""
+
+    def states(self, env):
+        law = env.customer_demand
+        if not isinstance(law, DrawdownSession) or self.block_seconds != law.at(3):
+            raise ValueError("expected a complete risk window")
+        g = env.grid
+        if (env.decision != law.slot or env.snapshot_interval != law.slot
+                or env.message_window != law.slot or env.observation_delay != law.at(.25)
+                or env.effect_delay != law.at(.25) or env.matching != "continuous" or env.batch_interval
+                or g.price_origin or g.minimum_notional or g.minimum_size > g.lot
+                or env.max_orders != 2 or env.max_messages != 2 or env.size_at_depth != 2
+                or env.size_benchmark != g.units(2) or env.half_spread != g.price(2)
+                or env.maker_fee != env.taker_fee or min(env.maker_fee, env.new_cost) < 0
+                or not g.can_report_lots(2) or env.informed_probability != 1
+                or env.size_law != ((1, 1-law.second), (2, law.second))
+                or env.kappa != -log(float(law.second))/g.tick):
+            raise ValueError("inconsistent drawdown appointment, price or size law")
+        if any((env.sigma, env.news_rate, env.liquidation_rate, env.funding_cap,
+                env.hit_intercept, env.drift_amplitude, env.informed_by_size, env.reversion,
+                env.dislocation, env.passive_priority, env.displayed_supply, env.hedge_depth_recovery)):
+            raise ValueError("unexpected intervening market process")
+        for value in (env.capital_mark, env.news_move, env.informed_move):
+            if not _reported_number(value) or value < 0 or _band_number(value) % _band_number(g.tick):
+                raise ValueError("all published marks must lie on the whole-tick grid")
+        return (0, -1, 1, -2, 2)
+
+    def observe(self, state, env):
+        if not _integer(state) or state not in self.states(env):
+            raise ValueError("invalid opening position")
+        return env.customer_demand
+
+    def holding(self, state, env, decision):
+        return (0.,)*len(self.channels), 0., np.zeros((2, 2)), state*env.grid.lot
+
+    @staticmethod
+    def menu(phase, side, q, mode, limit):
+        if phase < 2:
+            for n in range(1+min(limit, 2-side*q)):
+                yield (n, 0) if side == 1 else (0, n)
+        elif mode == "taker":
+            yield 0, 0
+        else:
+            for buy in range(1+min(limit, 2-q)):
+                for sell in range(1+min(limit, 2+q)):
+                    yield buy, sell
+
+    @staticmethod
+    @lru_cache(maxsize=16384)
+    def steps(env, mode, side, q, sizes, forecast):
+        """Settle at relative prices. Dealer size does not change the outside flow or mark."""
+        law, g = env.customer_demand, env.grid
+        second, move, adverse = forecast
+        tick, lot = _band_number(g.tick), _band_number(g.lot)
+        fee = _band_number(env.maker_fee)
+        book = law.touch(0, side)
+        total = {}
+        for (depth, swept, e, sign), p in law.events(side, second):
+            dx = tick*(sign*move - (e*adverse if depth else 0))
+            take = side and mode != "maker"
+            n = sizes[0 if e == 1 else 1]
+            price = -e*(2 if take or not side else 3)
+            quantity = min(n, depth if take else swept)
+            pieces = fill_attribution(q*lot, e*quantity*lot, price*tick, (book.bid+book.ask)*tick/2,
+                                      0, dx, fee, decimal_bill=True)
+            pieces["messages"] = -sum(n > 0 for n in sizes)*_band_number(env.new_cost)
+            cash = tuple(pieces.get(key, 0) for key in DrawdownRound.channels)
+            key = q+e*quantity, cash, dx, 2 if take else 3
+            total[key] = total.get(key, 0)+p
+        return tuple(DrawdownStep(*key, p) for key,p in total.items())
+
+    @staticmethod
+    def forecast(env):
+        tick = _band_number(env.grid.tick)
+        return (env.customer_demand.second, _band_number(env.news_move)/tick,
+                _band_number(env.informed_move)/tick)
+
+    @staticmethod
+    def submitted(view, env, mode, side, q, intents):
+        """Require actual protected orders at the contracted prices before applying the size law."""
+        sizes = [0, 0]
+        m = env.grid.price_index(view.mark, "nearest")
+        for intent in intents:
+            e = intent.side
+            if (e not in (-1, 1) or side and side != e or intent.reduce_only or intent.priority_rate
+                    or intent.good_through != view.source+3*env.decision/4
+                    or intent.expiry_clock != "time"):
+                raise ValueError("ineligible appointment instruction")
+            role = "ioc" if side and mode != "maker" else "post_only"
+            level = m-e*(3 if side and role == "post_only" else 2)
+            order = mode_order(mode, e, intent.reservation, intent.size, view.touch, env.grid,
+                               env.trading_fee("maker"), env.trading_fee("taker"),
+                               good_through=intent.good_through)
+            k = 0 if e == 1 else 1
+            if (order is None or order.kind != role or order.limit != level or sizes[k]
+                    or not 1 <= order.lots <= min(2, 2-e*q)):
+                raise ValueError("wrong reservation, quantity or execution role")
+            sizes[k] = order.lots
+        return tuple(sizes)
+
+    def visits(self, state, env, mode, decision, *, until=None, trace=None, close=None):
+        """Enumerate paid histories through a real time within a window, retaining earlier highs."""
+        law, g = env.customer_demand, env.grid
+        h = law.slot
+        if until is None:
+            until = self.block_seconds
+        if not 0 < until <= self.block_seconds:
+            raise ValueError("prefix outside the risk window")
+        unit = _band_number(g.cash_unit)
+        start = 500*unit
+        opening = g.price_index(env.capital_mark, "nearest")
+        truth = self.forecast(env)
+
+        def walk(i, side, q, earlier, served, cash, mark, prob):
+            source = i*h
+            equity = start+sum(cash)
+            if i == 3 or until < source+h/4:
+                yield MarketBranch(q, prob, cash, g.price(mark-opening))
+                return
+            view = DrawdownWindow(source+h/4, source, g.price(mark), g.shares(q), equity,
+                                  law.touch(mark, side), earlier, served)
+            orders = decision(view, env, mode)
+            sizes = self.submitted(view, env, mode, side, q, orders)
+            if trace is not None:
+                trace(view, sizes, prob)
+            served = served or any(sizes)
+            if i == 1 and not served:
+                raise ValueError("service obligation missed")
+            steps = self.steps(env, mode, side, q, sizes, truth)
+            if close is not None and i == 2:
+                if until != self.block_seconds:
+                    raise ValueError("closing expectations require a whole window")
+                close(view, prob, cash, steps)
+                return
+            for step in steps:
+                weight = prob*step.probability
+                if until < source+h:
+                    executed = until >= source+step.fill_quarter*h/4
+                    keep = ("spread", "fees", "fair_value_basis", "messages") if executed else ("messages",)
+                    partial = tuple(c+(x if k in keep else 0)
+                                    for c,x,k in zip(cash,step.cash,self.channels))
+                    yield MarketBranch(step.position if executed else q, weight, partial,
+                                       g.price(mark-opening))
+                    continue
+                updated = tuple(a+b for a,b in zip(cash,step.cash))
+                level = mark+int(step.move/_band_number(g.tick))
+                yield from walk(i+1, -side if i == 0 else 0, step.position,
+                                earlier+((source, equity),), served, updated, level, weight)
+
+        for sign in (-1, 1):
+            yield from walk(0, sign, state, (), False, (0,)*len(self.channels), opening, Fraction(1, 2))
+
+    def branches(self, state, env, mode, decision):
+        masses = {}
+        for q,p,cash,move in self.visits(state, env, mode, decision):
+            key = q, cash, move
+            masses[key] = masses.get(key, 0)+p
+        for (q,cash,move), p in masses.items():
+            yield MarketBranch(q, p, cash, move)
+
+    def mean_rows(self, env, mode, decision):
+        """Transition and conditional mean cash only. Average after the last actual decision."""
+        states = self.states(env)
+        rows = np.zeros((len(states), len(states)+1), dtype=object)
+        summaries = {}
+        for row, state in zip(rows, states):
+            def close(view, prob, cash, steps):
+                if steps not in summaries:
+                    end = np.zeros(len(states)+1, dtype=object)
+                    for step in steps:
+                        end[states.index(step.position)] += step.probability
+                        end[-1] += step.probability*sum(step.cash)
+                    summaries[steps] = end
+                row[:] += prob*summaries[steps]
+                row[-1] += prob*sum(cash)
+            for _ in self.visits(state, env, mode, decision, close=close):
+                pass
+        if not all(sum(row[:-1]) == 1 for row in rows):
+            raise ArithmeticError("missing terminal probability")
+        return rows
+
+    def timing(self, env, mode, policy):
+        """Opening-statement regressions and calendar-time positions, from flat."""
+        states = self.states(env)
+        indices, full = compile_policy(self, states, env, mode, policy)._reachable_kernel([0])
+        pi = full.stationary()
+        decision = policy(env.customer_demand, env, mode)
+        # Between two successive possible fills inventory equals the inventory
+        # before the second. Join the closing position to the next window's
+        # opening via stationarity, even on paths with no late service.
+        quarters = (3, 3, 3) if mode == "maker" else (2, 2, 3)
+        held = {}
+        controls = {}
+        for i, weight in zip(indices, pi):
+            def count(view, sizes, mass):
+                phase = int(view.source // env.customer_demand.slot)
+                span = 4 + quarters[phase] - quarters[phase-1]
+                q = view.inventory
+                held[q] = held.get(q, 0.) + weight*float(mass)*span/12
+                controls[view] = sizes
+            for _ in self.visits(states[i], env, mode, decision, trace=count):
+                pass
+
+        def reverse(view):
+            m = 2*env.capital_mark-view.mark
+            sign = 0 if len(view.earlier) == 2 else (-1 if view.touch.ask < view.mark/env.grid.tick else 1)
+            tick = env.grid.price_index(m, "nearest")
+            return view._replace(inventory=-view.inventory, mark=m,
+                                 touch=env.customer_demand.touch(tick, sign))
+
+        # Check the implemented tie rule at every reachable history. The
+        # physical sign reversal preserves cash but negates reference moves.
+        symmetric = all(controls.get(reverse(view)) == sizes[::-1] for view, sizes in controls.items())
+        if symmetric:
+            groups = sorted(set(abs(states[i]) for i in indices))
+            mixes = [[Fraction(int(abs(states[i]) == q), 2 if q else 1) for i in indices]
+                     for q in groups]
+        else:
+            mixes = np.eye(full.n, dtype=object)
+
+        def regression(horizon):
+            n, remainder = divmod(_decimal(horizon), _decimal(self.block_seconds))
+            n = int(n)
+            if not remainder:
+                return joint_convexity(full, horizon, pi)
+            # This is the terminal factor times a column of ones. Its ending
+            # holdings need not belong to the set of window-opening holdings.
+            rows = []
+            for j, i in enumerate(indices):
+                totals = {}
+                for _, p, cash, move in self.visits(states[i], env, mode, decision, until=remainder):
+                    totals[cash, move] = totals.get((cash, move), 0) + p
+                rows.extend((j, j, p, cash, move) for (cash, move), p in totals.items())
+            prefix = AdditiveKernel(full.n, *zip(*rows), labels=full.labels,
+                                    inventory=full.inventory, block_seconds=self.block_seconds)
+            if not n:
+                return joint_convexity(prefix, self.block_seconds, pi)
+            product = PeriodicKernel({"window": full, "end": prefix}, [("window", n), ("end", 1)])
+            return joint_convexity(product, (n+1)*self.block_seconds, pi)
+
+        def convexity(horizon):
+            result = regression(horizon)
+            if symmetric and "beta" in result:
+                result["beta"] = 0.
+            return result
+
+        return dict(calendar_inventory=held, inventory_extrema=max(map(abs, held)),
+                    convexity_at=convexity,
+                    roi_options={d: dict(cash_mixtures=mixes, max_enumeration_ops=0,
+                                         max_lattice_bins=524288, wrap_tolerance=1.e-14,
+                                         lattice_loss_cutoff=.5) for d in (1, 30)})
+
+
+def ordered_service_close(env, mode, policy, first):
+    """One conditional closing experiment after two compulsory, paid P1 fills.
+
+    Replay the open account under FIFO. Integrate only over the last, independent
+    appointment. Return the signed closing quantity, gain and worst dated drop.
+    """
+    model = DrawdownRound(720)
+    model.states(env)
+    if (mode not in ("maker", "mixed") or env.grid.tick != 1 or env.grid.lot != 1
+            or env.capital_mark != 100 or env.informed_move or env.news_move != 4):
+        raise ValueError("expected the funded closing comparison in tick-lots")
+    path = _MarketDriver(env, "perpetual", 131, True, 512, 64, True)
+    path.account.add_cash(500-path.account.equity(path.mark()))
+    path.initial_nav = 500
+    history = []
+    e = _side(first)
+    for i, mark in enumerate((100, 108, 100)):
+        t = i*env.decision
+        path.advance_price(t)
+        path.sweep_mark_move(path.account.quantity, mark-path.mark())
+        view = model.deliver(path, i, 96, 104, 0.)
+        image = view.image
+        if view.orders or view.confirmed_stop or image.source != t or image.perp_mark != mark:
+            raise ArithmeticError("unsettled prefix at closing comparison")
+        equity = Fraction(image.account.margin_equity)
+        if i < 2:
+            side = e if not i else -e
+            level = 100-2*side
+            order = QuoteIntent(side, level+side*env.maker_fee, 1., good_through=t+180)
+            model.submit(path, mode, i, (order,))
+            path.sweep_volume(-side, 1, level, False, path.outer_execution(-side, 100))
+            path.expire_to(path.now, True)
+            path.settle_liquidation()
+            if path.account.quantity != (0 if i else e) or path.account.stopped:
+                raise ArithmeticError("missing compulsory fill")
+            history.append((t, equity))
+    if view.inventory or view.prior_marks != (100, 108):
+        raise ArithmeticError("inconsistent final information")
+    window = DrawdownWindow(view.time, t, mark, view.inventory, equity, image.touch,
+                            tuple(history), True, view.orders, view.confirmed_stop)
+    orders = policy(window, env, mode)
+    sizes = model.submitted(window, env, mode, 0, 0, orders)
+    for step in model.steps(env, mode, 0, 0, sizes, model.forecast(env)):
+        balances = [w for _, w in history]+[equity, equity+sum(step.cash)]
+        maximum = max(max(balances[:j+1])-w for j, w in enumerate(balances))
+        yield step.probability, step.position, balances[-1]-500, maximum
 
 
 @dataclass(frozen=True)
