@@ -1141,13 +1141,13 @@ class Market:
 
     def funding_rate(self, observed_basis):
         base, slope, mark, cap = self.funding_base, self.funding_slope, self.capital_mark, self.funding_cap
-        if isinstance(self.customer_demand, (FundingSession, CarrySession)):
+        if isinstance(self.customer_demand, (FundingSession, CarrySession, PremiumSession)):
             base, slope, mark, cap, observed_basis = map(_band_number, (base, slope, mark, cap, observed_basis))
         return max(-cap, min(cap, base + slope * observed_basis / mark))
 
     def funding_cash(self, held_units, observed_basis):
         units, mark = held_units, self.capital_mark
-        if isinstance(self.customer_demand, (FundingSession, CarrySession)):
+        if isinstance(self.customer_demand, (FundingSession, CarrySession, PremiumSession)):
             units, mark = map(_band_number, (units, mark))
         return -units * mark * self.funding_rate(observed_basis)
 
@@ -15940,6 +15940,263 @@ class RaceRound:
                     roi_options={days:dict(max_enumeration_ops=512,max_lattice_bins=524288,
                                           wrap_tolerance=1.e-14,lattice_loss_cutoff=.5)
                                  for days in (1,30)})
+
+
+@dataclass(frozen=True)
+class PremiumSession(_ScheduledFIFO):
+    """Two eligible sample windows, hourly funding, then flat through the next fixing."""
+    gap: int
+    exit_gap: int
+    thin: Fraction
+    activity: Fraction
+    contact: Fraction
+    reach: Fraction
+    buyer: Fraction
+    slot = 60
+    slots = 120
+    capital = 73728
+    dates = (1140, 2340, 3660)
+
+    def __post_init__(self):
+        for k in ("gap", "exit_gap"):
+            if type(getattr(self, k)) is not int or not (5 if k == "gap" else 1) <= getattr(self, k) <= 8:
+                raise ValueError("expected an opening gap of 5–8 and exit gap of 1–8 ticks")
+        for k in ("thin", "activity", "contact", "reach", "buyer"):
+            x = getattr(self, k)
+            if not _band_input(x) or not 0 <= x <= 1:
+                raise ValueError("invalid traded premium probability")
+            object.__setattr__(self, k, _band_number(x))
+        if not 0 < float(self.reach) < 1:
+            raise ValueError("require strictly decreasing passive reach")
+        self._check_clock()
+
+    def touch(self, stage, d, mark):
+        if stage == 0:
+            ask, bid = mark-d*self.gap, mark-d*(self.gap+3)
+            return Touch(min(bid, ask), max(bid, ask), 2, 2)
+        center = mark-d*self.exit_gap if stage == 1 else mark
+        lots = 1 if stage == 1 else 2
+        return Touch(center-1, center+1, lots, lots)
+
+    def opening(self, mode, clip):
+        levels = range(int(mode == "maker"), 1 if mode == "taker" else 3)
+        return ((0, 0),)+tuple((i, n) for i in levels for n in range(1, clip+1))
+
+    def reductions(self, mode):
+        return (-1, 0) if mode == "maker" else (-1, 1) if mode == "taker" else (-1, 0, 1)
+
+    def admission(self, i, reach):
+        return self.activity*(self.contact*reach**(i-1) if i else 1)
+
+    def reduction(self, j):
+        return (0, self.buyer, 1)[j+1]
+
+    def sample(self, volume, i, y, j, e):
+        """Return signed offsets times lots and lots. Empty windows carry no observation."""
+        return ((96*volume-(self.gap+i)*y, volume+y), (-(self.exit_gap+j)*e, e))
+
+    @staticmethod
+    def bill(env, samples):
+        """Position-oriented unit bill. Both the cap and the settlement grid are symmetric."""
+        if (type(samples) is not tuple or len(samples) != 2 or
+                any(type(pair) is not tuple or len(pair) != 2 or
+                    any(type(k) is not int for k in pair) or pair[1] < 0 for pair in samples)):
+            raise ValueError("expected two integer amount and unsigned volume pairs")
+        elapsed = total = 0
+        for k, (amount, volume) in enumerate(samples, 1):
+            if volume:
+                total += (k-elapsed)*Fraction(amount, volume)
+                elapsed = k
+            elif amount:
+                raise ValueError("a missing price must have zero notional")
+        basis = total/elapsed if elapsed else 0
+        return Fraction(round(-32*env.funding_cash(1, basis)), 32)
+
+
+def premium_preset(name, *, news, adverse, fee=.125, cost=.125, **inputs):
+    law = PremiumSession(**inputs)
+    news, adverse = _count(news), _count(adverse)
+    if (not 1 <= min(news, adverse) <= max(news, adverse) <= 32 or
+            any(not _reported_number(x) or not 0 <= x <= 16 or (8*_band_number(x)) % 1
+                for x in (fee, cost)) or cost > .75):
+        raise ValueError("expected integer shocks and charges in eighths within the margin reserve")
+    base = _inventory_service_market(maker=fee, taker=fee, message=cost, decision=7200.)
+    return replace(base, name=name, customer_demand=law, half_spread=1.5, size_benchmark=2.,
+                   kappa=-log(float(law.reach)), informed_move=adverse, news_move=news,
+                   informed_probability=1., size_at_depth=2, size_law=((2, 1.),),
+                   dislocation=0., signal_rate=0., reversion=0., max_orders=1, max_messages=1,
+                   snapshot_interval=60., message_window=60., observation_delay=12., effect_delay=12.,
+                   capital_mark=8192., initial_margin=.2, maintenance_margin=.1, funding_period=3600.,
+                   funding_slope=Fraction(1, 24), funding_base=0., funding_cap=3/8192)
+
+
+class PremiumWindow(NamedTuple):
+    source: int
+    time: int
+    side: int
+    mark: int
+    touch: Touch
+    position: int
+    volume: int
+    amount: int
+    pending: tuple = ()
+    secured: bool = False
+
+
+class PremiumVisit(NamedTuple):
+    weight: Fraction
+    side: int
+    volume: int
+    first: tuple
+    filled: int
+    early: int
+    reduced: int
+    bill: Fraction
+    move: int
+    cash: tuple
+
+
+@dataclass(frozen=True)
+class PremiumRound(_ScheduledRound):
+    """Execute actual tickets against fresh external liquidity and settle the signed residual."""
+    block_seconds: float = 7200.
+
+    def states(self, env):
+        law = env.customer_demand
+        a, v = env.informed_move, env.news_move
+        if (not isinstance(law, PremiumSession) or self.block_seconds != 7200
+                or env != premium_preset(env.name, news=v, adverse=a, fee=env.maker_fee,
+                                         cost=env.new_cost, **vars(law))):
+            raise ValueError("expected the two-hour customer and premium schedule")
+        return (0,)+tuple(sorted({a*j+v*k for j in (-1, 1) for k in (-1, 1)}-{0}))
+
+    def observe(self, state, env):
+        return env.customer_demand
+
+    @staticmethod
+    def _order(env, mode, stage, view, intents):
+        if (type(intents) is not tuple or len(intents) > 1
+                or stage == 2 and len(intents) != int(bool(view.position))):
+            raise ValueError("one ticket permitted, exact residual close required")
+        if not intents:
+            return (0, 0) if stage == 0 else -1
+        intent, = intents
+        d, law = view.side, env.customer_demand
+        side = -d if stage else d
+        if (type(intent) is not QuoteIntent or type(intent.side) is not int or intent.side != side
+                or type(intent.size) is not int or not 1 <= intent.size <= 2
+                or not _band_input(intent.reservation) or intent.reduce_only is not bool(stage)
+                or not _integer(intent.good_through) or intent.good_through != view.source+55
+                or intent.expiry_clock != "time" or type(intent.priority_rate) is not int
+                or intent.priority_rate != 0
+                or env.effect_at(view.time) != view.source+24):
+            raise ValueError("unauthorized premium ticket")
+        order = mode_order(mode, side, intent.reservation, intent.size, view.touch, env.grid,
+                           env.trading_fee("maker"), env.trading_fee("taker"),
+                           reduce_only=bool(stage), good_through=intent.good_through)
+        if order is None or order.lots != intent.size:
+            raise ValueError("no executable ticket")
+        take = order.kind == "ioc"
+        offset = d*(view.mark-order.limit)
+        if stage == 0:
+            i = offset-law.gap
+            if not 0 <= i <= 2 or take != (i == 0):
+                raise ValueError("unknown opening level")
+            return i, order.lots
+        if stage == 1:
+            if d*view.position < 1 or order.lots != 1 or offset != law.exit_gap+int(take):
+                raise ValueError("invalid reduction")
+        elif side*order.lots != -view.position or take != (mode == "taker") or offset != int(take):
+            raise ValueError("incorrect final close")
+        return int(take)
+
+    @lru_cache(maxsize=64)
+    def visits(self, env, mode, decision, trace=None):
+        self.states(env)
+        law = env.customer_demand
+        fee, cost = map(_band_number, (env.maker_fee, env.new_cost))
+        a, v = env.informed_move, env.news_move
+
+        @lru_cache(None)
+        def send(stage, d, q, volume, amount, mark=8192):
+            src = law.dates[stage]
+            view = PremiumWindow(src, src+12, d, mark, law.touch(stage, d, mark),
+                                 d*q, volume, amount, secured=True)
+            action = self._order(env, mode, stage, view, decision(view, env, mode))
+            if trace is not None:
+                trace(view, action)
+            return action
+
+        rows = []
+        for n, prob in ((1, law.thin), (8, 1-law.thin)):
+            if not prob:
+                continue
+            for d in (-1, 1):
+                first = send(0, d, 0, n, 96*n)
+                i, z = first
+                p = law.admission(i, law.reach) if z else 0
+                for y, mass in ((0, 1-p), (z, p)):
+                    if not mass:
+                        continue
+                    amount = 96*n-(law.gap+i)*y
+                    j = send(1, d, y, n+y, amount)
+                    hit = law.reduction(j)
+                    for e, chance in ((0, 1-hit), (1, hit)):
+                        if not chance:
+                            continue
+                        left = y-e
+                        bill = law.bill(env, law.sample(n, i, y, j, e))
+                        tickets = bool(z)+(j >= 0)+bool(left)
+                        for sign in (-1, 1):
+                            move = d*(-a+sign*v)
+                            role = send(2, d, left, 0, 0, 8192+move)
+                            cash = ((i-Fraction(3, 2))*y-j*e-role*left, -2*fee*y,
+                                    (law.gap+Fraction(3, 2))*y-law.exit_gap*e,
+                                    -a*left, sign*v*left, -bill*left, 0, -cost*tickets)
+                            rows.append(PremiumVisit(prob*mass*chance/4, d, n, first, y,
+                                                     j, e, bill, move, cash))
+        if sum(row.weight for row in rows) != 1:
+            raise ArithmeticError("lost premium event mass")
+        return tuple(rows)
+
+    def branches(self, state, env, mode, decision):
+        for row in self.visits(env, mode, decision):
+            yield MarketBranch(row.move, row.weight, row.cash, row.move-state)
+
+    def timing(self, env, mode, algorithm, trace=None):
+        law = env.customer_demand
+        rows = self.visits(env, mode, algorithm(law, env, mode), trace)
+        held = {0: Fraction(1)}
+        for row in rows:
+            y, e = row.filled, row.reduced
+            start = law.dates[0]+(54 if row.first[0] else 24)
+            end = law.dates[2]+(24 if mode == "taker" else 54)
+            mid = law.dates[1]+(24 if row.early == 1 else 54) if e else end
+            for q, dt in ((y, mid-start), (y-e, end-mid)):
+                if q and dt:
+                    m = row.weight*dt/7200
+                    held[row.side*q] = held.get(row.side*q, 0)+m
+                    held[0] -= m
+        if held[0] < 0 or sum(held.values()) != 1:
+            raise ArithmeticError("invalid premium inventory clock")
+        a, v = env.informed_move, env.news_move
+        exposed = sum(row.weight*(row.filled-row.reduced) for row in rows)
+
+        def fit(seconds):
+            if seconds != self.block_seconds:
+                raise ValueError("expected a complete premium calendar")
+            scale = 2*(a*a+v*v)**2+4*a*a*v*v
+            return dict(beta=0., gamma=float(-2*a*v*v*exposed/scale), status="exact")
+
+        # Twelve two-point draws need 2*(1+...+12) additions after lumping.
+        options = dict(calendar_inventory=held, inventory_extrema=max(map(abs, held)), convexity_at=fit,
+                       roi_options={days: dict(lump_cash=True, max_enumeration_ops=156 if days == 1 else 0,
+                                              max_lattice_bins=524288, wrap_tolerance=1.e-14,
+                                              lattice_loss_cutoff=.5) for days in (1, 30)})
+        if not any(row.first[1] for row in rows):
+            options["tail"] = dict(lower="bounded", upper="bounded", constant_wealth_path=True,
+                                   basis="No opening ticket on either volume report, flat throughout.")
+        return options
 
 
 @dataclass(frozen=True)

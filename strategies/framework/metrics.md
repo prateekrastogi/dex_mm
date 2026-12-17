@@ -15492,3 +15492,82 @@ For Fast refill mixed, the per-visit probability of two shares reaching the fina
 The first complete H12 check covered 463,776 timed calls and reached 3.15971 ms wall time. The peak thread time was .101542 ms. The largest reported preparation and process high-water readings in the timing groups were 1.49547 seconds and 219,168,768 bytes on Python 3.9.6, Darwin arm64. The counts include invalid statements and the extra reachable releases under each of six changed forecasts. A general-purpose operating system can still miss a deadline. These tests bound the observations on this machine.
 
 The drafted check passed the same 463,776 calls. The largest elapsed call was .314875 ms, the peak thread time .061541 ms, the largest preparation reading 1.62505 seconds and the process high-water reading 215,711,744 bytes. Both complete runs agreed on the 33 baseline cases and 63 additional simulations covering repeated controls and single-input errors. Comparing by market, mode and forecast matched all 864 simulated moments and 387 certificate entries. The second run checked 279 formula comparisons and reproduced all 1,350 changed-forecast cells.
+
+## A premium paid on the contracts left after trading
+
+The [two-window dealer](../hard/H13-supplying-perpetual-liquidity-when-trades-enter-the-funding-premium.md) works on a continuous [book with a public partial sample](environment.md#a-traded-premium-with-two-customer-opportunities). All comparisons below include the message when an order expires, the trades on both sides of every acquired contract and funding at the mark for the residual. Only exposure to the final independent innovation incurs the quadratic risk charge.
+
+### Funding the entire customer menu
+
+Reserve $h_m=1664$ per open lot, with free equity also covering fees on every submitted lot. At the three presets even the highest sale limit requires at most $.2(8192+10)=1640.4$. The dealer has gained at least five ticks against the mark at intake. The worst eligible per-lot funding debit is three. After both the debit and any adverse plus independent move up to 64, at least $1664+5-3-64=1602$ remains per contract against maintenance at most $825.6$. A reducing trade releases its share of isolated margin, less any actual loss. Subtract one more tick and a possible fee of 16 and the release is still positive. Do not reuse a pending release. [D:Injective, Liquidation] [D:Injective, Derivative Market Concept]
+
+Write $A=g+i$ for the opening concession, $B_j=b+j$ for a reduction, $e$ for the lot reduced, $y$ for lots opened, $q=y-e$ and $t=1$ for taker, zero otherwise. Let $F_e$ be the actual signed unit debit and $f,c$ the lot and message charges. At the unfavourable sign of the last shock the paid loss is
+$$
+e(B_j-A)+q(a+v+t+F_e-A)+2yf+c(1+\mathbf1_{j\ge0}+\mathbf1_{q>0}).
+$$
+Include silence and a lost opening when maximizing this expression. For an opening commitment funded before any receipts, an entire visit needs up to $H_m=2h_m+4f+(3-t)c$. A passive reduction can miss and leave a third message payable while all margin is still locked. The early taker releases more collateral than the cost of a further ticket. Without that release it only needs two tickets. The next visit must fund the same menu after every loss sequence. If $D$ is the largest loss, initial cash $H_m+359D$ suffices for thirty days. It is necessary for an unrestricted menu whenever a worst loss can repeat 359 times before a peak reservation.
+
+| Market | Largest visit loss, maker / taker / mixed | Required for 360 visits, all actions | Required using the largest loss among the seven forecasts per mode and the full reservation |
+|---|---|---|---|
+| Thin sample | .875 / 4.75 / 2.875 | 3643 / 5034 / 4361 | 3373.75 / 4170.15625 / 3373.75 |
+| Early buyer | 10.875 / 14.75 / 12.875 | 7233 / 8624 / 7951 | 7233 / 4899.25 / 4540.25 |
+| Wide concession | 6.75 / 10 / 8.75 | 5754 / 6920 / 6472 | 5484 / 6920 / 5484 |
+
+For the control and the simultaneous stress maxima the maximizing branch has eight earlier lots, two new lots at the closest legal price, no early sale, full capped payment and the adverse terminal innovation. A missed post adds an extra message for maker and mixed. In Early buyer taker this gives $2(9+1+3-6+1/4)+1/4=14.75$. With 8,192 cash the full menu fails before the end of the month even though all selected plans fit. On the intervention grid a change in a single input needs up to 31,484. The loss bound is nondecreasing in $a,v,f$ for every fixed history. Setting $a=v=32,f=16$ simultaneously gives maximum $D=190.25$ on Thin sample taker. Over the three schedules $H_m\le3394.25$, so $3394.25+359(190.25)=71694$ suffices. Use 73,728 throughout, including in the preference test. Capital is additive. A thirty-day guarantee does not finance an infinite sequence of losses.
+
+### Checking the premium return distribution
+
+A separate signed ledger kept the first outside print, opening fill and optional sale in timestamp order, paid the marked contracts left over, then closed each long or short at its actual price. The check compared both position limits, the three schedules, all modes, and the baseline and six individual estimate changes. All 252 opening choices, 756 continuation choices, 2,056 weighted histories and 434 time-weighted inventory probabilities agreed. The 126 plans produced 37 distinct cash laws. The two-lot set contains 27, of which one is constant. The control and both slope perturbations of Early buyer taker tie on the thin opening at one and two lots when both immediately reduce one. The smaller size wins the tie.
+
+Use the [integer recurrence](#checking-the-competition-return-distribution) on $32G$ with $G$ in tick-lots, including the actual rounding of each unit bill. Repeated multiplication also confirmed every coefficient at 12 visits. On the 37 laws this took 98,472 integer divisions for the day and 2,954,160 for the month. At the 126 plan settings 56 daily and 106 monthly distributions assign positive mass to zero. The daily loss for Wide concession taker is .255438522249. Counting its atom at zero would add .031698879210. Across the 252 distributions the smallest separation of a trading quantile from its cumulative probability boundary exceeds $2.9505\,10^{-8}$. All 1,260 quantiles agreed. Relative errors were below $4.093\,10^{-12}$ on defined nonzero moments and $1.813\,10^{-13}$ on positive strict losses. The largest absolute signed shortfall difference was below $2.521\,10^{-14}$ of capital.
+
+In Early buyer taker the primary order costs $1/8$ on a miss. Otherwise two executed sides and the two messages leave $3/2$. With $K$ successes out of $N$ visits, $G_N=(13K-N)/8$. Thus
+$$
+\Pr(G_N<0)=8^{-N}\sum_{k=0}^{\lfloor(N-1)/13\rfloor}{N\choose k}7^k.
+$$
+For a day only the smallest atom loses. No finite tilt moves the mean exactly to that endpoint. The first numerical run left 20 such daily losses unresolved across the two size limits. After combining identical payments allow $2(1+\cdots+12)=156$ additions to enumerate the daily two-point laws. The results agree with $2^{-36}$ and, for $N=360$ up to $K=27$, about $1.81656800097\,10^{-262}$. No positive loss probability underflowed.
+
+For each nonconstant law at two lots, write $F(z)=E[z^{32G}]$. Use integer signs of $zF'(z)$ and $F(z)-1$ after clearing probabilities and the lowest power of $z$. Both change sign between $1/2$ and $1-2^{-96}$. Bisect to consecutive multiples of $2^{-96}$. Bound each monomial at the minimum by its endpoint values and round outwards to multiples of $2^{-112}$. For either required negative log, double the argument into $[1/2,1]$ and account separately for $\log 2$. For reduced argument $y$, integrate the geometric expansion of $2/(1-t^2)$ up to $t=(1-y)/(1+y)$ using 40 terms. The omitted positive integral is at most $2t^{81}/(81(1-t^2))$. The resulting relative interval widths were below $8.670\,10^{-26}$ for $\iota$ and $7.793\,10^{-27}$ for $R^*$. Across 62 active controls and perturbations the largest relative calculator discrepancies were below $8.740\,10^{-17}$ and $3.584\,10^{-13}$. Wide concession taker at the high volatility estimate has no orders, no loss and infinite exponents under the constant-path convention.
+
+### Which mode wins when the opening volume changes?
+
+Let $m_n$ and $s_n$ denote conditional first and raw second gain moments at sample volume $n$. Reweighting $u=\Pr(n=1)$ leaves each conditional decision intact. The table gives $(m_8,s_8)$ followed by $(m_1,s_1)$ from the calculator's paid laws.
+
+| Schedule | Maker | Taker | Mixed |
+|---|---|---|---|
+| Thin sample | $(219943/131072,57220655/4194304)$, $(24015/8192,2130025/65536)$ | $(0,0)$, $(5/2,1359/64)$ | $(219943/131072,57220655/4194304)$, $(17/4,2227/64)$ |
+| Early buyer | $(199/256,21697/2048)$, $(313/128,13871/256)$ | $(83/64,1009/512)$ at both volumes | $(125/64,3215/128)$, $(101/32,43)$ |
+| Wide concession | $(2801/512,378893/2048)$, $(16755/2048,7821955/32768)$ | $(0,0)$, $(197/32,6661/32)$ | $(2599/1024,374159/8192)$, $(16755/2048,7821955/32768)$ |
+
+For positive means compare $M_A^2 S_B-M_B^2 S_A$ with zero, where $S$ is the raw second moment. The terms $M_A^2M_B^2$ cancel in the variance comparison. In increasing powers of $u$ against $1-u$ the coefficients of $M_A^2 S_B$ are
+$$
+m_8^2 s'_8,\quad m_8^2 s'_1+2m_8m_1 s'_8,\quad
+2m_8m_1 s'_1+m_1^2s'_8,\quad m_1^2 s'_1,
+$$
+with primes marking B's quantities. Subtract the reverse. For Thin sample both mixed comparisons have signs $(0,+,+,+)$. For Early buyer both taker comparisons have $(+,+,+,+)$. For Wide concession maker against mixed gives $(+,+,+,0)$ and against taker $(0,+,+,+)$. These are strict wins on the entire open interval. On Thin sample at $u=0$ maker ties mixed. On Wide concession at $u=1$ the same two tie. A zero mean with zero variance contributes no ranking.
+
+### What if the early reduction is missed?
+
+Keep the selected openings. Suppress the second dispatch before it incurs a message, leave its sample empty, and fund the full position through the actual later closing trade. Recompute the last timestamp even if the intended reduction was immediate. At Early buyer the following amounts are per visit.
+
+| Mode | Normal cash | Cash with no reduction | Normal risk-adjusted score | Score with no reduction |
+|---|---:|---:|---:|---:|
+| Maker | 1.611328125 | 1.1328125 | .873046875 | −.09765625 |
+| Taker | 1.296875 | −.8359375 | 1.296875 | −1.8203125 |
+| Mixed | 2.5546875 | 1.515625 | 1.81640625 | −1.4375 |
+
+A calendar that drops the entire second dispatch with independent probability $p$ gives taker positive mean only for $p<332/546$ by linear interpolation. If the ticket actually left and its confirmation alone is missing, reserve it until reconciled. The unpaid-message branch above would misstate that loss. A lost final close leaves actual exposure in the following hour. No fresh visit is allowed on that path.
+
+### Checking the premium dispatcher
+
+The dispatcher requires more than a possible first sample. A report of $V$ contracts and $y$ matched dealer lots implies earlier volume $V-y$. The date, chosen order at that earlier volume, confirmed size and signed total must agree. A preliminary version admitted 430 of 1,066 reports for valid alternative orders. For example the taker on Thin sample declines eight earlier lots. A reported two-lot short at the immediate price with total volume ten and signed amount 758 cannot then justify a reduction. The corrected policy rejected all 1,066 alternatives. An actual unexpected fill still requires reconciliation and management of the real position. A rejected statement alone never releases inventory.
+
+At the two size limits across 126 plans, 2,462 reachable statements gave the intended roles, prices, quantities and expiry under the shared immediate and passive matcher. Another 7,386 translations checked a later visit, the last scheduled monthly visit and the supported clock boundary. The harness rejected 96,018 malformed observations, 9,848 mismatched roles or markets and 8,092 altered instructions. The independent signed histories, holdings and both generated tables agreed after the change. The first complete individual check on Darwin arm64 with Python 3.9.6 exercised 218,144 calls. Its maxima were .745584 ms elapsed, .077917 ms thread time, .496764 seconds preparation and 188,121,088 bytes process high-water memory. The operating system can still miss a release. These observations cover the tested machine.
+
+For a wider simultaneous intervention than the three schedules, enforce $5\le g\le8$, $1\le b\le8$, $c\le3/4$, $f\le16$, $a,v\le32$. An eligible unit costs at most $64+1+3-5+32=95$ net of its opening concession under adverse news. An early unit costs at most $9-5+32=36$. Thus $D\le192.25$ after three messages and the broader conservative 360-visit requirement is $3394.25+359(192.25)=72412$. Larger message charges could invalidate this bound.
+
+**Earlier rules on their own terms.** Inserting an earlier public trade with identical price and one versus eight lots left every first instruction unchanged on 144 paired M08 and 1,536 paired M17 reports. Of these, 120 and 1,280 respectively submitted orders. Neither policy uses that volume in its initial price or size. H10 opens on a fresh client and hedge schedule with no preceding spot purchase. It has no pending premium subtotal in its order state. Identical instructions at fixed parameters survive a sequence of parameter changes. The trade feed itself can remain public.
+
+* On [M08's Split settlement](../medium/M08-funding-entitlement-at-the-settlement-cutoff.md#11-neighbours-and-when-to-choose-it), retain H13's externally assigned initial direction independent of the realized fixing. Give the rival both sizes, silence, immediate or passive execution and both passive expiry choices. For each fixing magnitude and side relative to the fixing, minimize conditional expected exponential loss over those seven tickets, granting terminal marking without disposal charges. The 672 paid paths at the centre give .965013872 against M08's .956073121, lower preferred. If the mandate is allowed to follow the fixing sign this restriction disappears.
+* On [M17's Frequent blocks](../medium/M17-principal-concession-for-a-financed-disposal-program.md#11-neighbours-and-when-to-choose-it) grant the best M17 disposal program, the current concession and the actual disposal schedule before entry. Restrict intake to two contracts. Comparing each feasible size with silence in each of the four concession and schedule states yields .413930467 against M17's .293125705 for the same exponential loss. The difference is at least .100169229 on $63/64\le a\le1,\ 0\le b\le1$ in **M17's** probabilities. Each fixed program has a bilinear expected loss. Compare at all four corners.
+* On [H10's Slow refill](../hard/H10-internalizing-client-inventory-versus-paying-transient-hedge-impact.md#11-neighbours-and-when-to-choose-it), retain the two funded wallets and optimize the client side without access to a spot purchase. This earns $35497/4096$ after risk charges against $255834685/16777216$ with the supplier. H13's position reduction changes the traded premium. It cannot purchase stock from the supplier.
