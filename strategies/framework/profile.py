@@ -1036,6 +1036,15 @@ class Market:
             move = self.news_move
             adverse = move*float(law.active*law.response)
             displacement = self.grid.tick*sqrt(4+5*float(law.far))
+        if product == "spot" and isinstance(self.customer_demand, ParentSession):
+            law = self.customer_demand
+            if h != law.at(law.slots):
+                raise ValueError("use a full routed customer visit")
+            nu = probability = float(law.activity*law.contact)
+            gross = nu*z*w/h
+            displacement = (law.gap+2.5)*self.grid.tick
+            expected_news = 1.
+            move, adverse = self.news_move, self.informed_move
         if product == "perpetual" and isinstance(self.customer_demand, InterestSession):
             law = self.customer_demand
             if h != law.at(law.slots):
@@ -1119,7 +1128,7 @@ class Market:
                     news_events_per_decision=expected_news, news_half_spreads=move/w)
 
     def _tariff_multiple(self, venue):
-        return 1 if isinstance(self.customer_demand, DeliverySession) else venue
+        return 1 if isinstance(self.customer_demand, (DeliverySession, ParentSession)) else venue
 
     def trading_fee(self, kind, venue=1, previous_maker_volume=0, tier_enabled=False):
         if venue not in (1, 2) or kind not in ("maker", "taker"):
@@ -15963,6 +15972,265 @@ class RaceRound:
                     roi_options={days:dict(max_enumeration_ops=512,max_lattice_bins=524288,
                                           wrap_tolerance=1.e-14,lattice_loss_cutoff=.5)
                                  for days in (1,30)})
+
+
+@dataclass(frozen=True)
+class ParentSession(_ScheduledFIFO):
+    """Two local sell limits from one parent, then a single residual routing decision."""
+    gap: int
+    activity: Fraction
+    survival: Fraction
+    wide_a: Fraction
+    contact: Fraction
+    reach: Fraction
+    costly: Fraction
+    par = 8192
+    wallet = 163840
+    capital = 2*wallet
+    dates = (600, 2700)
+    slot = slots = 60
+
+    def __post_init__(self):
+        if type(self.gap) is not int or not 1 <= self.gap <= 16:
+            raise ValueError("expected an integer concession in 1–16 ticks")
+        for key in ("activity", "survival", "wide_a", "contact", "reach", "costly"):
+            x = getattr(self, key)
+            if not _band_input(x) or not 0 <= x <= 1:
+                raise ValueError("invalid customer probability")
+            object.__setattr__(self, key, _band_number(x))
+        if not 0 < float(self.reach) < 1:
+            raise ValueError("expected decreasing reach")
+        self._check_clock()
+
+    @lru_cache(maxsize=128, typed=True)
+    def touch(self, final, mark):
+        if final:
+            return Touch(mark-1, mark+1, 2, 2)
+        ask = mark-self.gap
+        return Touch(ask-5, ask, 2, 1)
+
+    @staticmethod
+    def allocation(orders, residual, wide_a, discount2, toll):
+        """Maximize proceeds over retention. Count only venues used in the new sweep."""
+        (i, n), (j, m) = orders
+        ca = min(n, 1+wide_a) if i > 0 else 0
+        cb = min(m, 2-wide_a) if j > 0 else 0
+        # With two lots the only split is (1,1). A single site takes
+        # its full eligible residual only when its bid beats retention.
+        a = min(ca, residual) if 2*i < discount2 else 0
+        b = min(cb, residual) if 2*j < discount2 else 0
+        da, db = discount2-2*i, discount2-2*j
+        if a and b and residual == 2 and da+db-2*toll > max(a*da, b*db):
+            return 1, 1
+        if (a*da, a) >= (b*db, b):
+            return a, 0
+        return 0, b
+
+    @lru_cache(maxsize=4096)
+    def fills(self, orders, toll, reach):
+        """Aggregate equivalent outcomes after receipt of both first expiry reports."""
+        weights = {}
+        x, h, s = self.activity, self.contact, self.survival
+        if x < 1:
+            weights[0, (0, 0)] = 1-x
+        def early(level):
+            return ((0, 1-s), (1, s)) if level == 0 else ((0, Fraction(1)),)
+        for a, pa in early(orders[0][0]):
+            for b, pb in early(orders[1][0]):
+                for wide, pw in ((0, 1-self.wide_a), (1, self.wide_a)):
+                    for limit, pl in ((0, 1-h), (3, h*(1-reach)), (8, h*reach)):
+                        prob = x*pa*pb*pw*pl
+                        if not prob:
+                            continue
+                        i, j = self.allocation(orders, 2-a-b, wide, limit, toll)
+                        key = 1, (a+i, b+j)
+                        weights[key] = weights.get(key, 0)+prob
+        return tuple((z, q, w) for (z, q), w in weights.items())
+
+    def debit8(self, orders, stock, fee8, cost8):
+        return tuple((8*(self.par-self.gap-i)+fee8)*q+cost8*bool(n)
+                     for (i, n), q in zip(orders, stock))
+
+
+def parent_preset(name, *, news, adverse, fee=.125, cost=.125, **inputs):
+    law = ParentSession(**inputs)
+    v, a = _count(news), _count(adverse)
+    if (not 1 <= min(v, a) <= max(v, a) <= 32
+            or any(not _reported_number(t) or not 0 <= t <= lim or (8*_band_number(t)) % 1
+                   for t, lim in ((fee, 16), (cost, 1)))):
+        raise ValueError("expected bounded integer moves and charges in eighths")
+    base = _inventory_service_market(maker=fee, taker=fee, message=cost, decision=3600.)
+    return replace(base, name=name, customer_demand=law, capital_mark=law.par,
+                   half_spread=2.5, size_benchmark=2., size_at_depth=2, size_law=((2, 1.),),
+                   kappa=-log(float(law.reach)), news_move=v, informed_move=a,
+                   informed_probability=float(law.activity), signal_rate=0., reversion=0.,
+                   dislocation=0., snapshot_interval=60., message_window=60., observation_delay=12.,
+                   effect_delay=12., second_effect_delay=12., shared_venue1_spot_quote=False,
+                   max_messages=2, max_orders=2)
+
+
+class ParentWindow(NamedTuple):
+    source: int
+    time: int
+    toll: int
+    mark: int
+    books: tuple
+    stock: tuple
+    debit8: tuple
+    pending: tuple = ()
+    secured: bool = False
+
+
+class ParentVisit(NamedTuple):
+    weight: Fraction
+    toll: int
+    opening: tuple
+    active: int
+    stock: tuple
+    move: int
+    cash: tuple
+
+
+@dataclass(frozen=True)
+class ParentRound(_ScheduledRound):
+    """Buy only the shares assigned by one customer. Sell the confirmed stock locally."""
+    block_seconds: float = 3600.
+
+    def states(self, env):
+        law = env.customer_demand
+        a, v = env.informed_move, env.news_move
+        if (self.block_seconds != 3600 or not isinstance(law, ParentSession)
+                or env != parent_preset(env.name, news=v, adverse=a, fee=env.maker_fee,
+                                        cost=env.new_cost, **vars(law))):
+            raise ValueError("expected the two-book customer schedule")
+        return (0,)+tuple(sorted({-a-v, -a+v, -v, v}-{0}))
+
+    def observe(self, state, env):
+        return env.customer_demand
+
+    @staticmethod
+    def _orders(env, mode, final, view, pair):
+        if type(pair) is not tuple or len(pair) != 2:
+            raise ValueError("both venues require a decision")
+        result = []
+        for venue, (intent, touch, q) in enumerate(zip(pair, view.books, view.stock), 1):
+            if intent is None:
+                if final and q:
+                    raise ValueError("local close missing")
+                result.append((-1, 0))
+                continue
+            side = -1 if final else 1
+            if (type(intent) is not QuoteIntent or type(intent.side) is not int or intent.side != side
+                    or type(intent.size) is not int or not 1 <= intent.size <= 2
+                    or not _band_input(intent.reservation) or intent.reduce_only is not False
+                    or type(intent.priority_rate) is not int or intent.priority_rate
+                    or intent.expiry_clock != "time" or not _integer(intent.good_through)
+                    or intent.good_through != view.source+55 or env.effect_at(view.time, venue) != view.source+24):
+                raise ValueError("invalid routed customer ticket")
+            order = mode_order(mode, side, intent.reservation, intent.size, touch, env.grid,
+                               env.trading_fee("maker", venue), env.trading_fee("taker", venue),
+                               good_through=intent.good_through)
+            if order is None or order.lots != intent.size:
+                raise ValueError("unavailable child size")
+            take = order.kind == "ioc"
+            if final:
+                if take != (mode == "taker") or order.limit != view.mark-int(take) or order.lots != q:
+                    raise ValueError("incorrect local restoration")
+                level = int(take)
+            else:
+                level = touch.ask-order.limit
+                if level not in (0, 1, 2) or take != (level == 0) or (take and order.lots != 1):
+                    raise ValueError("outside the authorized customer menu")
+                if order.lots*(order.limit+env.maker_fee)+env.new_cost > env.customer_demand.wallet:
+                    raise ValueError("local quote is unfunded")
+            result.append((level, order.lots))
+        return tuple(result)
+
+    @lru_cache(maxsize=64)
+    def visits(self, env, mode, decision, trace=None):
+        self.states(env)
+        law = env.customer_demand
+        a, v = env.informed_move, env.news_move
+        f8, c8 = int(8*env.maker_fee), int(8*env.new_cost)
+        zero = (0, 0)
+
+        @lru_cache(None)
+        def send(final, toll, mark, q, paid):
+            src = law.dates[final]
+            view = ParentWindow(src, src+12, toll, mark, (law.touch(final, mark),)*2,
+                                q, paid, secured=True)
+            orders = self._orders(env, mode, final, view, decision(view, env, mode))
+            if trace is not None:
+                trace(view, orders)
+            return orders
+
+        rows = []
+        for toll, prior in ((0, 1-law.costly), (2, law.costly)):
+            if not prior:
+                continue
+            orders = send(False, toll, law.par, zero, zero)
+            entered = sum(n > 0 for i, n in orders)
+            for z, q, p in law.fills(orders, toll, law.reach):
+                paid = law.debit8(orders, q, f8, c8)
+                lots = sum(q)
+                if lots > 2*z or any(y > n for y, (_, n) in zip(q, orders)):
+                    raise ArithmeticError("routed more than the parent or the child")
+                for news in (-v, v):
+                    change = news-a*z
+                    mark = law.par+change
+                    closes = send(True, toll, mark, q, paid)
+                    sale8 = sum((8*(mark-t)-f8)*n-c8*bool(n) for t, n in closes)
+                    tickets = entered+sum(y > 0 for y in q)
+                    improvement = sum(i*y for (i, _), y in zip(orders, q))
+                    spread = improvement-Fraction(5*lots, 2)-lots*(mode == "taker")
+                    cash = (spread, -Fraction(2*f8*lots, 8), Fraction((2*law.gap+5)*lots, 2),
+                            -a*z*lots, news*lots, 0, 0, -Fraction(c8*tickets, 8))
+                    if sale8-sum(paid) != 8*sum(cash):
+                        raise ArithmeticError("two local balances disagree with consolidated gain")
+                    rows.append(ParentVisit(prior*p/2, toll, orders, z, q, change, cash))
+        if sum(row.weight for row in rows) != 1:
+            raise ArithmeticError("incomplete parent law")
+        return tuple(rows)
+
+    def branches(self, state, env, mode, decision):
+        for row in self.visits(env, mode, decision):
+            yield MarketBranch(row.move, row.weight, row.cash, row.move-state)
+
+    def timing(self, env, mode, algorithm, trace=None):
+        law = env.customer_demand
+        rows = self.visits(env, mode, algorithm(law, env, mode), trace)
+        close = 2724 if mode == "taker" else 2754
+        held = {0: Fraction(1)}
+        for row in rows:
+            early = sum(q for (i, _), q in zip(row.opening, row.stock) if i == 0)
+            for q, dt in ((early, 30), (sum(row.stock), close-654)):
+                if q:
+                    mass = row.weight*dt/3600
+                    held[q] = held.get(q, 0)+mass
+                    held[0] -= mass
+        if held[0] < 0 or sum(held.values()) != 1:
+            raise ArithmeticError("invalid aggregate inventory clock")
+
+        def fit(seconds):
+            if seconds != self.block_seconds:
+                raise ValueError("use one full routed visit")
+            # Successive displacements are iid. Their difference has zero third moment.
+            center = sum(r.weight*r.move for r in rows)
+            mean = sum(r.weight*sum(r.cash) for r in rows)
+            variance, fourth = (sum(r.weight*(r.move-center)**n for r in rows) for n in (2, 4))
+            cross, square = (sum(r.weight*(sum(r.cash)-mean)*(r.move-center)**n
+                                 for r in rows) for n in (1, 2))
+            return dict(beta=float(cross/(2*variance)), gamma=float(square/(fourth+variance**2)),
+                        status="exact")
+
+        options = dict(calendar_inventory=held, inventory_extrema=max(held), convexity_at=fit,
+                       roi_options={days: dict(lump_cash=True, max_enumeration_ops=0,
+                                              max_lattice_bins=524288, wrap_tolerance=1.e-14,
+                                              lattice_loss_cutoff=.5) for days in (1, 30)})
+        if not any(n for r in rows for _, n in r.opening):
+            options["tail"] = dict(lower="bounded", upper="bounded", constant_wealth_path=True,
+                                   basis="No opening or closing order on either book.")
+        return options
 
 
 @dataclass(frozen=True)
