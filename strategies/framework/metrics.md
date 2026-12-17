@@ -13737,3 +13737,383 @@ $$
 The last step uses the same equal-prior identity as E15. Endowed stock earns zero in expectation. A single spot book permits at most $(1-x)2.875$ expected spread after maker fees but before submission charges. At $\delta\le.15$ the earlier region gives $E e^{-.05Y}\ge e^{-.05(.1\cdot2.875+.15\cdot4.9)}>.95015989$ even allowing notice of inactivity. All M07 losses are below .93619906. Even the latest B1 midpoint alone would violate the information bound. Conditional on activity, 96 and 104 disclose the direction and 100 leaves the signs tied, giving total variation .5.
 
 Starting A1 with one share and 150 cash plus 250 idle, 520 funded opening paths checked every distinct one-ticket price from the same-side touch through immediate execution, and abstention. For all 52 width, order and customer combinations the spot images and reports through first settlement agreed across hidden outcomes. The largest gain against the opening midpoint after costs was zero at width one and 2.865 at width four. Across $x=.90,.94,.97$, $D=4.5,4.65,4.9$, $a=.98,.99,1$ and all modes, direct cash checks matched 3,024 M07 settlements including 432 inactive cases. The 81 one-visit transforms agreed within $8\cdot10^{-16}$ absolute.
+
+## Moving one bundle between two books
+
+[H05](../hard/H05-restocking-a-depleted-trading-location-by-delivery.md) commits one bundle to the [delivery service](environment.md#two-spot-books-with-a-delivery-service). The tests below ask separately whether dispatch improves the dealer's objective, how long a share is unavailable, and what error a forced arrival would introduce into the loss distribution. They also check the balances at every departure, fill and repurchase. All markets and service paths are illustrative.
+
+Use one unit of cash per tick-lot. In this section $w=w_D$ denotes the probability of no delivery in 30 seconds after the fixed part of the delay. The opening half-spread is two ticks. In the delivery tables market 1 is Dear late stock, 2 is Durable first bid and 3 is Fading premium. A visit boundary is the instant before dispatch. A ready share is confirmed locally. A pending share has a known destination and no receipt yet. These labels describe information. Physical ownership can change earlier.
+
+### Checking the delivery decision independently
+
+The dealer must keep one bundle of $n$ shares together between service visits. One or two shares may be sold, subject to that bundle, and the actual number sold must be bought back on that same book. Every sale and replacement incurs a separate order. With no transfer, the dealer can choose either book initially and use any mixed execution rule, but cannot move its bundle to the other book by selling on one and buying on the other. Contractual permission for such a trade or separate stocks at both sites would require another comparison. [T §2.8] [T §14.4] [arXiv:1812.00595 pp. 7–18]
+
+Use $z=127/128$ and minimize the exponential growth factor for gain in eighths of a tick-lot. Separate earlier sunk costs. Every fill or missed sale *after credit* ends the visit at that location with the same available stock. Thus the continuation factor multiplies every opening action by the same positive number. At the last opening compare the conditional expected payment factor for each permitted price and silence. Use the preset tariffs here. A submission that misses costs one eighth. A hit selling $k$ at premium $D_i+d'$ costs two tickets and replaces $k$ shares at par plus $X$, one extra tick for taker. Its payment in eighths is
+$$
+g_i=8k(D_i+d'-X-1/4-\mathbf1_{\rm taker})-2.
+$$
+Average $z^{g_i}$ conditional on a hit. On a passive offer at the second opening, $b=1$ is certain given execution. Earlier misses leave $b$ unobserved. Write $H$ for the smallest second-opening factor. If the share is already at the first site, the residual continuation after skipping the first or missing is $N=1+p(H-1)$. Use $N$ after silence or $z^{-1}N$ after a missed first order to calculate the least first-opening factor $E$. If the share is at the opposite site, only the later buyer can reach it, giving $O=1+(1-p)(H-1)$. For $p\ge1/2$, $E\le N\le O\le1$. In particular without shipment the least possible factor per visit is $L=(E+O)/2$. The fresh location is independent and the next stock stays put, so conditioning on the entire past and iterating proves an $L^t$ lower bound over $t$ visits, achieved by repeating these actions. The strongest rival can optimize over the entire mixed menu.
+
+**Verification by paths.** Expand every first-location outcome, whether the second stays or switches, all four pairs of signs $b,j$, both order sizes and the earliest usable receipt. For a shipment its four receipt probabilities are $1-w,w-w^3,w^3-w^7,w^7$. For old pending stock replace the powers by $2,4,8$. If there is no shipment the receipt is already in hand. Enumerate first hits, second hits after a miss or skipped first opportunity, and all no-sale alternatives. Charge every missed instruction. Group each branch by actual operating gain in eighths, $X$, and whether a receipt is still missing. Multiply the grouped probabilities by $z^{8G}$ and sum into the two-column row.
+
+For each of four hold-or-send maps use that enumeration to get a ready/pending matrix $(a,b';c,d)$ with both signal cases averaged. Its larger eigenvalue is $\lambda=(a+d+\sqrt{\mathcal D})/2$ with $\mathcal D=(a-d)^2+4b'c$. Test the column $(\lambda-d,c)$ for positivity. For each observed location separately subtract the chosen row from the alternative row to obtain $(u,v)$. The sign of
+$$
+u(a-d)+2vc+u\sqrt{\mathcal D}
+$$
+must be nonnegative. When the rational and radical parts have opposite signs, compare their squares by integer arithmetic and keep the sign of the larger absolute term. Strict results select just one map per forecast. This calculation is exact for all three presets because $r$ has rational square root and all forecast gains have integral eighths. The row test is made under each forecast. Only then take its controls back to the original physical probabilities and prices. [C5 pp. 105–107] [C10 p. 246]
+
+All 126 cases hold when the first customer is local and send otherwise. The smallest difference between quote choices exceeds .00001622459. The smallest alternative minus chosen dispatch value with ready value normalized to one exceeds .07125215. The minimum physical mean gain per visit is above 2.28757. The minimum physical difference $L_{\rm mixed}-\lambda$ is above .00347721, for the first market’s one-lot taker. Seventeen of 54 one-lot forecast interventions and twelve of 54 two-lot interventions change a quote. With the two-share bundle the first market changes its mixed first action from joining to improving, and the second changes from improving to taking. Neither switch is explained by scaling all one-lot cash amounts proportionally.
+
+In each cell the letters name the first and second choices if eligible. I improves, J joins, T takes, and a dash skips. Columns vary one forecast at a time. The numbers in the first column follow the illustrative preset order. M, T and X stand for maker, taker and mixed.
+
+| Market | Lots | Mode | Truth | κ ×.5 | J ×.5 | A ×.5 | κ ×1.5 | J ×1.5 | A ×1.5 |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | 1 | M | II | JJ | II | JI | II | JI | JJ |
+| 1 | 1 | T | TT | TT | TT | TT | TT | TT | TT |
+| 1 | 1 | X | JT | JT | IT | JI | IT | JT | JT |
+| 2 | 1 | M | II | JJ | II | II | II | II | II |
+| 2 | 1 | T | TT | TT | TT | TT | TT | TT | TT |
+| 2 | 1 | X | IT | JJ | IT | II | IT | IT | IT |
+| 3 | 1 | M | IJ | IJ | IJ | II | II | IJ | IJ |
+| 3 | 1 | T | TT | TT | TT | TT | TT | T– | T– |
+| 3 | 1 | X | TJ | TJ | TJ | TI | TI | TJ | TT |
+| 1 | 2 | M | II | JJ | II | II | II | II | JJ |
+| 1 | 2 | T | TT | TT | TT | TT | TT | TT | TT |
+| 1 | 2 | X | IT | JJ | IT | II | IT | IT | JT |
+| 2 | 2 | M | II | JJ | II | II | II | II | II |
+| 2 | 2 | T | TT | TT | TT | TT | TT | TT | TT |
+| 2 | 2 | X | TT | TT | TT | TT | TT | TT | TT |
+| 3 | 2 | M | IJ | IJ | IJ | II | II | IJ | IJ |
+| 3 | 2 | T | TT | TT | TT | TT | TT | T– | T– |
+| 3 | 2 | X | TJ | TJ | TJ | TI | TI | TJ | TJ |
+
+To check Sharpe independently, let $p_i$ be the probability of ending pending given a ready or pending start $i=0,1$ and $m_i$ the conditional mean of $G$. Put $\pi_1=p_0/(1-p_1+p_0)$ and $m=\pi_0m_0+\pi_1m_1$. Choose $h_0=0,h_1=(m_1-m_0)/(1-p_1+p_0)$. The increment $G-m+h_{i'}-h_i$ has zero conditional mean by substitution. Its stationary squared mean $V$ adds over visits because every earlier increment is measurable before a later one. The endpoint correction is bounded, so after division by visits its variance and covariance with the sum vanish, the latter by the square-root bound. The same applies to the stock revaluation. This gives $m/\sqrt{240V}$ per square root second. All physical means, asymptotic variances, Sharpe rates and exponential roots agreed with a separate calculation by differentiating the two-state characteristic equation, to absolute differences below $5\cdot10^{-12}$.
+
+The calculator gives the following operating loss factors per visit at the three centres for one lot. Lower is better. For the fourth column of results, keep the optimized mixed prices and suppress both dispatches. Restrict the transition matrix to states reachable from ready A1 before taking its continuing root. The other wallet and all pending states are then unreachable. The results agree with the independently summed scalar $L$.
+
+| Service | Maker | Taker | Mixed | Best nonshipping mixed |
+|---|---:|---:|---:|---:|
+| Dear late stock | 0.801078856 | 0.867905915 | 0.794858845 | 0.871383134 |
+| Durable first bid | 0.817348159 | 0.843768123 | 0.815957241 | 0.865736157 |
+| Fading premium | 0.858669621 | 0.881002661 | 0.835176852 | 0.889429334 |
+
+### How far can the market inputs move?
+
+Fix the appointment premiums, shocks, fee schedule and bundle. Allow **each** of $(w,p,x,s_1,s_2,r)$ to vary within distance $\epsilon$ of its stated probability, intersected with its domain. The dealer and its rival both know the changed market. At a fixed continuation each action factor is affine in its hit probability. That probability is monotone in $x,s_i,r$ and the hit's conditional price distribution does not depend on their levels. Evaluate a fixed action at both the all-low and all-high endpoints of these three coordinates. Take their maximum and then the minimum over actions to get an upper bound on the best factor. Replacing maximum by minimum gives a lower bound. The no-order choice is included. Apply first at the last sale, then at the first sale with the bounded continuation. To upper-bound $N,O$ use the upper $H$ and respectively the lower endpoints of $p,1-p$, since $H\le1$. Reverse these choices for lower bounds. Every action has a nonnegative coefficient on its continuation. This permits different extremizers at the two stages and gives valid bounds even with the same $x$ used twice.
+
+Use $h=5/4$ for an upper test on a receipt still missing. For receipt survival probabilities $a_1,a_2,a_4$ define
+$$
+B=(1-a_1)E+(a_1-a_2)N+a_2+a_4(h-1),\qquad
+C=(1-a_2)O+a_2+a_4(h-1).
+$$
+$B$ applies when the destination coincides with the first signal, $C$ otherwise. Both increase weakly in all survival probabilities by $E\le N\le O\le1$. Use the upper endpoint of $w$ throughout. Write $B_s$ using powers $1,3,7$ and $B_p,C_p$ using powers $2,4,8$. Sending only on mismatch has growth factor at most
+$$
+U=\max\!\left\{\frac{\overline E+z^{-(2+n)}\overline B_s}{2},
+\frac{\overline B_p+\overline C_p}{2h}\right\}.
+$$
+Indeed each conditional row averaged over locations, applied to $(1,h)$, is at most $U$ times its starting component. Iterating the inequality bounds the expected exponential payment by a multiple of $U^t$. The optimized delivery policy can do at least as well. Against any nonshipping policy use the mixed-menu lower bound $L_-=(\underline E+\underline O)/2$. The strict inequality $U<L_-<1$ guarantees preference and positive mean, since convexity of the exponential gives $8\log(z) E[G_{\rm sum}]\le \log E[z^{8G_{\rm sum}}]$.
+
+At $\epsilon=.003$ the bounds for one share are as follows. Each entry is rounded to nine decimals.
+
+| Market | Maker $U$ | Taker $U$ | Mixed $U$ | All nonshippers $L_-$ |
+|---|---:|---:|---:|---:|
+| 1 | .802286458 | .869468234 | .796829781 | .870132960 |
+| 2 | .819348684 | .846136978 | .818339848 | .864616970 |
+| 3 | .859744401 | .882232326 | .836605183 | .888957702 |
+
+The smallest gap over those nine comparisons exceeds .00066472. For two shares it exceeds .00380651. Maker and mixed alone satisfy the same strict inequalities on the larger box $\epsilon=.05$, with gaps exceeding .00397182 and .00104179 for one and two shares. These bounds require operating credit and local replacement of any sale. A rival that can start with widely distributed dedicated stock for the same capital could remove the delivery advantage.
+
+### When does delivery become too slow?
+
+Hold all other inputs fixed. Now $L=(E+O)/2$ uses the *same* mode as the prospective shipper. Let $K=z^{-(2+n)}$ and $w=\exp(-30/d_{\rm AB})$. If $w^8<L$, the no-dispatch test column with ready value one has pending value
+$$
+h_0=1+\frac{w^2(N-E)+w^4(2-N-O)}{2(L-w^8)}.
+$$
+To see this, set $Lh_0=(B_p+C_p)/2$ and collect the coefficient $w^8$ on the right. Thus $h_0$ increases with $w$ and is at least one. On a match, sending has cost $KC_s> E$ because $C_s\ge O\ge E$. On a mismatch the shipment beats staying when
+$$
+K[E+w(N-E)+w^3(1-N)+w^7(h_0-1)] < O.
+$$
+The left side increases strictly for the listed markets, from $KE<O$ to infinity as $w^8$ tends to $L$ from below. There is one cutoff. Above it, as long as $w^8<L$, the column proves optimality of retaining stock. At equality the hold decision wins the tie. Below the cutoff, sending on mismatches strictly improves the ready row and leaves the pending row equal. Both have a positive probability of reaching the improved row, so after two visits the upper growth bound is strictly below $L^2$. For that better rule the pending component normalized to ready value one is greater than $h_0$, because the pending row is unchanged while the root fell. A shipment on a match still cannot improve. The new averaged ready row is below $L$ and its matching contribution is still $E/2$, so the new mismatch contribution is below $O/2$. This verifies both decisions. If $w^8\ge L$, conditioning on a first shipment of positive probability at any finite date gives a lower growth bound $w^8$ from histories still pending thereafter. Never shipping attains $L$ from a ready start. In this last region do not treat the unreachable pending state as a source of losses for the hold policy.
+
+For each entry multiply the comparison by $2(L-w^8)>0$ and bisect in $w$ using exact rational signs. Above $L^{1/8}$ set the sign to “hold”. All 18 roots lie strictly between consecutive multiples of $2^{-72}$ below $L^{1/8}$. The table gives the limiting exponential **mean delay** $-30/\log w_*$ in seconds, excluding the deterministic 18 seconds to initiate delivery and 12 seconds for its report.
+
+| Market | Lots | Maker | Taker | Mixed |
+|---|---|---:|---:|---:|
+| 1 | 1 | 161.92290 | 158.57966 | 163.62349 |
+| 1 | 2 | 159.80713 | 156.62866 | 160.66819 |
+| 2 | 1 | 132.17045 | 128.28478 | 132.25778 |
+| 2 | 2 | 130.35018 | 128.06455 | 131.03202 |
+| 3 | 1 | 126.19625 | 122.41044 | 131.34635 |
+| 3 | 2 | 125.29705 | 122.78257 | 130.68146 |
+
+The preceding cutoffs extend the exponential law beyond the delivery module's operating range $1/4\le w\le2/3$. To test a switch within that range, use Durable first bid with $p=1/2$, retaining every other input except $w$. With two equally likely second locations, the first signal no longer forecasts the second. At $w=1/2$ every mode still sends on a mismatch. At $2/3$ every mode holds. Maker always improves at both sale times. Taker and mixed use immediate orders at both. The order decisions are unchanged as the delivery action changes.
+
+| Lots | Maker $w_*$ | Taker $w_*$ | Mixed $w_*$ | Corresponding mean exponential delays in seconds |
+|---|---:|---:|---:|---|
+| 1 | .660358493 | .651751399 | .664488525 | 72.29396, 70.07838, 73.39671 |
+| 2 | .657575150 | .655020126 | .665960861 | 71.56553, 70.90701, 73.79631 |
+
+The companion reproduced each action on both sides of all six exact $2^{-72}$ brackets, at $1/2$ and at $2/3$ for 24 decision checks. The exact input is the survival probability. A rounded display of the mean delay cannot resolve the two adjacent grid points. For the three original markets both location starts and both receipt conditions gave 504 distributions under 126 plans. All four forecast matrix coefficients agreed in every case. Grouping 48,608 calculator outcomes by $(8G,X,\text{pending at end})$ gave 16,300 probability masses, all equal to the independent path calculation.
+
+### Which mode leads as customer activity changes?
+
+Vary $x$ alone and let the dealer know its new value. Throughout each closed interval below, all three one-share modes keep their respective opening prices and ship only on a mismatch. All three earn positive edge. Each pair of numbers in a mode column gives its calculator Sharpe per square root second at the lower and upper endpoints.
+
+| Market | Activity $x$ | Maker | Taker | Mixed | Winner throughout |
+|---|---|---|---|---|---|
+| Dear late stock | .843 to .905 | .053263, .056329 | .039973, .041885 | .051078, .054006 | Maker |
+| Durable first bid | .693 to 1 | .047867, .064989 | .054577, .075216 | .050505, .069188 | Taker |
+| Fading premium | .512 to 1 | .029508, .051365 | .028272, .054924 | .038781, .071974 | Mixed |
+
+To verify the interiors use the [delivery comparison](#when-does-delivery-become-too-slow) at fixed prices. Write $E,H$ for the first and last eligible sale loss factors, $N=1+p(H-1)$, $O=1+(1-p)(H-1)$, $L=(E+O)/2$ and $K=(127/128)^{-3}$. Test each alternative action's loss minus the stated action's loss at each sale. Test $L-w^8>0$ and the cleared mismatch advantage
+$$
+2(L-w^8)\{O-K[E+w(N-E)+w^3(1-N)]\}
+-Kw^7[w^2(N-E)+w^4(2-N-O)]>0 .
+$$
+These strict signs verify both dispatch choices. Test each mean $m$ and variance $V$ per visit for positivity, then $m_i^2 V_j-m_j^2 V_i>0$ for winner $i$ against both rivals.
+
+Each outcome uses at most two hit or miss probabilities affine in $x$. Thus $E,H$, the first two raw gain moments by transition and $m$ have degree at most two. The receipt transition probabilities are constant. In the [conditional variance calculation](#checking-the-delivery-decision-independently), the state correction has degree at most two. Its squared contribution uses only those constant transition probabilities. Hence $V$ has degree at most four and every test has degree at most eight.
+
+For any test polynomial $P$ on $[l,r]$, expand $(1+t)^8P((l+rt)/(1+t))$ by rational interpolation at $t=0,\ldots,8$. Divide coefficient $j$ by $\binom8j$. The resulting nine numbers bound $P$ between their extremes because the weights $\binom8j t^j/(1+t)^8$ are nonnegative and sum to one, including the limiting right endpoint. All 702 numbers for the 78 tests are positive. Lower bounds across the three intervals exceed .0000035469 for the action differences, .8243 for $L-w^8$, .06373 for the cleared shipment advantage, 1.26678 for $m$, 8.36546 for $V$ and 13.8455 for the two squared comparisons in each market. At all 18 endpoints by mode the calculator reproduced the controls and agreed on mean, variance and Sharpe within $10^{-14}$ relatively.
+
+Each interval reaches the last thousandth before a change of control or the domain limit. At .842 on Dear late stock mixed improves its first price instead of joining. At .906 maker joins instead of improving. At .692 on Durable first bid mixed takes the first bid. At .511 on Fading premium taker skips the second opportunity. These are changes of action. Determining the best mode beyond them requires recomputing its cash law.
+
+### Does a confirmed inventory record measure transit risk?
+
+Take a visit boundary immediately before the dispatch at time zero. Measure subsequent physical time relative to that boundary. A report follows physical settlement by 12 seconds. Fix a symmetric deterministic plan. Let $a$ be the chance of sending conditional on a confirmed position. It equals half the number of first-request cases with dispatch. Write $v=w^7$, $u=w^8$, $w=\exp(-30/d)$, where $d$ is the mean random portion of physical delivery. A pending share is identified by its destination. With no dispatch a confirmed share stays put. Sending flips its destination and leaves the receipt pending at the next boundary with probability $v$. The same probability for an old pending delivery is $u$.
+
+The phase transition preserves columns taking the same values at both venues and columns with opposite signs. On the two subspaces the matrices in confirmed, pending order are respectively
+$$
+P_+=\begin{pmatrix}1-av&av\\1-u&u\end{pmatrix},\qquad
+P_-=\begin{pmatrix}1-2a+av&-av\\1-u&u\end{pmatrix}.
+$$
+The old closing mark adds only zero eigenvalues because every new mark is independent of both the new custody state and the past. The pending probability is $\pi=av/(1-u+av)$, and the mean number of shipments is $\lambda=(1-\pi)a$ per visit. In particular when $a=1/2$ the pending-state contrast has eigenvalue $u-v/2$. On $P_-$ the trace is $u+v/2$ and the determinant is $v/2$. For $0<w\le2/3$ the squared trace is at most $v^2(7/6)^2<2v$. Thus the pair is complex with modulus $\sqrt{v/2}>|u-v/2|$. The full relaxation clock is $-240/\log\sqrt{v/2}$ seconds. At $w=1/2$ the even contrast dies in a single visit, yet the full clock is 86.56170 seconds. For $a=0$ from A1 discard the unreachable venue and pending states. The remaining mark redraw has no positive relaxation time.
+
+With dispatch on both requests the larger modulus would be $(1-v-u+\sqrt{(1-v-u)^2-4(v-u)})/2$. Both roots are real and negative because $v+u<.1$ and $4(v-u)<.24$. The principal magnitude exceeds $.45$, and the even contrast has magnitude $v-u<.06$. The possibility of a long alternating transient matters when testing the model outside the optimal policy set. A nearly periodic case at $w=1/16$ gave a relative clock discrepancy of $1.64\times10^{-7}$ when taking a binary64 eigensolver's logarithm. For $a=1$ compute the distance to one as $4v/(1+u+v+\sqrt{(1+u+v)^2-8v})$ and use the logarithm of one minus that distance directly. A separate 64-digit calculation bracketed the negative root of the four-state determinant in 180 bisections. These unconditional dispatches need not occur in the policy.
+
+**Why always dispatch cannot win.** Normalize the positive right column at a ready state to one and call the pending value $h$. Write $P_0$ for the expected operating factor on old pending paths ending confirmed, still weighted by their original probabilities, and $R_0$ for the average factor when holding a ready share. A ready dealer can simulate an old pending receipt time and omit opportunities before it, so $R_0\le P_0+u$. The optimum satisfies $\rho\le R_0$ and $(\rho-u)h=P_0>0$. These imply $h\ge1$. Always dispatching gives the same distribution of first-customer locations relative to the new destination as never dispatching, removes some opportunities, has continuation at least one and pays a strictly positive toll. Thus this pair of dispatch decisions cannot minimize the factor.
+
+**Transit seconds.** For a new shipment, integrate the probability of a physical transfer still in progress over one visit. This gives $18+d(1-v e^{-12/d})$. Conditional on entering pending, the remaining time to the report is exponential of mean $d$, so the expected time in physical transit within the next visit is $d e^{-12/d}(1-u)$. The possible zero residual means that a share can already be at the destination without the dealer knowing. Since $\pi(1-u)=\lambda v$, the average physical cargo fraction is $T=\lambda(18+d)/240$. The extra fraction settled but lacking confirmation is $12\lambda/240$. For $w=3/8$ these fractions are .1011688183 and .0249869662, while the probability of an outstanding report at a visit boundary is only .0005213535.
+
+Let $D_k$ be the sum, over sale times and execution roles selling $k$ shares, of probability times $(180+\delta_{\rm buy}-60i-\delta_{\rm sale})/240$, with $\delta=12$ seconds for immediate trades and 24 for passive ones. At most one sale occurs per visit. The sale interval and physical transit are disjoint. Of calendar time, $T$ carries all $n$ shares in transit, $D_k$ carries $n-k$ at the destination and $1-T-\sum D_k$ carries $n$ there. For a positive dispatch probability split the destination weights equally. Without dispatch from A1 use only that site. Squared aggregate RMS is $n^2-\sum k(2n-k)D_k$. The settled sum alone understates it by $n^2T$.
+
+**Operating price response.** Use the stationary start and let $K$ be the number sold, $B=G+KX$, $E[K\mid b]=K_0+bK_1$, $E[B\mid b]=B_0+bB_1$. First sales and immediate second sales are independent of the new signs. For a fixed second passive price at $e$ ticks above the bid, every second passive hit requires $b=1$. It follows that $K_1$ equals the unconditional mean units on those hits and $B_1=K_1(D_2+e-2f-c/\bar k)$ with $\bar k=(n+1)/2$. Both contrasts vanish without that action. The purchase fee appears in this contrast, as does the closing instruction cost. The sale ticket is paid even on a miss.
+
+Use $V$ for the variance of the mark in this regression only. From $X=Ab+Jj(1+b/2)$, average first over $j$ to obtain
+$$
+E[X^2\mid b]=V+J^2b,\quad E[X^3\mid b]=3AJ^2+b(A^3+15AJ^2/4),\quad
+V=A^2+5J^2/4,\quad H_4=E[X^4]=A^4+15A^2J^2/2+41J^4/16.
+$$
+The price change $x=X-X_-$ has mean and third moment zero, second moment $2V$, and $\operatorname{Var}(x^2)=2(H_4+V^2)$. Because $X_-$ is independent of $G$, the remaining two covariances are $E[GX]$ and $E[G(X^2-V)]$. Substitute $G=B-KX$ and the conditional moments. Projecting $nx+G$ gives
+$$
+\beta=n+\frac{AB_1-VK_0-J^2K_1}{2V},\qquad
+\Gamma=\frac{J^2(B_1-3AK_0-5AK_1/2)}{H_4+V^2}.
+$$
+At the relaxation horizon for $1/4\le w\le 2/3$ and $a=1/2$, the price change is $-X_-$. The only dependent part of wealth is $-nX_-$, giving $\beta=n$ and $\Gamma=0$ for a nonsingular fit.
+
+**Independent checks.** The independent check expands both sites, both receipt states and the four previous shock pairs. It prices each message and each change of ownership at its actual time. Physical settlement intervals were integrated separately using 24-point Gauss–Legendre quadrature split at the settlement and report cutoffs. To evaluate multiple visits with transition $P$ and probability-weighted gain matrix $R$, power the matrix with diagonal blocks $P$, upper right block $R$ and lower left zero. Induction gives the upper right block as the probability-weighted cumulative gain by start and end. Removing a deterministic per-visit mean improves conditioning without changing the slopes. Finish with the physical partial-visit cash and price before solving the three normal equations.
+
+Six synthetic laws, four dispatch maps, 29 mode and quotation combinations and two bundle sizes gave 1,392 plans. The physical service ledger enumerated 343,256 branches. The largest calendar probability error was below $1.34\times10^{-15}$ and the largest squared RMS error below $1.07\times10^{-14}$. The second eigenvalue moduli agreed within $1.45\times10^{-15}$. With the closing mark moving 12 seconds before the purchase decision, 28,768 identified regression pairs agreed within $2.31\times10^{-14}$ and 4,292 horizons had no price change. Moving that mark to the purchase decision left 25,984 identified pairs on the shorter test calendar with the same error bound.
+
+On the three published market inputs, the checks covered all 522 combinations excluding always-dispatch. All four custody starts together gave 42,112 joint probabilities for paid gain, destination custody and new closing mark. The largest difference from the shared service calculator was below $1.12\times10^{-16}$. The largest differences in 2,610 calendar masses, 522 relaxation clocks and 870 identified regression pairs were below $5.56\times10^{-17}$, $2.85\times10^{-14}$ seconds and $4.45\times10^{-16}$ respectively. The same exercise on the 126 selected control and forecast combinations including both bundle sizes also passed.
+
+### Which states can be combined for the finite cash calculation?
+
+The truncated matrix series for a persistent chain can retain an exponentially small geometric term. Computing it by forming and reducing large rational numbers in every element of every matrix product became expensive. The shared calculator accepts `lump_cash=True` for enumerated discrete payments with no holding cash. Use it only for the numerical return distribution. Continuing rates, adjustment coefficients, inventory, physical simulation and timing still use the full location and mark law.
+
+Start with one group containing all states. For each state sum the exact probability of every pair of total gain and destination group. Give identical rows one label, distinguishing any different probability at any gain. Iterate until labels stop changing. A previous difference cannot disappear because summing child groups gives the old row. Every strict refinement increases the group count, so at most the original state count of passes suffices. At the fixed point every starting state in a group has the same one-step joint law of cash and next group. Inductively the same is true of accumulated cash at any number of whole steps. The initial probabilities sum within groups. A grouped state need not have a unique inventory or price. Do not use this argument to reduce the price regression.
+
+The check requires exact row sums of one, cash amounts that keep their value in binary64, and positive probabilities that remain positive. The reduced calculation uses numerical probabilities and centered moments. The retained cash lattice locates zero exactly. The independent integer checks below measure the remaining error. In maker mode the three reductions took 17, 12 and 13 states to 9, 6 and 7. A separate test with duplicated states, split branch masses and single-branch changes reduced 600 states over 120 kernels to 436. At 1, 3 and 17 steps, five wealth tilts including zero gave 1,800 transforms. The largest relative discrepancy was below $1.53\cdot10^{-14}$. Two unreportable cash grids were rejected before inversion.
+
+### What if the next visit starts before a shipment arrives?
+
+On Durable first bid the H05 taker earns about .146% more per second in a calculation that credits every outstanding unit at the visit boundary. That small error in expected cash hides a much larger one in the loss tail. The shortcut leaves the charges, same-visit availability and final mark unchanged. It treats the next visit as starting with usable stock. The physical calculation carries outstanding shipments until the dealer receives the credit report.
+
+| Taker calculation | Daily mean ROI | Daily lower 5% mean | Daily log strict loss | Monthly log strict loss |
+|---|---:|---:|---:|---:|
+| Keep every pending shipment | 2.75280420 | 2.42301559 | −201.233518 | −5951.675428 |
+| Force every shipment ready at each visit end | 2.75681305 | 2.42739791 | −201.936981 | −5972.682511 |
+
+The shortcut gives 49.487% of the one-day probability and about one part in 1.328 billion of the monthly probability. Both monthly probabilities are much smaller than the smallest positive binary64 number. These are ratios of illustrative model outputs. The whole range of effects matters if an approximation will be used to set limits.
+
+For a direct check let $s=w^7/2$ be the probability of ending pending after a ready start, $u=w^8$ the corresponding probability from pending, and $m_R,m_P$ the two conditional mean trading gains. All 63 one-lot rules dispatch exactly on a mismatch. An incoming unit at an arbitrary future visit is pending with stationary probability $s/(1+s-u)$. Thus the forced-credit overstatement of the per-visit mean is $s(m_R-m_P)/(1+s-u)$. Across all nine correctly specified rules the relative error is between .0207% and .1511%. On Durable first bid $w=.5$ gives $s=u=1/256$. Even there, where starting availability has no serial correlation after the initial visit, a pending outcome identifies an earlier opportunity missed and determines how soon the next opportunity can be used.
+
+**Terminal wealth.** Enumerate the two actual sites, both report states, both demand locations in order, the receipt interval, the two signs, each eligible fill or miss and the closing purchase. Debit each order and the toll when sent. On a one-lot sale the two customer sizes give identical paid quantity. Let $G$ be trading gain and $X$ the last price displacement. For receipt states $i,j$ in ready, pending, form
+$$
+M_{ij}(z)=E_i[z^{8G}\mathbf 1_{J'=j}],\qquad
+b_i(z)=E_i[z^{8(G+X)}].
+$$
+The entire pair of polynomial rows is identical at the two sites after summing destinations by receipt. Exchanging sites preserves each probability and each payment. The mark differences telescope from par, so the wealth index has generating function $e_R^\top M(z)^{N-1}b(z)$ for $N=360$ and $10{,}800$. Its unit is an eighth of cash and the ROI divisor is 3,200. This reduction applies to trading cash and terminal wealth. The signed location still matters to the full relaxation calculation. To force readiness use $(M_{RR}+M_{RP})^{N-1}b_R$ instead. This allows transfers to fail to complete within the selling window while removing their effect on the next visit.
+
+**Moments and exponents.** All 63 policy labels reduce to 17 different pairs of laws. Their one-step probabilities have a common denominator no larger than $2^{35}$. Compute the first four raw moments with that denominator removed. For two consecutive matrices the order-$k$ moment is $\sum_{i=0}^k\binom ki A_i B_{k-i}$ by expanding the sum of the two payments and conditioning on the intervening state. Use integer products throughout, restoring the denominator once for each visit and dividing order $k$ by $8^k$. Center at the end. Compute continuing cumulants separately by differentiating $(\lambda-a)(\lambda-d)=bc$, with $a,b,c,d$ the four entries of $M$ in row order, $z=e^{\theta/8}$ and $\lambda(0)=1$. The coefficient of each successive unknown derivative is $2-a(1)-d(1)>0$. Taking log derivatives and dividing by 240 gives the rates.
+
+To enclose the two roots put $Q=(a-d)^2+4bc$. Then $2\lambda=a+d+\sqrt Q$. With primes denoting derivatives in $\log z$, the sign of $\lambda'$ is the sign of
+$$
+(a-d)(a'-d')+2(b'c+bc')+(a'+d')\sqrt Q .
+$$
+The derivative formula follows by multiplying $2\lambda'$ by $\sqrt Q$. For the adjustment coefficient take the sign of $2-a-d-\sqrt Q$. Clear denominators and compare squares only when the two summands have opposite signs. The growth at one has positive slope and a negative cash loop on the ready state makes growth unbounded towards zero. Convexity of log growth in $\log z$, with analyticity and these strict signs, isolates the minimum and the lower crossing. Bisect on the $2^{-96}$ grid, first for the minimum, then for the crossing to its left. If $q,r$ enclose the minimizer and all step indices exceed or equal $-L$, each entry on that interval is at least $(q/r)^L$ times its value at $q$. Applying both matrices to the positive eigenvector at $q$ and iterating gives
+$$
+(q/r)^L\lambda(q)\le\min\lambda\le\lambda(q).
+$$
+Enclose the scaled square root by adjacent integers and round log endpoints outwards at 64 digits. Across the 17 laws the maximum widths are below $2.17\cdot10^{-30}$ for the loss rate and $1.35\cdot10^{-28}$ for the adjustment coefficient.
+
+**Quantiles, shortfall and losses.** Use the [integer product bounds](#verifying-the-two-queue-return-law) with these changes for state dependence. Let $t=1$ for the ordinary distribution. For rare losses use a positive rational $t<1$ on a $2^{-18}$ grid near the minimum of $\lambda$. Choose a positive rational $v$ with $v_R=1$, close to a right eigenvector of $M(t)$. For $t=1$ use the vector of ones. Set
+$$
+C_t=\max_i(M(t)v)_i/v_i,\qquad D_t=\max_i b_i(t)/v_i .
+$$
+At index $k$ multiply the transition mass from $i$ to $j$ by $t^k v_j/(C_t v_i)$ and the terminal mass from $i$ by $t^k/(D_t v_i)$. Every row now sums to at most one. All vector factors cancel over a path starting ready. This proof only needs a positive vector. Its closeness to the eigenvector affects efficiency.
+
+Round each scaled mass down at $U=10^{30}$. Multiply matrices of integer polynomials, adding over the intermediate receipt before dividing down by $U$. Each coefficient of the sum is at most $U^2$, so groups of 61 decimal digits suffice. Bound each error by its maximum omitted row mass over all coefficients and destinations. For lower arrays $A_0,B_0$ approximating $A,B$, the difference $(A-A_0)B+A_0(B-B_0)$ has this norm at most the sum of the two error bounds since all row sums are at most one. Add one unit $1/U$ per output coefficient in a row for rounding. Retain this bound even after dropping zero endpoint coefficients. The 918 matrix products needed at most 139,167 cells per polynomial before trimming.
+
+At $t=1$ measure missing mass directly against one. It stayed below $9.055\cdot10^{-24}$. For every lower quantile $j$ the cumulative lower mass through $j-1$ plus the missing mass lay below the desired fraction, and the cumulative lower mass through $j$ lay above it. Both gaps exceeded $1.609\cdot10^{-7}$. Every shortfall used a proper fraction of the 5th percentile atom, between 2.580% and 95.234%. Moving all omitted mass between the least possible index and that atom gave brackets narrower than $2.50\cdot10^{-20}$ in ROI.
+
+In the tilted product, restore the loss mass at index $-h$ by weighting with $t^h$, excluding zero. Start at $U$ and multiply by $t$, rounding down, at each successive depth. The error in this weight after rescaling is at most $h/U$ by induction. Add the greatest retained depth divided by $U$ and the omitted row bound to the lower weighted sum to bound it above. Finally add $(N-1)\log C_t+\log D_t$ to both log endpoints. All 126 distributions have positive mass at zero. All 63 daily loss probabilities were representable and all 63 monthly probabilities were below binary64 range. The log brackets were narrower than $5.31\cdot10^{-21}$.
+
+**Independent comparisons.** Direct enumeration at one, two, three, five and eight visits gave 28,114 occupied cash indices over 85 laws. Every original and tilted coefficient lay above its computed lower bound or equalled it. In every case the summed gap lay within the omitted row bound, the first four cumulants matched exactly, and the directly summed strict loss lay within the log brackets.
+
+On the 63 day and month experiments the calculator reproduced all 252 continuing cumulant rates after binary64 rounding, with relative differences below $1.356\cdot10^{-11}$ on the 504 finite cumulants. Every one of the 630 quantile indices matched. Signed shortfall differences were below $9.45\cdot10^{-11}$ ROI, log loss differences below $2.143\cdot10^{-12}$, and daily loss probability errors below $1.046\cdot10^{-13}$ relatively. Relative errors were below $9.62\cdot10^{-17}$ on the loss rate, $2.775\cdot10^{-12}$ on the minimizing tilt and $4.301\cdot10^{-13}$ on the adjustment coefficient.
+
+### Checking custody at an order deadline
+
+A source offer reserves its remaining size until the actual release. A destination bid holds room for the full possible purchase. Write $a_i,b_i$ for those two quantities, $u_i$ for incoming stock, $h_i$ for the maximum committed cash debit. With separate funded balances $q_i,X_i$, a delivery of $z$ units from $i$ to $j$ with base and cash fees $g,c$ needs
+$$
+q_i-a_i-z-g\ge L_i,\qquad q_j+b_j+u_j+z\le U_j,\qquad X_i-h_i\ge c.
+$$
+The credit reduces $u_j$ by $z$ and raises $q_j$ by $z$. Until then, a local sale can use only the receiving site's settled, unreserved quantity. At dispatch the aggregate marked account loses $gS+c$ once. Arrival leaves it unchanged. The checks below use the general wallet and FIFO implementations as well as the scheduled law. [T §2.8] [T §14.4] [arXiv:1812.00595 pp. 7–18]
+
+**Validation and ordinary books.** The original transfer routine could accept a nonfinite settlement time, partially debit the sender on an invalid fee or turn an unsigned fee into a receipt. Validate the complete transfer and the representable ledger balances before posting any debit. All 79 scalar, lot, fee and clock tests passed. A separate rational ledger compared 7,840 combinations of earlier receipts, offers, bids, partial fills, release status, route fees and durations at five times each. All 39,200 valuations agreed exactly, including 146 simultaneous settlements. Another 19 fee checks covered pooled and isolated commitments and cash immediately either side of the admission boundary.
+
+On Common, 256 matched random draws each gave nine five-second histories, no action and a dispatch of one through four lots from each site. The four-lot instructions all failed without charge. Of 1,536 accepted transfers, 570 arrived by second five. In 78 snapshots physical credit preceded its notification. On 48,384 valuation records the largest discrepancy from six times the change in A less the toll was below $2.36\cdot10^{-15}$ cash. The largest discrepancy from the channel total was below $5.17\cdot10^{-15}$. In another 256 histories a three-lot source ask or destination bid blocked the first dispatch. Sending a cancel left the next attempt blocked. After effective cancellation all 256 third attempts were admitted. All three sets of results reproduced unchanged after the validation repair. The tests deliberately request transfers on ordinary books to exercise custody. H05 itself keeps the ordinary holdings idle.
+
+**Scheduled books.** Across 126 mode, forecast and size plans, both possible origins, 42 timing cases and five alternative service outcomes, 52,920 physical replays matched the marked ledger. The replays used the transfer book, isolated balances and price-time matching at actual effect. Of 28,708 sale tickets, 5,878 joined behind an older ask. In 2,524 cases the incoming order cleared that ask and filled ours. On the remaining 3,354 joined orders a sweep of only the earlier share gave the same dealer result as no sweep. Of 12,264 replacements, 3,066 restored one share after an intended two-share sale. All 19,510 unfilled or partially filled residuals released at the appropriate deadline. There were 66,780 sale checks without confirmation, including 18,900 with physical credit already in the wallet. At the next opening 13,860 repeat shipments stayed blocked, including 8,820 with credit but no report.
+
+A malformed array could previously pass the empty-pending test. A low-precision arrival of 4,152 seconds could produce an expiry at 4,184 instead of 4,182. Require a typed touch, an empty tuple of unresolved commitments and the exact release date, and form expiry using the integer source date. All 99,244 ineligible or malformed records and 2,000 market or mode mismatches were withheld. In 72,000 clock tests, 11,488 rounded or overflowing delivery dates were suppressed and 45,644 order expiries matched the exact second. A pure function given the same valid report twice returns the same instruction twice. In 1,000 cases an exact replay would have authorized another order. A valid report from a previous visit would have passed as well. The dispatcher must deduplicate by visit and slot and compare against its own trusted clock. On 36,792 interrupted closing callbacks the pure rule returned no order. Such a miss suspends the service with the remaining stock still on the books.
+
+### Checking delivery deadlines
+
+A full check recorded a maker callback of 19.322167 ms on Fading premium with volatility estimated at half its actual amplitude. The median of that 4,800-call group was .001750 ms. The maximum violates the 10 ms limit even though it is shorter than the service slot. That run did not capture the processor time or identify which release was late. Other verification work was running concurrently. The cause is undetermined.
+
+The release path now adds a signed fee in eighths to the integer tick price in ordinary binary64. Every permissible result times eight is a small integer, so this operation is exact. The offline comparisons still use exact fractions. Across the three illustrative markets, three roles and seven forecasts, all 2,004 issuing sale and purchase inputs agreed with their exact reservations. Over 312,480 timed invocations of the bound policies, the largest elapsed time was .557083 ms and the greatest processor time was .065417 ms. No garbage collection was observed inside these groups. This diagnostic cannot rule out future deadline misses.
+
+The first single-worker repeat after simplifying the price calculation recorded 10.697708 ms on Fading premium mixed under the same volatility underestimate. A separate diagnostic alternated complete calculator profiles and the 63 groups of timed calls. All 312,480 calls took at most .407333 ms elapsed and .086833 ms of processor time. The slowest by elapsed time consumed .008875 ms of processor time. No collection occurred during a timed group. These results leave both earlier misses unexplained.
+
+The two subsequent checks used two independent workers for the numerical cases. Each checked 45,024 ordinary and 312,480 forecast-bound decisions. All met the deadline. Maxima were .216416 and .585000 ms. The largest reported worker memory was 144,932,864 bytes and the longest reported preparation .652076 s. All 864 mean and transform estimates and 603 certificate rows matched across the two runs. Keep the deadline check on every live instruction. The two misses above preclude treating the measurements as a guarantee.
+
+Also test the service evaluator's inputs separately from those of the live policy. A small unsigned integer could wrap in the mark range check. A NumPy lot count could change the type of the holdings and suppress legitimate actions. Converting market grid integers and the committed size to Python integers before arithmetic removed both failures. Rechecking expiry against the integer statement date removed an acceptance of tickets one or two seconds too late on a short floating clock. All sixteen altered expiries failed the revised test and all four correct expiries passed. On the general transfer ledger, convert the posted fee to an exact signed amount before negation. This prevents rounding a long decimal debit in the current decimal context. Eight additional checks covered decimal, unsigned and rational fees under funded and floating cash conventions.
+
+#### What does a missed delivery decision cost?
+
+Suppose one release in a stationary visit is lost **before submission**. Use the actual statement for the next decision and otherwise follow the same plan. Keep all earlier payments. In particular a lost sale slot after dispatch still costs the toll. For each of the three optional releases, recalculate the one-visit mean with that callback returning the empty instruction. Write $d_0$ for the baseline mean minus this mean in tick-lots. If a sale is lost, the first stock location and the next receipt status are unchanged because the dealer must restore whatever actually sold. Therefore $d_0$ is also the expected cost over any number of complete visits starting with this one.
+
+For the lost dispatch take $s=w^7/2$, $u=w^8$, $\pi=s/(1-u+s)$ as in the [return calculation](#what-if-the-next-visit-starts-before-a-shipment-arrives). On the next boundary the baseline probability of a missing receipt exceeds that for the missed action by $(1-\pi)s$. The transition sends any pending probability $y$ to $s+(u-s)y$. Iterate the difference and multiply by the conditional mean difference $m_P-m_R$. Summing gives the expected cost through $N$ visits
+$$
+d_0+(1-\pi)s(m_P-m_R)\frac{1-(u-s)^{N-1}}{1-u+s}.
+$$
+Changing the final stock's location leaves the mark unchanged. No value is assigned to a transfer that never left. In particular, on Durable first bid the extra term reaches its limiting value after just one subsequent visit since $u=s$.
+
+| Fading premium maker at half estimated volatility | Cost in the affected visit | Expected cost including all later visits |
+|---|---:|---:|
+| Missed dispatch | .95449944 | .95389165 |
+| Missed first sale decision | 2.31792588 | 2.31792588 |
+| Missed second sale decision | .50492868 | .50492868 |
+
+These costs average over every visit, including those where the lost release required no action. They do not estimate the frequency or location of actual misses. The one-visit check used both locations, both receipt states, three initial marks and both the ordinary and interrupted rules. The continuing check accumulated gains for one, two, six and seventeen visits. All 5,292 comparisons agreed exactly over 63 forecast and mode cases and three releases. Only two losses were zero. The Fading taker already skipped the second sale when either volatility or markout was overestimated. A missing purchase is a [different obligation](#what-is-a-missed-restoration-worth).
+
+### What is a missed restoration worth?
+
+For this test alone allow the closing service to fail. Suppose the customer bought $k$ shares and only $h<k$ were repurchased. Let $I_T$ indicate an immediate repurchase and $I_0$ a missed release with no submission. At the closing mark the cash saved relative to full execution is $(k-h)(100+X+f+I_T)+cI_0$. The missing shares reduce marked wealth by $(k-h)(100+X)$. Hence the difference in gain, actual minus promised, is
+$$
+D=(k-h)(f+I_T)+cI_0.
+$$
+Suspend both accounts' further trading and transfers until the next par reset. The difference there is $D+(k-h)X$. In Dear late stock when $X=-5$, losing a one-share maker instruction before submission improves the immediate comparison by .25. It leaves the dealer 4.75 behind at par. Comparing the first mark alone rewards the incomplete service.
+
+After a first sale, compare 1,512 successful purchases with a late discard and a wholly unfilled order on each branch, plus 504 purchases of only one of two owed shares. Across these 3,528 failures all immediate differences were positive and 1,862 turned negative at par. These are scenario counts, without probability weights. In the 2,016 cases with an order sent, the remaining purchase commitment protected the balance through completion or effective expiry. The incomplete account then lacked the required bundle for all 10,584 further attempts at a transfer or either customer sale. Halt on a missing closing-order receipt, reconcile any live amount and restore the actual shortfall before allowing another visit. The scheduled-service profile assumes the closing purchase always succeeds.
+
+### How much cash must remain at each site?
+
+The reference profiles allow operating credit. This separate audit asks when an otherwise identical path can honor every instruction with 150 in settled quote cash at each site and no intraday borrowing, starting with a single funded A1 share. The calculation keeps receipts at their own site. The main result assumes a local sale's cash is available by the same visit's repurchase. Each visit lasts 240 seconds, so a full day contains 360 visits.
+
+**Arithmetic of a visit**
+
+Use eighths of a cash unit, giving 1,200 per site. The reported price move changes the value of the retained share. It cannot buy a share. For each positive-weight `DeliveryVisit` record the shipping cost channel at the origin, a debit of three on dispatch. Record the remaining amount $8(\sum\text{cash} - \text{move} - \text{transfer cost})$ at the service location. If the site sent the lot, the other site can perform a same-visit sale but the sender cannot. If already pending, no second toll is charged. The two increments add to eight times operating gain. There is no transfer of cash. [Inventory transfer](environment.md#several-books-derivatives-and-on-chain-execution) · [Isolated spot cash](environment.md#portfolio-decisions-and-private-reports) [T §2.8]
+
+To verify independently, pay one per ticket. On a hit receive $8(100+D_i+d_i)-1$ at the sale, where $d_i$ is the chosen increment above the bid, and then pay the last ticket and $8(100+X+1_{\rm taker})+1$ at the guaranteed purchase. The round trip's minimum cash balance occurs after the pre-sale tickets or at the final purchase. On a miss, count only the tickets. Thus a serving site requires the larger of its pre-sale ticket count and the negative of its final net cash change. A departure site needs three. The check compared 3,520 positive-weight outcomes to those bills, including the running minimum, before aggregating equal cash transitions.
+
+**Results from the nine baseline policies**
+
+The debit is the maximum initial cash that the indicated site alone can need to support the entire day, with the other site able to continue. Both sites attain the same maxima, on potentially different paths. A failure means a required payment cannot be met when due. A conservative site may suspend earlier if it cannot reserve its worst possible bill.
+
+| Market | Mode | Worst visit in eighths | Worst day per site in cash | Earliest failed visit | Upper bound on funding risk, all horizons |
+|---|---|---:|---:|---:|---:|
+| Dear late stock | maker | 3 | 112.5 | 481 | $4.443\times10^{-74}$ |
+| Dear late stock | taker | 20 | 900 | 61 | $9.797\times10^{-29}$ |
+| Dear late stock | mixed | 3 | 112.5 | 481 | $1.383\times10^{-67}$ |
+| Durable first bid | maker | 3 | 112.5 | 481 | $1.621\times10^{-64}$ |
+| Durable first bid | taker | 3 | 112.5 | 481 | $2.039\times10^{-82}$ |
+| Durable first bid | mixed | 3 | 112.5 | 481 | $1.012\times10^{-69}$ |
+| Fading premium | maker | 3 | 112.5 | 481 | $5.421\times10^{-62}$ |
+| Fading premium | taker | 37 | 1665 | 33 | $3.203\times10^{-28}$ |
+| Fading premium | mixed | 4 | 180 | 301 | $2.942\times10^{-70}$ |
+
+The rightmost column uses a different rational transform in each row. One common transform gives the entire table a single upper bound of $3.203\times10^{-28}$ under this physical law. These are one-sided bounds for a synthetic model. In the six rows with per-visit requirement three, the risk is exactly zero for the first day.
+
+#### Why the worst-case amounts are sharp
+
+For a fixed site, let $d_k(i)$ be the largest cumulative net debit after $k$ visits ending in state $i$, one of two locations and two receipt states. Start with zero at ready A1, ignoring unreachable states. For each positive-probability transition $i\to j$ with local increment $g$ and local peak debit $b$, update $d_{k+1}(j)$ by taking the largest $d_k(i)-g$, and compare $d_k(i)+b$ with the preceding all-time peak. These recursions exhaust the reachable histories by conditioning on their last visit. The cash variable is omitted from the policy under the operating line, so a larger cumulative debit at the same state never improves a continuation. The mark has no effect on later cash choices and resets to par. Both sites were checked separately to visit 601.
+
+In the six rows requiring at most three, each three is a departure. The lot must return before the site can dispatch again, hence every two consecutive visits cost at most five there. During a day this consumes at most $180\cdot5/8=112.5$, leaving at least 37.5. A supported path alternates sites, sends when the first request is remote, receives confirmation before the first appointment, keeps the second request there and misses both sales on every visit. Every transfer, request and miss has positive conditional probability. After 480 visits both wallets are zero. Another departure fails.
+
+For the other rows repeatedly request A1 first. Keep that site ready. For Dear taker, hit the first sale with $b=j=+1$, losing $20/8$. This branch has probability $7/128$ per visit. For Fading taker, miss the first sale, stay at A1, hit the second, and take the same signs, losing $37/8$ with probability $63/8192$. For Fading mixed hit the first IOC with both signs positive. Its replacement is passive, so the loss is $4/8$ with probability $7/64$. In each case the next state again permits the same event. Repeating the respective event 61, 33 or 301 times forces failure. These paths show why operating credit cannot be replaced by an unconditional self-funding claim.
+
+#### Probability bound without a time multiplier
+
+Write $C_{s,k}$ for site $s$'s cash in eighths at the end of visit $k$, under the original continuing policy. For each site and each of the four possible opening states, sum the conditional transition probabilities times $z^{g_s}$. With $z=1893/2000$ every sum is at most one in all nine cases. The largest that differs from one is 0.9992214702243913 rounded to 16 decimal places. A pending lot headed elsewhere leaves that wallet unchanged.
+
+Consequently $M_k=z^{C_{s,k}-1200}$ has conditional expectation no larger than its current value. Freeze it when $C_{s,k}<B$ for the first time, with $B$ the largest visit expense in the row. Each subsequent expectation remains at most one by induction, since the frozen paths are unchanged. Every frozen path contributes at least $z^{B-1-1200}$ because cash is integral. Thus the probability of crossing by any fixed horizon is at most $z^{1201-B}$ per site. Take the union of the two sites and increase the horizon. The bound is uniform and survives the limit. Following the original policy without borrowing up to the first crossing gives the identical path and every charge can be funded. A later shortfall requires a crossing. Therefore the funding failure probability never exceeds $2z^{1201-B}\le2z^{1164}<3.203\times10^{-28}$ for any one baseline policy. No independence between the wallets is needed.
+
+A version reserving the entire gross repurchase before spending the same visit's sale also follows. Assume all prior sales become spendable by the next opening. The largest site charge including up to three tickets and one purchase fee is $108+4/8=108.5$ in the Dear taker case, or 868 eighths. Departure is paid at the other site. Reserving this larger amount at both sites gives $2z^{333}<2.235\times10^{-8}$. This variant has different cash timing, and does not extend the worst-day deterministic guarantee.
+
+### When does the maker need the other location to buy a share?
+
+Use [M05's two appointments](environment.md#two-appointments-on-funded-spot-books) and its [portfolio loss](#what-does-waiting-for-the-first-fill-buy), including the mark on all shares in transit. Each wallet has 150 cash and one share worth 100. No closing trade is due. For this comparison extend H05's dispatch choice and risk criterion to M05's two-appointment order menu. The dealer can send a share at either decision. The H05 rows below refer to the optimum on that expanded menu, calculated by enumerating the corresponding trees on M05's physical books. The scheduled H05 companion itself would abstain on a book without its service. Price its controls on operating gain relative to holding these shares, with $z=127/128$ per eighth of a tick-lot. The unchanged mark makes operating gain equal to marked gain $Y$. Here $r$ is A1 seller probability and $p$ is A2 persistence. H05 minimizes $E[z^{8Y}]$. Compare the resulting policies on $R=E[\exp((9(Q-2)^2-Y)/8)]$ as before. The terminal inventory charge in the comparison measures the cost to a customer requiring two shares. It is never paid to either venue. [C10 pp. 245–246] [T §11.1] [T §12.1]
+
+**Is a second offer compulsory?** After the first bid misses, A2 still holds one share. Selling at 105 earns 4.5 after the fee and message. On failure the ticket costs .25. Relative to keeping that share, the offer multiplies operating loss by
+$$
+p z^{36-8h_0}+(1-p)z^{-2},
+$$
+where $h_0$ is an extra continuation premium forgone on a sale. With $h_0=0$ it beats abstention whenever $p>(z^{-2}-1)/(z^{-2}-z^{36})\simeq.060389$. Even at $h_0=4$ and $p=.96$ the factor is below .970983. Thus a profitable final service after a miss follows from H05's own criterion here. No minimum service condition is required. With a charge of nine on a missing share the same argument would fail. [C10 pp. 245–246]
+
+At $r\in[.94,.96]$, $p\in[.96,.98]$, H05 maker and mixed bid 96 and then offer 105 whether the bid fills or misses. Taker buys at 97 and sends a sale protected at 104. No mode ships. At the original risk preference the published M05 maker is better throughout. In the table each vector gives $8Y$ ordered by the A1 seller (absent, then present), within that by A2 recession then persistence. The gain and loss columns use $(r,p)=(.95,.97)$.
+
+| Policy | Eighths | Mean gain | $R$ |
+|---|---|---:|---:|
+| M05 maker | $(-1,-1,28,66)$ | 7.695875 | .436037347 |
+| H05 maker or mixed | $(-3,35,28,66)$ | 7.913750 | .473282546 |
+| H05 taker | $(19,47,19,47)$ | 5.770000 | .534081770 |
+
+For H05 maker and mixed the excess over M05 is exactly
+$$
+(1-r)[(1-p)e^{3/64}+p e^{37/64}-e^{1/64}]>.02950227.
+$$
+After the first miss a successful sale raises cash but leaves only one share. Taker's excess is above .08919249. Each bound follows by testing all four corners, since every fixed plan's score is separately affine in the two probabilities.
+
+**A different customer requiring restoration.** Keep both first appointments, dispatch times, delay of three seconds and mark. Settle all deliveries and require both locations to end with **one share each**. Allow no further dispatch. A deficient account buys and a surplus account sells at 100. For A1 from 5.25 seconds and A2 from 7.25, allow a passive order at 100 between 99 and 101 against a certain one-lot customer at effect plus .125 seconds. For taker service one second later, a required buyer faces 99/100 and a required seller faces 100/101, with one executable lot. Permit just one correction per location with all ordinary role fees, placement charges, lags and expiry rules. A mixed dealer uses the cheaper passive correction. Thus A1 and A2 charge 2 and 4 eighths per correction when posting, or 3 and 6 when taking. Each actual receipt changes cash and shares. One location can buy in the first two appointments at most once. An initial wallet of 150 covers any one purchase including messages, fees and tolls. Suppose it bought once and still needs a purchase to return to one share. Two units must have left. To ship twice would require both a purchase between dispatches on the sending book and a sale on the receiving book to make room. Only one order is permitted between dispatches. So the site has already sold once, netting at least 94 after fees, enough together with remaining cash for the final buy. The check below also enforces actual funding on every path. Assess the portfolio after both corrections, when $Q=2$.
+
+| Policy and shipment | Eighths | Mean gain | $R$ |
+|---|---|---:|---:|
+| M05 maker with the two required corrections when needed | $(-1,-1,26,60)$ | 6.997625 | .430637063 |
+| H05 maker or mixed without transfers | $(-3,31,26,60)$ | 7.191250 | .411301648 |
+| H05 maker or mixed sending one share from A1 to A2 | $(-10,32,23,65)$ | 7.761250 | .384811804 |
+| H05 taker sending one share from A1 to A2 | $(12,46,12,46)$ | 5.622500 | .497611118 |
+
+H05 now ships exactly once, at the first appointment or at the second on either first receipt. Both timings have the same paid outcomes. For example, after an opening hit the transfer leaves one share on A1. If the sale succeeds A2 has one share on delivery. This saves six eighths in restoration charges and costs one eighth. If the sale misses, an extra share instead needs selling on the more expensive A2. The net change in eighths from shipping is $-3$ on recession and $+5$ on persistence. After an opening miss it is $-7,+1$. For the maker or mixed policy conditional on offering 105 at the last decision, compare $(a,b)$ without shipping with $(c,d)$ after shipment, in recession then persistence order. Shipping is better for
+$$
+p>\frac{z^c-z^a}{z^c-z^a+z^b-z^d}.
+$$
+The thresholds are .44699345 after a fill and .90413814 after a miss, rounded. Both lie below the tested rectangle.
+
+Now permit the M05 rival arbitrary orders and dispatches but bar an A2 trade after a missed bid at 96. Among these 237 feasible mixed-role plans the best on $R$ uses the original M05 trades plus a shipment on a hit only. Its loss at the centre is .404428775 and its excess over H05 exceeds .01546854 throughout. The new ability to replace the sold share removes the aggregate shortfall penalty. The original time-two test gave no such replacement. [T §2.8] [T §14.4] [arXiv:1812.00595 pp. 8–11]
+
+**Checks.** Enumerate the [74 original order trees](#what-does-waiting-for-the-first-fill-buy). Add the decision to send one lot from either site or do nothing, before each order. The second shipment can depend on the first receipt but cannot see the A2 draw. For the three-second delay this leaves 70, 73 and 369 feasible trees in maker, taker and mixed, including 12, 20 and 74 without shipment. Restricting the dealer to at most one transfer leaves all optimal choices available. A separate integer ledger agreed with the calculator's transfers, actual FIFO effects, reservations and final balances, including 2,066 corrections across 2,048 funded paths in the restoration experiment. In each version the same H05 choices minimize the exact rational operating loss at all four corners. The least difference against any plan outside the ties was above .00024101 in the original experiment and .00014279 under restoration. For $R$ enclose each exponential by summing through degree 60. For $|u|<4$ the omitted terms have absolute sum at most $|u|^{61}/[61!(1-|u|/62)]$, below $10^{-49}$ for the exponents encountered. The four-corner test applies also when each competing rule selects anew across the rectangle.
+
+In a further test of the original experiment the two dispatches may have different settlement times. For all 25 pairs from $0,.5,1,1.75,3$ seconds, 20,240 of 59,200 candidate paths with a shipment were funded. Count each delay pair separately. Requiring decisions to use only the available receipt gave 8,648 funded shipping trees. Across their 34,592 corner checks the smallest excess $R$ over M05 was .00063982795649 rounded down. It came from copying M05's trades and dispatching only on a missed first bid. This attains the earlier toll bound at $r=.96$. Even instantaneous delivery adds no trading authority when a sale is already funded everywhere. The restoration variant creates a new reason to move the share.

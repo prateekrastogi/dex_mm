@@ -5,6 +5,7 @@ See environment.md for market laws and metrics.md for definitions and units.
 import argparse
 import math
 import numpy as np
+import sys
 import time
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
@@ -1051,6 +1052,13 @@ class Market:
             displacement = (law.premium+1)*self.grid.tick
             expected_news = 1. if self.news_move else 0.
             adverse = self.informed_move
+        if product == "spot" and isinstance(self.customer_demand, DeliverySession):
+            law = self.customer_demand
+            nu = probability = float(law.activity/2)
+            gross = 2*nu*z*w/h
+            displacement = (law.premiums[0]+2)*self.grid.tick
+            expected_news = 1. if self.news_move else 0.
+            move, adverse = self.news_move, self.informed_move
         if product == "perpetual" and isinstance(self.customer_demand, DrawdownSession):
             law = self.customer_demand
             # Average per side per appointment, for an eligible passive single lot.
@@ -1068,18 +1076,21 @@ class Market:
                     dislocation_half_spreads=displacement/w,
                     news_events_per_decision=expected_news, news_half_spreads=move/w)
 
+    def _tariff_multiple(self, venue):
+        return 1 if isinstance(self.customer_demand, DeliverySession) else venue
+
     def trading_fee(self, kind, venue=1, previous_maker_volume=0, tier_enabled=False):
         if venue not in (1, 2) or kind not in ("maker", "taker"):
             raise ValueError("unknown fee schedule")
         charge = self.maker_fee if kind == "maker" else self.taker_fee
         if kind == "maker" and venue == 1 and tier_enabled and previous_maker_volume >= 16*self.grid.lot:
             charge -= self.half_spread/8
-        return Fee(charge * venue)
+        return Fee(charge * self._tariff_multiple(venue))
 
     def message_cost(self, kind, venue=1):
         if venue not in (1, 2) or kind not in ("new", "cancel"):
             raise ValueError("unknown message schedule")
-        return venue * (self.new_cost if kind == "new" else self.cancel_cost)
+        return self._tariff_multiple(venue) * (self.new_cost if kind == "new" else self.cancel_cost)
 
     def effect_at(self, submitted, venue=1):
         if venue not in (1, 2):
@@ -1934,29 +1945,63 @@ class Delivery:
 class TransferBook:
     outstanding: dict = field(default_factory=dict)
 
+    @staticmethod
+    def _balance(value):
+        """A dispatch must not disappear when recorded on either share ledger."""
+        try:
+            amount = float(value)
+        except OverflowError as exc:
+            raise ValueError("transfer exceeds ledger range") from exc
+        if not isfinite(amount) or _band_number(amount) != value:
+            raise ValueError("transfer cannot round-trip through the ledger")
+        return amount
+
     def send(self, identifier, source, destination, units, submitted, delay, *, fee_cash=0., fee_base=0.):
         """Commit an asset and route fees. Returns False on an unavailable balance."""
         if identifier in self.outstanding:
             raise ValueError("duplicate outstanding transfer")
         if source is destination or source.product!="spot" or destination.product!="spot":
             raise ValueError("transfer requires two distinct spot balance buckets")
-        if source.asset!=destination.asset or min(fee_cash,fee_base,delay)<0 or units<=0:
+        for x in (units, submitted, delay, fee_cash, fee_base):
+            if not (_band_input(x) or isinstance(x, Decimal) and x.is_finite()):
+                raise ValueError("expected finite numerical transfer inputs")
+            if x < 0 or x > sys.float_info.max:
+                raise ValueError("transfer input outside ledger range")
+        if source.asset!=destination.asset or units==0:
             raise ValueError("invalid transfer or asset conversion")
+        # Convert before negation to avoid unsigned wrap and Decimal context rounding.
+        fee_cash = _posted_cash(fee_cash)
+        z, start, lag, base = map(_band_number, (units, submitted, delay, fee_base))
+        units = self._balance(z)
+        for account in (source, destination):
+            if (z / _band_number(account.grid.lot)).denominator != 1:
+                raise ValueError("delivery requires whole lots on both books")
+        start = self._balance(start)
+        arrival = float(_decimal(start)+_decimal(float(lag)))
+        if not isfinite(arrival) or (lag and arrival <= start):
+            raise ValueError("delivery timestamp outside the clock")
         # Spot collateral calculation uses executable prices, independent of the margin mark.
         source_floor, _, reserved_cash = source.collateral_required(1.)
         _, dest_max, _ = destination.collateral_required(1.)
-        cash_available=(source.shared_quote.can_spend(fee_cash) if source.shared_quote is not None
-                        else source._spot_covers(fee_cash) if source._funded_spot()
-                        else _covers(source.cash,reserved_cash+fee_cash))
-        if (source.stopped or destination.stopped or _decimal(source_floor)-_decimal(units)-_decimal(fee_base) < _decimal(source.lower) or
+        if source.shared_quote is not None:
+            cash_available = source.shared_quote.can_spend(fee_cash)
+        elif source._funded_spot():
+            cash_available = source._spot_covers(fee_cash)
+        else:
+            required = reserved_cash + float(fee_cash)
+            cash_available = isfinite(required) and _covers(source.cash, required)
+        if (source.stopped or destination.stopped or _band_number(source_floor)-z-base < _band_number(source.lower) or
                 not cash_available or
-                _decimal(dest_max)+_decimal(units) > _decimal(destination.upper)):
+                _band_number(dest_max)+z > _band_number(destination.upper)):
             return False
-        arrival = float(_decimal(submitted)+_decimal(delay))
-        self.outstanding[identifier] = Delivery(source,destination,units,arrival)
-        source.quantity = float(_decimal(source.quantity)-_decimal(units)-_decimal(fee_base))
+        remaining = self._balance(_band_number(source.quantity)-z-base)
+        incoming = self._balance(_band_number(destination.incoming)+z)
+        self._balance(_band_number(destination.quantity)+z)
+        self._balance(_band_number(destination.quantity)+_band_number(incoming))
         source.add_cash(-fee_cash)
-        destination.incoming = float(_decimal(destination.incoming)+_decimal(units))
+        self.outstanding[identifier] = Delivery(source,destination,units,arrival)
+        source.quantity = remaining
+        destination.incoming = incoming
         return True
 
     def settle(self, now):
@@ -6423,7 +6468,37 @@ def _conditional_cash_kernel(k, p, mixtures):
     return AdditiveKernel(len(L), *zip(*edges), block_seconds=k.block_seconds), start
 
 
+def _lumped_cash_kernel(k, p):
+    """Refine by exact joint laws of gain and next class before numerical finite powers."""
+    if (not k._exact_atoms or k.endpoint_only or np.any(k.wealth_drift) or np.any(k.cov[:,0,0])):
+        raise ValueError("cash lumping requires enumerated payments without holding gains")
+    group = [0]*k.n
+    while True:
+        rows = [{} for _ in group]
+        for i, j, (weight, channels) in zip(k.source, k.destination, k._exact_atoms):
+            key = group[j], sum(channels)
+            rows[i][key] = rows[i].get(key, 0)+weight
+        classes = {}
+        refined = []
+        for row in rows:
+            if sum(row.values()) != 1:
+                raise ValueError("exact cash weights must sum to one")
+            refined.append(classes.setdefault(frozenset(row.items()), len(classes)))
+        if group == refined:
+            break
+        group = refined
+    edges = []
+    for i in range(len(classes)):
+        for (j, gain), weight in rows[group.index(i)].items():
+            if Fraction(float(gain)) != gain or not float(weight):
+                raise ValueError("numerical cash reduction would lose a lattice point or branch")
+            edges.append((i, j, float(weight), float(gain)))
+    start = np.bincount(group, weights=p, minlength=len(classes))
+    return AdditiveKernel(len(classes), *zip(*edges), block_seconds=k.block_seconds), start
+
+
 def roi_horizon(kernel, horizon, capital, *, initial=0, samples=None, atoms=None, cash_mixtures=None,
+                lump_cash=False,
                 lattice_tick=None, max_enumeration_ops=150000, max_lattice_bins=262144,
                 max_fourier_bins=8192, wrap_tolerance=1e-9, lattice_loss_cutoff=5e-9):
     """Finite-horizon ROI profile. Capital and all cash-support inputs are in quote currency.
@@ -6440,6 +6515,10 @@ def roi_horizon(kernel, horizon, capital, *, initial=0, samples=None, atoms=None
     T = float(horizon)
     C = float(capital)
     p = _start(k, initial)
+    if lump_cash:
+        if cash_mixtures is not None:
+            raise ValueError("select one cash reduction")
+        k, p = _lumped_cash_kernel(k, p)
     if cash_mixtures is not None:
         k, p = _conditional_cash_kernel(k, p, cash_mixtures)
     if not (np.isfinite(C) and C > 0):
@@ -14746,6 +14825,326 @@ class ProbeRound(_ScheduledRound):
             options["tail"] = dict(lower="bounded", upper="bounded", constant_wealth_path=True,
                                    basis="No instruction on any supported report from flat")
         return options
+
+
+@dataclass(frozen=True)
+class DeliverySession(_ScheduledFIFO):
+    """One outstanding shipment, two customer locations and one local repurchase."""
+    slots = 4
+    slot = 60
+    books = ("A1", "A2")
+    survival: Fraction  # no rail completion over 30 seconds after the fixed delay
+    stay: Fraction
+    activity: Fraction
+    immediate: tuple
+    reach: Fraction
+    premiums: tuple
+
+    def __post_init__(self):
+        for field in ("survival", "stay", "activity", "reach", "immediate"):
+            values = getattr(self, field)
+            pair = field == "immediate"
+            values = tuple(values) if pair else (values,)
+            if len(values) != 1+pair or any(not _band_input(x) or not 0 <= x <= 1 for x in values):
+                raise ValueError("invalid service probability")
+            exact = tuple(map(_band_number, values))
+            object.__setattr__(self, field, exact if pair else exact[0])
+        if not 0 < float(self.reach) < 1 or not Fraction(1,4) <= self.survival <= Fraction(2,3):
+            raise ValueError("unsupported reach or rail speed")
+        if len(self.premiums) != 2 or any(not _integer(p) or not 1 <= p <= 12 for p in self.premiums):
+            raise ValueError("two whole-tick customer premiums required")
+        object.__setattr__(self, "premiums", tuple(map(int, self.premiums)))
+
+    def reports(self, pending, sent):
+        """First usable release (1,2), unusable until after sales (3), still pending (4)."""
+        if not pending and not sent:
+            return ((1, Fraction(1)),)
+        w = self.survival
+        a, b, u = (w**2, w**4, w**8) if pending else (w, w**3, w**7)
+        return ((1, 1-a), (2, a-b), (3, b-u), (4, u))
+
+    def touch(self, stage, mark):
+        if not stage:
+            return None
+        if stage == 3:
+            return Touch(mark-1, mark+1, 2, 2)
+        bid = 100+self.premiums[stage-1]
+        return Touch(bid, bid+4, 2, 1)
+
+    def hit(self, stage, code, b, reach):
+        if not code:
+            return 0
+        if code == -1:
+            return self.activity*self.immediate[stage-1]
+        chance = self.activity*(Fraction(1,2) if stage == 1 else int(b == 1))
+        return chance*(reach if code == 4 else 1)
+
+    @staticmethod
+    def marks(news, adverse):
+        for b in (-1, 1):
+            for j in (-1, 1):
+                yield b, b*adverse+j*news*(2+b)/2
+
+
+def delivery_preset(name, *, news, adverse, fee=.125, cost=.125, **inputs):
+    law = DeliverySession(**inputs)
+    news, adverse = _count(news), _count(adverse)
+    if news % 2 or 3*news+2*adverse > 32:
+        raise ValueError("the repurchase mark must be on the bounded tick grid")
+    if any(not _reported_number(v) or not 0 <= v <= 1 or (8*_band_number(v)) % 1 for v in (fee, cost)):
+        raise ValueError("use whole eighths for per-share fees and order charges")
+    base = _inventory_service_market(maker=fee, taker=fee, message=cost, decision=240.)
+    return replace(base, name=name, customer_demand=law, half_spread=2., size_benchmark=1.,
+                   kappa=-log(float(law.reach)), informed_move=adverse, news_move=news,
+                   informed_probability=.5, dislocation=0., signal_rate=0., reversion=0.,
+                   size_law=((1,.5),(2,.5)), size_at_depth=2, cancel_cost=cost, max_orders=1,
+                   max_messages=1, snapshot_interval=60., message_window=60., observation_delay=12.,
+                   effect_delay=12., second_effect_delay=12., shared_venue1_spot_quote=False,
+                   transfer_mean=18.-30/log(float(law.survival)))
+
+
+class DeliveryWindow(NamedTuple):
+    source: int
+    time: float
+    stage: int
+    location: int  # settled site or destination of pending shipment
+    request: int
+    in_flight: bool  # no arrival report
+    holdings: tuple
+    sold: int
+    mark: int
+    touch: object
+    pending: tuple = ()  # earlier orders or unknown debits
+    stopped: bool = False
+
+
+class DeliveryVisit(NamedTuple):
+    weight: Fraction
+    location: int
+    pending: bool
+    sent: bool
+    b: int
+    move: int
+    stage: int
+    code: int
+    sold: int
+    cash: tuple
+
+
+@dataclass(frozen=True)
+class DeliveryRound:
+    """Embedded at the release before dispatch. A pending unit can span any number of visits."""
+    block_seconds = 240.
+    channels = InactivePerpetualAccount.channels+("transfer_cost",)
+    size: int = 1
+
+    def __post_init__(self):
+        object.__setattr__(self, "size", _count(self.size))
+        if self.size not in (1, 2):
+            raise ValueError("delivery requires one or two lots")
+
+    def states(self, env):
+        law = env.customer_demand
+        if (not isinstance(law, DeliverySession)
+                or env != delivery_preset(env.name, news=env.news_move, adverse=env.informed_move,
+                                          fee=env.maker_fee, cost=env.new_cost, **vars(law))):
+            raise ValueError("unsupported delivery market or size")
+        marks = sorted({int(x) for _, x in law.marks(env.news_move, env.informed_move)})
+        initial = (0, False, 0)
+        return (initial,)+tuple((i, p, m) for i in (0, 1) for p in (False, True) for m in marks
+                                if (i, p, m) != initial)
+
+    def observe(self, state, env):
+        return env.customer_demand
+
+    def holding(self, state, env, decision):
+        i, pending, _ = state
+        n = self.size
+        reported = (0, 0, n, n) if pending else (n*(1-i), n*i, 0, n)
+        return (0.,)*len(self.channels), 0., np.zeros((2,2)), reported
+
+    def _instruction(self, view, intents, env, mode):
+        if not intents:
+            if view.stage == 3 and view.sold:
+                raise ValueError("missing local repurchase")
+            return 0
+        i = view.location
+        books = env.customer_demand.books
+        if view.in_flight or len(intents) != 1:
+            raise ValueError("unconfirmed delivery or multiple commitments")
+        if not view.stage:
+            if intents != (TransferIntent(books[i], books[1-i], self.size),):
+                raise ValueError("incorrect departure or quantity")
+            return 1
+        closing = view.stage == 3
+        book, intent = intents[0]
+        side = 1 if closing else -1
+        if (view.request != i or book != books[i] or not isinstance(intent, QuoteIntent)
+                or intent.side != side or intent.expiry_clock != "time" or intent.reduce_only
+                or intent.priority_rate or not _reported_number(intent.good_through)
+                or float(intent.good_through) != view.source+42):
+            raise ValueError("ineligible service ticket")
+        order = mode_order(mode, side, intent.reservation, intent.size, view.touch, env.grid,
+                           env.trading_fee("maker", i+1), env.trading_fee("taker", i+1),
+                           good_through=intent.good_through)
+        if (order is None or order.lots != (view.sold if closing else self.size)
+                or env.effect_at(float(view.time), i+1) > view.source+36):
+            raise ValueError("wrong deadline or service size")
+        post = order.kind == "post_only"
+        if closing:
+            if order.limit != view.mark+(not post):
+                raise ValueError("not a firm restoration")
+            return int(not post)
+        if view.holdings[i] < order.lots or view.sold:
+            raise ValueError("insufficient local stock or duplicate sale")
+        ticks = order.limit-view.touch.bid
+        if ticks not in ((3, 4) if post else (0,)):
+            raise ValueError("price outside the customer menu")
+        return ticks if post else -1
+
+    def visits(self, env, mode, decision, origin, pending, trace=None):
+        law, n = env.customer_demand, self.size
+        f, c = map(_band_number, (env.maker_fee, env.new_cost))
+        toll = _band_number(env.route_cost(n))
+
+        @lru_cache(None)
+        def send(t, i, request, waiting, sold=0, mark=100):
+            free = 0 if waiting else n-sold
+            view = DeliveryWindow(60*t, 60*t+12, t, i, request, waiting, (free*(1-i), free*i),
+                                  sold, mark, law.touch(t, mark))
+            intents = decision(view, env, mode)
+            if trace is not None:
+                trace(view, intents)
+            return self._instruction(view, intents, env, mode)
+
+        def serve(i, first, second, usable, b):
+            live = Fraction(1)
+            messages = 0
+            for t, site in enumerate((first, second), 1):
+                act = send(t, i, site, t < usable)
+                if not act:
+                    continue
+                messages += 1
+                hit = law.hit(t, act, b, law.reach)
+                if hit:
+                    for size, p in env.size_law:
+                        # On a join the sweep includes the older share before customer depth.
+                        amount = min(n, size)
+                        yield live*hit*_band_number(p), t, act, amount, messages+1
+                live *= 1-hit
+                if not live:
+                    return
+            yield live, 0, 0, 0, messages
+
+        for first in (0, 1):
+            sent = bool(send(0, origin, first, pending))
+            i = 1-origin if sent else origin
+            for usable, probability in law.reports(pending, sent):
+                for second, stay in ((first, law.stay), (1-first, 1-law.stay)):
+                    if not stay:
+                        continue
+                    for b, x in law.marks(env.news_move, env.informed_move):
+                        x = int(x)
+                        for mass, t, code, k, messages in serve(i, first, second, usable, b):
+                            close = send(3, i, i, False, k, 100+x) if k else 0
+                            spread = k*(max(0, code)-2-close)
+                            basis = k*(law.premiums[t-1]+2) if k else 0
+                            cash = (spread, -2*k*f, basis, -k*x, n*x, 0, 0, -c*messages, -toll*sent)
+                            yield DeliveryVisit(probability*stay*mass/8, i, usable == 4, sent, b, x,
+                                                t, code, k, cash)
+
+    @lru_cache(maxsize=128)
+    def payments(self, env, mode, decision, i, pending):
+        weights = {}
+        for row in self.visits(env, mode, decision, i, pending):
+            key = (row.location, row.pending, row.move), row.cash
+            weights[key] = weights.get(key, 0)+row.weight
+        if sum(weights.values()) != 1:
+            raise ArithmeticError("incomplete delivery law")
+        return tuple(weights.items())
+
+    def branches(self, state, env, mode, decision):
+        i, pending, mark = state
+        for (new, amounts), weight in self.payments(env, mode, decision, i, pending):
+            cash = list(amounts)
+            cash[4] -= self.size*mark
+            yield MarketBranch(new, weight, tuple(cash), new[2]-mark)
+
+
+    def stationary_visits(self, env, mode, decision, trace=None):
+        rows = {(i, p): tuple(self.visits(env, mode, decision, i, p, trace))
+                for i in (0, 1) for p in (False, True)}
+        trips = []
+        for i in (0, 1):
+            for p in (False, True):
+                cases = rows[i, p]
+                if sum(r.weight for r in cases) != 1:
+                    raise ArithmeticError("missing visit probability")
+                if not p:
+                    trips.append(sum(r.weight*r.sent for r in cases))
+        if trips[0] != trips[1] or trips[0] not in (0, Fraction(1, 2)):
+            raise ValueError("expected a symmetric optimal dispatch rule")
+        w = env.customer_demand.survival
+        a = trips[0]*w**7
+        pending = a/(1-w**8+a)
+        for (i, p), visits in rows.items():
+            mass = (pending if p else 1-pending)*(Fraction(1,2) if a else int(i == 0))
+            if mass:
+                for r in visits:
+                    yield r._replace(weight=r.weight*mass)
+
+    def timing(self, env, mode, algorithm, trace=None):
+        """Stationary time in transit, settled and sold. Use actual marks on both clocks."""
+        decision = algorithm(env.customer_demand, env, mode)
+        law = env.customer_demand
+        rows = tuple(self.stationary_visits(env, mode, decision, trace))
+        n = self.size
+        sent = sum(r.weight*r.sent for r in rows)
+        # Each dispatch spends this mean time physically in transit. Charge it
+        # once, including occupancy spilling past the visit that sent it.
+        transit = float(sent)*env.transfer_mean/240
+        held = {(0, 0, n, n): transit}
+        off = [Fraction(0), Fraction(0)]
+        mx = [Fraction(0)]*5
+        my = [Fraction(0)]*3
+        marks = tuple(int(x) for _, x in law.marks(env.news_move, env.informed_move))
+        for row in rows:
+            i, k = row.location, row.sold
+            if k:
+                seconds = 180+(12 if mode == "taker" else 24)-60*row.stage-(12 if row.code < 0 else 24)
+                amount = row.weight*seconds/240
+                off[i] += amount
+                q = n-k
+                key = (q*(1-i), q*i, 0, q)
+                held[key] = held.get(key, 0)+amount
+            for prev in marks:
+                x = row.move-prev
+                y = sum(row.cash)-n*prev
+                for j in range(5):
+                    term = row.weight*x**j/4
+                    mx[j] += term
+                    if j < 3:
+                        my[j] += term*y
+        for i in (0, 1):
+            held[n*(1-i), n*i, 0, n] = ((1-transit)/2 if sent else 1-i)-float(off[i])
+
+        def regression(horizon):
+            if not mx[2]:
+                return dict(reason="constant mark")
+            if horizon != self.block_seconds:
+                if not 30 <= horizon < 168:
+                    raise ArithmeticError("relaxation outside the par interval")
+                if len(set(marks)) < 3:
+                    return dict(reason="fewer than three reset moves")
+                return dict(beta=n, gamma=0)
+            if mx[1] or mx[3]:
+                raise ArithmeticError("asymmetric difference of independent marks")
+            return dict(beta=float(my[1]/mx[2]), gamma=float(2*(my[2]-mx[2]*my[0])/(mx[4]-mx[2]**2)))
+
+        bounds = (n,n,n,n) if sent else (n,0,0,n)
+        return dict(calendar_inventory=held, inventory_extrema=bounds, convexity_at=regression,
+                    roi_options={d: dict(lump_cash=True, max_enumeration_ops=0, max_lattice_bins=524288,
+                                         wrap_tolerance=1.e-14, lattice_loss_cutoff=.5) for d in (1,30)})
 
 
 @dataclass(frozen=True)
