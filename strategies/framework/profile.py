@@ -15655,6 +15655,294 @@ class ClientRound:
 
 
 @dataclass(frozen=True)
+class RaceSession(_ScheduledFIFO):
+    """One tagged FIFO ticket, first empty touch, then two restoration dates."""
+    gap: int
+    shallow: Fraction
+    pressure: Fraction
+    reach: Fraction
+    refill: Fraction
+    contact: Fraction
+    activity: Fraction
+    slot = slots = 60
+
+    def __post_init__(self):
+        if type(self.gap) is not int or not 0 <= self.gap <= 16:
+            raise ValueError("expected a nonnegative integral spot concession")
+        for key in ("shallow", "pressure", "reach", "refill", "contact", "activity"):
+            value = getattr(self, key)
+            if not _band_input(value) or not 0 <= value <= 1:
+                raise ValueError("invalid queue probability")
+            object.__setattr__(self, key, _band_number(value))
+        if not 0 < float(self.reach) < 1:
+            raise ValueError("need finite positive reach slope")
+        self._check_clock()
+
+    def touch(self, stage, d, b, offset, mark):
+        if stage == 0:
+            price = mark-d*self.gap
+            return Touch(price-1, price, 1, b) if d == 1 else Touch(price, price+1, b, 1)
+        if stage == 1:
+            mid = mark+d*offset
+            depth = 1 if offset == -1 else 2
+            return (Touch(mid-1, mid+1, depth, 1) if d == 1
+                    else Touch(mid-1, mid+1, 1, depth))
+        return Touch(mark-1, mark+1, 2, 2)
+
+    @staticmethod
+    def menu(stage, mode, size, depth):
+        yield 0, 0
+        if mode != "taker":
+            for h in ((0, 1) if stage else (1,)):
+                for n in range(1, size+1):
+                    yield h, n
+        if mode != "maker":
+            for n in range(1, min(size, depth)+1):
+                yield -stage, n
+
+    @lru_cache(maxsize=512)
+    def race(self, b, ticket, z, reach):
+        """Exact live law. Carry the fill dates even when two paths reach equal depths."""
+        i, n = ticket
+        take = n if not i else 0
+        if take > b:
+            raise ValueError("opening IOC exceeds touch")
+        if take == b:
+            return tuple(((24,)*n, u, p) for u,p in ((1,1-self.refill),(0,self.refill)) if p)
+        # Depth includes our ticket. Additions always join behind it. Only the
+        # first 1+n removals on our side matter for the tagged fill dates.
+        start = (1+i*n, b-take, 1 if i else 0, (24,)*take)
+        live = {start: Fraction(1)}
+        end = {}
+        for date in (30, 35, 40, 45, 50):
+            next_live = {}
+            events = ((z, -1, 1),) if date == 30 else (
+                (-1,-1,reach/2), (1,-1,reach/2), (-1,1,(1-reach)/2), (1,1,(1-reach)/2))
+            for (own, other, ahead, fills), mass in live.items():
+                for side, step, prob in events:
+                    left = own+step*(side == -1)
+                    right = other+step*(side == 1)
+                    trade = side == -1 and step == -1
+                    top = ahead - int(trade and ahead)
+                    dates = fills+(date,) if trade and not ahead and len(fills) < n else fills
+                    if left and right and date < 50:
+                        key = left, right, top, dates
+                        next_live[key] = next_live.get(key, 0)+mass*prob
+                        continue
+                    refill = 1 if left and right else self.refill
+                    for offset, p in ((0,refill),(side,1-refill)):
+                        if p:
+                            key = dates, offset
+                            end[key] = end.get(key, 0)+mass*prob*p
+            live = next_live
+        if sum(end.values()) != 1:
+            raise ArithmeticError("incomplete first-exit law")
+        return tuple((*key,p) for key,p in end.items())
+
+    def early(self, ticket, reach):
+        h, n = ticket
+        if h == -1 or not n:
+            return ((n, Fraction(1)),)
+        tail = (1,) + tuple(self.contact*reach**(h+j) for j in range(n)) + (0,)
+        return tuple((j,tail[j]-tail[j+1]) for j in range(n+1) if tail[j] != tail[j+1])
+
+
+def race_preset(name, *, news, adverse, fee=.125, cost=.125, **inputs):
+    law = RaceSession(**inputs)
+    news, adverse = _count(news), _count(adverse)
+    if (not 1 <= news <= 32 or not 1 <= adverse <= 32 or
+            any(not _reported_number(x) or not 0 <= x <= 16 or (8*_band_number(x)) % 1
+                for x in (fee, cost))):
+        raise ValueError("need integral spot revisions and nonnegative charges in eighths")
+    base = _inventory_service_market(maker=fee, taker=fee, message=cost, decision=3600.)
+    return replace(base, name=name, customer_demand=law, half_spread=.5, size_benchmark=2.,
+                   kappa=-log(float(law.reach)), informed_move=adverse, news_move=news,
+                   informed_probability=float(law.pressure), size_at_depth=1, size_law=((1,1.),),
+                   dislocation=0., signal_rate=0., reversion=0., max_orders=1, max_messages=1,
+                   snapshot_interval=60., message_window=60., observation_delay=12., effect_delay=12.,
+                   capital_mark=8192.)
+
+
+class RaceWindow(NamedTuple):
+    source: int
+    time: int
+    side: int
+    opposite: int
+    pressure: int
+    offset: int
+    mark: int
+    shares: int
+    touch: Touch
+    pending: tuple = ()
+    secured: bool = False
+
+
+class RaceVisit(NamedTuple):
+    weight: Fraction
+    depth: int
+    side: int
+    pressure: int
+    offset: int
+    opening: tuple
+    dates: tuple
+    early: tuple
+    reduced: int
+    move: int
+    cash: tuple
+    gain: Fraction
+
+
+@dataclass(frozen=True)
+class RaceRound:
+    """Exact spot payment joint with endpoint displacement from par."""
+    block_seconds = 3600.
+    channels = InactivePerpetualAccount.channels
+
+    def states(self, env):
+        law = env.customer_demand
+        a, v = env.informed_move, env.news_move
+        if (not isinstance(law, RaceSession) or
+                env != race_preset(env.name, news=v, adverse=a, fee=env.maker_fee,
+                                   cost=env.new_cost, **vars(law))):
+            raise ValueError("invalid spot queue service")
+        return (0,)+tuple(sorted({a+v,a-v,v-a,-a-v}-{0}))
+
+    def observe(self, state, env):
+        return env.customer_demand
+
+    def holding(self, state, env, decision):
+        return (0.,)*len(self.channels), 0., np.zeros((2,2)), 2
+
+    @staticmethod
+    def _read(view, intents, env, mode):
+        t = view.source%3600//60
+        d = view.side
+        size = 2 if not t else d*(view.shares-2)
+        if intents == () and (t != 2 or not size):
+            return 0, 0
+        if type(intents) is not tuple or len(intents) != 1 or type(intents[0]) is not QuoteIntent:
+            raise ValueError("expected one authorized ticket")
+        q = intents[0]
+        side = d if not t else -d
+        if (not _integer(q.side) or q.side != side or not _integer(q.size)
+                or not 1 <= q.size <= size or not _band_input(q.reservation)
+                or q.reduce_only is not False or not _integer(q.priority_rate) or q.priority_rate
+                or q.expiry_clock != "time" or not _reported_number(q.good_through)
+                or q.good_through != view.source+55 or env.effect_at(view.time) != view.source+24):
+            raise ValueError("wrong queue order side, size or clock")
+        order = mode_order(mode, side, q.reservation, q.size, view.touch, env.grid,
+                           env.trading_fee("maker"), env.trading_fee("taker"),
+                           good_through=q.good_through)
+        if order is None or order.lots != q.size:
+            raise ValueError("inaccessible order")
+        h = (d*(view.mark-order.limit)-env.customer_demand.gap if not t else
+             d*(order.limit-view.mark)-(view.offset if t == 1 else 0))
+        depth = view.touch.ask_lots if side == 1 else view.touch.bid_lots
+        if ((order.kind == "ioc") != (h == (0 if not t else -1))
+                or (t == 2 and (h, q.size) != (-int(mode == "taker"), size))
+                or (t != 2 and (h, q.size) not in env.customer_demand.menu(t,mode,size,depth))):
+            raise ValueError("outside the queue menu or incomplete restoration")
+        return h, q.size
+
+    def visits(self, env, mode, decision, trace=None):
+        law = env.customer_demand
+        par = int(env.capital_mark)
+        f, c = map(_band_number, (env.maker_fee,env.new_cost))
+        a, v = env.informed_move, env.news_move
+
+        @lru_cache(None)
+        def send(t, d, b, z=0, offset=0, lots=0, move=0):
+            mark = par+move
+            view = RaceWindow(t*60,t*60+12,d,b,z,offset,mark,2+d*lots,
+                              law.touch(t,d,b,offset,mark),secured=True)
+            orders = decision(view,env,mode)
+            if trace is not None:
+                trace(view,orders)
+            return self._read(view,orders,env,mode)
+
+        half = Fraction(1,2)
+        for d in (-1,1):
+            for b, prior in ((1,law.shallow),(3,1-law.shallow)):
+                i,n = opening = send(0,d,b)
+                for z, p in ((-1,law.pressure),(1,1-law.pressure)):
+                    exits = law.race(b,opening,z,law.reach)
+                    live = ((dates,u,w*law.activity) for dates,u,w in exits)
+                    for dates,u,mass in (*live, ((),0,1-law.activity)):
+                        base = prior*p*mass/4
+                        if not base:
+                            continue
+                        y = len(dates)
+                        h,m = early = send(1,d,b,z,u,y) if y else (0,0)
+                        for k, prob in law.early(early,law.reach):
+                            left = y-k
+                            tickets = int(n>0)+int(m>0)+int(left>0)
+                            for j in (-1,1):
+                                x = d*(a*z+v*j)
+                                last,_ = send(2,d,b,z,u,left,x) if left else (0,0)
+                                spread = (i-half)*y+h*k+last*left
+                                basis = (law.gap+half)*y+u*k
+                                markout = a*z*left
+                                inventory = v*j*left+2*x
+                                cash = (spread,-2*f*y,basis,markout,inventory,0,0,-c*tickets)
+                                gain = (par-d*(law.gap+i))*(-d*y)+(par+d*(u+h))*d*k
+                                gain += (par+x+d*last)*d*left-2*f*y-c*tickets
+                                if 2*x+gain != sum(cash):
+                                    raise ArithmeticError("spot ledger does not reconcile")
+                                yield RaceVisit(base*prob,b,d,z,u,opening,dates,early,k,x,cash,gain)
+
+    @lru_cache(maxsize=16)
+    def paths(self, env, mode, decision):
+        rows = tuple(self.visits(env, mode, decision))
+        if sum(r.weight for r in rows) != 1:
+            raise ArithmeticError("incomplete spot exposure law")
+        return rows
+
+    @lru_cache(maxsize=16)
+    def payments(self, env, mode, decision):
+        amounts = {}
+        for row in self.paths(env,mode,decision):
+            key = row.move, row.cash
+            amounts[key] = amounts.get(key,0)+row.weight
+        return tuple(amounts.items())
+
+    def branches(self, state, env, mode, decision):
+        for (x, paid), p in self.payments(env,mode,decision):
+            cash = list(paid)
+            cash[self.channels.index("inventory_mark")] -= 2*state
+            yield MarketBranch(x,p,tuple(cash),x-state)
+
+    def timing(self, env, mode, algorithm, trace=None):
+        plan = algorithm(env.customer_demand,env,mode)
+        rows = self.visits(env,mode,plan,trace) if trace is not None else self.paths(env,mode,plan)
+        held = {}
+        for row in rows:
+            dates = row.dates
+            y, e = len(dates), row.reduced
+            q, start = 2, 0
+            for date in dates:
+                held[q] = held.get(q,0)+row.weight*(date-start)
+                q, start = q+row.side, date
+            if e:
+                date = 84 if row.early[0] == -1 else 90
+                held[q] = held.get(q,0)+row.weight*(date-start)
+                q, start = q-row.side*e, date
+            if y > e:
+                date = 144 if mode == "taker" else 150
+                held[q] = held.get(q,0)+row.weight*(date-start)
+                q, start = q-row.side*(y-e), date
+            if q != 2:
+                raise ArithmeticError("spot position failed to restore")
+            held[q] = held.get(q,0)+row.weight*(3600-start)
+        if sum(held.values()) != 3600:
+            raise ArithmeticError("incomplete spot calendar")
+        return dict(calendar_inventory={q:float(p/3600) for q,p in held.items() if p},
+                    inventory_extrema=max(q for q,p in held.items() if p),
+                    roi_options={days:dict(max_enumeration_ops=512,max_lattice_bins=524288,
+                                          wrap_tolerance=1.e-14,lattice_loss_cutoff=.5)
+                                 for days in (1,30)})
+
+
+@dataclass(frozen=True)
 class CompetitionSession(_ScheduledFIFO):
     """A first firm offer, a capacity-constrained rival, then one price-limited customer."""
     gap: int

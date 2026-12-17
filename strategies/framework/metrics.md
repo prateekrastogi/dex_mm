@@ -15327,3 +15327,168 @@ The first individual check passed all 141,248 elapsed decisions. A later check u
 The next complete check verified the 33 baseline profiles, nine repeated controls and 54 changed forecasts. It met the deadline on all 141,248 calls in 66 groups, with a maximum of 2.29542 ms and maximum thread time .091125 ms. The first and this later check used Python 3.9.6. Each measured less than 184 million bytes of process memory and under .863 seconds for preparation. These are measurements on the development machine.
 
 In each check 33 formula families supplied 291 comparisons. The 864 finite-horizon comparisons included 225 exact zeros of the standard error. The other 639 were within 2.275 standard errors. A second run with the same seeds reproduces those comparisons without increasing the number of independent paths.
+
+## A quote that changes which queue empties first
+
+[H12](../hard/H12-quoting-through-a-race-to-empty-either-touch.md) values the [three statements](environment.md#a-spot-book-until-either-best-queue-empties) with a finite recursion. The dealer first announces one price and size. Only at the second statement can the dealer use the executed quantity, the direction of the first outside request and the new external prices. The last restoration is compulsory. The calculations below compare actual executions, including price changes that result in no dealer fill. [T §2.5] [T §6.6] [T §10.1] [arXiv:1104.4596 pp. 4–7]
+
+### Checking a tagged order against both queues
+
+For each sign of the first proposed trade, append each of the $4^4=256$ ordered strings of later proposals. A string with $k$ removals weighs $r^k(1-r)^{4-k}/16$. Keep proposals after the first depletion as dormant random variables. They sum to one conditionally, so this independent construction can verify a calculation which stops immediately. In each queue keep outside units and distinctly numbered dealer units. A removal pops the head. An arrival appends at the back. Count the number of shares ahead of the first remaining dealer share after each operation. Compare the full sequence of fill dates with the shared calculation, which carries only depths, number ahead and fill dates. On the posted side an addition can delay exhaustion without delaying the dealer's first fill. Neither a quantity visible at a price nor the size remaining at expiry identifies the time spent holding each share.
+
+The independent list calculation reproduced all 162 opening distributions checked by date. Replaying later executions and both mark signs gave the same 11,484 distinct payment records across the 63 reported plans. Reissuing 3,152 reports at later absolute hours checked the clock beyond the first visit. The last possible notice precedes the next send by five seconds. Every one of 6,480 tested message windows respected the one-ticket limit. In the legal histories the earlier ticket could no longer execute at the next send. An unresolved execution report must block dispatch even when the last quote is known to have expired.
+
+For each of three markets and three modes, solve both size limits at all 27 triples of the low, true and high forecasts. At each early decision compute the increase in expected value for the first share sold or repurchased, then the second. Include the saved late message only at full restoration. An independent calculation instead charges each matching instruction and assigns the risk bill from the difference between proceeds under the two possible news signs. Their difference is $2vR$ for $R$ shares still to restore. Squaring that difference and dividing by 128 gives the stated charge. At the opening, include costs on failed instructions. All comparisons use exact fractions, including the square root of each reach probability.
+
+The 486 solutions give 144 distinct maps and 118 joint distributions of unmarked operating cash $G$ and endpoint displacement $X$. All maps, including decisions at unreachable reports, and all joint probabilities agreed. Comparing probabilities after grouping equal outcomes allowed for the different representations of unused proposals. The two enumeration orders used 71,304 and 128,276 settlement records. The smaller collection of 63 controls and single errors at the full cap gives 38 joint distributions. It includes 60 profitable plans, two silent ones and one with negative expected cash. At all 486 solutions the counts are 428, 40 and 18, respectively. These counts assign equal weight to each parameter label. They do not estimate the likelihood of an error.
+
+### How long can the queue dealer keep trading?
+
+Begin with $3P=24{,}576$ cash. Measure cumulative net cash debits $D_i$ from the start of a visit, with $D_0=0$. At message $i$ denote side, limit, quantity and fill by $s_i,A_i,n_i,m_i$. The sign $s_i=1$ buys. Before release the required balance from the initial cash is at least
+$$
+D_{i-1}+c+n_i\max(0,s_i A_i+f).
+$$
+After execution and final release of any remainder set $D_i=D_{i-1}+c+m_i(s_i A_i+f)$. Sales require the shares in full, and proceeds cannot finance anything until confirmed. Define $H_c$ as the maximum of zero and all required balances. Let $D_c$ be the maximum of zero and the final debit. Take both maxima over the permitted histories. The exact starting cash needed for $N$ visits is
+$$
+H_c+(N-1)D_c .
+$$
+This follows by induction on the number of earlier losses. To attain the bound repeat a worst loss for the first $N-1$ visits, then incur a maximum reservation. Independence, restoration to two shares and reset to par make that concatenation possible. When $D_c=0$, the first visit already requires $H_c$. This is a guarantee over the support. An arbitrarily small positive chance of depth three still admits the two-lot immediate order. Test the endpoints separately if a depth or activity disappears.
+
+For a fixed plan, let a submitted ticket of $n$ opening lots have posting indicator $i$ and realized fill $y$. An early order requests $m$ and fills $e$. Maximizing over the two directions for this history gives
+$$
+H_{\rm path}=n(P-g-i+f)+c\{1+\mathbf1_{y=n}(1+\mathbf1_{m>0,e=0})\}.
+$$
+Assign zero to silence. The first buy must reserve the entire order. On a partial fill the released principal covers both remaining messages. Full execution can require another fee for an early sale or a delayed sale, and a third message if the early sale misses. Even one early sale funds the last send. On a first sale, confirmed proceeds cover the bulk of replacement. On the grids here even two repurchases at $P+65$ plus fees leave less than 200 of initial cash tied up, less than one opening buy. In the other maximum use $D_c=\max(0,\max(-G))$ with adverse news on any remaining shares.
+
+To allow every legal decision, put $t=1$ in taker and zero otherwise. For each available $i$, set $n_i=2$, except $n_0=1$ when only depth one is possible. At the illustrative markets with one physical sensitivity changed at a time and positive activity,
+$$
+H_c=\max_i\{n_i(P-g-i+f)+(3-t)c\},\quad
+D_c=\max\{c,\max_{i,1\le k\le n_i}[(3-t)c+k(a+v+t-g-i+2f)]\}.
+$$
+A posted order can fill both lots after an adverse first request and then miss its optional early sale. Immediate reductions can have no worse effect than waiting through the adverse late price on these grids. In taker a partial early sale saves at least $a+v-1$ per lot, enough to pay the extra message. The first cost covers an opening miss. When $x=0$ only the first reservation and its cost matter. Outside these grids use the path recurrence.
+
+The limiting case among the nine ordinary active menus is Firm exit taker. Here $H_c=16{,}379$ and $D_c=11.25$. The month requires 24,467.75 and leaves 108.25 of the original cash uncommitted on the worst path. Even 729 visits are funded, while 730 would require 24,580.25. This test includes all six forecast mistakes. It also permits a different legal control after any earlier loss.
+
+Each tuple gives the **largest** individually admissible $v,a,8f$ in that order for a guaranteed month. Start the respective grids at $1,1,0$. Change only one input from the original market. Retain the same physical support unless the column states otherwise. The last column keeps the control selected at the true original forecasts and updates the monetary limits.
+
+| Market | Mode | Complete menu, $0\le u<1$ | Complete menu, $u=1$ | Selected tickets, $u=1/2$ |
+|---|---|---|---|---|
+| Fast refill | maker | 5, 6, 18 | 5, 6, 18 | 5, 6, 18 |
+| Fast refill | taker | 3, 4, 10 | 20, 21, 78 | 24, 32, 90 |
+| Fast refill | mixed | 4, 5, 14 | 5, 6, 18 | 4, 5, 14 |
+| Firm exit | maker | 7, 2, 8 | 7, 2, 8 | 7, 2, 8 |
+| Firm exit | taker | 6, 1, 1 | 22, 17, 68 | 11, 6, 12 |
+| Firm exit | mixed | 6, 1, 4 | 7, 2, 8 | 12, 7, 14 |
+| Opposite depth | maker | 4, 5, 10 | 4, 5, 10 | 4, 5, 10 |
+| Opposite depth | taker | 2, 3, 2 | 19, 20, 70 | 25, 32, 86 |
+| Opposite depth | mixed | 3, 4, 6 | 4, 5, 10 | 4, 5, 10 |
+
+At $f=9/8$ Firm exit maker still earns about .02006617 an hour. The two maxima become 16,379.375 and 11.625. The wallet guarantees 706 visits. A different example shows the value of committing to a plan. With $v=7$, Firm exit taker needs 25,905.75 for every action but 21,142.375 for the selected tickets. At the given balance, reoptimizing on the full unconstrained menu would require a new funding check.
+
+Across 3,789 original histories the cash account accepted the threshold and rejected a shortfall of one eighth at positive thresholds. Testing nine whole menus and 63 plans at 193 single-axis settings, three depth supports and three activity supports gave 125,064 matching comparisons of the path and direct ledger calculations. Four stressed cases also passed 1,856 account replays. At $u=1/2$ the 63 fixed maps produced 3,641 strictly profitable settings out of 12,159 labels, including repeated control inputs. Of these, 1,644 guarantee the month with the selected tickets and 702 cover every permissible ticket. Intersect the funding condition with the positive ranges in the strategy. An operating rate alone cannot establish a feasible term.
+
+
+### What does omitting the dealer's size cost?
+
+Keep the outside requests, refill and news identical between calculations. In the first alternative forecast, remove the dealer's post from the book used to stop the race. Still advance the real FIFO list for fills until that incorrect stop, inclusive. Take the offset from the book without the post. Evaluate the selected tickets with the dealer actually present. The second alternative independently forgets to subtract shares already taken by the opening IOC when predicting depletion. Both tests retain the original forecast of later exits and the actual cash charges.
+
+With the first error at $b=1$, either first request empties a queue before the forecast allows the dealer any passive fill. At $b=3$ a fill requires $z=+1$. To fill a second dealer lot would then require three same-side removals and at least two additions for the smaller queue to survive until the third removal. Four proposal times remain. With one fill, the strings ending in depletion of the smaller own queue include five with two removals and five with three. Two further strings have two removals and run to timeout. Weighting the strings gives, for either posted size and $K=x(1-p)r^2(1-r)/16$,
+$$
+\Pr(y=1)=K(7-2r),\qquad
+\Pr(y=1,U=-1)=5K(1-\phi),\qquad \Pr(y=1,U=1)=0 .
+$$
+The error removes all apparent value of posting a second share. For example, Fast refill at depth three assigns expected fills $33954375/2^{32}$ to a two-share post this way. The correct value is $2251025/2^{22}$.
+
+A single coupled path shows why. Take Fast refill maker at depth one. Post two, let the first removal consume the lot ahead at 30, the next fill one tagged lot at 35, and the next empty the opposite queue at 40. With no refill the new offset is $+1$. On early contact the dealer trades the one share back at the improved price. After two fees and two instructions the cash gain is $5/2$. The smaller book stopped at 30 on the other side, predicting $-1/8$ in cash. The event has conditional probability $xp(r/2)^2(1-\phi)w=91875/2^{24}$ given depth one, including all dormant continuations. The correct expected score of that opening is $43609380958559/2^{47}$ against the smaller book's $-1/8$.
+
+| Market and mode | Correct opening at depths 1 and 3 | Omitting the posted size | Expected score lost | Expected cash lost |
+|---|---|---|---:|---:|
+| Fast refill maker | Join two, join two | Both silent | $30642337945217/2^{46}$ | $1937296503687/2^{42}$ |
+| Firm exit maker | Silent, join two | Both silent | $1758401907511/2^{43}$ | $6572381057747/2^{44}$ |
+| Opposite depth maker | Silent, join two | Both silent | $172959596192143/2^{50}$ | $494083348639219/2^{51}$ |
+| Opposite depth mixed | Take one, join two | Take one, take two | $172886404455471/2^{50}$ | $216164343684499/2^{51}$ |
+
+The other five controls are unchanged. Of the 63 reported plans, 28 change on 39 depth reports. In 27 the physical score and cash both fall. In the remaining one, Fast refill mixed at half the true slope, taking two at depth three corrects an earlier mistaken choice. A misspecified policy is the starting point in this last comparison.
+
+Forgetting only an IOC's removal changes one baseline. On Fast refill taker at $b=1$, the initial trade empties the opposite side at 24. At $z=-1$ the untouched book would instead empty the dealer's side at 30. The early IOC price differs by two ticks when the new outside book confirms the move. The conditional score difference is $2xp(1-\phi)=21/64$. The incorrect score $-191/1024$ replaces $145/1024$, suppressing the order and losing $145/2048$ of expected score and $19/256$ of cash per visit. Eight of the 63 plans change in this experiment, all for the worse.
+
+A different failure is **lack of external confirmation** after an IOC really does exhaust depth one. Replace the conditional probability of $U=+1$ on this branch by $\theta$ and assign the remainder to $U=0$. On Fast refill taker the one-share cash and score at this depth are $-1/64+(21/32)\theta$ and $-23/1024+(21/32)\theta$. The first coefficient is the gain with no displacement. The slope is the probability $xp$ that the early sale or purchase uses the changed price. Waiting on the other sign costs $x(1-p)v^2/32=7/1024$ in score. Cash turns positive above $1/42$ and score above $23/672$. With no confirmation the optimized taker stays silent at both depths. Seven of 63 opening maps change under this intervention, with the same three baseline Sharpe leaders. Applying the change to later customer removals too is a separate experiment. On Firm exit taker at $b=3$, two immediate lots leave one. If that last lot going to the first buyer also fails to produce a change, the conditional mean falls by $2x(1-p)(1-\phi)=35/128$, from $4993/2048$ to $4433/2048$.
+
+### Which queue mode leads as depth changes?
+
+Depth is observed before the first action. Altering only $u=\Pr(b=1)$ leaves the solution conditional on depth unchanged. For each mode let $m_b,n_b$ denote first and raw second moments of paid cash given $b$. Write $m=u m_1+(1-u)m_3$, similarly $n$. For two positive means with nonzero variance compare $m_i^2 n_j-m_j^2 n_i$ with zero. The cross products of squared means cancel. The table gives the coefficients of $(1-u)^3,u(1-u)^2,u^2(1-u),u^3$ in order, **without** extra binomial factors. Values here are rounded for display. The signs and root tests use the exact sums over the joint law.
+
+| Market | First minus second | Depth polynomial coefficients |
+|---|---|---|
+| Fast refill | maker vs taker | 0, .282371, .270990, .065377 |
+| | maker vs mixed | 2.078599, 1.471695, −.615898, −.421377 |
+| | taker vs mixed | 0, −.395484, −.776226, −.551060 |
+| Firm exit | maker vs taker | −86.366399, −78.595408, −17.060133, 0 |
+| | maker vs mixed | −140.928857, −183.641954, −60.920651, 0 |
+| | taker vs mixed | 70.405832, 136.166647, 86.281646, 18.702638 |
+| Opposite depth | maker vs taker | .508693, .120537, −1.613151, 0 |
+| | maker vs mixed | −9.097552, −12.351682, −4.107729, 0 |
+| | taker vs mixed | −2.366782, −4.881973, −2.555580, −.325141 |
+
+For either sign-changing row divide by $(1-u)^3$ and then by $u/(1-u)$. In the variable $t=u/(1-u)>0$ the result has the form $A/t+B-Ct-Dt^2$ with $A,C>0$ and $D\ge0$. It is strictly decreasing from positive infinity to negative infinity. Testing the exact polynomial at adjacent billionths places the Fast refill maker versus mixed zero between .649727394 and .649727395, and the Opposite depth maker versus taker zero between .375060465 and .375060466. Only the former affects the winner. At $u=0$ Fast refill taker is silent. At $u=1$ Firm exit and Opposite depth makers are silent. Compare the other two modes directly there.
+
+For each reported forecast hold the resulting map fixed and use the same affine mean to test profitability. At $x=7/8$ and the remaining physical inputs unchanged, 43 maps earn positive cash at every $u$, seven require $u>0$, nine require $u<1$ and two stay silent. Fast refill taker with high estimated markout requires $u>23/42$. Opposite depth maker at half the true markout requires $u<251878751415779/320983516947366$. Its two conditional means have common denominator $2^{49}$ and numerators $-69104765531587$ and $251878751415779$. The one-at-a-time physical sensitivity tests separately agreed at all 189 grid ranges and 63 activity labels, including 882 direct repricings at changed physical inputs and boundaries.
+
+
+### Verifying returns with an endowed queue dealer
+
+A cash gain of $G$ and a displacement of $X$ at the final hour give $G+2X$ relative to a par start. All earlier displacements cancel. For $N$ visits take the independent distributions of $8G$ for the first $N-1$ and $8(G+2X)$ for the last. The last factor must preserve the dependence of the payment and the mark. The eighths unit gives an integer lattice. Shift the first distribution to a nonnegative polynomial, clear denominators, and use the [integer coefficient recursion](#checking-the-competition-return-distribution) for powers 23 and 719. For an integer cutoff $s$ and a terminal atom $j$, sum the earlier coefficients through $s-j-(N-1)\ell$, where $\ell$ is the least first-factor index. Weight by the integer mass at $j$ and divide by the product denominator. Shift first moments by the same amounts. This gives an independent check on the shared transform calculation.
+
+The integer audit used 107,985 and 3,375,705 exact divisions for the two powers across the 38 distinct laws. Total mass and the first moment agreed exactly. Direct positive convolution also confirmed the four-visit and daily distributions at the tested cutoffs and their four cumulants. Strict loss ends at $s=-1$. If $q$ is the first integer reaching a cumulative probability of .05 and $r,h$ are probability and first partial moment **strictly below** $q$, signed shortfall is $(20h+(1-20r)q)/327680$. All 126 cases require fractions of the quantile atom, ranging from .02292643 to .96532225 to displayed precision.
+
+All 630 quantiles matched. The smallest distance to a rank boundary for a trading law exceeded $2.1111\cdot10^{-7}$. The two silent plans have a median exactly on the boundary at both dates. The lower median is $-2/40960$, loss probability is one half and the lower 5% averages are $-6/40960$ for Fast refill and $-10/40960$ for Opposite depth. The maximum absolute shortfall difference was below $1.192\cdot10^{-12}$ of capital. The 504 moment entries agreed to relative error below $5.080\cdot10^{-16}$ where nonzero. Exact zeros matched. Strict losses had relative error below $5.389\cdot10^{-13}$ and absolute log error below $5.390\cdot10^{-13}$.
+
+There is positive probability of breaking even in 122 cases. For Fast refill taker the daily loss probability .3925794943104673 excludes .0079616391065875 at zero. The smallest monthly loss is about $3.36069378810939\cdot10^{-106}$ for Firm exit taker at the control and either individual slope or volatility error. The exact probability mass at zero in this case is about $1.41247377586918\cdot10^{-107}$. Unweighted Fourier inversion gives a bin of order $10^{-18}$ there, dominated by roundoff. Use the integer calculation for that mass. The reported losses use tilted inversion on 122 trading cases and finite enumeration for the four silent cases. No positive strict loss underflowed.
+
+### Can the earlier dealers retain their advantage?
+
+On the service in [H12 §11](../hard/H12-quoting-through-a-race-to-empty-either-touch.md#11-neighbours-and-when-to-choose-it), all dealers have one issued opening, FIFO priority and an optimal subsequent exit in the enlarged comparison. In the opposite direction restore the earlier funding, order budgets and service. The following comparisons use exponential loss, lower being better, on the original 500-unit capital. They separate an advantage due to having two simultaneous tickets from an advantage due to pricing a gap. [M03 retention calculation](#the-value-of-retaining-a-place-in-the-queue) · [E10](../easy/E10-improving-one-tick-against-a-same-side-backstop.md#11-neighbours-and-when-to-choose-it) · [M04](../medium/M04-gap-placement-before-a-sweep.md#11-neighbours-and-when-to-choose-it)
+
+On the retention test with $a=3/8$, turnover $1/2$, adverse probability $1/8$, message cost $c=1/256$ and risk coefficient $.01$, write $T=e^{.01c}$, $W=(1+T)/2$, $q=1-(7/8)e^{-.01a}-e^{.01(1-a)}/8$. Using the two conditional survival factors of the earlier calculation, a reviewed early join alone yields $T(W-q/4)$ and the two early joins yield $T^2W(W-q/2)$. Both maker and mixed returned .999435719117 and .998871368672 respectively. The dealer able to keep both places has lower loss. An extra decision made only after the queues empty cannot secure the other place at the initial timestamp.
+
+On the backstop and gap tests set $D_k=\exp[-.2(k-1/32-1/256)]$ for a paid ticket, $T=\exp(.2/256)$ for a miss. Let $\zeta$ be the probability of the cancellation branch. With equally likely strong and weak reports on either side independently, the ordinary E10 loss is $R=(1+T+D_2+TD_2)/4$. Give a single-ticket alternative any inside improvement on a strong side. A quarter of reports have no strong side. On the rest it can earn the strong-side payoff with probability one half or pay just the fee for issuing the order. Its minimum ordinary loss is $A=1/4+3(T+D_2)/8$. Even granting the entire gap on cancellation, E10 wins if
+$$
+(1-\zeta)R+\zeta < (1-\zeta)A+\zeta D_4,
+$$
+which holds for $\zeta<.06901138143$ to displayed precision. At .01 the losses are .839473685211 and .874177400856.
+
+For M04, keep the same exceptional right to improve on an ordinary book but deny the alternative the ability to open **behind** the touched level on cancellation. The gap dealer wins if $1-\zeta+\zeta D_4<(1-\zeta)A+\zeta D_3$, or $\zeta>.54820475457$ to displayed precision. At .75 the losses are .589374581158 and .634122243021. At .50 the enlarged opponent wins, .715560420075 against .726249720772. With only the initial join or take permitted by H12, the ordinary branch gives loss one and the comparison instead favours M04 for any positive cancellation probability. The earlier policies and the enlarged alternatives reproduced the formulas in maker and mixed at .01, .50 and .75 to absolute error below $2\cdot10^{-14}$. The wider rights matter to the conclusion.
+
+
+### Checking queue dispatch
+
+The queue decision uses the prepared table on a dated, secured receipt. Reject a pending order, an unauthorized or mistimed release, an incorrect side or balance, an unsupported opposite quantity, an inconsistent mark or a malformed touch. The timed collection includes legal issuance, silence and invalid releases. Test the changed forecasts on their own reachable reports too. The fixed-start calculation on the hourly service uses six visits from par. The largest difference among the 297 reported control means and transforms was 2.585 standard errors to three decimals.
+
+### What if the early reduction never leaves the dealer?
+
+Keep the opening tickets fixed and suppress every second send locally, before it incurs a fee. Preserve the final commitment. If $m$ was the requested early quantity, $e$ the would-be execution and $y$ the actual opening, the gain of the timely policy over this change is
+$$
+e(U+h-az-vj+t)-c[\mathbf1_{m>0}-\mathbf1_{e=y>0}].
+$$
+The extra risk saved by the timely policy is $\lambda v^2[y^2-(y-e)^2]$. The message saving depends on whether the original exit avoided the final instruction. Replaying all nine policies with a compulsory wait reproduced the cash difference on averaging. The expected score always falls. With large final news, the lost insurance can be expensive even when skipping the exit increases cash.
+
+The final column tests a different failure under the **original timely** plan. Suppose the last customer can guarantee one share only. If both shares must still be restored, service fails. Using independent visits until the first failure, the probability over a day is $1-(1-\Pr(R=2))^{24}$. A first failure breaks the renewal. No trade in a subsequent visit is assumed on that history.
+
+| Market | Mode | Original hourly cash | Cash without early release | Score lost | Chance of requiring two at the final date at least once in a day |
+|---|---|---:|---:|---:|---:|
+| Fast refill | maker | .440490 | −.200608 | .657024 | .310941 |
+| Fast refill | taker | .074219 | −.664063 | .748535 | 0 |
+| Fast refill | mixed | .750080 | −.562500 | 1.351974 | .979989 |
+| Firm exit | maker | .373597 | .352093 | .126423 | .348930 |
+| Firm exit | taker | 1.742432 | 1.921875 | 2.235352 | 0 |
+| Firm exit | mixed | 2.582397 | 3.234375 | 1.262939 | 0 |
+| Opposite depth | maker | .219417 | −.340635 | .601780 | .925768 |
+| Opposite depth | taker | .203125 | −1.765625 | 2.050781 | 0 |
+| Opposite depth | mixed | .758990 | −.785947 | 1.670115 | .610893 |
+
+For Fast refill mixed, the per-visit probability of two shares reaching the final customer is $77/512$. The original opening can take two only at depth three. Conditional on activity and depth three, positive pressure causes a full wait with probability $1/4$. With negative pressure the opposite book still has one share immediately after the IOC, and the first seller empties the original side. Either a refill or a downward offset selects improvement. The customer misses that order with probability $1/8$. Thus $(1/2)(7/8)[1/4+(3/4)(1/8)]=77/512$. On this market the second closing lot matters even though the early customer is very likely to arrive.
+
+
+The first complete H12 check covered 463,776 timed calls and reached 3.15971 ms wall time. The peak thread time was .101542 ms. The largest reported preparation and process high-water readings in the timing groups were 1.49547 seconds and 219,168,768 bytes on Python 3.9.6, Darwin arm64. The counts include invalid statements and the extra reachable releases under each of six changed forecasts. A general-purpose operating system can still miss a deadline. These tests bound the observations on this machine.
+
+The drafted check passed the same 463,776 calls. The largest elapsed call was .314875 ms, the peak thread time .061541 ms, the largest preparation reading 1.62505 seconds and the process high-water reading 215,711,744 bytes. Both complete runs agreed on the 33 baseline cases and 63 additional simulations covering repeated controls and single-input errors. Comparing by market, mode and forecast matched all 864 simulated moments and 387 certificate entries. The second run checked 279 formula comparisons and reproduced all 1,350 changed-forecast cells.
