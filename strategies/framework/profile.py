@@ -1036,6 +1036,13 @@ class Market:
             move = self.news_move
             adverse = move*float(law.active*law.response)
             displacement = self.grid.tick*sqrt(4+5*float(law.far))
+        if product == "spot" and isinstance(self.customer_demand, FeeWalletSession):
+            law = self.customer_demand
+            nu = probability = float(law.activity*law.contact)
+            gross = 2*nu*z*w/h
+            displacement = (law.first_gap+1.5)*self.grid.tick
+            expected_news = 1.
+            move, adverse = self.news_move, self.informed_move
         if product == "spot" and isinstance(self.customer_demand, LocalPriceSession):
             law = self.customer_demand
             if h != law.at(law.slots):
@@ -15940,6 +15947,268 @@ class RaceRound:
                     roi_options={days:dict(max_enumeration_ops=512,max_lattice_bins=524288,
                                           wrap_tolerance=1.e-14,lattice_loss_cutoff=.5)
                                  for days in (1,30)})
+
+
+@dataclass(frozen=True)
+class FeeWalletSession(_ScheduledFIFO):
+    """Two customers pay for a stock bid. A separate order can replace a spent fee unit."""
+    first_gap: int
+    last_gap: int
+    activity: Fraction
+    contact: Fraction
+    reach: Fraction
+    cheap: Fraction
+    refill: Fraction
+    slots = 60
+    slot = 60
+    dates = (60, 660, 1260, 1860, 2460)
+    par = 8192
+    capital = 65536
+
+    def __post_init__(self):
+        for g in (self.first_gap, self.last_gap):
+            if type(g) is not int or not 1 <= g <= 32:
+                raise ValueError("require integer concessions in the service band")
+        for field in ("activity", "contact", "reach", "cheap", "refill"):
+            value = getattr(self, field)
+            if not _band_input(value) or not 0 <= value <= 1:
+                raise ValueError("invalid fee wallet probability")
+            object.__setattr__(self, field, _band_number(value))
+        if not 0 < float(self.reach) < 1:
+            raise ValueError("require decreasing reach between passive bids")
+        self._check_clock()
+
+    def touch(self, stage, low, mark):
+        if stage in (0, 2):
+            ask = self.par-(self.first_gap if stage == 0 else self.last_gap)
+            return Touch(ask-3, ask, 2, 2)
+        if stage == 1:
+            return Touch(low-1, low+1, 1, 1)
+        if stage == 3:
+            return Touch(mark-1, mark+1, 4, 4)
+        return Touch(3, 5, 2, 2)
+
+    @staticmethod
+    def charge(env, stage, token):
+        if stage not in (0, 2):
+            return 0
+        if token:
+            return 4  # mark of the unit surrendered, not a second cash debit
+        return _band_number(env.maker_fee)*(1 if stage == 0 else Fraction(3, 2))
+
+    def hit(self, i, reach):
+        return self.activity*(self.contact*reach**(i-1) if i else 1)
+
+    def conversion(self, role):
+        return (0, self.refill, 1)[role]
+
+
+def fee_wallet_preset(name, *, news, adverse, fee=5., cost=.125, **inputs):
+    law = FeeWalletSession(**inputs)
+    news, adverse = _count(news), _count(adverse)
+    if (not 1 <= min(news, adverse) <= max(news, adverse) <= 32
+            or not _reported_number(fee) or not 0 <= fee <= 16 or (8*_band_number(fee)) % 1
+            or not _reported_number(cost) or not 0 < cost <= 1 or (8*_band_number(cost)) % 1):
+        raise ValueError("unsupported fee wallet shock or bill")
+    base = _inventory_service_market(maker=fee, taker=fee, message=cost, decision=3600.)
+    return replace(base, name=name, customer_demand=law, capital_mark=float(law.par),
+                   half_spread=1.5, size_benchmark=2., size_at_depth=2, size_law=((2, 1.),),
+                   kappa=-log(float(law.reach)), news_move=news, informed_move=adverse,
+                   informed_probability=1., signal_rate=0., reversion=0., dislocation=0.,
+                   snapshot_interval=60., message_window=60., observation_delay=12., effect_delay=12.,
+                   max_orders=1, max_messages=1)
+
+
+class WalletWindow(NamedTuple):
+    source: int
+    time: int
+    mark: int
+    touch: Touch
+    stock: int
+    tokens: int
+    first: int
+    low: int
+    bought: int
+    last: int
+    pending: tuple = ()
+    secured: bool = False
+
+
+class WalletOrder(NamedTuple):
+    token: bool
+    intent: QuoteIntent
+
+
+class WalletVisit(NamedTuple):
+    weight: Fraction
+    opening: tuple
+    first: int
+    low: int
+    role: int
+    bought: int
+    closing: tuple
+    last: int
+    missing: int
+    move: int
+    cash: tuple
+
+
+@dataclass(frozen=True)
+class FeeWalletRound(_ScheduledRound):
+    """Execute each paid ticket in its own window and retain the two reported balances."""
+    block_seconds: float = 3600.
+
+    def states(self, env):
+        law = env.customer_demand
+        a, v = env.informed_move, env.news_move
+        if (self.block_seconds != 3600 or not isinstance(law, FeeWalletSession)
+                or env != fee_wallet_preset(env.name, news=v, adverse=a, fee=env.maker_fee,
+                                           cost=env.new_cost, **vars(law))):
+            raise ValueError("unknown wallet, book or confirmation terms")
+        return (0,)+tuple(sorted({-a-v, -a+v}-{0}))
+
+    def observe(self, state, env):
+        return env.customer_demand
+
+    def holding(self, state, env, decision):
+        return (0.,)*len(self.channels), 0., np.zeros((2, 2)), (0, 2)
+
+    @staticmethod
+    def _order(env, mode, stage, view, orders):
+        law = env.customer_demand
+        customer = stage in (0, 2)
+        need = view.stock if stage == 3 else 2-view.tokens
+        if (type(orders) is not tuple or len(orders) > 1
+                or stage >= 3 and len(orders) != int(bool(need))):
+            raise ValueError("require one order for each outstanding closing balance")
+        if not orders:
+            return (0, 0, 0) if customer else 0
+        request, = orders
+        if type(request) is not WalletOrder or type(request.token) is not bool:
+            raise ValueError("explicit fee choice required")
+        token, intent = request
+        side = -1 if stage == 3 else 1
+        if (type(intent) is not QuoteIntent or type(intent.side) is not int or intent.side != side
+                or type(intent.size) is not int or intent.size <= 0 or not _band_input(intent.reservation)
+                or intent.reduce_only is not False or intent.expiry_clock != "time" or intent.priority_rate
+                or not _integer(intent.good_through) or intent.good_through != view.source+55
+                or env.effect_at(view.time) != view.source+24
+                or token and (not customer or intent.size > view.tokens)
+                or customer and intent.size > 2 or stage == 1 and (not need or intent.size != 1)
+                or stage >= 3 and intent.size != need):
+            raise ValueError("invalid wallet, side, volume or expiry")
+        fee = Fee(float(law.charge(env, stage, token)))
+        order = mode_order(mode, side, intent.reservation, intent.size, view.touch, env.grid,
+                           fee, fee, good_through=intent.good_through)
+        if order is None or order.lots != intent.size:
+            raise ValueError("unexecutable wallet order")
+        take = order.kind == "ioc"
+        if customer:
+            i = view.touch.ask-order.limit
+            if i not in (0, 1, 2) or take != (i == 0):
+                raise ValueError("unauthorized customer bid")
+            return i, order.lots, int(token)
+        center = (view.touch.ask+view.touch.bid)//2
+        if order.limit != center+side*int(take) or stage >= 3 and take != (mode == "taker"):
+            raise ValueError("outside the conversion or final settlement menu")
+        return 1+int(take)
+
+    @lru_cache(maxsize=64)
+    def visits(self, env, mode, decision, trace=None):
+        self.states(env)
+        law = env.customer_demand
+        cost = _band_number(env.new_cost)
+        t = int(mode == "taker")
+
+        @lru_cache(None)
+        def send(stage, q, d, y=0, low=0, e=0, z=0, move=0):
+            src = law.dates[stage]
+            mark = law.par+move
+            view = WalletWindow(src, src+12, mark, law.touch(stage, low, mark), q, d,
+                                y, low, e, z, secured=True)
+            action = self._order(env, mode, stage, view, decision(view, env, mode))
+            if trace is not None:
+                trace(view, action)
+            return action
+
+        def fills(action):
+            i, size, _ = action
+            p = law.hit(i, law.reach) if size else 0
+            if p < 1:
+                yield 0, 1-p
+            if p:
+                yield size, p
+
+        rows = []
+        first = send(0, 0, 2)
+        i, n, k = first
+        for y, mass in fills(first):
+            d = 2-k*y
+            for low, prob in ((2, law.cheap), (5, 1-law.cheap)):
+                if not prob:
+                    continue
+                role = send(1, y, d, y, low)
+                hit = law.conversion(role)
+                for e, chance in ((0, 1-hit), (1, hit)):
+                    if not chance:
+                        continue
+                    last = send(2, y, d+e, y, low, e)
+                    j, m, s = last
+                    for z, weight in fills(last):
+                        q, missing = y+z, k*y+s*z-e
+                        tickets = bool(n)+bool(role)+bool(m)+bool(q)+bool(missing)
+                        fees = y*law.charge(env, 0, k)+z*law.charge(env, 2, s)
+                        for sign in (-1, 1):
+                            news = sign*env.news_move
+                            change = news-env.informed_move
+                            send(3, q, 2-missing, y, low, e, z, change)
+                            send(4, 0, 2-missing, y, low, e, z, change)
+                            spread = i*y+j*z-Fraction(3, 2)*q-t*(q+missing)-(role-1)*e
+                            basis = (law.first_gap*y+law.last_gap*z+Fraction(3, 2)*q+(4-low)*e)
+                            cash = (spread, -fees, basis, -env.informed_move*q, news*q,
+                                    0, 0, -cost*tickets)
+                            rows.append(WalletVisit(mass*prob*chance*weight/2, first, y, low,
+                                                    role, e, last, z, missing, change, cash))
+        if sum(row.weight for row in rows) != 1:
+            raise ArithmeticError("missing wallet outcome")
+        return tuple(rows)
+
+    def branches(self, state, env, mode, decision):
+        for row in self.visits(env, mode, decision):
+            yield MarketBranch(row.move, row.weight, row.cash, row.move-state)
+
+    def timing(self, env, mode, algorithm, trace=None):
+        law = env.customer_demand
+        rows = self.visits(env, mode, algorithm(law, env, mode), trace)
+        held = {}
+        for row in rows:
+            y, z = row.first, row.last
+            d = 2-row.opening[2]*y
+            left = 2-row.missing
+            stocks = ((0, 2), (y, d), (y, d+row.bought), (y+z, left), (0, left), (0, 2))
+            cross = (not row.opening[0], row.role == 2, not row.closing[0],
+                     mode == "taker", mode == "taker")
+            end = tuple(date+(24 if take else 54) for date, take in zip(law.dates, cross))
+            start = 0
+            for pos, stop in zip(stocks, end+(3600,)):
+                held[pos] = held.get(pos, 0)+row.weight*(stop-start)/3600
+                start = stop
+        qbar = sum(r.weight*(r.first+r.last) for r in rows)
+
+        def fit(seconds):
+            if seconds != self.block_seconds:
+                raise ValueError("expected a full wallet cycle")
+            return dict(status="exact", beta=float(qbar/2), gamma=0.)
+
+        options = dict(calendar_inventory=held, inventory_extrema=tuple(map(max, zip(*held))),
+                       convexity_at=fit,
+                       roi_options={days: dict(lump_cash=True, max_enumeration_ops=0,
+                                              max_lattice_bins=524288, wrap_tolerance=1.e-14,
+                                              lattice_loss_cutoff=.5) for days in (1, 30)})
+        if all(not r.opening[1] and not r.closing[1] for r in rows):
+            options["tail"] = dict(lower="bounded", upper="bounded", constant_wealth_path=True,
+                                   basis="No customer orders. Both fee tokens retain their mark.")
+        return options
 
 
 @dataclass(frozen=True)

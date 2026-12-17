@@ -15571,3 +15571,93 @@ For a wider simultaneous intervention than the three schedules, enforce $5\le g\
 * On [M08's Split settlement](../medium/M08-funding-entitlement-at-the-settlement-cutoff.md#11-neighbours-and-when-to-choose-it), retain H13's externally assigned initial direction independent of the realized fixing. Give the rival both sizes, silence, immediate or passive execution and both passive expiry choices. For each fixing magnitude and side relative to the fixing, minimize conditional expected exponential loss over those seven tickets, granting terminal marking without disposal charges. The 672 paid paths at the centre give .965013872 against M08's .956073121, lower preferred. If the mandate is allowed to follow the fixing sign this restriction disappears.
 * On [M17's Frequent blocks](../medium/M17-principal-concession-for-a-financed-disposal-program.md#11-neighbours-and-when-to-choose-it) grant the best M17 disposal program, the current concession and the actual disposal schedule before entry. Restrict intake to two contracts. Comparing each feasible size with silence in each of the four concession and schedule states yields .413930467 against M17's .293125705 for the same exponential loss. The difference is at least .100169229 on $63/64\le a\le1,\ 0\le b\le1$ in **M17's** probabilities. Each fixed program has a bilinear expected loss. Compare at all four corners.
 * On [H10's Slow refill](../hard/H10-internalizing-client-inventory-versus-paying-transient-hedge-impact.md#11-neighbours-and-when-to-choose-it), retain the two funded wallets and optimize the client side without access to a spot purchase. This earns $35497/4096$ after risk charges against $255834685/16777216$ with the supplier. H13's position reduction changes the traded premium. It cannot purchase stock from the supplier.
+
+## Verification of the fee wallet
+
+[H14](../hard/H14-paying-trading-fees-from-a-scarce-second-currency.md) concerns one stock and a second asset accepted for payment. Each visit has two customer bids, a single opportunity to replace one D between them and two independently booked restoration windows. The state coordinate for the second wallet records units owned. A cheaper accounting fee can have a higher continuation cost.
+
+### Cash and fee units needed before the next order
+
+Start with 65,528 cash plus two D. For an instruction requiring maximum quote debit $U$ excluding its submission cost and signed cumulative **settled** cash change $X$ immediately before dispatch, require at least $U+c-X$ of opening cash. The cash test never substitutes for having enough D or stock. Let $H_c$ be the largest nonnegative cash requirement and $D_c$ the greatest terminal loss or zero. Verify cash before the sale as well as after it. For a fixed map held for $N$ visits require $H_c+(N-1)D_c$. The proof in [H14 §8](../hard/H14-paying-trading-fees-from-a-scarce-second-currency.md#8-derivations) gives both directions. Applied across all actions this covers a dealer who can change maps every hour. The worst first action for a loss need not be compatible with the worst first action for the largest debit under a single fixed map.
+
+| Schedule and role | Full menu $H_c$ | Full menu $D_c$ | 24 visits, full menu | 720 visits, full menu | 720 visits, selected baseline |
+|---|---:|---:|---:|---:|---:|
+| Balanced fees maker | 32753.375 | 3.375 | 32831 | 35180 | 32921.25 |
+| Balanced fees taker | 32757.375 | 10.625 | 33001.75 | 40396.75 | 26350 |
+| Balanced fees mixed | 32757.375 | 6.5 | 32906.875 | 37430.875 | 32920.125 |
+| Costly second fee maker | 32743.375 | 5.375 | 32867 | 36608 | 32904.125 |
+| Costly second fee taker | 32747.375 | 9.375 | 32963 | 39488 | 16449.25 |
+| Costly second fee mixed | 32747.375 | 7.375 | 32917 | 38050 | 32904.125 |
+| Scarce refill maker | 32741.75 | 2 | 32787.75 | 34179.75 | 33087.5 |
+| Scarce refill taker | 32745.75 | 11.25 | 33004.5 | 40834.5 | 27601.75 |
+| Scarce refill mixed | 32745.75 | 6.25 | 32889.5 | 37239.5 | 25983 |
+
+All three full menus reach the peak before the sale after two cash-paid pairs at the nearest legal prices. This gives $2(2P-g_1-g_2-2\mathbf1_{\rm maker}+f_1+f_2)+3c$. On Scarce refill taker, the worst loss buys two for D, crosses for one D at six, buys two more paying cash, experiences the negative shock and replaces the remaining unit at five. The result is $22+2(13-7.5)-4(3+4+1)-6-5-5/4=-11.25$. Restoring D before selling the stock raises this menu's peak from 32745.75 to 32747.25 despite unchanged end wealth. A change in settlement order needs a fresh prefix check.
+
+An integer ledger enumerated 21,888 histories across the two size caps and supported actions. Another 2,090 histories covered the 126 selected plans at the three schedules and seven sets of estimates. Every path funded at its minimum and failed one eighth below any positive minimum. The greatest selected monthly requirement was 36,325.75 on Scarce refill taker with estimated volatility halved. Requiring a single deterministic map throughout but permitting any eligible map gives a maximum monthly requirement of 40,830.75. The check pairs a worst loss history with a peak history only if all choices at common decision states agree. The looser full-menu bound of 40,834.5 leaves 24,693.5 spare. These numbers apply to the registered physical terms. They do not underwrite an infinite commitment or every possible intervention.
+
+**If a D order misses.** On each failed passive replenishment give the late decision a hypothetical extra D and check the resulting ticket against the actual wallet. Of 126 selected plans, 22 change that order on some supported history and all 22 would overcommit D. In the two-lot baselines there are three affected cases.
+
+| Case | Actual D | Correct late bid | Bid with the missing unit credited | Unconditional probability |
+|---|---:|---|---|---:|
+| Balanced fees maker | 0 | Two at level 2 in cash | One at level 1 in D | $25/1024$ |
+| Scarce refill maker | 0 | Two at level 2 in cash | One at level 1 in D | $2205/32768$ |
+| Scarce refill mixed | 1 | One at level 0 in D | Two at level 0 in D | $15/256$ |
+
+Each probability multiplies first fill, the relevant conversion price and the probability of missing the post. For example, Scarce refill maker gives $(15/16)(1/2)(49/64)(3/4)(1/4)$. Even a withdrawing second seller cannot legalize that submission. If instead the mandatory **final** purchase fails after the charge, cash exceeds the planned result by $(4+t)m$ while D is short by $m$. Marking the remaining assets gives a change of only $tm$ relative to the planned wealth. A balance that looks at least as good as the baseline can preclude renewal.
+
+### When the fee election switches the leading mode
+
+Holding the rest of the schedule fixed, the only probability being varied is the chance $u$ of the cheap conversion. The optimal continuation conditional on the price is independent of $u$. For a fixed first ticket its score is affine in $u$. Compare every opening at both interval endpoints. The same maximizing ticket at both endpoints proves optimality throughout. At the Balanced fees crossing, evaluate both tied mixed choices and use the cash-paid one at equality. The score difference between the D and cash openings is $(225/256)(u-2053/8192)$. The ratio of mean to standard deviation can jump because the entire subsequent holdings law changes.
+
+On each interval put $w=(u-u_L)/(u_R-u_L)$. The first and raw second moments are affine in $w$. For the declared winner A and rival B, expand $M_A^2 S_B-M_B^2 S_A$ in $(1-w)^3,w(1-w)^2,w^2(1-w),w^3$. For instance, the second coefficient before subtracting the reverse term is $M_{A,L}^2S_{B,R}+2 M_{A,L}M_{A,R}S_{B,L}$. Both endpoint means are positive. The following are strict lower bounds for the **smallest** of the four rational coefficients.
+
+| Schedule | Range in $u$ | Winner | Against first alternative | Against second alternative |
+|---|---|---|---:|---:|
+| Balanced fees | $[7/32,2053/8192]$ | maker | taker 333 | mixed 28 |
+| Balanced fees | $(2053/8192,9/32]$ | mixed | maker 162 | taker 420 |
+| Costly second fee | $[15/32,17/32]$ | taker | maker 3635 | mixed 3635 |
+| Scarce refill | $[23/32,25/32]$ | mixed | maker 10716 | taker 14640 |
+
+The strict inequalities hold for the selected policies. They compare the actual cash performance of three different optimizers of the conditional risk criterion. They need not hold for the best Sharpe obtainable by searching over every ticket directly.
+
+### Checking the fee wallet return distribution
+
+An independent account used par stock value plus cash, treating D as physical units until the final repurchase. Its score for every possible opening was also checked by replaying the full forecast law. The two methods agreed on all 882 opening scores over 14,140 conditional histories. The shared model then reproduced 10,059 candidate values, 2,961 choices including off-path states, 2,090 histories, all calendar weights and all four cumulants of the 126 plans. There were six off-path ties in the continuation tables and none on the selected histories. Only Balanced fees taker at the higher markout estimate was idle, at both size limits.
+
+At two lots the 63 sets of policies and forecasts gave 30 distinct cash laws. For $g=8G$ combine equal gains and use the [integer power recurrence](#checking-the-competition-return-distribution) after shifting the minimum and removing the common spacing. Check each integer division, coefficient sign and total probability. For 24 visits the 101,904 divisions were independently checked by convolution. For 720 visits there were 3,057,120 divisions. The daily distributions had 27 positive zero atoms and all 63 monthly distributions had one. Balanced fees taker has strict daily loss .018953794843 and another .000310557822 at zero. A test using a nonpositive endpoint would add the latter probability.
+
+The nearest cumulative boundary for any trading quantile was more than $1.1598\,10^{-7}$ from the target. All 630 quantiles agreed. Every fifth-percentile shortfall needed part of a boundary atom. The maximum absolute difference was below $1.554\,10^{-13}$ of capital. The largest relative error in the four defined nonzero moment summaries was below $1.007\,10^{-10}$, attained on a small excess kurtosis. Absolute excess error stayed below $1.816\,10^{-15}$. Among the 124 strictly positive losses the maximum absolute log probability difference was below $2.886\,10^{-13}$. Twenty-nine monthly loss probabilities underflowed in double precision. At low estimated markout or high estimated decay, Costly second fee maker and mixed reached about $3.04852\,10^{-856}$. The printed log form distinguishes such outcomes from an impossible loss.
+
+For the 29 nonconstant laws bracket the two required roots by testing the signs of $zF'(z)$ and $F(z)-1$ with integer arithmetic. Start at $1-2^{-96}$, halve the lower trial from $1/2$ as needed and bisect down to one unit on the $2^{96}$ denominator. Bound the increasing and decreasing powers separately around the minimum and round outwards on the $2^{112}$ denominator. For the log series in the [earlier check](#checking-the-competition-return-distribution), take 40 terms and the remainder bound $2t^{81}/[81(1-t^2)]$. Across 62 active policies the relative bracket widths were below $6.170\,10^{-27}$ for $\iota$ and $7.334\,10^{-28}$ for $R^*$. Corresponding calculator discrepancies were below $9.378\,10^{-17}$ and $4.185\,10^{-13}$. These are bounds for the stated finite laws.
+
+A useful extreme is Costly second fee taker. Its baseline $8G$ is $(-1,45,60,109,124)$ with probabilities $(4,15,15,15,15)/64$. The negative outcome alone contributes one to $F(1/16)$. The remaining terms are strictly positive. At $1/16+2^{-96}$ the full sum is below one. Hence $R^*$ is just below $8\log16$. In a day any one positive outcome offsets the other 23 worst losses, so the exact strict loss probability is $16^{-24}=2^{-96}$.
+
+### The value of choosing when to buy the fee unit
+
+Use Scarce refill mixed. Keep both bids eligible for any fee election consistent with their balances. The full and restricted problems each have 13 opening choices. Seven leave both D intact. The other six allow an independent choice among three interim roles at each possible price on a fill. This gives $7+6\cdot9=61$ maps before optimizing the final customer. Nine parameter settings checked 549 such choices and 8,896 weighted histories with the shared calculator. These include the central market, the four rectangle corners in [H14 §11](../hard/H14-paying-trading-fees-from-a-scarce-second-currency.md#11-neighbours-and-when-to-choose-it), and four points on a slice with $b=3/4$.
+
+| $u$ | $b$ | Full optimal score | Best role chosen in advance | Difference |
+|---|---|---:|---:|---:|
+| $47/64$ | $23/32$ | $20886059/2097152$ | $1301009/131072$ | $69915/2097152$ |
+| $47/64$ | $25/32$ | $20961029/2097152$ | $1301009/131072$ | $144885/2097152$ |
+| $7/8$ | $23/32$ | $2702203/262144$ | $10513/1024$ | $10875/262144$ |
+| $7/8$ | $25/32$ | $2706613/262144$ | $10513/1024$ | $15285/262144$ |
+
+At $b=3/4$ put $B=1301009/131072$. The full value is the greater of $B$ and
+$$
+(1-u)\,33607/4096+u\,10873/1024.
+$$
+The other value is the greater of $B$ and $10873/1024-45(1-u)/16$. The respective switches occur at $15039/21088$ and $18527/24576$. Every fixed map is affine in $u$. Compare it against the stated winner at zero, both switches and one. This verifies a strict advantage for $15039/21088<u<1$. At the center the dealer earns mean cash $229033/16384$ versus $1817249/131072$ for its rival. The score deducts the risk on each actual holding, so its advantage differs from this cash difference.
+
+The larger comparison allows any pair of conversion roles except crossing when cheap and posting when expensive. This includes two separate decisions to submit or abstain. Independently vary survival, near contact and conditional farther reach for **each** customer by $\pm1/256$ from the center. Keep the same ranges for $u,b$. Separate customer inputs make the expected score of each fixed map affine in every coordinate individually. The same strategy wins all 256 corners, with minimum gap $199810453/17179869184$. Interpolate against each fixed competitor before restricting the two sets of customer inputs back to equality. Direct interpolation in one shared survival probability would lose the quadratic term. A router that can automatically change roles and clip its order to the correct executable price can remove this advantage.
+
+**Reverse comparisons.** Restore each earlier service and its capital. On [M12](../medium/M12-investing-in-a-future-fee-tier.md#11-neighbours-and-when-to-choose-it) Sparse later sweeps taker, with 40 in capital, grant current balances and prices but leave the qualifying volume unobserved at the middle choice. Expected exponential loss is .68407687 against .69576926 or .71083516 for the two fixed choices. Keeping the complete volume history can remove the gap. On [M13](../medium/M13-marginal-rebate-dilution-in-a-finite-reward-pool.md#11-neighbours-and-when-to-choose-it) Frequent second sweep maker with the same capital, suppress the report about the joint distribution after a first miss. Even with every earned reward, the fixed choices give .99516105 and .99520899 against .99508552 with the report. On [H05](../hard/H05-restocking-a-depleted-trading-location-by-delivery.md#11-neighbours-and-when-to-choose-it) Dear late stock mixed, 400 in capital, a cash conversion cannot deliver an existing share to the depleted location. The loss growth factors were .79485885 with delivery and .87138313 for the best nonshipping service. Lower is better in all three comparisons. The checks also confirmed both other schedules of each original policy.
+
+### Checking the fee wallet dispatcher
+
+An initial structural check found three proof markers outside the derivation section. After putting the role comparison with the other derivations, a timing attempt recorded four mixed decisions above 10 ms. The longest took 23.6063 ms elapsed and .042833 ms of thread CPU time. The test at input 304, repeat seven, reported three earlier lots against a two-lot limit. It required rejection. The checker identified the slowest input only. Nothing establishes that the other late calls were also rejections. Withhold any late instruction and reconcile the original order and fee balance before releasing further size.
+
+Two subsequent complete checks on Python 3.9.6 each covered 488,496 calls in 66 timing groups. Elapsed maxima were 5.35267 and 2.90796 ms. The greatest reported preparation bound was .490064 seconds and the largest reported process high-water mark was 182,829,056 bytes. These are measurements on the verification machine, with no guarantee against scheduling delays elsewhere. The decision checks exercised all selected branches and altered balances, conversion reports, pending instructions, authorizations, price reports and execution times. A further check with the row marked drafted passed the same 488,496 calls, with maximum 1.37408 ms and preparation bound .704281 seconds. All runs used the original limits.
+
+Each run reproduced 33 baseline profiles, 54 changed forecasts with 1,350 metric cells, three Common headlines and 312 comparisons in 36 named formula groups. Across six complete visits from the fixed start, eight nonzero tilts and the mean gave 864 comparisons including the separate forecast checks. The largest discrepancy was under 2.644 standard errors and the 225 zero-error tests agreed exactly. No simulation retry was needed. The maximum relative difference from checking derivatives at two radii on the 62 active customer laws was below $7.431\,10^{-8}$. The original time miss does not change any physical gain used for the profiles. Each profile assumes dispatch at its booked time.
