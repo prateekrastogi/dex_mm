@@ -14117,3 +14117,227 @@ Now permit the M05 rival arbitrary orders and dispatches but bar an A2 trade aft
 **Checks.** Enumerate the [74 original order trees](#what-does-waiting-for-the-first-fill-buy). Add the decision to send one lot from either site or do nothing, before each order. The second shipment can depend on the first receipt but cannot see the A2 draw. For the three-second delay this leaves 70, 73 and 369 feasible trees in maker, taker and mixed, including 12, 20 and 74 without shipment. Restricting the dealer to at most one transfer leaves all optimal choices available. A separate integer ledger agreed with the calculator's transfers, actual FIFO effects, reservations and final balances, including 2,066 corrections across 2,048 funded paths in the restoration experiment. In each version the same H05 choices minimize the exact rational operating loss at all four corners. The least difference against any plan outside the ties was above .00024101 in the original experiment and .00014279 under restoration. For $R$ enclose each exponential by summing through degree 60. For $|u|<4$ the omitted terms have absolute sum at most $|u|^{61}/[61!(1-|u|/62)]$, below $10^{-49}$ for the exponents encountered. The four-corner test applies also when each competing rule selects anew across the rectangle.
 
 In a further test of the original experiment the two dispatches may have different settlement times. For all 25 pairs from $0,.5,1,1.75,3$ seconds, 20,240 of 59,200 candidate paths with a shipment were funded. Count each delay pair separately. Requiring decisions to use only the available receipt gave 8,648 funded shipping trees. Across their 34,592 corner checks the smallest excess $R$ over M05 was .00063982795649 rounded down. It came from copying M05's trades and dispatching only on a missed first bid. This attains the earlier toll bound at $r=.96$. Even instantaneous delivery adds no trading authority when a sale is already funded everywhere. The restoration variant creates a new reason to move the share.
+
+## Paying for two legs across a funding date
+
+For [H06](../hard/H06-matched-spot-perpetual-carry-with-leg-execution-risk.md) take the [scheduled two-book market](environment.md#buying-spot-and-selling-a-linear-perpetual). All figures below refer to its illustrative markets except the last comparison, which keeps M08's own capital, contract and clock. Each tick on a one-share position is one unit of cash. The market, mode and horizon are part of each claim. The dealer charges each placement and pays fees on executed shares. Variation appears once. In particular the two price changes attributed to opening selection and basis must be removed from remaining inventory revaluation. [T §14.1] [T §14.4] [arXiv:2310.11771 pp. 6–8]
+
+### How many hourly services can the two wallets pay for?
+
+Consider a two-share mandate. At each visit the dealer starts and finishes flat. Resetting a price at zero quantity leaves wealth unchanged. Keep the balances at both locations. Spot cash cannot meet a perpetual margin call. A linear perpetual needs collateral at opening. Variation already appears in synthetic cash plus the marked position. The official transfer uses the signed position held just before the date. [T §2.8] [T §14.4] [H17 pp. 364–368] [arXiv:2310.11771 pp. 7–8, 12–13] [arXiv:2212.06888 pp. 13–17] [arXiv:2605.06405 pp. 7–8]
+
+Write $A_i$ for the largest opening balance wallet $i$ can require during one visit and $L_i$ for its largest terminal loss. Measure both over the supported paths and actions being tested. To find $A_i$, track each debit, including a placement that misses. At spot entry allow the entire limit bill. Before selling the stock allow the placement charge even if subsequent proceeds are certain. On P1 write $Y$ for the visit's marked gain just after paying the ticket, $q$ for the signed position, $M$ for the current mark, $z$ for the permitted lots, $e$ for the order side and $g$ for its signed gross concession per share. The opening balance must cover
+$$
+\max_{0\le r\le z}\{.2 M|q+er|+r(f-g)\}-Y.
+$$
+Every possible fill leaves marked gain $Y+r(g-f)$ and requires initial margin on the new quantity. A reduction can bind through $r=0$. At maintenance checks include $.1 M|q|-Y$ with $Y$ evaluated at the check. Equality survives. Include zero in each maximum.
+
+Over $N$ consecutive visits the sharp requirement at each location is
+$$
+C_i(N)=A_i+(N-1)\max(0,L_i).
+$$
+At most $N-1$ earlier losses precede the binding visit. Each supported loss can recur independently, and the next service can attain the largest requirement. If every visit gains, the first visit binds. These arguments establish necessity and sufficiency separately at each site. The two worst histories can differ. The full menu includes the requirement that spot must precede the contract.
+
+For the entire action menu put $g=0,-2,-2$ and $t=0,-1,0$ for the least favourable entry and final concessions in maker, taker and mixed. Set $w=3v/2$, $D_-$ to the lower fixing, $n$ to one or two shares, $c=f=1/8$ and $S_0=8192$. The three test markets give
+$$
+\begin{aligned}
+ A_s&=n(S_0-g+f)+2c, & L_s&=n(a+w-g-t+2f)+2c,\\
+ A_p&=n[.2(S_0+a+w+3)+w+3-B_{\rm low}-D_- -g+f]+3c, &
+ L_p&=n(w+3-B_{\rm low}-D_- -g-t+2f)+3c.
+\end{aligned}
+$$
+The spot wallet is tight after a full buy and before the sale. Three downward moves attain its largest loss. The P1 witness opens the full short at the lower basis, pays the adverse fixing on every lot and misses the submitted early reduction. Both later common moves rise. The final initial-margin test sees the whole short, with the first common move also upward to maximize the legal mark. Closing any lot early cuts that loss. In the worst later moves an early exit changes gross gain per lot by at least $v/2-2+g-t>0$ on these markets. Fewer outstanding shares also reduce the final margin. For the other checkpoints the opening initial-margin maximum is $n[.2(S_0+a+B_{\rm high})+f-g]+c$ and the early reduction maximum is $n[.2(S_0+a+v+5)+v+5-B_{\rm low}-D_- -g+f]+2c$. Both are smaller than $A_p$ in all eighteen market, mode and size cases. The pre-reduction maintenance checks have a lower margin fraction. Through payment their marked loss per filled lot is at most $f-g-D_-$. At the next mark even an immediate early execution costs at most $2+f$ per lot and releases at least $.1M$ of maintenance. Checking all these inequalities includes the branch with no early attempt.
+
+| Market | Mode | Policy 24, A1 / P1 | Policy 720, A1 / P1 | Full menu 24, A1 / P1 | Full menu 720, A1 / P1 |
+|---|---|---:|---:|---:|---:|
+| Wide funding | maker | 17367.75 / 3691.15 | 47121.75 / 15436.15 | 17367.75 / 4459.15 | 47121.75 / 38476.15 |
+| Wide funding | taker | 17509.75 / 3830.15 | 51439.75 / 19664.15 | 17509.75 / 4601.15 | 51439.75 / 42794.15 |
+| Wide funding | mixed | 17367.75 / 3787.15 | 47121.75 / 18316.15 | 17463.75 / 4555.15 | 50001.75 / 41356.15 |
+| Thin first bid | maker | 17181.75 / 3292.45 | 41367.75 / 3379.45 | 17229.75 / 3977.95 | 42807.75 / 24074.95 |
+| Thin first bid | taker | 17371.75 / 3296.45 | 47125.75 / 3383.45 | 17371.75 / 4119.95 | 47125.75 / 28392.95 |
+| Thin first bid | mixed | 17229.75 / 3296.45 | 42807.75 / 3383.45 | 17325.75 / 4073.95 | 45687.75 / 26954.95 |
+| Exposed hedge | maker | 17641.75 / 3978.95 | 55747.75 / 23988.95 | 17689.75 / 4845.95 | 57187.75 / 49998.95 |
+| Exposed hedge | taker | 17831.75 / 4120.95 | 61505.75 / 28306.95 | 17831.75 / 4987.95 | 61505.75 / 54316.95 |
+| Exposed hedge | mixed | 17689.75 / 4074.95 | 57187.75 / 26868.95 | 17785.75 / 4941.95 | 60067.75 / 52878.95 |
+
+The policy columns restrict actions to the baseline decisions on reachable histories. For example, on Thin first bid every mode opens spot only at the high basis of 28. The largest perpetual loss is the unused placement charge of .125. With the entire menu the adverse path can instead enter on 6. With 65,536 per wallet the full menu covers at least 784 services on all three markets. With Exposed hedge taker, spot needs $16388.5+(N-1)62.75$. Thus the guarantee ends at 784. The continuing profile requires an operating convention beyond the funded horizon.
+
+The same physical supports cover all six changes to the dealer’s forecasts. Even if both charges rise from .125 through 1, each wallet pays on at most four shares per service including any prospective execution in the admission test. A1 pays at most two tickets, P1 three. The respective 720-visit upper bounds are therefore $61505.75+720(4+2)(7/8)=65285.75$ and $54316.95+720(4+3)(7/8)=58726.95$. These conservative bounds leave both funded. Changing the physical move sizes requires a new calculation.
+
+**Verification.** Enumerating the two-lot menu by actual fill counts, dated eligibility and all six public or market draws gave 82,752 supported histories. The physical FIFO drivers admitted 352,896 tickets, including 32,256 misses and 48,768 partial executions. At 57,600 payments a passive short of at least one share already existed before its confirmation arrived. On 16,896 paths the second passive short filled at second 102, immediately after funding and before inclusive expiry. Each wallet's eight channels and final balance agreed with the independent cash calculation. Of those histories 2,448 belonged to the baseline policies. An additional 2,288 distinct one-lot histories covered the baseline and altered forecasts. Exact probability sums equalled one across 126 market, mode, size and forecast combinations. For each location, horizon and row in both pairs of columns, replaying the largest prior losses from the funded accounts preserved service. All 72 last visits admitted the binding ticket at the computed residual requirement, rounded to the ledger’s input precision and all 72 refused it after removing .125.
+
+For the 126 settings, the shared visit law agreed exactly on 27,112 weighted branch records with an independent reconstruction using 8,424 distinct physical histories. Each reconstruction classified the opening spot selection move as fill mark and the subsequent perpetual basis variation as fair-value basis. It removed both amounts from the later inventory changes. Durations came from the actual FIFO fill stamps and agreed with the joint spot, short and net inventory law. The companion agreed with all 10,572 observed windows, 4,734 of which prescribed tickets. Repeating the active windows in hours 0, 23 and 719 produced 19,746 legal tickets. Moving the callback 1 ms in either direction, retaining an outstanding ticket or withholding credit confirmation suppressed action in all 56,808 altered windows.
+
+A separate timing stress shifted the second passive customer or the IOC effect to seconds 101.999, 102 and 102.001 with inclusive expiry at 102. Across 288 passive and 144 IOC cases, the first time qualified, the tie filled after settlement and the last time missed the expired order. The first passive lot always executed at 96 and qualified before its notice at 108. Every sent order paid its ticket, including late IOCs filled for zero lots. The shifted dates stress the clock outside the baseline support.
+
+The guarantees presume timely terminal instructions. A withheld earlier ticket has no charge and yields no fill. An issued order may consume the charge and receive no fill. A missing terminal sale or reduction can leave inventory at the reset and invalidates this argument.
+
+### Three strict mode regions
+
+Keep all inputs of the named market except the conditional probability $e\in[0,1]$ that the second passive P1 lot receives funding. Use $m_i=E Y_i$, $r_i=E Y_i^2$ per hour, $i=M,T,X$ for maker, taker and mixed. Each mode optimizes expected exponential loss within its own mandate. Rank those resulting policies by $m_i/(60\sqrt{r_i-m_i^2})$ per square-root second. With positive means and variances, mode $i$ beats $j$ precisely when $F_{ij}=m_i^2 r_j-m_j^2 r_i>0$. The squared means in the two variance terms cancel. Use the signed comparison directly elsewhere and leave zero-risk rates undefined. [T §11.4]
+
+| Market | $e$ | Maker | Taker | Mixed |
+|---|---:|---:|---:|---:|
+| Wide funding | 0 | .009459210074 | .006490573949 | .009228746800 |
+| | 1/8 | .009383057259 | .006490573949 | .009228746800 |
+| | 1 | .008896969378 | .006490573949 | .009228746800 |
+| Thin first bid | 0 | .004251468284 | .007756520763 | .006986471501 |
+| | 1/2 | .004244641812 | .007756520763 | .006986471501 |
+| | 1 | .004238018858 | .007756520763 | .006986471501 |
+| Exposed hedge | 0 | .006208524682 | .007558620156 | .009849410320 |
+| | 3/4 | .006191461649 | .007558620156 | .009849410320 |
+| | 1 | .006186074467 | .007558620156 | .009849410320 |
+
+The conditional price tables coincide at $e=0,1$ within each of the nine policies. Across both endpoints, the smallest excess conditional loss for a different action exceeds .00553077, .00277822 and .01126570 respectively. To extend this check to the whole interval, start with the six cover decisions, independent of eligibility. Given that table each of the eight P1 opening comparisons is affine in $e$, since the only eligibility draw occurs here. Endpoint strictness fixes those choices everywhere. Then each of the two A1 comparisons is also affine and strict. This includes contingencies outside the optimal path. Each complete history now has affine mass. The raw moments interpolate exactly. Variance equals the interpolation of endpoint variances plus $e(1-e)(m_i(1)-m_i(0))^2$, so it stays positive. Both endpoint means are positive for every policy.
+
+Mixed always crosses when it actually requests two P1 lots at entry. Its gain law and taker's therefore stay fixed. For maker let $p$ be the probability of two passive P1 fills, $D$ the single-lot transfer and $Z$ gain excluding funding on that event. Both signs of $D$ receive the same price at the high basis with two spot fills, and the later reduction is independent of $D$. Consequently
+$$
+m'_M=p E D,\qquad r'_M=p(2 E[Z\mid k=2]E D+3 E D^2),
+$$
+by differencing $Z+2D$ and $Z+D$. Multiplying the high-basis probability and the two full-fill probabilities gives $p=49/512,729/32768,441/8192$ respectively.
+
+On **Wide funding** the symmetric $D=\pm12$ leaves $m_M=10.106501936913$ fixed and adds $41.34375e$ to $r_M(0)=419.236447945237$. Mixed has $m_X=9.977131903172$, $r_X=424.199184767902$. Thus $F_{MX}\simeq1596.169480844124-4115.487563142933 e$. Maker wins strictly below $e_*=F_{MX}(0)/(F_{MX}(0)-F_{MX}(1))=205107408362387335102183/528839198064028850061312\simeq.387844564308$. Mixed wins strictly above. They tie at $e_*$, both ahead of taker throughout ($F_{MT}>9513$, $F_{XT}>10016$). More timely settlement exposes the second lot to the same signed payment as the first and increases variance without improving expected gain.
+
+For a fixed mode $i=T,X$, $F_{iM}$ is concave because it subtracts a positive multiple of the square of an affine mean. Its minimum occurs at an endpoint. On **Thin first bid**, $F_{TX}>1753$ and $F_{XM}>2817$ for the full interval. On **Exposed hedge**, $F_{XT}>1961$ and $F_{TM}>864$ throughout. Hence taker and mixed respectively win strictly, including both endpoints.
+
+**Checks.** The check repriced all 16 conditional decisions, routed each selected ticket through the shared order dispatcher, and verified all four per-hour cumulants by compiling the physical kernel. It used $0,1$, the named preset, $1/3,4/5$ and the exact tie on Wide funding. The 48 evaluations covered 768 decisions, 1,536 strict comparisons and 12,752 weighted histories. Exact rational checks verified interpolation of every conditional action cost and every complete path probability, then the moment and ranking identities. The shared calculator's rates agreed with the direct cumulants divided by 3,600 to relative error below $2\times10^{-12}$.
+
+### Can a single late lot reverse the mode ranking?
+
+On Wide funding the maker's Sharpe is .00938306 per square root second, above mixed at .00922875. Keep all orders and fills fixed. If both shares of a short filled by expiry were eligible for funding, maker Sharpe would fall to .00889697 and mixed would win. The mean maker gain stays at 10.10650 per hour. A reconciliation of average funding alone would miss the mistake.
+
+Only the high opening basis activates the correctly specified maker. Both purchases and short sales post at the mark and each two-lot hit needs a large customer. The first hit probability averages to $7/8$ across pressure signs. The probability of a late second short share is therefore
+$$
+p_\ell=\tfrac12(\tfrac78\tfrac12)^2\tfrac78=343/4096.
+$$
+On those paths the dealer earns $D=\pm12$ with equal probabilities. Its other cash flows are independent of the fixing conditional on this event, since the chosen short order is the same at either fixing and subsequent cover decisions ignore it. Paying $2D$ in place of $D$ increases variance by $3\cdot144 p_\ell=9261/256$ per visit. The correctly dated variance of 322.26304 becomes 358.43882. Mixed and taker take the two-lot short when the original spot fill is two, so their correctly specified orders cannot have a late second share.
+
+| Wide funding, original orders | Daily strict loss | Signed lower 5% mean in cash | Monthly log strict loss |
+|---|---:|---:|---:|
+| Maker, actual eligibility | .0008337581 | 74.32407 | −153.202835 |
+| Maker, counting the late share | .0010304766 | 69.11376 | −147.559694 |
+| Mixed, actual eligibility | .0005105624 | 75.21180 | −167.428107 |
+
+With the correct eligibility, mixed has the smaller daily loss probability despite the lower Sharpe. Under a 50% low volatility forecast, mixed sometimes posts the two-share short, but only at negative funding. Crediting a late share would **reduce** estimated mean by .796963 per hour. The directly enumerated probability of such a share is $2228471/33554432$ and the extra payment is $-12$ every time.
+
+**Independent distribution check.** Start from flat. Debit each spot purchase at its own executed price and credit the synthetic sale principal on each perpetual fill. Reverse each principal at its actual cover or resale price, including any final residual. Apply the posted charge at every execution, the ticket cost even on misses and $D$ for each short share filled strictly before second 102. For a late unit process the fixing first. Averaging over both initial bases, pressure signs, premium samples, later bases, both independent price moves and the ordered partial fill outcomes gives the one-hour joint law of gain $G$ and final displacement $X$. Each visit ends flat. The intermediate reset carries no cash gain. At the stationary hourly boundaries the price move is $X-X'$ with $X'$ independent and identically distributed. Since $X$ is symmetric, $E[(X-X')^3]=0$ and $\operatorname{Var}((X-X')^2)=2(E[X^4]+E[X^2]^2)$. The [common regression](#finite-horizon-distribution-inventory-and-convexity) therefore gives $\beta=\operatorname{Cov}(G,X)/(2E[X^2])$ and $\Gamma=\operatorname{Cov}(G,X^2)/(E[X^4]+E[X^2]^2)$.
+
+Across all 63 two-share policies, 1,008 contingent decisions and 16,992 weighted branch records agreed with the shared execution model. Each comparison kept the realized funding-eligible amount, closing position before compulsory trades, exact gain and price change. A total of 1,248 records had a late unit. The one-share capacity comparison matched 504 decisions and 10,120 branch records.
+
+The 63 labels yield 56 trading cases and seven with zero cash. The 26 distinct trading laws of $J=8G$ have positive and negative atoms. For independent hours the daily index is a sum of 24 draws, the monthly index a sum of 720. Divide by $8C$ for ROI. If $p_j$ is the one-hour probability at integer $j$ and $H$ a common denominator, pack $Hp_j$ in ascending order as consecutive decimal groups. Allow enough digits to hold $H^{24}$. The coefficients of the 24th power are nonnegative integers summing to $H^{24}$, so they fit without carries. The exact day check needed at most 297 digits per group and 25,609 groups. The smallest cumulative probability gap at either side of a trading quantile exceeded $1.091\cdot10^{-7}$. The first four cash cumulants matched 24 times the one-hour values by rational arithmetic. Every trading day had a positive atom at zero, excluded from strict loss. On Exposed hedge maker, the 5th percentile is 15.75 in cash, but the signed mean of the lowest 5% is −6.20921.
+
+For the month use the [lower integer products](#verifying-the-two-queue-return-law) at scale $10^{30}$ with 61-digit groups. Check ordinary quantiles and shortfall by assigning unaccounted mass to the worst possible index and the 5th percentile for the two shortfall bounds. For strict losses repeat with rational tilt $t$ on a $2^{-20}$ grid near the minimum of $M(t)=\sum_jp_jt^j$. Normalize each probability as $p_jt^j/M(t)$. Restore a negative index $-h$ with weight $t^h$, exclude zero, then add $720\log M(t)$ in log units. All 624 products across the 26 trading laws needed at most 136,059 cells each. Missing mass stayed below $2.398\cdot10^{-24}$ on both passes. The least monthly quantile margin exceeded $4.096\cdot10^{-9}$. Every trading month used between 1.167% and 96.808% of the 5th percentile atom. The widest shortfall bracket was below $1.466\cdot10^{-23}$ ROI at $C=131072$. The widest log loss bracket was below $1.135\cdot10^{-22}$. Repeating this bounded procedure at 24 hours put every shortfall and log loss inside its interval and reproduced all day quantiles.
+
+Finally, clear negative powers and denominators to bisect $\sum_j jp_j t^j=0$ and $M(t)=1$ on the $2^{-96}$ grid. The first sum is strictly increasing for $t>0$ by differentiation. The nontrivial second root lies below the first. For $q,r$ enclosing the minimizer and $-L$ the least index, $(q/r)^L M(q)\le\min M\le M(q)$ by termwise comparison. Enclosing logarithms with adjacent 68-digit values gave widths below $1.774\cdot10^{-30}$ for the loss rate and $1.025\cdot10^{-28}$ for the adjustment coefficient. In the seven inactive cases the entire wealth path is constant and both exponents are infinite.
+
+**Accuracy of the published values.** The calculator matched all 252 continuing cumulants after binary64 rounding and all 630 quantiles. The largest relative error across 504 finite cash cumulants was below $1.783\cdot10^{-12}$. All 126 signed shortfalls agreed to within $3.122\cdot10^{-14}$ ROI. For the 56 trading cases, relative errors in strict loss probabilities were below $2.963\cdot10^{-14}$ at one day and $7.799\cdot10^{-13}$ at thirty days. The loss rate, minimizing tilt and adjustment coefficient agreed within $9.32\cdot10^{-17}$, $2.617\cdot10^{-12}$ and $3.436\cdot10^{-13}$ relatively. Across all 63 stationary decision fits the relative differences on nonzero slopes and curvatures were below $5.18\cdot10^{-16}$ and $3.604\cdot10^{-14}$ respectively. All seven inactive fits gave zero for each coefficient.
+
+### What if just one closing instruction fails?
+
+A1 and P1 settle separately. At second 192 the dealer owes a sale of $s$ shares and a reduce-only purchase of $r$ shorts left after any early cover. Suppress zero quantities. In the ordinary calculation both tickets execute in full when required. A late **callback** suppresses every required ticket. Local loss of a single instruction after the decision can leave its companion on time. An instruction whose fate is unknown still consumes its reservation. Freeze new business until authoritative reports establish what executed. Neither the displayed depth nor the absence of an immediate receipt proves a miss.
+
+For this stress only, keep the physical marks through the next reset even with positions open. Stop there, before further trading or the next payment. Suppose $j$ spot and $k$ short shares remain, and $m$ required tickets never left the dealer. Let $t=1$ for taker, zero for maker and mixed, and write $X$ for the final spot displacement from 8192. Relative to the timely cash $G$, the marked changes just before and just after the reset in tick-lots are
+$$
+\Delta_- = mc+(j+k)(t+f),\qquad
+\Delta_+ = \Delta_- +(k-j)X+k(3-B').
+$$
+Indeed, marking the unsold stock at $8192+X$ replaces net proceeds $8192+X-t-f$ per share. Leaving a short marked at $8192+X+3$ saves the same amount per share on the cover. A submitted ticket still costs $c$, even on a confirmed zero fill. Returning to 8192 costs $jX$ on stock and credits $kX$ on the shorts, whose new basis $B'$ replaces 3. The same calculation applies to partial fills at the specified prices. A fully matched residual removes the common move but retains all the basis risk. The account still holds $(j,-k)$ at the stopping time.
+
+The next basis is independent of this history. Its two opening values give the two possible marks with equal weights. For a confirmed residual, replace $B'$ with $\bar B=(L+H)/2$ for the conditional mean. The conditional standard deviation is $k(H-L)/2$. Before confirmation take the range over every residual consistent with the reports. At fixed message count the expression is affine separately in both quantities and in the new basis, so endpoints suffice on a rectangular uncertainty set. No average over unknown fills is identified without a failure law.
+
+For local withholding of a required A1 sale only, $(j,k,m)=(s,0,1)$. For a P1 cover only, use $(0,r,1)$. Dropping both adds the pathwise changes, counting only required tickets. The first hit tilts the two signs $o$ by $1-o/8$, so the conditional mean of $o$ is $-1/8$ at either positive purchase quantity. Neither the later short nor early cover policy uses that sign or subsequent common moves once the opening basis, quantities, fixing and later basis are known. With adverse move $a$, this gives $E[sX]=-aE[s]/8$ and $E[rX]=-aE[r]/8$. Over **all** visits, assigning zero when that ticket was unnecessary, the mean changes after reset are
+$$
+E[\Delta_A]=cP(s>0)+(t+f+a/8)E[s],\qquad
+E[\Delta_P]=cP(r>0)+(t+f+3-\bar B-a/8)E[r].
+$$
+
+The table conditions each mean on that omission requiring action. The last mean suppresses the whole callback given $s>0$, including visits with no cover due. The two probabilities are frequencies of obligations under the illustrative control, independent of how often instructions actually fail.
+
+| Market | Mode | A1 due | P1 due | A1 alone | P1 alone | Whole callback | Safe $10^9 d$ |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Wide funding | Maker | .437500 | .302670 | .875 | −17.121526 | −10.969984 | 96249 |
+| Wide funding | Taker | .343750 | .322266 | 2.375 | −16.437500 | −13.035156 | 106967 |
+| Wide funding | Mixed | .437500 | .319744 | .875 | −17.164131 | −11.669278 | 94079 |
+| Thin first bid | Maker | .158203 | .071196 | .875 | −17.873398 | −7.168520 | 310572 |
+| Thin first bid | Taker | .437500 | .276855 | 2.375 | −17.050926 | −8.415039 | 99727 |
+| Thin first bid | Mixed | .281250 | .168760 | .875 | −17.873398 | −9.849693 | 158312 |
+| Exposed hedge | Maker | .246094 | .188836 | .500 | −7.585468 | −5.320587 | 163803 |
+| Exposed hedge | Taker | .437500 | .430664 | 2.000 | −6.125000 | −4.029297 | 82059 |
+| Exposed hedge | Mixed | .437500 | .377672 | .500 | −7.585468 | −6.048161 | 87393 |
+
+On Wide funding maker a withheld spot sale lowers wealth on half its required paths despite the positive mean. Missing a required P1 purchase lowers it on 82.03125%, by as much as 85.625 tick-lots. When $s=r>0$, omitting both lowers it on **every** path. The average change then is −18.083333 tick-lots and the strict probability of a marked loss moves from zero to .25. These are marked exposures at interruption. A recovery price, eventual liquidation value and subsequent funding require a continuation rule. The flat kernel cannot restart.
+
+**How reliable must dispatch be?** For the last column only, lose each required ticket locally and independently with probability $d$, independently across visits and of the outcomes. Stop at the first residual. Put $u=P(s>0)$ and $v=P(r>0)$. A visit requires zero, one or two closing tickets with probabilities $1-u,u-v,v$. Thus the probability of completing 720 uninterrupted visits is
+$$
+\left[1-u+(u-v)(1-d)+v(1-d)^2\right]^{720}.
+$$
+For each row the displayed integer divided by $10^9$ gives at least .95, and the next grid point gives less. This is a design threshold verified by rational bisection. It supplies no estimate of actual dispatch reliability. A failure of the whole callback has a different exposure count, with uninterrupted probability $(1-ud)^{720}$ under the corresponding independent hourly shock.
+
+**Checks.** The actual policy, with each of seven forecasts including truth, all three modes, all three presets and both enrollments, gave 27,112 visit records. Each control rejected a callback at 192.001, a pending release or an unsecured view. Deleting each required ticket separately gave 28,784 rejected incomplete sets in the ordinary reader. As a separate stress, enumerate each required ticket as unsent or sent with every possible residual. Charge filled quantities at the scheduled role price, preserve earlier funding by its exact eligibility and mark both remaining positions. Direct reconstruction from trade principals agreed with the two changes above on 153,240 closing outcomes and 306,480 reset cases. Against the opening 65,536 per wallet, the spot purchase was funded and the isolated perpetual equity covered even initial margin immediately before closing, after interrupted fills and on each reset. This check makes no collateral claim beyond that stopping time.
+
+### How much is the first basis observation worth?
+
+Keep the Exposed hedge market and a single hourly visit. All policies start flat with 65,536 in each isolated wallet. The lower expected loss $E\,z^{8Y}$ wins, where $z=127/128$ and $Y$ is paid gain in tick-lots. Use $0\le e\le1$ for the probability that the second passive perpetual lot qualifies and $125/128\le u_1\le1$ for immediate opening availability on P1. Hold the other inputs fixed. [T §11.1] [T §14.4]
+
+**Comparison rights.** A P1-only trader has no A1 ticket. This grants M08 the opening after the fixing and also covers a client-first policy like H10 when the visit has no P1 client fill before the only A1 opening. A second class may submit the first A1 ticket independently of $B$. It can choose abstention, either passive price or IOC and one or two lots. This includes the P1-only trader. It grants a factor hedger like M10 access to the same underlying as the perpetual and both legal books. The condition is on its first decision, including side, price, timing and size. A factor rule that changes that decision with the basis requires the information test below. The actual service forbids a later A1 opening.
+
+From stage one give both classes the full basis and fixing. Remove the restriction that the perpetual must hedge an actual spot fill. Even after a missed or omitted A1 order allow a naked long or short of up to two lots, with the same customer law mirrored for the other side. After any actual fill allow a fresh price, role and any whole reduction size through the full quantity. An unmatched ticket supplies no transfer. Charge the actual funding on the balance held just before settlement, even if confirmation comes later. Finally grant the rival free marking of any residual position. This removes the closing spread, fees and ticket. H06 still pays its ordinary close. The zero-cost terminal mark and extra rights give a lower bound on loss. They are comparison assumptions, outside the operating package mandate. [T §2.5] [H17 pp. 364–368] [arXiv:2605.06405 pp. 7–8]
+
+**Calculation.** Use $u=1$ for a short and $-1$ for a long, $s$ for confirmed spot, $k$ for total P1 fill, $d$ for its eligible quantity and $h$ for actual reduction. Let $g_i$ be the signed execution concession net of fill fees and submission charges at stage $i$, including the charge on a miss. Write $H(y)=z^{8y}$. At the paid close use $g_3=-(s+k-h+\mathbf 1_{s>0}+\mathbf 1_{k>h})/8$ for mixed. Set $g_3=0$ under the extra right. Conditional expectations use the stated hit, demand, eligibility and sign laws at the actual order size.
+$$
+\begin{aligned}
+V_2(s,k,u,b)&=\min_{a_2}E H\big(g_2+g_3+u(k-h)(b-3)+9\ell(s-u(k-h))\big),\\
+V_1(s,B,D)&=\min_{a_1,u} E\big[H\big(g_1+u k(B-b)+u D d+18j(s-u k)\big)V_2(s,k,u,b)\big],\\
+W(a_0,B)&=E\big[H(g_0+o s)V_1(s,B,D)\big].
+\end{aligned}
+$$
+Prior earnings multiply each remaining alternative by the same strictly positive factor. Hence earlier prices, realized signs and reports cannot improve a continuation by conditioning further once its state is fixed. Evaluate $E_B W(0,B)$ for P1-only, $\min_{a_0}E_B W(a_0,B)$ for a first ticket independent of $B$, and $E_B\min_{a_0}W(a_0,B)$ if the first ticket can also use $B$. The latter two optimizations compare all seven first orders, with up to thirteen P1 openings and seven reductions. [T §11.4]
+
+| $u_1$ | H06 mixed, paid | P1 only, free close | Independent first ticket, free close | Fully informed, extra rights and free close |
+|---:|---:|---:|---:|---:|
+| 125/128 | .837609180589 | .854466987255 | .838364662741 | .732532843998 |
+| 63/64 | .820508739847 | .854466987255 | .835357848561 | .726841248169 |
+| 1 | .786307858362 | .854466987255 | .828817506282 | .715458056511 |
+
+Each row holds at both $e=0,1$. H06 skips the low basis, posts two A1 lots at the mark on the high basis and crosses on P1 for the confirmed spot amount. It posts a one-tick favorable early reduction only for $s=k=1,b=1$. This same reachable plan minimizes the mixed mandate at the corners. The best independent first order is a one-lot bid one tick below the A1 mark. At the preset, charging the normal close instead gives .856128489455 for P1 alone and .846799279517 for the independent first order.
+
+Each fixed contingent plan has loss affine separately in $u_1$ and $e$. Only one P1 opening can depend on either draw and each occurs at most once. Any difference from the fixed H06 plan is a convex combination of the four corner differences. Even the best enlarged independent rival exceeds H06's loss by more than .00075548 at every corner. This covers any interior choice of plan and any mixture. Reoptimizing H06 in the interior preserves the advantage.
+
+**Partial information.** Let $p=\tfrac12\sum_a|P(a\mid B=0)-P(a\mid B=18)|$ for the first ticket, with no information about future shocks. The two distributions share mass $1-p$ by taking the smaller probability at each action. Charge that part at the independent minimum and the remainder at the fully informed minimum. For $p\le.1$, $63/64\le u_1\le1$ and every $e$, the resulting bound exceeds the H06 loss by more than .00399744, again by the corner test. With full basis sensitivity the extra rights can reverse the ranking. The comparison depends on the actual decision restriction.
+
+**Checks.** Rational optimization and a separate replay through the shared funded accounts agreed exactly for 49 policy evaluations, covering 11,760 weighted histories and 1,696 distinct account paths. Of those paths, 384 established a perpetual after no spot fill and 256 opened more than the spot holding. A second check changed only the eligibility time of the second P1 fill on 6,144 pairs of paths. Each gain changed by exactly $uD$ for the earlier fill. Across both checks the minimum uncommitted spot cash was 49,151.5. The initial margin slack exceeded 62,187 and terminal maintenance slack exceeded 63,842.
+
+### Can the spot leg overturn M08 on its own funding calendar?
+
+Keep [the one-visit comparison](#what-a-rival-can-earn-on-the-same-fixing). Allocate 10,000 before seeing the sign, with no transfer, borrowing or cross-margin. Earmarking even 8192 for A1 leaves at most 1808 for P1, below the two-lot initial margin 3276.8. Give H06 any one-lot perpetual ticket, either role and direction, an optional spot trade even conditional on the perpetual fill, and free marking at the end. The outside spot book has no customer. Both opening orders expire before the common shock. After it a midpoint post earns at most the new mark less fees. Six older lots prevent any better post from filling. Taking pays the spread. Thus no closing ticket improves marked wealth. [T §2.5] [T §14.4] [H17 pp. 364–368]
+
+Write $j=4Z$, $q=s h_0$ for initial spot units $h_0$ adjusted by the fixing sign, and
+$$
+F(k)=E e^{-kj/64}=(3e^{k/16}+8+5e^{-k/16})/16.
+$$
+Before the shock even a revealed fill gives no information about $j$. Condition on those outcomes. Holding or changing spot and carrying one perpetual lot gives a coefficient of $j$ in $[-3,3]$ since the entire initial capital buys fewer than two shares. For $t=e^{k/16}$,
+$$
+-64(\log F)'(k)=4(5-3t^2)/(5+8t+3t^2).
+$$
+This decreases from at most $3092/3451$ to at least $308/3277$ using $13/16\le t\le16/13$ from $e^{-3/16}\ge 1-3/16$. Thus changing the coefficient by one saves less than one in certainty equivalent. Every spot fill costs at least 1.25 plus its ticket, so allowing the rival to omit that fill improves the bound. [T §11.1]
+
+Divide the conditional factor by $F(q)$. Put $R=F(q-1)/F(q)$, decreasing in $q$ by the derivative above. A receiving IOC and a front post give respectively
+$$
+e^{-(D-1.30)/64}R,\qquad
+\tfrac12(e^{.05/64}+e^{-(D-.175)/64}R).
+$$
+The post's first lot fills before settlement or misses. The paying side earns less than abstaining. Even granting a fill only after the funding date, the best possible factor on that fill is at least $e^{.175/64}F(-1)/F(-2)>.992133$, since $F(q+1)/F(q)$ increases on $[-2,2]$. An IOC after payment costs more. The winning eligible factor is below .988612 throughout. The difference of eligible choices is affine in $R$. At $q=-2,2$ the post wins for $D=2.5$ and the IOC wins for $D=6$. [arXiv:2605.06405 pp. 7–8]
+
+Averaging signs replaces each nonzero shock term by its zero-endowment value times $\cosh(h_0/16)$. Zero initial stock therefore minimizes loss. The optimum of this larger class is $(1-x)\,.986793046384+x\,.937365987148$ to displayed precision, attained by reserving spot cash and using only P1. It exceeds M08 mixed by more than .00600639 throughout the original rectangle, by checking the endpoints in $x$. The comparison uses a single opening appointment. A second eligible lot, incoming spot demand or a stale order through the refresh changes the bound.
+
+The funded check used 48 M08 paths, 4,800 P1 replays and 96 A1 paths. With no closing ticket, 384 P1 fills qualified and 144 came after funding. An order at the payment timestamp first faced the funding record on the left-limit balance. The [calculator](profile.py) reproduced all nine comparison points within $10^{-14}$. For each exponential with argument $v$, the degree-32 sum has absolute error at most $|v|^{33}/[33!(1-|v|/34)]$, below $10^{-39}$ here.
+
+### Checking the fee-inclusive indifference price
+
+For a selected optional order in [H06](../hard/H06-matched-spot-perpetual-carry-with-leg-execution-risk.md#4-policy) bin the conditional expected loss at zero gross concession by the number of shares filled. Call the contributions $C_0,C_1,C_2$. They include submission, actual fees and continuation. With $w=\exp(\eta u)$ the loss at a charge of $u$ per executed share equals $C_0+C_1w+C_2w^2$. Every selected nonzero order has $C_1>0$ and a loss below silence, so $D_0=V_{\rm wait}-C_0>0$. Multiplying out shows the positive solution is
+$$
+w_*=\frac{2 D_0}{C_1+\sqrt{C_1^2+4C_2D_0}},\qquad u_*=\log(w_*)/\eta.
+$$
+This also handles a single requested share. Recovering the gross price from an all-in reservation $R$ gives $R-\epsilon f$. At the selected code $z$ this is $M_i+\epsilon(1-z)$. The comparison with the root therefore uses $1-z$, without charging the same fee twice. [T §11.1] [T §12.3]
+
+An independent calculation grouped all 1,512 optional decisions at both enrollment sizes, including every forecast. All 1,013 selected orders reproduced the minimum exactly when substituting $w=(127/128)^{8(z-1)}$ in the polynomial. The smallest $u_*-(1-z)$ exceeded .01176 ticks. Substitution of each computed positive root reproduced the value of waiting within relative error $10^{-12}$. In the 499 silent decisions the minimum equalled the value of waiting. No indifference root is needed at the compulsory exit.

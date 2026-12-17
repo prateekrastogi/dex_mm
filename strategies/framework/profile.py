@@ -925,7 +925,7 @@ class Market:
                               ContinuationSession, PairedSession, TransmissionSession, FundingSession,
                               MarginSession, TierSession, PoolSession, QuotaSession, ExpirySession,
                               DepthSession, DisposalSession, RefillSession, SuffixSession, ReplacementSession,
-                              DrawdownSession)) else self.half_spread,
+                              DrawdownSession, CarrySession)) else self.half_spread,
             basis_flip=self.reversion/2,
             depth_flip=self.signal_rate, volatility_flip=self.signal_rate, activity_flip=self.signal_rate,
             volatility_scales=(.75,1.25), activity_scales=(.5,1.5),
@@ -1059,6 +1059,15 @@ class Market:
             displacement = (law.premiums[0]+2)*self.grid.tick
             expected_news = 1. if self.news_move else 0.
             move, adverse = self.news_move, self.informed_move
+        if isinstance(self.customer_demand, CarrySession):
+            # Eligible first inside post per leg. The two common news steps
+            # have sizes v and v/2, with a separate selection move on A1.
+            law = self.customer_demand
+            nu = probability = float(law.activity)
+            gross = 2*nu*z*w/h
+            expected_news = 2.
+            adverse = self.informed_move/8 if product == "spot" else 0.
+            move = self.news_move
         if product == "perpetual" and isinstance(self.customer_demand, DrawdownSession):
             law = self.customer_demand
             # Average per side per appointment, for an eligible passive single lot.
@@ -1122,13 +1131,13 @@ class Market:
 
     def funding_rate(self, observed_basis):
         base, slope, mark, cap = self.funding_base, self.funding_slope, self.capital_mark, self.funding_cap
-        if isinstance(self.customer_demand, FundingSession):
+        if isinstance(self.customer_demand, (FundingSession, CarrySession)):
             base, slope, mark, cap, observed_basis = map(_band_number, (base, slope, mark, cap, observed_basis))
         return max(-cap, min(cap, base + slope * observed_basis / mark))
 
     def funding_cash(self, held_units, observed_basis):
         units, mark = held_units, self.capital_mark
-        if isinstance(self.customer_demand, FundingSession):
+        if isinstance(self.customer_demand, (FundingSession, CarrySession)):
             units, mark = map(_band_number, (units, mark))
         return -units * mark * self.funding_rate(observed_basis)
 
@@ -14825,6 +14834,250 @@ class ProbeRound(_ScheduledRound):
             options["tail"] = dict(lower="bounded", upper="bounded", constant_wealth_path=True,
                                    basis="No instruction on any supported report from flat")
         return options
+
+
+@dataclass(frozen=True)
+class CarrySession(_ScheduledFIFO):
+    """A cash purchase, a separately matched perpetual, and two cover windows."""
+    basis: tuple
+    samples: tuple
+    early: Fraction
+    activity: Fraction
+    immediate: tuple
+    reach: Fraction
+    slots = 60
+    slot = 60
+    books = ("A1", "P1")
+    wallet = 65536
+
+    def __post_init__(self):
+        if (len(self.basis) != 2 or not all(_integer(q) for q in self.basis)
+                or not 0 <= self.basis[0] < self.basis[1] <= 32
+                or len(self.samples) != 2 or not all(_integer(q) for q in self.samples)
+                or not -24 <= self.samples[0] < 0 < self.samples[1] <= 26):
+            raise ValueError("expected two opening levels and two signed premium samples")
+        for name in ("basis", "samples"):
+            object.__setattr__(self, name, tuple(map(int, getattr(self, name))))
+        for name in ("activity", "immediate", "reach", "early"):
+            values = tuple(self.immediate) if name == "immediate" else (getattr(self, name),)
+            if len(values) != (3 if name == "immediate" else 1) or any(
+                    not _band_input(p) or not 0 <= p <= 1 for p in values):
+                raise ValueError("invalid carry execution probability")
+            exact = tuple(map(_band_number, values))
+            object.__setattr__(self, name, exact if name == "immediate" else exact[0])
+        if (max(self.activity, self.immediate[0]) > Fraction(8, 9)
+                or not 0 < float(self.reach) < 1):
+            raise ValueError("invalid reach or conditional spot availability")
+
+    def fills(self, stage, code, lots, pressure=0, reach=None):
+        """Actual lots, number before the payment, probability. No count for a held order."""
+        if not code or not lots:
+            return ((0, 0, Fraction(1)),)
+        if reach is None:
+            reach = self.reach
+        hit = self.immediate[stage] if code < 0 else self.activity*(reach if code == 2 else 1)
+        hit *= 1-Fraction(pressure, 8)
+        rows = [(0, 0, 1-hit)]
+        rows.append((1, int(stage == 1), hit/lots))
+        if lots == 2:
+            if stage == 1 and code > 0:
+                rows.extend(((2, 2, hit*self.early/2), (2, 1, hit*(1-self.early)/2)))
+            else:
+                rows.append((2, 2*int(stage == 1), hit/2))
+        return tuple(row for row in rows if row[2])
+
+    @staticmethod
+    def quotes(stage, spot, basis):
+        w = 1 if stage == 3 else 2
+        return tuple(Touch(mark-w, mark+w, 2, 2) for mark in (spot, spot+basis))
+
+
+def carry_preset(name, *, news, adverse, cap, fee=.125, cost=.125, **inputs):
+    law = CarrySession(**inputs)
+    news, adverse, cap = map(_count, (news, adverse, cap))
+    if news % 2 or not 0 < news <= 18 or not 0 < adverse <= 8 or not 0 < cap <= 12:
+        raise ValueError("unsupported movement or transfer cap")
+    if any(not _reported_number(v) or not 0 <= v <= 1 or (8*_band_number(v)) % 1 for v in (fee,cost)):
+        raise ValueError("use charges in eighths of a tick")
+    base = _inventory_service_market(maker=fee, taker=fee, message=cost, decision=3600.)
+    return replace(base, name=name, customer_demand=law, half_spread=2., size_benchmark=2.,
+                   kappa=-log(float(law.reach)), informed_move=adverse, news_move=news,
+                   informed_probability=.5, size_law=((1,.5),(2,.5)), size_at_depth=2,
+                   dislocation=0., signal_rate=0., reversion=0., cancel_cost=cost,
+                   max_orders=1, max_messages=1, snapshot_interval=60., message_window=60.,
+                   observation_delay=12., effect_delay=12., shared_venue1_spot_quote=False,
+                   capital_mark=8192., initial_margin=.2, maintenance_margin=.1,
+                   funding_period=3600., funding_slope=.5, funding_base=0., funding_cap=cap/8192)
+
+
+class CarryWindow(NamedTuple):
+    source: int
+    time: float
+    stage: int
+    spot: int
+    basis: int
+    premium: Optional[int]
+    stock: int
+    short: int
+    touches: tuple
+    pending: tuple
+    secured: bool
+
+
+class CarryVisit(NamedTuple):
+    weight: Fraction
+    opening: int
+    pressure: int
+    sample: int
+    basis: int
+    codes: tuple
+    stock: int
+    short: int
+    eligible: int
+    covered: int
+    move: int
+    cash: tuple
+
+
+@dataclass(frozen=True)
+class CarryRound:
+    """At an hourly boundary both ledgers are flat, before the spot index resets."""
+    size: int = 2
+    block_seconds = 3600.
+    channels = InactivePerpetualAccount.channels
+
+    def __post_init__(self):
+        object.__setattr__(self, "size", _count(self.size))
+        if self.size not in (1, 2):
+            raise ValueError("one or two enrolled lots required")
+
+    def states(self, env):
+        law = env.customer_demand
+        if (not isinstance(law, CarrySession) or not _reported_number(env.funding_cap)
+                or env != carry_preset(env.name, news=env.news_move, adverse=env.informed_move,
+                                       cap=int(8192*env.funding_cap), fee=env.maker_fee,
+                                       cost=env.new_cost, **vars(law))):
+            raise ValueError("unsupported dual book or payment clock")
+        a, v = env.informed_move, env.news_move
+        return (0,)+tuple(sorted({o*a+j*v+l*(v//2) for o in (-1,1)
+                                  for j in (-1,1) for l in (-1,1)}-{0}))
+
+    def holding(self, state, env, decision):
+        return (0.,)*len(self.channels), 0., np.zeros((2, 2)), (0, 0, 0)
+
+    def observe(self, state, env):
+        return env.customer_demand
+
+    def _read(self, env, mode, view, orders):
+        t = view.stage
+        required = ((0,1,self.size),) if t == 0 else ((1,-1,view.stock),) if t == 1 else (
+            ((1,1,view.short),) if t == 2 else ((0,-1,view.stock),(1,1,view.short)))
+        required = tuple(row for row in required if row[2])
+        if not orders and t < 3:
+            return 0
+        if len(orders) != len(required):
+            raise ValueError("unexpected leg count or unfinished carry")
+        for (i, side, lots), (book, intent) in zip(required, orders):
+            if (book != env.customer_demand.books[i] or not isinstance(intent, QuoteIntent)
+                    or intent.side != side or intent.expiry_clock != "time"
+                    or intent.reduce_only is not (i == 1 and t >= 2) or intent.priority_rate
+                    or intent.good_through != view.source+42):
+                raise ValueError("unexpected carry instruction or expiry")
+            order = mode_order(mode, side, intent.reservation, intent.size, view.touches[i], env.grid,
+                               env.trading_fee("maker"), env.trading_fee("taker"),
+                               reduce_only=intent.reduce_only, good_through=intent.good_through)
+            if (order is None or order.lots != lots or env.effect_at(view.time) != view.source+24):
+                raise ValueError("unfunded size or late ticket")
+            post = order.kind == "post_only"
+            concession = side*(view.spot+i*view.basis-order.limit)
+            if t < 3:
+                if concession not in ((0, 1) if post else (-2,)):
+                    raise ValueError("outside carry price menu")
+                return concession+1
+            if post != (mode != "taker") or concession != -int(not post):
+                raise ValueError("not a protected final execution")
+        return 0
+
+    @lru_cache(maxsize=96)
+    def visits(self, env, mode, decision, trace=None):
+        law = env.customer_demand
+        f, c = map(_band_number, (env.maker_fee,env.new_cost))
+        v, a = env.news_move, env.informed_move
+        cost = int(mode == "taker")
+
+        @lru_cache(None)
+        def action(t, spot, basis, s=0, k=0, premium=None):
+            view = CarryWindow(t*60, t*60+12, t, spot, basis, premium, s, k, law.quotes(t,spot,basis),
+                               pending=(), secured=True)
+            orders = decision(view, env, mode)
+            if trace is not None:
+                trace(view, orders)
+            return self._read(env, mode, view, orders)
+
+        rows = []
+        start = int(env.capital_mark)
+        for opening in law.basis:
+            first = action(0,start,opening)
+            for o in (-1,1):
+                for s,_,p in law.fills(0, first, self.size, o):
+                    for sample in law.samples:
+                        second = action(1, start+o*a, opening, s, 0, sample)
+                        for k,d,q in law.fills(1, second, s):
+                            funding = env.funding_cash(-d, sample)
+                            for b in (1,5):
+                                for j in (-v,v):
+                                    x = o*a+j
+                                    third = action(2, start+x, b, s, k)
+                                    codes = (first, second, third)
+                                    for h,_,r in law.fills(2, third, k):
+                                        left = k-h
+                                        orders = sum(map(bool,codes))+bool(s)+bool(left)
+                                        volume = 2*(s+k)
+                                        spread = sum(n*(z-1) for n,z in zip((s,k,h),codes))
+                                        spread -= cost*(s+left)
+                                        basis = k*(opening-b)+left*(b-3)
+                                        for late in (-v//2,v//2):
+                                            action(3, start+x+late, 3, s, left)
+                                            inventory = j*(s-k)+late*(s-left)
+                                            cash = (spread, -f*volume, basis, o*a*s, inventory,
+                                                    funding, 0, -c*orders)
+                                            rows.append(CarryVisit(p*q*r/64, opening, o, sample, b,
+                                                                   codes, s, k, d, h, x+late, cash))
+        if sum(row.weight for row in rows) != 1:
+            raise ArithmeticError("incomplete carry law")
+        return tuple(rows)
+
+    @lru_cache(maxsize=96)
+    def _payments(self, env, mode, decision):
+        masses = {}
+        for row in self.visits(env, mode, decision):
+            key = row.cash, row.move
+            masses[key] = masses.get(key,0)+row.weight
+        return tuple(masses.items())
+
+    def branches(self, state, env, mode, decision):
+        for (cash,move), weight in self._payments(env, mode, decision):
+            yield MarketBranch(move, weight, cash, move-state)
+
+    def timing(self, env, mode, algorithm, trace=None):
+        """Residence from actual fill times. Settle the late share at its own timestamp."""
+        rows = self.visits(env, mode, algorithm(env.customer_demand, env, mode), trace)
+        held = {}
+        for row in rows:
+            s,k,d,h = row.stock,row.short,row.eligible,row.covered
+            spot, entry, early = (24 if code < 0 else 36 for code in row.codes)
+            end = 180+(24 if mode == "taker" else 36)
+            before = 0
+            for after, pair in ((spot,(0,0)), (60+entry,(s,0)), (102,(s,d)),
+                                (120+early,(s,k)), (end,(s,k-h)), (3600,(0,0))):
+                q, r = pair
+                key = (q,-r,q-r)
+                held[key] = held.get(key,0)+row.weight*(after-before)/3600
+                before = after
+        bounds = tuple(max(abs(k) for k in axis) for axis in zip(*held))
+        return dict(calendar_inventory=held, inventory_extrema=bounds,
+                    roi_options={d: dict(lump_cash=True, max_enumeration_ops=0, max_lattice_bins=524288,
+                                         wrap_tolerance=1.e-14, lattice_loss_cutoff=.5) for d in (1,30)})
 
 
 @dataclass(frozen=True)
