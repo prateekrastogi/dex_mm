@@ -15661,3 +15661,85 @@ An initial structural check found three proof markers outside the derivation sec
 Two subsequent complete checks on Python 3.9.6 each covered 488,496 calls in 66 timing groups. Elapsed maxima were 5.35267 and 2.90796 ms. The greatest reported preparation bound was .490064 seconds and the largest reported process high-water mark was 182,829,056 bytes. These are measurements on the verification machine, with no guarantee against scheduling delays elsewhere. The decision checks exercised all selected branches and altered balances, conversion reports, pending instructions, authorizations, price reports and execution times. A further check with the row marked drafted passed the same 488,496 calls, with maximum 1.37408 ms and preparation bound .704281 seconds. All runs used the original limits.
 
 Each run reproduced 33 baseline profiles, 54 changed forecasts with 1,350 metric cells, three Common headlines and 312 comparisons in 36 named formula groups. Across six complete visits from the fixed start, eight nonzero tilts and the mean gave 864 comparisons including the separate forecast checks. The largest discrepancy was under 2.644 standard errors and the 225 zero-error tests agreed exactly. No simulation retry was needed. The maximum relative difference from checking derivatives at two radii on the 62 active customer laws was below $7.431\,10^{-8}$. The original time miss does not change any physical gain used for the profiles. Each profile assumes dispatch at its booked time.
+
+## Verifying the joint disposal decision
+
+[H15](../hard/H15-quoting-two-client-books-against-a-shared-future-disposal-limit.md) separates the assets’ execution limits from the desk’s aggregate authorization. To see the difference, suppose A and B each have one remaining lot and each program has room for one lot now. A single available unit permits an A sale or a B sale. It can never permit both. If the unit is held, the booked later customer can pay a higher price but the dealer must retain both inventories through news.
+
+### Financing the two sale programs
+
+For each book $i$ compute the greatest cash requirement $H_i$ before any order settles. Include the opening reservation for the whole requested quantity and the message for each subsequent sale before its proceeds arrive. Write $D_i$ for the maximum of zero and the largest visit loss. The requirement for $N$ visits is $H_i+(N-1)D_i$. The worst prefix after any $k<N$ visits costs at most $H_i+kD_i$. Conversely, if $D_i>0$, repeat its worst history before entering the most expensive prefix. Every combination has positive probability for a fixed admissible map. When $D_i=0$ the opening visit already attains the bound. Each wallet must withstand its own worst path even if the two worst losses cannot happen together. For the full menu allow different authorized maps in successive visits.
+
+The table uses pairs in A,B order. The full menu allows either legal size up to two. The selected column fixes the optimal baseline plan throughout. Each account starts with 65,536. A zero indicates that the selected plan sends no orders in that book. The final two columns give holdings through the news and the conditional news variance averaged over the histories, $v^2\mathbb E[s_A^2+s_B^2]$. For independent price risks these are the two separate factor exposures. The joint calendar occupation including all other intervals appears in §7.
+
+| Schedule and mode | Full $H$ | Full $D$ | Full 720 visits | Selected 720 visits | Mean lots at news | Mean news variance |
+|---|---|---|---|---|---|---:|
+| Late B turnover maker | 16371.25, 16369.25 | 8.25, 10.25 | 22303, 23739 | 20863, 22299 | .154209, .358887 | 2.791466 |
+| Late B turnover taker | 16373.25, 16371.25 | 12.25, 14.25 | 25181, 26617 | 0, 26617 | 0, .937500 | 5.250000 |
+| Late B turnover mixed | 16373.25, 16371.25 | 10.25, 12.25 | 23743, 25179 | 20863, 25179 | .287109, .937500 | 6.829102 |
+| Early A sale maker | 16363.5, 16369.5 | 6.5, 16.5 | 21037, 28233 | 19597, 26793 | .581721, .720978 | 36.162347 |
+| Early A sale taker | 16365.5, 16371.5 | 10.5, 20.5 | 23915, 31111 | 8362.75, 0 | 0, 0 | 0 |
+| Early A sale mixed | 16365.5, 16371.5 | 8.5, 18.5 | 22477, 29673 | 19601, 13576.5 | .848555, .411987 | 21.526549 |
+| Expensive residue maker | 16359.25, 16363.25 | 4.25, 12.25 | 19415, 25171 | 17975, 20136 | .909460, .515756 | 75.260575 |
+| Expensive residue taker | 16361.25, 16365.25 | 8.25, 16.25 | 22293, 28049 | 16451.125, 14114.5 | .875000, .574219 | 52.171875 |
+| Expensive residue mixed | 16361.25, 16365.25 | 6.25, 14.25 | 20855, 26611 | 17979, 11955.5 | .883615, .461683 | 54.418919 |
+
+The full-menu peak uses the nearest bid in the mode, with two messages paid before the first resale. A first sale brings in more than the next ticket costs. The deepest loss can instead arise when both lots wait through adverse news and pay the outside discount. On Early A sale taker in B, two lots at seven ticks below par each cost $1+1+3+4+8-7=10$ in net losses plus two quarter-unit messages. The resulting 20.5 explains the 31111 maximum. The full check considered 46,272 menu histories. An independent ledger matched the shared account over 13,280 wallet histories on the selected plans. Across both caps and all forecast errors the largest selected monthly requirements were 22477 in A and 28049 in B.
+
+For a physical change from $v$ to $v'$ on the fixed map, a negative innovation in book $i$ changes path gain $Y_i$ to $Y_i-(v'-v)s_i$. A positive sign has its negative counterpart at unchanged quantities and always earns at least as much. The entry and first sale cost are unchanged. For every negative-sign path with $s_i>0$ require
+$$
+v'\le v+\left\lfloor\frac{Y_i+(65536-H_i)/719}{s_i}\right\rfloor.
+$$
+Take the smallest ceiling across paths and books and cap at 32. The 126 selected schedules were checked on all 4032 physical innovation points. Of 3904 positive means, 44 fail the monthly funding test, affecting 20 schedules. On Late B turnover taker the B wallet needs 65443 at 29 ticks and 66881 at 30. Checking the other two grids gave 2026 positive means among 16254 fee cases and 595 among 4032 adverse cases. Every positive case on those two grids remained funded.
+
+### When does the second permission change the mode?
+
+For each service and mode evaluate the first two raw cash moments separately for $b=1,2$. At probability $p$ of two units, mix those two pairs with weights $1-p,p$. Neither conditional problem depends on $p$. All conditional means and variances are positive. For each pair of modes $m,n$, expand the difference $M_m^2 S_{2n}-M_n^2 S_{2m}$ in the four products $(1-p)^3,p(1-p)^2,p^2(1-p),p^3$. For instance write $M_{m1},M_{m2}$ for the two means and $S_{n1},S_{n2}$ for the rival raw second moments. The contribution from the first term to the second coefficient is $M_{m1}^2 S_{n2}+2 M_{m1}M_{m2}S_{n1}$. Subtract the same expression with the two modes interchanged. The entries below round the exact rational coefficients.
+
+| Market | First mode against second | Constant in odds | Linear | Quadratic | Cubic |
+|---|---|---:|---:|---:|---:|
+| Late B turnover | maker against taker | 17.850 | 140.707 | 342.931 | 264.891 |
+| Late B turnover | maker against mixed | 4.930 | 32.209 | 54.066 | 17.369 |
+| Early A sale | taker against maker | 64.592 | 277.518 | 353.915 | 140.988 |
+| Early A sale | taker against mixed | 64.592 | 184.744 | 172.169 | 52.017 |
+| Expensive residue | mixed against maker | 0 | 6268.044 | 16581.096 | 10974.867 |
+| Expensive residue | mixed against taker | −236.067 | 2129.563 | 6445.792 | 4484.104 |
+
+In the last line divide by $(1-p)^3$ for $p<1$. The resulting cubic in $p/(1-p)$ increases strictly from a negative value. The original difference passes from −52.8326 at $1/16$ to 142.5437 at $1/8$. Substitution with unrounded coefficients brackets the crossing in $(.0797977280,.0797977281)$. At $p=0$ maker and mixed agree but both trail taker. At $p=1$ the last coefficient decides. A separate comparison is needed under wrong estimates because the dealer may select a different bid or first sale before either eligibility report.
+
+### Checking the shared sale limit distribution
+
+A separate optimization enumerated the four seller limits on each side, the possible first sales and entire pairs of contingent second sales before seeing the next eligible name. Across the three schedules, three modes, two clip limits and seven estimate sets the check compared 8,568 contingent sale schedules. Direct repricing of all 4,704 entry candidates over 120,288 forecast histories agreed with backward induction. Across the 126 plans all 15,981 action values and 6,804 maximizing choices agreed. There were no optimizing ties on the full-authority tables. Replaying the selected physical actions reproduced 6,640 paths, 53,120 cash components and 587 occupation weights. The only inactive choices were the taker on the first two schedules under a 50% markout overestimate at both sizes.
+
+Apply the [integer power calculation](#checking-the-competition-return-distribution) and the [two root enclosures](#checking-the-fee-wallet-return-distribution) in eighths of cash. Include the zero-gain laws as point masses. For each horizon check that the resulting nonnegative coefficients have exactly the required total mass and give the first four cumulants of the corresponding sum. For one day also compare the two-lot recurrence with a separate direct convolution.
+
+| Intake cap | Distinct laws | Integer divisions at 24 | At 720 | Matched quantiles | Positive monthly losses below floating-point range |
+|---|---:|---:|---:|---:|---:|
+| One | 22 | 63,648 | 1,909,440 | 630 | 24 |
+| Two | 29 | 136,800 | 4,104,000 | 630 | 18 |
+
+At two lots, 58 day and 59 month distributions assigned positive mass to zero. All signed shortfalls use part of the fifth percentile atom. Among the trading quantiles the closest cumulative probability to a target still differed by more than $5.8321\times10^{-8}$. The largest absolute shortfall difference was below $2.257\times10^{-13}$ of capital. Absolute log loss errors stayed below $3.799\times10^{-13}$ at two lots and $4.275\times10^{-13}$ at one lot. The smallest positive two-lot loss probability was about $7.604\times10^{-660}$ over a month on Expensive residue mixed with volatility overestimated by 50%. The log representation preserves that distinction from the two inactive policies. Relative discrepancies on nonzero return moment summaries were below $1.199\times10^{-11}$.
+
+For the two-lot program the 61 trading profiles had relative bracket widths less than $2.867\times10^{-26}$ for the strict loss exponent and $1.621\times10^{-27}$ for the buffer exponent. The calculator values differed from the enclosed values by less than $8.586\times10^{-17}$ and $4.429\times10^{-13}$ in relative terms. As a separate check on Early A sale taker, a visit gains 12 eighths with probability $15/16$ and loses two eighths otherwise. After $N$ visits with $k$ successes its gain in eighths is $14k-2N$. Strict loss requires $7k<N$. There is no mass at exactly zero for either 24 or 720 visits on this policy.
+
+### Choosing which asset can use the last sale
+
+The [H15 neighbour comparison](../hard/H15-quoting-two-client-books-against-a-shared-future-disposal-limit.md#11-neighbours-and-when-to-choose-it) grants the alternative all 49 simultaneous openings. It can allocate the first reductions using both actual fills. It must assign the remaining authorization before learning the qualifying asset. A second independent comparison holds opening orders fixed across initial allowances, then gives the dealer full access to the allowance after seeing the receipts. This tests the contribution from recognizing the shared constraint **at intake**.
+
+Test Expensive residue over $15/32\le u\le17/32$, $5/8\le p\le7/8$ and $x,h,r$ each within $1/128$ of their specified values. Take the central mixed strategy and hold it fixed. Give the alternatives optimally recomputed orders throughout. To get a bound over the entire box, temporarily give A and B separate $x_i,h_i,r_i$. For each fixed alternative, the score difference is affine in each coordinate separately. Each seller appears only once in a path probability, with terms $x_i$, $x_i h_i$ or $x_i h_i r_i$ or their complements. The remaining factors are independent of these inputs. Interpolate one coordinate at a time between endpoints. The value is a convex combination of the 256 corner differences. Take the minimum **after** bounding every fixed alternative. This works even when the maximizing alternative changes between corners. Restrict the bounds back to the equal-input market and reoptimize H15, which cannot reduce its attainable score.
+
+* Against commitment before the last turnover report, the least corner advantage exceeded .25710442. Against a single opening across both budgets, it exceeded .08205812. Either test permits the same wallets and the actual mandatory outside sales. The comparison is strict even if the tradeoff between inventory charge and cash is resolved in the alternative’s favor by a tie.
+* Apply the same interpolation to Late B turnover maker with $p$ within $1/64$ and $u,x,h,r$ within $1/1024$ of their stated inputs. The least advantage over the first alternative exceeded .00069453. At the center the maker’s cash mean was 1.593833 against 1.65625. The smaller inventory charge secured a score advantage of .01441228. At $u=63/256$, keeping the remaining inputs centered, the score gap fell to $-244399/33554432$. The exact switch and the different threshold in $p$ in [H15 §8](../hard/H15-quoting-two-client-books-against-a-shared-future-disposal-limit.md#8-derivations) were each checked on the boundary and $1/16384$ to either side.
+* For an additional test of the allowed choices, price the 49 openings under the pooled programs and the optimal later division at either initial allowance. Include all five divisions chosen before entry. Across the two schedules these nine comparisons per bid give 882 opening and allowance choices. A separate replay on the shared model reconciled 24,336 conditional histories. A division of unused permissions can be nonunique even when all orders are uniquely determined.
+
+Restoring other mandates changes the question. These three checks use the earlier articles’ original service, capital and objective, outside the H15 opportunity set.
+
+* On [M11](../medium/M11-allocating-shared-cash-to-two-simultaneously-funded-bids.md) Split allocation the cash tranche of 300 binds before intake. With a half chance of the low B ask, M11 gives $\mathbb E\exp(-Y/16)=.45785165$, smaller than .47072956 or .46466701 when fixing the two bid budgets to support two lots of one asset and one of the other. Moving permission to **sell** later does not repair an unfunded third purchase. The same comparison held at probabilities one quarter and three quarters over a combined 288 settlements.
+* On [H03](../hard/H03-completing-a-client-inventory-across-independent-fifo-queues.md) Durable bids, the two venues deliver the same asset. Conditional on the paid two-lot intake, allocating across queues gives completion probability $51/64$ versus $147/256$ at the best fixed site or $37/64$ with one new child at each review. Holding B permission cannot satisfy this A deadline.
+* On [H07](../hard/H07-internalizing-one-clients-risk-with-another-assets-customer.md) Overlapping risks, there is a paying second instrument and A spot is indicative only. The one-lot mixed score is 4.46038819 versus at most 3.61395264 for the enlarged spot-only comparison, even with choice of starting stock, two B lots, no escrow and a free terminal adjustment. Selling spot later cannot recover the missing customer.
+
+### Checking the shared sale limit dispatcher
+
+Each of 7,130 supported reports across the two-lot nominal and forecast plans was checked at its own time and a whole hour later, shifting each expiry with its statement. Repeating a report returned identical proposed tickets. The external sender must claim the visit and window exactly once. The dispatcher rejected 92,690 malformed inputs including outstanding orders, contradictory receipts, incorrect authority, and inconsistent dates. The clearing checks rejected 21,063 invalid instructions and 36 paired sales where either would have been individually legal but together needed a second permission.
+
+Two complete individual runs on Darwin arm64, Python 3.9.6, measured 307,744 policy calls each. The longest elapsed times were 6.45392 and .416083 ms. The first maximum included .083458 ms of processor time. The largest reported preparation bound was .956591 seconds and the largest recorded process high-water mark was 239,239,168 bytes. Each run verified 33 baseline profiles, 54 perturbed policies, 291 formula comparisons in 33 families, and 864 fixed-start simulation comparisons. These timings cover the observed branches. They cannot guarantee future scheduling latency.

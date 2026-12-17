@@ -1036,7 +1036,7 @@ class Market:
             move = self.news_move
             adverse = move*float(law.active*law.response)
             displacement = self.grid.tick*sqrt(4+5*float(law.far))
-        if product == "spot" and isinstance(self.customer_demand, FeeWalletSession):
+        if product == "spot" and isinstance(self.customer_demand, (FeeWalletSession, SaleLimitSession)):
             law = self.customer_demand
             nu = probability = float(law.activity*law.contact)
             gross = 2*nu*z*w/h
@@ -15947,6 +15947,273 @@ class RaceRound:
                     roi_options={days:dict(max_enumeration_ops=512,max_lattice_bins=524288,
                                           wrap_tolerance=1.e-14,lattice_loss_cutoff=.5)
                                  for days in (1,30)})
+
+
+@dataclass(frozen=True)
+class SaleLimitSession(_ScheduledFIFO):
+    """Two client books, a desk-wide program allowance, and separate closing orders."""
+    first_gap: int
+    second_gap: int
+    activity: Fraction
+    contact: Fraction
+    reach: Fraction
+    late_a: Fraction
+    extra: Fraction
+    slot = 60
+    slots = 60
+    dates = (60, 960, 1860, 2760)
+    early = (3, 4)
+    outside = (6, 8)
+    par = 8192
+    capital = 131072
+
+    def __post_init__(self):
+        for g in (self.first_gap, self.second_gap):
+            if type(g) is not int or not 1 <= g <= 32:
+                raise ValueError("invalid bid concession")
+        for field in ("activity", "contact", "reach", "late_a", "extra"):
+            value = getattr(self, field)
+            if not _band_input(value) or not 0 <= value <= 1:
+                raise ValueError("invalid opportunity probability")
+            object.__setattr__(self, field, _band_number(value))
+        if not 0 < float(self.reach) < 1:
+            raise ValueError("require decreasing passive reach")
+        self._check_clock()
+
+    def touch(self, stage, asset, mark):
+        if stage == 0:
+            ask = mark-(self.first_gap, self.second_gap)[asset]
+            return Touch(ask-3, ask, 2, 2)
+        concession = (self.early, (0, 0), self.outside)[stage-1][asset]
+        center = mark-concession
+        return Touch(center-1, center+1, 2, 2)
+
+    @staticmethod
+    def capacity(turnover):
+        return tuple(min(2, x//2) for x in turnover)
+
+    def hit(self, level, reach):
+        return self.activity*(1, self.contact, self.contact*reach)[level]
+
+
+def sale_limit_preset(name, *, news, adverse, fee=.5, cost=.125, **inputs):
+    law = SaleLimitSession(**inputs)
+    news, adverse = _count(news), _count(adverse)
+    if (not 1 <= min(news, adverse) <= max(news, adverse) <= 32
+            or not _reported_number(fee) or not 0 <= fee <= 16 or (8*_band_number(fee)) % 1
+            or not _reported_number(cost) or not 0 < cost <= 1 or (8*_band_number(cost)) % 1):
+        raise ValueError("unsupported price move or charge")
+    base = _inventory_service_market(maker=fee, taker=fee, message=cost, decision=3600.)
+    return replace(base, name=name, customer_demand=law, capital_mark=float(law.par),
+                   half_spread=1.5, size_benchmark=2., size_at_depth=2, size_law=((2, 1.),),
+                   kappa=-log(float(law.reach)), news_move=news, informed_move=adverse,
+                   informed_probability=1., signal_rate=0., reversion=0., dislocation=0.,
+                   snapshot_interval=60., message_window=60., observation_delay=12., effect_delay=12.,
+                   max_orders=2, max_messages=2)
+
+
+class SaleWindow(NamedTuple):
+    source: int
+    time: int
+    budget: int
+    remaining: int
+    marks: tuple
+    books: tuple
+    turnover: tuple
+    purchases: tuple
+    first: tuple
+    second: tuple
+    stock: tuple
+    pending: tuple = ()
+    secured: bool = False
+
+
+class SaleVisit(NamedTuple):
+    weight: Fraction
+    budget: int
+    opening: tuple
+    purchases: tuple
+    first: tuple
+    turnover: tuple
+    second: tuple
+    outside: tuple
+    moves: tuple
+    cash: tuple
+
+
+@dataclass(frozen=True)
+class SaleLimitRound(_ScheduledRound):
+    """Clear both books separately. Reserve the full simultaneous sale against the common limit."""
+    block_seconds: float = 3600.
+
+    def states(self, env):
+        law = env.customer_demand
+        a, v = env.informed_move, env.news_move
+        if (self.block_seconds != 3600 or not isinstance(law, SaleLimitSession)
+                or env != sale_limit_preset(env.name, news=v, adverse=a, fee=env.maker_fee,
+                                           cost=env.new_cost, **vars(law))):
+            raise ValueError("unrecognized two-book terms")
+        return (0,)+tuple(sorted({-a-v, -a+v}-{0}))
+
+    def observe(self, state, env):
+        return env.customer_demand
+
+    def holding(self, state, env, decision):
+        return (0.,)*len(self.channels), 0., np.zeros((2, 2)), (0, 0)
+
+    @staticmethod
+    def _orders(env, mode, stage, view, pair):
+        if type(pair) is not tuple or len(pair) != 2 or env.effect_at(view.time) != view.source+24:
+            raise ValueError("expected a synchronized pair of instructions")
+        caps = SaleLimitSession.capacity(view.turnover)
+        fee, result = Fee(env.maker_fee), []
+        side = 1 if not stage else -1
+        for i, intent in enumerate(pair):
+            if intent is None:
+                result.append((0, 0) if not stage else 0)
+                continue
+            if (type(intent) is not QuoteIntent or type(intent.side) is not int or intent.side != side
+                    or type(intent.size) is not int or not 1 <= intent.size <= 2
+                    or not _band_input(intent.reservation) or intent.reduce_only is not False
+                    or intent.expiry_clock != "time" or intent.priority_rate
+                    or not _integer(intent.good_through) or intent.good_through != view.source+55):
+                raise ValueError("invalid order on the scheduled book")
+            book = view.books[i]
+            order = mode_order(mode, side, intent.reservation, intent.size, book, env.grid,
+                               fee, fee, good_through=intent.good_through)
+            if order is None or order.lots != intent.size:
+                raise ValueError("unavailable sale program instruction")
+            take = order.kind == "ioc"
+            if not stage:
+                level = book.ask-order.limit
+                if level not in (0, 1, 2) or take != (level == 0):
+                    raise ValueError("bid outside customer levels")
+                result.append((level, order.lots))
+            else:
+                if (order.limit != book.bid+int(not take) or take != (mode == "taker")
+                        or order.lots > view.stock[i] or stage < 3 and order.lots > caps[i]):
+                    raise ValueError("unfunded or ineligible disposition")
+                result.append(order.lots)
+        if stage in (1, 2) and sum(result) > view.remaining:
+            raise ValueError("overcommitted program")
+        if stage == 3 and tuple(result) != view.stock:
+            raise ValueError("unsettled residual")
+        return tuple(result)
+
+    @lru_cache(maxsize=96)
+    def visits(self, env, mode, decision, trace=None):
+        self.states(env)
+        law = env.customer_demand
+        c, f = map(_band_number, (env.new_cost, env.maker_fee))
+        a, v = env.informed_move, env.news_move
+        zeros = (0, 0)
+
+        @lru_cache(None)
+        def send(stage, budget, purchases=zeros, first=zeros, turnover=zeros, second=zeros, moves=zeros):
+            src = law.dates[stage]
+            marks = tuple(law.par+d for d in moves)
+            books = tuple(law.touch(stage, i, mark) for i, mark in enumerate(marks))
+            stock = tuple(q-y-z for q, y, z in zip(purchases, first, second))
+            left = budget-sum(first)-sum(second)
+            view = SaleWindow(src, src+12, budget, left, marks, books, turnover,
+                              purchases, first, second, stock, secured=True)
+            action = self._orders(env, mode, stage, view, decision(view, env, mode))
+            if trace is not None:
+                trace(view, action)
+            return action
+
+        def fills(order):
+            level, lots = order
+            p = law.hit(level, law.reach) if lots else 0
+            if p < 1:
+                yield 0, 1-p
+            if p:
+                yield lots, p
+
+        rows = []
+        for budget, frequency in ((1, 1-law.extra), (2, law.extra)):
+            if not frequency:
+                continue
+            opening = send(0, budget)
+            ia, ib = (o[0] for o in opening)
+            for y, py in fills(opening[0]):
+                for z, pz in fills(opening[1]):
+                    q = (y, z)
+                    first = send(1, budget, q, turnover=(2, 2), moves=(-a, -a))
+                    residual = (y-first[0], z-first[1])
+                    for volume, prob in (((4, 1), law.late_a), ((1, 4), 1-law.late_a)):
+                        if not prob:
+                            continue
+                        for da, db in ((-v, -v), (-v, v), (v, -v), (v, v)):
+                            moves = (da-a, db-a)
+                            late = send(2, budget, q, first, volume, moves=moves)
+                            outside = send(3, budget, q, first, volume, late, moves)
+                            tickets = sum(bool(n) for n in (opening[0][1], opening[1][1], *first,
+                                                           *late, *outside))
+                            spread = ia*y+ib*z-(Fraction(3, 2)+int(mode == "taker"))*(y+z)
+                            basis = (law.first_gap*y+law.second_gap*z+Fraction(3, 2)*(y+z)
+                                     -sum(h*n for h, n in zip(law.early+law.outside, first+outside)))
+                            cash = (spread, -2*f*(y+z), basis, -a*(y+z),
+                                    da*residual[0]+db*residual[1], 0, 0, -c*tickets)
+                            rows.append(SaleVisit(frequency*py*pz*prob/4, budget, opening, q, first,
+                                                  volume, late, outside, moves, cash))
+        if sum(row.weight for row in rows) != 1:
+            raise ArithmeticError("incomplete two-asset execution law")
+        return tuple(rows)
+
+    @staticmethod
+    def receipts(env, mode, row, i):
+        """Peak opening cash needed and final change for a single isolated wallet."""
+        law = env.customer_demand
+        c, f = _band_number(env.new_cost), _band_number(env.maker_fee)
+        d, n = row.opening[i]
+        gap = (law.first_gap, law.second_gap)[i]
+        bid = law.par-gap-d+f
+        peak = bid*n+c*bool(n)
+        cash = -bid*row.purchases[i]-c*bool(n)
+        base = law.par-int(mode == "taker")-f
+        for size, price in ((row.first[i], base-env.informed_move-law.early[i]),
+                            (row.second[i], base+row.moves[i]),
+                            (row.outside[i], base+row.moves[i]-law.outside[i])):
+            if size:
+                peak = max(peak, c-cash)
+                cash += price*size-c
+        return peak, cash
+
+    def branches(self, state, env, mode, decision):
+        for row in self.visits(env, mode, decision):
+            yield MarketBranch(row.moves[0], row.weight, row.cash, row.moves[0]-state)
+
+    def timing(self, env, mode, algorithm, trace=None):
+        law = env.customer_demand
+        rows = self.visits(env, mode, algorithm(law, env, mode), trace)
+        held = {}
+        for row in rows:
+            # At the first date one book may take while the other waits.
+            mid = tuple(n if not d else 0 for d, n in zip((o[0] for o in row.opening), row.purchases))
+            left = tuple(q-y for q, y in zip(row.purchases, row.first))
+            times = (law.dates[0]+24, law.dates[0]+54)+tuple(
+                s+(24 if mode == "taker" else 54) for s in law.dates[1:])+(3600,)
+            start = 0
+            for pos, end in zip(((0, 0), mid, row.purchases, left, row.outside, (0, 0)), times):
+                held[pos] = held.get(pos, 0)+row.weight*(end-start)/3600
+                start = end
+        exposure = sum(r.weight*(r.purchases[0]-r.first[0]) for r in rows)
+
+        def fit(seconds):
+            if seconds != self.block_seconds:
+                raise ValueError("require one whole program cycle")
+            return dict(status="exact", beta=float(exposure/2), gamma=0.)
+
+        options = dict(calendar_inventory=held, inventory_extrema=tuple(map(max, zip(*held))),
+                       convexity_at=fit,
+                       roi_options={days: dict(lump_cash=True, max_enumeration_ops=0,
+                                              max_lattice_bins=524288, wrap_tolerance=1.e-14,
+                                              lattice_loss_cutoff=.5) for days in (1, 30)})
+        if all(not any(n for _, n in r.opening) for r in rows):
+            options["tail"] = dict(lower="bounded", upper="bounded", constant_wealth_path=True,
+                                   basis="Both accounts hold cash and submit no orders.")
+        return options
 
 
 @dataclass(frozen=True)
