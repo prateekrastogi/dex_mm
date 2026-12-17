@@ -14981,3 +14981,173 @@ With the same policy, timing threshold and test cases the complete runs on Pytho
 | Drafted | 1,078,656 | 5.54971 | .156709 | 194363392 | 1.67211 |
 
 These are observations on one host. A slow opening must be withheld without deleting its public observation. A missed exit leaves the dealer exposed, invalidates the assumed cash law and requires reconciliation before further openings. Treat prior live instructions as executable until proved otherwise.
+
+## Pricing a second hedge after an internal offset
+
+[H10](../hard/H10-internalizing-client-inventory-versus-paying-transient-hedge-impact.md) makes two decisions about the same hedge. A fill at the first opportunity changes both the inventory and the cost of returning. The interim client can remove the need to return. The [service law](environment.md#a-hedge-supplier-that-reprices-the-next-offer) makes the new offer observable and leaves the index unchanged by executions. These tests separate three possible sources of apparent improvement. Reaching another customer can add cash. Carrying less uncovered stock can reduce the risk charge. A higher own execution price can never raise the terminal marking price. [T §8.8] [T §14.7] [T §20.4] [arXiv:2601.13421 pp. 2–7] [arXiv:2511.02518 pp. 3–10]
+
+### How customer activity selects the mode
+
+Fix each affirmative opening ticket and its optimal later decisions. For an opening miss the gain is exactly the negative placement cost $-c$, regardless of pressure. The conditional positive allocation probabilities before marginalizing pressure are linear in activity $x$. Thus the first and second raw moments of $Y+c$ are $xp_i,xa_i$ in mode $i$. With $c=1/8$ the following coefficients are from the paid branch sums. They retain all costs including failed internalization. The last number is the activity for zero paid gain **holding that ticket fixed**.
+
+| Service | Role | $p_i$ | $a_i$ | $c/p_i$ |
+|---|---|---:|---:|---:|
+| Slow refill | Maker | 13.54038084 | 477.92456654 | .009231646 |
+| Slow refill | Taker | 22.72730398 | 1005.84198618 | .005499992 |
+| Slow refill | Mixed | 23.83769631 | 926.67288432 | .005243795 |
+| Narrow response | Maker | 23.23548956 | 863.18420184 | .005379702 |
+| Narrow response | Taker | 20.71932983 | 866.47713852 | .006033014 |
+| Narrow response | Mixed | 25.76245952 | 1097.63399577 | .004852021 |
+| Costly delay | Maker | 17.78791381 | 936.30549791 | .007027243 |
+| Costly delay | Taker | 10.23530960 | 270.72795153 | .012212625 |
+| Costly delay | Mixed | 17.99831098 | 920.60085165 | .006945096 |
+
+At the tested activity range each optimum also beats silence on its own risk criterion. Even the smallest score at $3/4$, 5.50200629, remains positive after scaling the amount before the initial charge by $5/6$ and deducting that charge. Positive mean and variance suffice to square the Sharpe comparisons. Write
+$$
+F_{ij}=(xp_i-c)^2(a_j-xp_j^2)-(xp_j-c)^2(a_i-xp_i^2).
+$$
+The coefficients of $x^3$ cancel identically. Put $t=4(x-5/8)$. On the unit interval this quadratic equals
+$$
+(1-t)^2 F_{ij}(5/8)+2t(1-t)b_{ij}+t^2 F_{ij}(7/8),\qquad
+b_{ij}=2F_{ij}(3/4)-\tfrac12(F_{ij}(5/8)+F_{ij}(7/8)).
+$$
+The weights are nonnegative and sum to one. Direct rational comparisons gave the following signed triples, rounded to whole units only after checking the signs. Positive favors the first column member.
+
+| Service | Maker over taker | Maker over mixed | Taker over mixed |
+|---|---|---|---|
+| Slow refill | −24544, −34278, −47871 | −39570, −55364, −77460 | −35777, −50178, −70376 |
+| Narrow response | 37517, 52594, 73730 | 7335, 10370, 14660 | −40380, −56520, −79110 |
+| Costly delay | −4252, −6098, −8743 | −4614, −6475, −9085 | 2852, 4132, 5980 |
+
+In Narrow response mixed earns 19.19684 against maker's 17.30162 per hour, but its variance rises from 343.70117 to 449.89182. The lost Sharpe is real even though both dealers can make exactly the same first offer. In Costly delay the ability to restrict the mandate to aggressive tickets results in a smaller opening. It earns the least cash of the three and has the highest Sharpe throughout this interval.
+
+The same quadratic gives a useful warning for scarce customer arrivals. The activity for entering optimally is $c/d_i$ where $d_i$ is the affirmative score slope. The three thresholds in maker, taker, mixed order are $(.00989640,.00868583,.00609798)$, $(.00605441,.00846368,.00590114)$ and $(.01610964,.01666072,.01412910)$ in the respective markets. At a threshold the smaller ticket is silence. Above both relevant thresholds the sign of each quadratic can change only at a root. Split its domain at its vertex if interior and bisect each sign change using exact rational coefficients. Through activity one the following are all the changes of leader.
+
+* Slow refill favors mixed whenever anyone enters.
+* Narrow response starts with mixed and switches to maker at $x$ in $(.03564761928,.03564761929)$.
+* Costly delay starts with mixed and switches to taker at $x$ in $(.11571082235,.11571082236)$. Maker also loses to taker above a crossing in $(.08387698572,.08387698573)$, but mixed leads both there.
+
+The leading modes tie exactly at each switch. Recomputing the score at the two extreme activities of the published comparison and at one leaves the entire affirmative policy unchanged for all 126 controls, forecasts and caps. This is a property of the opening-only activity multiplier. A change in the later offset probability generally changes the ticket map.
+
+### What is a second hedge date worth?
+
+On the same client law and two identical wallets compare the mixed dealer with a rival allowed **one successful spot purchase date**, even if it must try twice to obtain a first fill. Let $R=v^2/32$ and $h_t(i)$ be the contact probability of the indicated price code at date $t$. Optimize every ticket including the original sale for each dealer. Since the cap is two, a second spot purchase after a positive earlier one is possible only if two were sold, one bought, and the internal contract order did not fill. No information advantage is required. Both dealers observe the new offer and can condition on every receipt.
+
+At that event one unit already requires a spot sale. The second unit saves $R$ at the next news date and pays two fees and its own acquisition premium. The sale ticket is already due. With the firm passive close the improvement from the new right is
+$$
+G(d)=\max\left(0,\max_i\{h_3(i)(R-d-2+i-2f)-c\}\right).
+$$
+
+| Preset | $G(0)$ | $G(H)$ | Best code after recovery | Best code if the offer persists |
+|---|---:|---:|---|---|
+| Slow refill | 1151/512 | 0 | 1 | Silence |
+| Narrow response | 87/32 | 619/2048 | 1 | 2 |
+| Costly delay | 1231/512 | 551/8192 | 1 | 2 |
+
+At the preceding internalization appointment let $u$ be the expected value of the late right if the offset misses. A fill still leaves one short for terminal cover. Fees on both short lots and the last ticket are already committed. The incremental value of asking for the offset now is $h_2(i)(b+i+R-u)-c$. Compare every action at $u=0,G(0)$. Code 0 beats the best other choice by at least $1809/4096,459/512,3265/2048$ in preset order. Every difference is affine, so the same choice wins for every intervening $u$. Consequently the gain conditional on buying exactly one of two required hedges at the first opportunity is
+$$
+\delta=(1-U_2)\{G(0)-[G(0)-G(H)]\cdot(1-\rho)^2\}.
+$$
+The square is the probability of retaining the initial response at both publications. The last reset cannot affect the cash price of selling spot.
+
+For the dealer limited to one successful date a later purchase always starts from zero response. Its value is independent of $H,\rho$. Starting from this dealer's values after a two-lot opening, add $\Pr(l=1)\delta$ to each first-hedge alternative. For one requested lot this coefficient is its contact probability. For two it is one quarter of that probability. The resulting maximum increment propagates through the opening with coefficient $\Pr(z=2)/x$ when comparing score slopes. Direct substitution gives
+
+| Preset | Extra score divided by $x$ | Opening code, size | First hedge candidates after two sales |
+|---|---|---|---|
+| Slow refill | $(9/16)\max(15\delta/64,15\delta/16-3735/16384)$ | 0, 2 | Code 1 with one or two |
+| Narrow response | $(9/16)(7\delta/8)$ | 1, 2 | Code 1 with one, both sizes tied at zero increment |
+| Costly delay | $(27/64)(7\delta/64)$ | 1, 2 | Code 1 with two |
+
+To certify the maxima compare the listed first-hedge alternatives against all excluded lines at $\delta=0,(1-U_2)G(0)$ and the intermediate crossover $83/256$ in Slow refill. On each segment the proposed winner and all competitors are affine. The least margins against excluded first hedges are $15692985/4194304,26773/8192,49/64$. The corresponding least margins of the winning initial score slopes over other tickets are $519948761/67108864,772443/262144,1848675/16777216$. In Slow refill, equating the two retained lines gives $\delta=83/256$. With $H=6$, substitute $\delta=(3453/4096)[1-(1-\rho)^2]$ to get $\rho=1-\sqrt{2125/3453}=.2155212606\ldots$. The smaller ticket wins the tie. This change occurs before the desk observes either reset.
+
+These gains are strictly positive for $\rho>0$ within the strategy's comparison region. At zero recovery there is a tie exactly when $G(H)=0$. Testing all three codes gives smallest integer response sizes for this tie of 4, 4 and 7 ticks respectively. When a response prevents execution entirely, its effect appears in the choice to wait even if expected response payments are zero.
+
+At the actual response and recovery presets, before the initial ticket charge the optimal score equals $x$ times the following slopes. “One date” means one successful purchase date. “Fresh” allows another hedge following a new client receipt. “None” permits no spot purchase. All the rivals have the same mixed primary ticket menu. A second successful date following a fresh receipt would require at least three opening sales. At the two-lot limit the fresh mandate is contained in the one-date mandate.
+
+| Service | Unrestricted | One date | Fresh | None |
+|---|---:|---:|---:|---:|
+| Slow refill | 85977279/4194304 | 342797391/16777216 | 10599255/524288 | 12003/1024 |
+| Narrow response | 88845141/4194304 | 1371153/65536 | 5401389/262144 | 1605/128 |
+| Costly delay | 18998763345/2147483648 | 296327313/33554432 | 69908121/8388608 | 30085/4096 |
+
+Subtract $1/8$ from each scaled slope and maximize against zero. Thus strict preference on the three given laws extends to every $x$ above respectively $524288/85977279$, $524288/88845141$ and $268435456/18998763345$, up to one. At the boundary the dealer with two opportunities also withdraws. The slope comparison uses the exposure penalty. With $x=3/4$ the distinction has the following magnitude.
+
+| Service | H10 mixed cash | H10 risk charge | One-date cash | One-date risk charge | Increase in score |
+|---|---:|---:|---:|---:|---:|
+| Slow refill | 17.7532722 | 2.5043367 | 16.3913484 | 1.1921109 | .04969798 |
+| Narrow response | 19.1968446 | 3.4350954 | 19.3097115 | 3.7431107 | .19514841 |
+| Costly delay | 13.3737332 | 6.8634918 | 13.3797008 | 6.8812693 | .01180986 |
+
+In the first market the greater flexibility makes **more** exposure worth carrying because further client income compensates it. In the others it buys a sufficient reduction in risk despite lower paid income. Alternative calculations used an independent solver charging fees on actual execution dates. A comparison across the three roles, three activities and five sets of rights, including a stricter rival with just one attempted purchase, and a separate sweep of eight impact sizes and nine reset probabilities gave 1,215 solutions and 31,514 histories after merging conditionally equal branches. All paid gains and charges reconciled. Another calculation retained signed executions in the shared model and checked 18,600 histories. For a right linked to the most recent receipt it retained the original sale $z$ through the second hedge. This allows it to recover the internal fill as $z-s$ even when two histories now have identical balances.
+
+### When should the dealer keep the earlier mandate?
+
+**Opening spot before a contract exists.** Use [H06's comparison](../hard/H06-matched-spot-perpetual-carry-with-leg-execution-risk.md#11-neighbours-and-when-to-choose-it) on Exposed hedge. Each desk has 65,536 per book and starts flat. The only spot opportunity precedes all P1 executions. H10 cannot buy then. Grant any legal P1 side and clip up to two, all observed terms from the later appointment and even a free final mark. The optimal enlarged rival attains expected loss .8544669873 on the $(127/128)^{8Y}$ criterion. The mixed carry dealer has loss at most .8376091806 over $125/128\le u_1\le1,\ 0\le e\le1$. To see the bound, keep the earlier strategy's verified plan fixed. Each branch probability is affine separately in the immediate availability and eligibility parameters, so the maximum lies at a corner. Reoptimizing can only improve the bound. Replaying 5,680 histories over 25 laws reproduced a minimum advantage of .0168578067. This test preserves the first trade that a client-first hedge cannot initiate. [Opening premium calculation](#how-much-is-the-first-basis-observation-worth)
+
+**A client in another asset.** Preserve [M10's original experiment](environment.md#a-client-lot-before-a-common-price-move) with 500 total and an endowed share in the funded spot wallet. For the A-only dealer that share is A1. The 250 in P1 stays segregated. This short comparison has different initial endowments from H10's flat hourly service. It still charges revaluation of the initial share even upon abstention. The factor dealer's gain is $7.25+(2b-8)X+2Z$ with independent fair signs. Averaging $\exp(-Y/8)$ gives the [earlier upper bound](#when-is-it-worth-paying-for-a-hedge) .424076 over $4.25\le b\le4.75$, $.18\le p\le.25$, $.20\le r\le.25$. H10 has no B1 rights. Even forgive charges and remove all A exposure for free. A single P1 customer can pay at most one tick above the mark, so expected exponential loss is at least $1-p+p\exp(-1/8)\ge.970624$. Direct calculation on 80 factor histories and 45 weightings gave a minimum advantage of .5465488695. Another 64 signed P1 cases reconciled actual charges with the endowed A share. Neither the arrival nor its absence permits deleting that share's mark movement.
+
+**Displayed supply.** [M18](../medium/M18-competing-with-replenishment-through-displayed-supply.md#11-neighbours-and-when-to-choose-it) can attract or deter subsequent replenishment through an unexecuted display. H10's $D$ is unchanged by such a display. Under M18's original one-book mandate a second hedge asset is unavailable to everyone. Replay of the nine positive-gap comparisons preserved M18's strict advantage against the dealers in that experiment. Its own three named rivals do not include H10. There is no reverse two-asset comparison hidden in those numbers.
+
+### Can both hedge wallets survive the month?
+
+Reservable collateral differs from gain at the next reset. Use spendable spot cash and marked P1 equity separately. Before a spot purchase at price limit $p$ reserve $c+n(p+f)$ for all $n$ requested shares. An obligatory spot sale requires the message even when the proceeds are certain. For a P1 order take the maximum over possible allocated amounts of initial margin after that allocation plus loss versus the current mark, paid fees and message. Check continuing maintenance between submissions. A pending order cannot borrow its own future execution proceeds. [T §2.3] [T §14.7]
+
+For one account let $h$ be the current requirement, $g$ the actual change to the next check and $B',D'$ the remaining capital requirement and maximum loss. On each possible path the required starting balance is $\max(h,B'-g)$ and the loss is $D'-g$. Maximize these separately over branches, starting at zero after all compulsory cash flows. For protection against every possible admitted policy also maximize over each available order, including silence where authorized. At the hour boundary each wallet starts flat in units of the asset. Cash carries forward. Hence $B+(N-1)D$ guarantees $N$ hours for the positive worst losses here. A path that realizes the repeated largest losses before the largest reservation establishes necessity under the repeated service law. The spot and perpetual maxima need not share a witness.
+
+| Physical scope | Maximum P1 funds for 720 hours | Maximum A1 funds for 720 hours |
+|---|---:|---:|
+| Optimized one-lot plans, all forecasts | 13,613.875 | 32,299 |
+| Optimized two-lot plans, all forecasts | 26,957.75 | 61,539.875 |
+| All legal orders, both caps and all three presets | 26,957.75 | 64,417.875 |
+
+For the last-row P1 maximum on Costly delay taker sell two at 8210, miss the internal offset, face successive increases of 3, 15 and 15 from par and cover at 8226. Before buying back, marked loss is 30, initial margin is 3290, and the two initial fill fees and three submissions add .625. Thus $B=3320.625$. Including the exit gives $D=32.875$ and $B+719D=26957.75$.
+
+For spot, miss the first purchase and then buy two at 8212. Two fees and three messages through the sale require another .625 before receiving sale proceeds. The largest loss instead buys two at the first date at a two-tick premium, suffers both negative 15-tick innovations and exits a tick below the final mark. Thus $D=2(2+30+1)+4/8+2/8=66.75$ and $16424.625+719D=64417.875$. A separate replay for each optimized plan tested the first sufficient eighth and the preceding eighth on the binding paths.
+
+The initial cash guarantee holds under changed **forecasts**. Under a physical intervention retain Costly delay mixed decisions but charge both roles $12/8$ per share. Spot needs 65,497.125 for 720 services. At $13/8$ the largest reservation is 16,425.625 and the largest loss 68.75. Required cash becomes 65,856.875. The wallet covers 715 hours despite positive mean hourly gain 10.00508494. At $49/8$ the gain first becomes nonpositive and only 567 hours are guaranteed. Alternatively at the original fee and a true innovation of 17 ticks, the same tickets keep gain 13.37373323, but require 67,295.875 to guarantee the month. Recheck resources even if an hourly sensitivity is zero.
+
+### Bounding the hedge service return distribution
+
+The time unit is a complete 3,600-second hour. An exploratory call using a positional argument put the intended clip into the inherited block length. Discard those results. The calculator now validates the hour and the clip separately. The verification uses named clip arguments, checks the block length independently and rebuilds each hourly cash law from actual transaction prices. Over 63 full-size plans the direct enumeration had 45,856 positive paths, including redundant recovery coins on a zero premium. Combining such paths in the shared evaluator left 13,096 visits. There were 3,380 cash atoms and 5,500 joint gain and final price atoms counted across plans. The 28 distinct cash laws and every joint mass agreed exactly. With cap one there were 1,005 cash atoms and 1,962 joint atoms. The prior carried displacement is independent of these new outcomes. Pairing every earlier displacement with every current paid outcome reproduced both hourly regression coefficients. The largest absolute discrepancies were $5.56\cdot10^{-17}$ in slope and $4.61\cdot10^{-18}$ in curvature.
+
+**Adjustment and loss.** Clear denominators to express $D(u)=\sum w_k u^k/d$, where the integer $k$ is signed cash in eighths and $d=\sum w_k$. Locate the minimum using $\sum k w_k u^k$ and the crossing using $\sum w_k u^k-d$ below one. Use decimal bisection to propose brackets of width $10^{-25}$. Certify both endpoint signs with integers after clearing denominators and negative powers. Positive and negative exponents are monotone in opposite directions. Use the corresponding endpoints separately in their two sums to enclose $D$ over the minimizing bracket. For $0<b<1$ put $t=(1-b)/(1+b)$. Integrating the finite geometric series for $2/(1-t^2)$ gives
+$$
+0\le -\log b-2\sum_{j=0}^{47}t^{2j+1}/(2j+1)\le
+\frac{2t^{97}}{97(1-t^2)} .
+$$
+Apply this to the minimum and crossing with the time and eighth-unit conversions in the strategy. The largest relative bracket widths were below $1.533\cdot10^{-23}$ for the loss rate and $6.757\cdot10^{-24}$ for the drawdown exponent. Relative discrepancies from the shared numerical values were at most $1.008\cdot10^{-16}$ and $4.699\cdot10^{-13}$ respectively.
+
+**Daily certificate.** Shift the smallest cash exponent to zero and call the resulting integer polynomial $P$. For $B=P^N$, expand $PB'=NP'B$ by degree, now numbering weights from zero. Then
+$$
+b_0=w_0^N,\qquad
+k w_0 b_k=\sum_{i=1}^k((N+1)i-k)w_i b_{k-i}.
+$$
+For $N=24$ check integer divisibility at every recursion, total mass $d^{24}$ and all four cumulants. Restore the minimum times 24 before deciding whether an atom loses money. At cumulative weight $r$ before atom $b_k$, its weight in the worst twentieth is $\max(0,\min(20b_k,d^{24}-20r))/d^{24}$. This independently checks strict loss, the five generalized inverses and signed shortfall, including the partially used atom.
+
+**Monthly certificate.** For $N=720$ use a lower bound for every coefficient with common denominator $L_b=10^{25}$. Round down initially and again after each integer polynomial product is divided by $L_b$. Because all masses are nonnegative, the result remains a lower bound. Every coefficient before each division is at most $L_b^2$ by the mass bound. Thus packing the two polynomials in radix $10^{51}$ and multiplying exactly gives every coefficient without carries between them. Check that no multiplication is rounded.
+
+Call the missing mass $\epsilon$. For each target probability the lower CDF before its selected atom plus $\epsilon$ stayed below target, and the lower CDF including it reached target. The selected atom is therefore exact. With monthly cash $K$ in eighths and verified fifth percentile $q$, signed lower ES in those units is $q-20\mathbb E[(q-K)_+]$. Missing mass changes it by at most $20\epsilon(q-\min K)$. Divide by $8C$ for return units.
+
+For strict loss repeat the construction after reweighting the hourly probabilities by $t^k/D(t)$ for a rational $0<t<1$ concentrating the monthly sum near zero. At final negative exponents undo the tilt with $t^{-k}\le1$, then multiply by $D(t)^N$. In ascending order through $k=-1$, the recursion $h\gets t(h+p_k)$ starting at zero computes the weighted negative sum. Include every missing lattice site with zero weight. Round separately down and up. Add the omitted probability to the upper bound before applying the common normalizer. This bounds a small probability directly without subtracting two nearly equal numbers. The same procedure enclosed all the exact daily results.
+
+The largest monthly omitted masses were $2.293\cdot10^{-19}$ without tilt and $1.726\cdot10^{-19}$ with tilt, rounded up. Shortfall interval width was below $1.112\cdot10^{-18}$ in fractional ROI and strict loss width below $6.981\cdot10^{-18}$ relative. No monthly loss probability required underflow handling in binary64. Comparing the reported profiles with these independent calculations, all 630 quantiles matched exactly. Maximum errors were $1.060\cdot10^{-13}$ in fractional shortfall, $8.811\cdot10^{-13}$ in log loss and $8.709\cdot10^{-13}$ relative in strict loss. The two return rows and two exponent rows retain the numerical label because the reported values come from numerical convolution and root calculations.
+
+### Checking the hedge supplier dispatcher
+
+The physical replay covered 4,770 stage contexts, with 180, 522, 1,548, 1,764 and 756 at successive dates. Removing duplicate physical instructions left 3,186 order scenarios. These included 2,376 executions, 624 expired posts including 84 partial fills, 312 immediate residuals including 42 partial fills and 216 terminal spot sales with an elevated ask. Valuing the signed principals gave the same gains as the eight shared channels. Replaying all 126 plans with both caps and each forecast reproduced 16,816 grouped records with allocations, signs, responses, fees and prices and 531 inventory cells. The squared positions use execution time, including 24 versus 30 seconds within the minute. The last two settlements share a timestamp. Each has its own cost and confirmation.
+
+At actual fee dates evaluate every ticket and compare its gain relative to silence with the all-in price margin times contact probability times conditional mean allocation. The 2,268 comparisons comprised 378 opening orders, 504 first hedges, 630 offsets and 756 last hedges. Exactly 2,014 improved on silence. Fewer win their whole menu. The 2,079 stored decisions and the opening values all matched an independent rational recursion. The initial comparison at $\rho=0,1$ incorrectly expected decisions at both possible offer premiums even when only one was reachable. Restricting stored actions to positive-probability outcomes made all 36 endpoint comparisons agree with the independent calculation without changing a selected action or value.
+
+With the first and last funded hours as time origins, 25,200 valid views generated 14,560 sends or send pairs, including 6,804 simultaneous closes. All 529,200 mutations of times, roles of the books, quantities, prices, pending rights, premium and authorization withheld dispatch. Each original view also failed closed when authority was omitted or either the supplied clip or forecast conflicted with the prepared plan. All 126 cached tables resisted mutation. Another 1,260 views regenerated both books at unchanged par after the compulsory first revision and were rejected.
+
+These tests concern proposed orders. In Narrow response after two sales and one spot acquisition a cleared premium at date 2 must still be zero at date 3. A fabricated offer three ticks higher with matching book fields could elicit code 2 instead of 1 if an issuer falsely certified its history. Only a sequenced journal can authenticate that transition, prior finality and the unused send key. In particular delivering the same snapshot twice must never submit the order twice.
+
+The planned, drafted and final wording checks each reproduced 33 baseline cases and the three Common headlines. Each also reproduced 1,350 values for the 54 single-forecast changes against nine active controls. The 38 claim families supplied 351 numerical comparisons. Over the 63 active laws the largest relative contour derivative discrepancy was below $3.214\cdot10^{-9}$ at .003 and .005 with 96 nodes. From flat at par, 131,072 four-hour paths per active control or changed forecast used seed 6004011 and tilts $\pm1,\pm2,\pm3,\pm4$ divided by 1024. The idle cases used 64 paths over four decision intervals. Of 864 comparisons including the repeated active controls, 216 had zero standard error and matched exactly. The largest remaining discrepancy from the fixed-start mean or exponential moments was below 2.055 standard errors. No simulation required a second seed.
+
+| Individual check | Timed decisions | Maximum elapsed ms | Maximum thread CPU ms | High-water bytes | Preparation at most, seconds |
+|---|---:|---:|---:|---:|---:|
+| Planned | 972,544 | 9.03525 | .108792 | 210698240 | .855922 |
+| Drafted | 972,544 | 1.21762 | .103375 | 230047744 | .790616 |
+| Final wording | 972,544 | .83325 | .119 | 217137152 | 1.33838 |
+
+These 66 groups per check ran on Python 3.9.6. The first maximum was on Slow refill taker with volatility underestimated by half. That call took .022959 ms of thread CPU. Its elapsed time left less than one millisecond of margin against the 10 ms decision limit. A successful run is evidence on the exercised inputs and host. It cannot guarantee timely scheduling of the next release.

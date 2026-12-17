@@ -15637,6 +15637,247 @@ class ClientRound:
 
 
 @dataclass(frozen=True)
+class ImpactSession(_ScheduledFIFO):
+    """P1 customer service and two opportunities to buy A1 from a recovering supplier."""
+    opening: int
+    offset: int
+    response: int
+    passive: tuple
+    immediate: tuple
+    reach: Fraction
+    recovery: Fraction
+    activity: Fraction
+    slot = 60
+    slots = 60
+    books = ("A1", "P1")
+    wallet = 65536
+
+    def __post_init__(self):
+        for key in ("opening", "offset", "response"):
+            value = _count(getattr(self, key))
+            if not 1 <= value <= 32:
+                raise ValueError("expected whole-tick customer and supplier displacements")
+            object.__setattr__(self, key, value)
+        for key in ("passive", "immediate"):
+            values = getattr(self, key)
+            if (not isinstance(values, tuple) or len(values) != 3 or
+                    any(not _band_input(p) or not 0 < p < 1 for p in values) or values[0] > .75):
+                raise ValueError("expected contact probabilities for opening, hedge and offset")
+            object.__setattr__(self, key, tuple(map(_band_number, values)))
+        for key in ("reach", "recovery", "activity"):
+            value = getattr(self, key)
+            if (not _band_input(value) or not 0 <= value <= 1 or
+                    key == "reach" and value in (0, 1)):
+                raise ValueError("unsupported reach, recovery or demand scale")
+            object.__setattr__(self, key, _band_number(value))
+        self._check_clock()
+
+    def touches(self, stage, mark, debt):
+        width = 1 if stage == 4 else 2
+        spot = Touch(mark-width, mark+width+debt, 2, 2)
+        mid = mark + (self.opening+2 if stage == 0 else -self.offset-2 if stage == 2 else 0)
+        return spot, Touch(mid-width, mid+width, 2, 2)
+
+    def fills(self, stage, ticket, pressure=0, reach=None):
+        """Mass by actual allocation, indexed from zero. Zero pressure averages the opening."""
+        code, size = ticket
+        if not size:
+            return (Fraction(1),)
+        key = (0, 1, 2, 1)[stage]
+        r = self.reach if reach is None else reach
+        p = self.immediate[key] if code == 0 else self.passive[key]*r**(code-1)
+        if not stage:
+            p *= self.activity*(1+Fraction(pressure, 4))
+        return (1-p, p) if size == 1 else (1-p, p/4, 3*p/4)
+
+    def after_gate(self, debt):
+        if not debt:
+            return ((0, Fraction(1)),)
+        return tuple((d,p) for d,p in ((0,self.recovery),(debt,1-self.recovery)) if p)
+
+
+def impact_preset(name, *, news, adverse, fee=.125, cost=.125, **inputs):
+    law = ImpactSession(**inputs)
+    news, adverse = _count(news), _count(adverse)
+    if (not 1 <= news <= 32 or not 1 <= adverse <= 32 or
+            any(not _reported_number(x) or not 0 <= x <= 16 or
+                (8*_band_number(x)) % 1 for x in (fee, cost))):
+        raise ValueError("expected bounded movements and charges in whole eighths")
+    base = _inventory_service_market(maker=fee, taker=fee, message=cost, decision=3600.)
+    return replace(base, name=name, customer_demand=law, half_spread=2., size_benchmark=2.,
+                   kappa=-log(float(law.reach)), informed_move=adverse, news_move=news,
+                   informed_probability=.625, size_law=((1,.25),(2,.75)), size_at_depth=2,
+                   dislocation=0., signal_rate=0., reversion=0., max_orders=1, max_messages=1,
+                   snapshot_interval=60., message_window=60., observation_delay=12., effect_delay=12.,
+                   shared_venue1_spot_quote=False, capital_mark=8192., initial_margin=.2,
+                   maintenance_margin=.1, funding_period=3600., funding_slope=0., funding_base=0.,
+                   funding_cap=0.)
+
+
+class ImpactWindow(NamedTuple):
+    source: int
+    time: int
+    stage: int
+    mark: int
+    short: int
+    stock: int
+    debt: int
+    touches: tuple
+    pending: tuple = ()
+    secured: bool = False
+
+
+class ImpactVisit(NamedTuple):
+    weight: Fraction
+    tickets: tuple
+    fills: tuple
+    debts: tuple
+    signs: tuple
+    move: int
+    cash: tuple
+
+
+@dataclass(frozen=True)
+class ImpactRound(_ScheduledRound):
+    """One paid hour. Reprice the outside offer, never the dealer's marked stock."""
+    block_seconds: float = 3600.
+    clip: int = 2
+
+    def states(self, env):
+        law, a, v = env.customer_demand, env.informed_move, env.news_move
+        if (self.block_seconds != 3600 or not isinstance(law, ImpactSession) or type(self.clip) is not int or self.clip not in (1,2)
+                or env != impact_preset(env.name, news=v, adverse=a, fee=env.maker_fee,
+                                        cost=env.new_cost, **vars(law))):
+            raise ValueError("unsupported client service or hedge book")
+        return (0,)+tuple(sorted({a*o+v*i for o in (-1,1) for i in (-2,0,2)}-{0}))
+
+    def observe(self, state, env):
+        return env.customer_demand
+
+    def holding(self, state, env, decision):
+        return (0.,)*len(self.channels), 0., np.zeros((2,2)), (0,0,0)
+
+    def read(self, env, mode, view, orders):
+        """Decode only legal signed reservations at the observed book, including the last two legs."""
+        t = view.stage
+        q = view.short-view.stock
+        if t == 4:
+            need = ((0,-1,view.stock), (1,1,view.short))
+        else:
+            if orders == ():
+                return -1, 0
+            need = ((int(t%2 == 0), -1 if not t else 1, (self.clip,q,min(q,1),q)[t]),)
+        need = tuple(row for row in need if row[2])
+        if (not need and t != 4 or type(orders) is not tuple or len(orders) != len(need)
+                or env.effect_at(view.time) != view.source+24):
+            raise ValueError("incorrect number of hedge or client tickets, or late effect")
+        for (book,side,n),(name,intent) in zip(need, orders):
+            if (name != env.customer_demand.books[book] or type(intent) is not QuoteIntent
+                    or not _integer(intent.side) or intent.side != side or not _integer(intent.size)
+                    or not 1 <= intent.size <= n or not _band_input(intent.reservation)
+                    or intent.reduce_only is not bool(book and t) or intent.priority_rate
+                    or intent.expiry_clock != "time" or intent.good_through != view.source+42):
+                raise ValueError("inconsistent leg, size, reduction or expiry")
+            touch = view.touches[book]
+            order = mode_order(mode, side, intent.reservation, intent.size, touch, env.grid,
+                               env.trading_fee("maker"), env.trading_fee("taker"),
+                               reduce_only=intent.reduce_only, good_through=intent.good_through)
+            if order is None or order.lots != intent.size:
+                raise ValueError("unfunded client or hedge order")
+            take = order.kind == "ioc"
+            if t != 4:
+                code = side*((touch.ask if side > 0 else touch.bid)-order.limit)
+                if code not in (0,1,2) or take != (code == 0):
+                    raise ValueError("outside the protected ticket menu")
+                return code, order.lots
+            if order.lots != n or take != (mode == "taker") or order.limit != view.mark+side*int(take):
+                raise ValueError("both wallets must finish flat at the specified prices")
+        return -1, 0
+
+    @lru_cache(maxsize=64)
+    def visits(self, env, mode, plan, trace=None):
+        self.states(env)
+        law = env.customer_demand
+        f,c = map(_band_number,(env.maker_fee,env.new_cost))
+        par, a, v = int(env.capital_mark), env.informed_move, env.news_move
+        take = int(mode == "taker")
+        rows = []
+
+        @lru_cache(None)
+        def send(t, mark, short, stock, debt):
+            view = ImpactWindow(60*t,60*t+12,t,mark,short,stock,debt,law.touches(t,mark,debt),
+                                secured=True)
+            orders = plan(view,env,mode)
+            if trace is not None:
+                trace(view,orders)
+            return self.read(env,mode,view,orders)
+
+        def step(t, mark, short, stock, debt, mass, tickets, fills, debts, signs):
+            ticket = send(t,mark,short,stock,debt)
+            if t == 4:
+                z,l,w,m = fills
+                o,j,k = signs
+                i0,i1,i2,i3 = (pair[0] for pair in tickets)
+                late = debts[1]
+                basis = z*(law.opening+2)+w*(law.offset+2)+Fraction(stock*debt-m*late,2)
+                spread = sum(n*(i-2) for n,i in zip(fills,(i0,i1,i2,i3)))
+                spread -= take*(stock+short)+Fraction(stock*debt+m*late,2)
+                bills = sum(n>0 for _,n in tickets)+(short>0)+(stock>0)
+                cash = (spread,-2*f*(z+stock),basis,-o*a*z,-v*(j*(z-l)+k*(short-stock)),
+                        0,0,-c*bills)
+                rows.append(ImpactVisit(mass,tickets,fills,debts,signs,mark-par,cash))
+                return
+            for sign in ((0,) if t == 2 else (-1,1)):
+                prob = mass if t == 2 else mass/2
+                new_mark = mark+sign*(a if t == 0 else v)
+                for n,p in enumerate(law.fills(t,ticket,sign)):
+                    if not p:
+                        continue
+                    new_short = n if not t else short-n if t == 2 else short
+                    buy = n if t in (1,3) else 0
+                    for remaining,r in law.after_gate(debt+buy*law.response):
+                        step(t+1,new_mark,new_short,stock+buy,remaining,prob*p*r,
+                             tickets+(ticket,),fills+(n,),debts+((remaining,) if t else ()),
+                             signs+((sign,) if sign else ()))
+
+        step(0,par,0,0,0,Fraction(1),(),(),(),())
+        if sum(row.weight for row in rows) != 1:
+            raise ArithmeticError("incomplete joint law of client tickets and hedge response")
+        return tuple(rows)
+
+    @lru_cache(maxsize=64)
+    def _payments(self, env, mode, plan):
+        masses = {}
+        for row in self.visits(env,mode,plan):
+            key = row.cash, row.move
+            masses[key] = masses.get(key,0)+row.weight
+        return tuple(masses.items())
+
+    def branches(self, state, env, mode, decision):
+        for (cash,move),p in self._payments(env,mode,decision):
+            yield MarketBranch(move,p,cash,move-state)
+
+    def timing(self, env, mode, algorithm, trace=None):
+        held = {}
+        plan = algorithm(env.customer_demand,env,mode)
+        end = 264 if mode == "taker" else 270
+        for row in self.visits(env,mode,plan,trace):
+            z,l,w,m = row.fills
+            last = 0
+            before = ((0,0),(0,z),(l,z),(l,z-w),(l+m,z-w),(0,0))
+            dates = [60*t+(24 if not i else 30) for t,(i,n) in enumerate(row.tickets)]
+            for after,(stock,short) in zip(dates+[end,3600],before):
+                key = stock,-short,stock-short
+                held[key] = held.get(key,0)+row.weight*(after-last)/3600
+                last = after
+        bounds = tuple(max(map(abs,component)) for component in zip(*held))
+        return dict(calendar_inventory=held,inventory_extrema=bounds,
+                    roi_options={d:dict(lump_cash=True,max_enumeration_ops=0,max_lattice_bins=524288,
+                                        wrap_tolerance=1.e-14,lattice_loss_cutoff=.5) for d in (1,30)})
+
+
+
+@dataclass(frozen=True)
 class CarrySession(_ScheduledFIFO):
     """A cash purchase, a separately matched perpetual, and two cover windows."""
     basis: tuple

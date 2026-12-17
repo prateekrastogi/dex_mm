@@ -2186,7 +2186,7 @@ Commit 500 tick-lots per dealer. Each funded spot account starts with one share 
 | M05, M06 | A1, A2 | — | Observe both spot books. Replace the same asset across locations or choose a single location. Neither book receives an outside client order. |
 | M07 | P1 | 500 | Observe B1 and P1. Only P1 is tradable. There is no leader innovation followed by a transmission window. |
 | H07 | B1, P1 | 250 | Serve two separately remunerative clients. |
-| H10, planned | A1, P1 | 250 | Serve the A perpetual and use the same underlying spot for hedging. |
+| H10 | A1, P1 | 250 | Serve the A perpetual and use the same underlying spot for hedging. |
 
 The size limits prevent redeploying spare cash. This [risk comparison](metrics.md#comparison-with-implemented-medium-policies) ends after one service without a position or cash reset.
 
@@ -2788,3 +2788,39 @@ Reduce one lot per callback. For the first use that image at 60, for the second 
 | Costly second lot | 8 | 3 | 2 | 14 | 10/16 | 14/16 |
 
 Lengths are ticks. At opening $w=2$, $u_s=1/4096$, $u_g=1/4$, $u_\kappa=-2\log r$, $u_a=a/2$ and the fee groups are $f/2$. Nearest passive and immediate probabilities are $xp,xu$ per funded window, with message burden $c/(2xp)$ for the first passive reservation. Displacement is $(g+2)/2$, depth retreat $h/2$ and the independent innovation scale $v/2$. Use the absolute position held over each innovation for the exposure charge, $\eta v^2 q^2$ in cash at $\eta=1/64$. Funding and diffusive groups vanish. The timing fractions, contact-size distribution, public likelihoods and account rules above complete these illustrative inputs.
+
+### A hedge supplier that reprices the next offer
+
+[H10](../hard/H10-internalizing-client-inventory-versus-paying-transient-hedge-impact.md) serves clients in one linear perpetual P1. A purchase on A1 can reduce the same asset exposure. Repeated purchases can be expensive when the dealer's first execution induces sellers to revise their quotes. The next offer can recover before the next trade. The mechanism combines customer internalization, execution risk and a transient cost borne by the next order. [T §8.4] [T §8.8] [T §14.7] [T §15.6] [arXiv:2601.13421 pp. 2–7] [arXiv:2404.15478 pp. 2–8] [arXiv:2511.02518 pp. 3–10] The following dated demand, reset and supply laws are illustrative assumptions.
+
+**ImpactSession.** Fund A1 and P1 with 65,536 quote units each. Use a one-share lot, one-tick price grid with zero origin and unit tick, one-lot minimum, no minimum notional, continuous price-time priority and protected immediate and post-only instructions. Each book allows one live order and one submission per half-open minute. Each submission costs $c=1/8$ tick-lot even on a miss. Both roles cost $f=1/8$ tick per share executed. No short spot positions, borrowing, transfers, tiers or rewards. Initial and maintenance fractions on the perpetual are .2 and .1. Its mark is the outside index $S$, which also values spot. Funding is zero at every hourly settlement. There is no ordinary diffusion, additional flow, price signal or liquidation demand. Stop new enrollment if either balance cannot cover its own service. [T §2.2] [T §2.3] [T §14.7]
+
+At the start of each hour record the preceding final index, check flat balances and republish par $S=8192$. This returns no cash. At offsets $60t$ seconds for $t=0,1,2,3,4$ publish both books and the index. Each touch displays two lots. Deliver in 12 seconds. Orders reach the book at offset 24 within the minute. A passive customer arrives at 30. Expiry includes second 42. Report executions and expiry after 12 seconds each. The last private evidence is due at 54, before any next decision. At 48 of minutes 0, 1 and 3 add respectively $ao,vj,vk$ to $S$ with independent fair signs $o,j,k$ even on an empty path. The final index persists through hour-end. All variations and executions are charged as they occur. Future signs, cancellations, customer sizes and reset draws are private until their events. [T §2.5] [T §2.8] [C10 pp. 234–235]
+
+| Minute | A1 bid, ask | P1 bid, ask | Right and actual allocation |
+|---|---|---|---|
+| 0 | $S-2,S+2$ | $S+g,S+g+4$ | Sell $z$ on P1 up to the clip of one or two |
+| 1 | $S-2,S+2$ | $S-2,S+2$ | Buy $l$ on A1 up to $z$ |
+| 2 | $S-2,S+2+D_2$ | $S-b-4,S-b$ | Cover $w$ on P1 up to $\min(1,z-l)$ |
+| 3 | $S-2,S+2+D_3$ | $S-2,S+2$ | Buy $m$ on A1 up to $z-l-w$ |
+| 4 | $S-1,S+1+D_4$ | $S-1,S+1$ | Sell $l+m$ on A1 then cover $z-w$ on P1 |
+
+**Contacts.** For each of the first four minutes, silence costs nothing. A nonempty ticket uses code $i=0$ at the immediately executable price or $i=1,2$ ticks better for the dealer, inside the gap. Seller prices rise with $i$, buyer prices fall. Write $h=0,A,2$ for the opening, either spot purchase and the internal offset respectively. The available contact probabilities by code are $(U_h,p_h,p_h r)$. Multiply these at opening only by $x(1+o/4)$, with $x$ an activity fraction. This is the only directional dependence. One uniform per date can implement nested passive reaches. Contact leaves one lot with probability $1/4$, two otherwise. The allocation is the lesser of this independent size and the order. For an immediate order cancel inaccessible outside lots before effect, with zero lots left on a miss. Deeper orders cannot execute through the protection price. For a post the outside customer can trade at the authorized level at 30, with no queue ahead at that price. Unmatched outside demand cancels and any remaining post expires. Posts must pass the price check again at effect. P1 buys are reduce-only. There is no positive right to hedge an unfilled ticket.
+
+**Recovery.** Put $D_0=D_1=0$. With independent Bernoulli persistence indicators $I_t$ of mean $1-\rho$ use
+$$
+D_2=I_2Hl,\qquad D_3=I_3D_2,\qquad D_4=I_4(D_3+Hm).
+$$
+$H$ measures extra ask ticks per actual purchased lot. A committed supplier observes its inventory sold to this desk, including purchases made by the desk passively, and replaces the next offer accordingly. Each published ask reveals the current premium. Only the seller's offer moves. Buying again can cost $mD_3$ more. The spot bid, index, margin mark and P1 customers are unchanged. This mechanism has a separate scope from `HedgeDepthRecovery`, which counts depletion of resting outside lots by sweeps. A passive hedge can induce a new price here even though it consumes no outside resting ask. No mechanical depletion process is superposed.
+
+At the last date the firm customers guarantee any required passive close at $S$. The immediate alternative trades at the outside spot bid and perpetual ask. Both occur on the normal clocks with independently charged tickets and confirmations. A zero leg sends nothing. The ask premium $D_4$ changes the split of a spot sale between spread and basis but cancels in cash. Every remaining response clears while flat before the next hour. [T §8.8] [T §20.4]
+
+**ImpactRound.** Keep both separate positions and cash flows, three sign draws, three supplier gates and all optional allocations until final settlement. The next price state is $X=ao+v(j+k)$ and the measured price change is $X-X_{\rm old}$ from an initial $X_{\rm old}=0$. Across hours all random inputs are fresh. On the eight base markets this paired service is absent. Both accounts stay flat there.
+
+| Illustrative service | $b$ | $H$ | $v$ | $a$ | $16(p_0,p_A,p_2)$ | $16(U_0,U_A,U_2)$ | $r$ | $\rho$ |
+|---|---|---|---|---|---|---|---|---|
+| Slow refill | 6 | 6 | 11 | 2 | 7,15,8 | 12,7,10 | 36/64 | 1/4 |
+| Narrow response | 6 | 3 | 12 | 3 | 12,14,9 | 11,11,12 | 25/64 | 1/2 |
+| Costly delay | 4 | 6 | 15 | 3 | 9,7,9 | 10,7,13 | 36/64 | 1/2 |
+
+Use `impact_preset` with $g=18$, $x=3/4$ and $r=\exp(-\kappa\Delta_{\rm tick})$. Lengths in the first four columns are ticks, $H$ per lot. At opening the half-spread is two ticks, $u_s=1/4096$, $u_g=1/4$, $u_\kappa=-2\log r$. Basis magnitudes in half-spreads are $(g+2)/2,(b+2)/2$. The adverse jump scale is $a/2$, its conditional mean on a positive sale is $a/8$, and the independent move scale is $v/2$. Both role fees have ratio $f/2$. The first post reaches with probability $xp_0$ at cost ratio $c/(2xp_0)$ and the immediate level survives with probability $xU_0$. Expected lots multiply these probabilities by one for a one-lot ticket or $7/4$ for two. Recovery and $H/2$ per purchased lot specify the extra supply risk. The inventory charge is $v^2q^2/32$ tick-lots at each independent revision for residual lots $q$. The account multiples, timing fractions, zero funding and last-sale commitments complete the presets.
