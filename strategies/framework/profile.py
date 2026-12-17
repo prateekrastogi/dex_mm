@@ -15142,6 +15142,263 @@ class PairRound(_ScheduledRound):
 
 
 @dataclass(frozen=True)
+class ExitScoreSession(_ScheduledFIFO):
+    """Two alternating sets of public labels. The last four invitations accept orders."""
+    gap: int
+    retreat: int
+    passive: Fraction
+    immediate: Fraction
+    reach: Fraction
+    activity: Fraction
+    slot = 60
+    slots = 60
+    capital = 4096
+
+    def __post_init__(self):
+        for key in ("gap", "retreat"):
+            if not 1 <= _count(getattr(self, key)) <= 32:
+                raise ValueError("expected a positive bounded displacement")
+        for key in ("passive", "immediate", "reach", "activity"):
+            p = getattr(self, key)
+            if (not _band_input(p) or not 0 <= p <= 1 or
+                    key != "activity" and not 0 < float(p) < 1):
+                raise ValueError("invalid contact probability")
+            object.__setattr__(self, key, _band_number(p))
+        self._check_clock()
+
+    @staticmethod
+    @lru_cache(None)
+    def records():
+        """Joint law of four (context, second-level shortfall) pairs in one stream."""
+        rows = [((), (Fraction(1, 4),)*4)]
+        for _ in range(4):
+            children = []
+            for word, masses in rows:
+                for cue in (0, 1):
+                    for bad in (0, 1):
+                        after = [m*(7 if b == bad else 1)/16
+                                 for b, m in zip((0, 1, cue, 1-cue), masses)]
+                        total = sum(after)
+                        children.append((word+(2*cue+bad,), tuple((12*m+total)/16 for m in after)))
+            rows = children
+        return tuple((word, sum(m)) for word, m in rows)
+
+    def touch(self, mark, direction, phase, bad):
+        if not phase:
+            mid = mark-direction*(self.gap+2)
+            return Touch(mid-2, mid+2, 2, 2)
+        mid = mark-direction*self.retreat*bad*(phase == 2)
+        n = 2-bad if phase == 1 else 1
+        return Touch(mid-1, mid+1, n, n)
+
+    def fills(self, code, size):
+        if not size:
+            return (Fraction(1),)
+        p = self.activity*(self.immediate if not code else self.passive*self.reach**(code-1))
+        return (1-p, p) if size == 1 else (1-p, p/4, 3*p/4)
+
+
+def exit_score_preset(name, *, news, adverse, fee=.125, cost=.125, **inputs):
+    """An hourly scoring contract on one linear perpetual, with one exit callback per lot."""
+    law = ExitScoreSession(**inputs)
+    news, adverse = _count(news), _count(adverse)
+    if (not 1 <= news <= 64 or not 1 <= adverse <= 64 or
+            any(not _reported_number(x) or not 0 <= x <= 16 or
+                (8*_band_number(x)) % 1 for x in (fee, cost))):
+        raise ValueError("bounded positive amplitudes and eighth-grid charges required")
+    base = _inventory_service_market(maker=fee, taker=fee, message=cost, decision=3600.)
+    return replace(base, name=name, customer_demand=law, half_spread=2., size_benchmark=2.,
+                   kappa=-log(float(law.reach)), informed_move=adverse, news_move=news,
+                   informed_probability=1., size_law=((1,.25),(2,.75)), size_at_depth=2,
+                   dislocation=0., signal_rate=0., reversion=0., max_orders=1, max_messages=1,
+                   snapshot_interval=60., message_window=60., observation_delay=12., effect_delay=12.,
+                   capital_mark=8192., initial_margin=.2, maintenance_margin=.1, funding_period=3600.,
+                   funding_slope=0., funding_base=0., funding_cap=0.)
+
+
+class ExitScoreWindow(NamedTuple):
+    source: int
+    time: int
+    direction: int
+    mark: int
+    touch: Touch
+    position: int
+    history: tuple
+    cue: int
+    bad: int = -1
+    pending: tuple = ()
+    secured: bool = True
+
+
+@dataclass(frozen=True)
+class ExitScoreRound(_ScheduledRound):
+    """Compose the two independent streams only after charging their individual tickets."""
+    block_seconds: float = 3600.
+    clip: int = 2
+
+    def states(self, env):
+        law = env.customer_demand
+        a, v = env.informed_move, env.news_move
+        if (not isinstance(law, ExitScoreSession) or type(self.clip) is not int or self.clip not in (1, 2)
+                or self.block_seconds != 3600 or env != exit_score_preset(
+                    env.name, news=v, adverse=a, fee=env.maker_fee, cost=env.new_cost, **vars(law))):
+            raise ValueError("expected the delayed depth service")
+        return (0,)+tuple(sorted({a*j+v*k for j in (-1, 1) for k in (-1, 1)}-{0}))
+
+    def observe(self, state, env):
+        return env.customer_demand
+
+    def ticket(self, env, mode, view, intents):
+        phase = (view.source % 360)//60
+        if type(intents) is tuple and not intents and not view.position:
+            return -1, 0
+        if type(intents) is not tuple or len(intents) != 1:
+            raise ValueError("expected one instruction")
+        o, = intents
+        d = -view.direction if phase else view.direction
+        if (type(o) is not QuoteIntent or not _integer(o.side) or o.side != d
+                or not _integer(o.size) or not 1 <= o.size <= self.clip or not _band_input(o.reservation)
+                or o.reduce_only is not bool(phase) or o.priority_rate or o.expiry_clock != "time"
+                or o.good_through != view.source+42 or env.effect_at(view.time) != view.source+24):
+            raise ValueError("invalid role, amount or deadline")
+        order = mode_order(mode, d, o.reservation, o.size, view.touch, env.grid,
+                           env.trading_fee("maker"), env.trading_fee("taker"),
+                           reduce_only=bool(phase), good_through=o.good_through)
+        if order is None or order.lots != o.size:
+            raise ValueError("order failed the book test")
+        immediate = order.kind == "ioc"
+        if phase:
+            mid = (view.touch.ask+view.touch.bid)//2
+            if (not view.position or o.size != 1 or immediate != (mode == "taker")
+                    or order.limit != mid+d*int(immediate)):
+                raise ValueError("one required reduction per exposed unit")
+            return int(immediate), 1
+        code = d*(view.mark-order.limit)-env.customer_demand.gap
+        if code not in (0, 1, 2) or immediate != (code == 0) or view.source % 3600 < 1440:
+            raise ValueError("price or date outside the public mandate")
+        return code, order.lots
+
+    @lru_cache(maxsize=64)
+    def instructions(self, env, mode, plan, trace=None):
+        """Validate signed entry and restoration paths, grouping only equal executed menus."""
+        self.states(env)
+        law = env.customer_demand
+        par = int(env.capital_mark)
+        def send(view):
+            intents = plan(view, env, mode)
+            if trace is not None:
+                trace(view, intents)
+            return self.ticket(env, mode, view, intents)
+
+        @lru_cache(None)
+        def opening(history, cue):
+            chosen = set()
+            for stream in (0, 1):
+                start = (2*len(history)+stream)*360
+                for d in (-1, 1):
+                    chosen.add(send(ExitScoreWindow(start, start+12, d, par, law.touch(par,d,0,0),
+                                                0, history, cue)))
+            if len(chosen) != 1:
+                raise ValueError("a common menu is required across orientations and streams")
+            return chosen.pop()
+
+        for slot in range(4, 8):
+            for d in (-1, 1):
+                for k in (-1, 1):
+                    mark = par+d*(k*env.news_move-env.informed_move)
+                    for bad in (0, 1):
+                        for phase in (1, 2):
+                            src = slot*360+phase*60
+                            touch = law.touch(mark, d, phase, bad)
+                            for n in range(min(3-phase, self.clip)+1):
+                                send(ExitScoreWindow(src, src+12, d, mark, touch, d*n, (), -1, bad))
+        pairs = {}
+        for word, w in law.records():
+            steps = []
+            for j, x in enumerate(word):
+                i, n = opening(word[:j], x//2)
+                if j >= 2:
+                    steps.append((i, n, x%2))
+            key = tuple(steps)
+            pairs[key] = pairs.get(key, 0)+w
+        if sum(pairs.values()) != 1:
+            raise ArithmeticError("unbalanced public histories")
+        return tuple(pairs.items())
+
+    @lru_cache(maxsize=48)
+    def stream(self, env, mode, pairs):
+        law = env.customer_demand
+        out, held = {}, {0: Fraction(3600)}
+        @lru_cache(None)
+        def events(step):
+            i, n, bad = step
+            return [(p/2, b, b*i, int(b == 2)*bad, b*k, int(n > 0), k)
+                    for b, p in enumerate(law.fills(i,n)) if p for k in (-1, 1)]
+
+        for (first, last), w in pairs:
+            for step in (first, last):
+                entry = 24 if step[0] == 0 else 30
+                end = 84 if mode == "taker" else 90
+                for b, p in enumerate(law.fills(*step[:2])):
+                    for n, seconds in ((b, end-entry), (b-1, 60)):
+                        if n > 0 and p:
+                            # The other stream has this same marginal. Both directions are fair.
+                            held[0] -= 2*w*p*seconds
+                            for q in (n, -n):
+                                held[q] = held.get(q, 0)+w*p*seconds
+            for p, b, price, loss, news, sent, _ in events(first):
+                for r, z, amt, cost, shock, order, k in events(last):
+                    key = (b+z, price+amt, loss+cost, news+shock, sent+order, k)
+                    out[key] = out.get(key, 0)+w*p*r
+        if sum(out.values()) != 1 or sum(held.values()) != 3600:
+            raise ArithmeticError("incorrect calendar or payment mass")
+        return tuple(out.items()), tuple((q, t/3600) for q, t in held.items())
+
+    @lru_cache(maxsize=24)
+    def hour(self, env, mode, pairs):
+        rows, _ = self.stream(env, mode, pairs)
+        first, joint = {}, {}
+        for key, w in rows:
+            first[key[:-1]] = first.get(key[:-1], 0)+w
+        for a, p in first.items():
+            for b, r in rows:
+                key = tuple(x+y for x,y in zip(a,b))+(b[-1],)
+                joint[key] = joint.get(key, 0)+p*r
+        f, c = map(_band_number, (env.maker_fee, env.new_cost))
+        law = env.customer_demand
+        out = []
+        for (z, price, loss, news, sent, k), w in joint.items():
+            cash = (price-(2+int(mode == "taker"))*z, -2*f*z, (law.gap+2)*z-law.retreat*loss,
+                    -env.informed_move*z, env.news_move*news, 0, 0, -c*(z+sent))
+            move = env.news_move*k-env.informed_move
+            out.append((w, cash, move))
+        return tuple(out)
+
+    def branches(self, state, env, mode, decision):
+        for w, cash, move in self.hour(env, mode, self.instructions(env, mode, decision)):
+            for d in (1, -1):
+                yield MarketBranch(d*move, w/2, cash, d*move-state)
+
+    def timing(self, env, mode, algorithm):
+        plan = algorithm(env.customer_demand, env, mode)
+        pairs = self.instructions(env, mode, plan)
+        mass = dict(self.stream(env, mode, pairs)[1])
+        rows = self.hour(env, mode, pairs)
+        a, v = env.informed_move, env.news_move
+        second = a*a+v*v
+        cov = sum(w*sum(cash)*(move*move-second) for w, cash, move in rows)
+
+        def fit(seconds):
+            if seconds != self.block_seconds:
+                raise ValueError("expected the hourly price regression")
+            return dict(beta=0., gamma=float(cov/(2*second**2+4*a*a*v*v)), status="exact")
+
+        return dict(calendar_inventory=mass, inventory_extrema=max(map(abs, mass)), convexity_at=fit,
+                    roi_options={d: dict(lump_cash=True, max_enumeration_ops=0, max_lattice_bins=524288,
+                                         wrap_tolerance=1.e-14, lattice_loss_cutoff=.5) for d in (1,30)})
+
+
+@dataclass(frozen=True)
 class ClientSession(_ScheduledFIFO):
     """Two independent customer streams with correlated mark innovations."""
     gaps: tuple

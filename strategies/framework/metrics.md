@@ -14824,3 +14824,160 @@ $$
 Every division was exact. The coefficient sum was $D^N$. A loss requires $Nl+uk<0$. If the cumulative count before the current atom is $s$, use $\max(0,\min(20b_k,D^N-20s))$ as its weight in the worst five percent after multiplying by twenty. Divide the weighted cash by $CD^N$. This retains precisely the required fraction of a tied cutoff.
 
 The 126 menu solutions gave 39 distinct hourly cash laws. At both 24 and 720 hours all 390 quantiles agreed exactly with the calculator. The absolute ROI discrepancy in signed shortfall was at most $2.585\cdot10^{-12}$. Mean and standard deviation agreed at binary64 precision, and the largest absolute errors in skew and excess were below $5.56\cdot10^{-17}$ and $1.39\cdot10^{-17}$. The most difficult loss calculation was Deep discount taker at 720 hours, approximately $1.4778099781\cdot10^{-317}$. Binary64 spacing there limits relative accuracy. Treat the last printed digits as rounded. Across all tests the maximum relative error was $1.019\cdot10^{-7}$ and the maximum absolute log-probability discrepancy was below $4.55\cdot10^{-13}$. These are numerical comparisons within a particular model.
+
+## Checking the public disposal score
+
+[H09](../hard/H09-online-insurance-against-a-changing-exit-depth-predictor.md) prices a second lot whose eventual buyer can withdraw from the best level. A public two-lot sweep fixes the scoring target. The dealer's own orders determine the cash it earns. On an idle date the first quantity is observable and the second is zero. All calculations here use the [dated outside books](environment.md#a-public-score-for-the-second-exit-lot), including the restriction to two later trading dates in each of two streams. The public feedback idea comes from [arXiv:2411.13993 pp. 5–9, 22–25]. The bounds below follow from this contract's likelihoods and execution rights.
+
+### What if no opening was authorized?
+
+Keep the observation. For example, take cues 0001 and expensive-exit flags 1111 in one stream. Successive forecasts for an expensive exit are $1/2,91/128,79/104,1/2$. The expert always predicting high assigns the observed sequence $343/79$ times as much probability as the mixture. Delete the first two updates. The third forecast is now $1/2$ and the change in cue makes the fourth $1/2$ too. The ratio increases to $2401/256$, above even the general constant-expert ceiling $16384/2197$ for four correctly updated observations. Dropping reports when flat invalidates the guarantee.
+
+An independent calculation expands every hidden path for each public word. For length $n$ and path $\pi$, count correct bits $H(\pi)$ and switches $s(\pi)$. Divide $4\cdot16^{n-1}7^{H(\pi)}$ by the sum of $13^{n-1-s(\nu)}7^{H(\nu)}$ over paths $\nu$. This gives the likelihood ratio in [§8](../hard/H09-online-insurance-against-a-changing-exit-depth-predictor.md#8-derivations) using only integer counts. Compare with the recursively forecast probabilities on the same word. There are $16+256+4096+65536=69{,}904$ comparisons at lengths one through four. All agreed exactly. At length four the maxima have the following witnesses. Digits 0 to 3 index the constant low, constant high, thin and high-variation predictors in that order.
+
+| Switches | Cues | Labels | Expert path | Maximum ratio | Two-stream log bound, nats |
+|---:|---|---|---|---:|---:|
+| 0 | 0101 | 0000 | 0000 | 153664/28939 | 3.33915647 |
+| 1 | 0110 | 0011 | 0011 | 153664/7771 | 5.96873909 |
+| 2 | 0011 | 0101 | 0331 | 38416/1369 | 6.66878699 |
+| 3 | 0000 | 0101 | 0101 | 38416/1261 | 6.83313796 |
+
+The last column is sharp for **at most** that many chronological switches. Each subsequence uses no more than that many. Interleaving two identical witnesses keeps the switch count and squares the ratio. More than three switches cannot increase the upper bound. For an unfinished hour score only the settled prefixes. The smallest probabilities of a newly realized label at the four dates are $1/2,37/128,25/104,589/2528$. Divide $7/8$ by the applicable minimum to cover one pending expert likelihood. Two unresolved final labels can thus add up to $2\log(2212/589)$ to realized prefix regret. Both can attain this increment on 0000 with outcomes 0001 and a high final prediction by the expert. Once settled, use the complete bound without adding the pending charge.
+
+A separate question concerns loss on just the two funded dates. Retain the initial observations in the forecast but divide only the last two likelihoods. The starting weights now depend on the observation-only prefix. Maximizing over all four-date records and two-date expert paths gives $50176/7771$ for a constant expert (cues 0110, labels 0011, path 11) and $2548/373$ for a switch (0000, 0010, 10). Resetting to equal weights on the first paid date would change both tests.
+
+**What if the type changes more often?** Keep the dealer's transition matrix fixed. Give the physical type probability $z$ of staying and each other type probability $(1-z)/3$. Compare the two funded log scores with and without the first two updates. Condition on $k$ stays. There are $4\binom3k3^{3-k}$ equally likely paths and 16 equally likely cue words. Each label word on a path has probability $7^{H(\pi)}/8^4$. Average the log of the ratio of funded likelihoods, updated over restarted, under these weights. The four conditional improvements in nats are
+$$
+(c_0,c_1,c_2,c_3)=(-.086061618907,-.081637565809,-.025578888114,.188680600557).
+$$
+Their weighted average is $\sum_{k=0}^3\binom3k z^k(1-z)^{3-k} c_k$. Its derivative is the degree-two average of $3(c_{k+1}-c_k)$, positive throughout. The unique zero lies between .597813755485038 and .597813755485039. At $13/16$ the gain is .084142417308 nats per stream. Below the crossing the initial observations worsen the expected funded score even though the pathwise bound still holds.
+
+For the sign check write $t=(r-1)/(r+1)$ for each positive likelihood ratio $r$. Integrate $2/(1-u^2)$ from zero to $t$, expanding by the finite geometric identity. The sum $2\sum_{j=0}^{159}t^{2j+1}/(2j+1)$ differs from $\log r$ by at most $2|t|^{321}/(321(1-t^2))$, below $10^{-30}$ here. Weight the rational lower and upper bounds before checking either endpoint. The printed rounded coefficients alone cannot certify a crossing this narrow.
+
+
+### Which forecasted exit cost justifies immediacy?
+
+At forecast $\rho$ evaluate $A_{in}-B_{in}\rho$ from [the policy](../hard/H09-online-insurance-against-a-changing-exit-depth-predictor.md#4-policy). The following list gives the successive maximizing price codes and sizes as $\rho$ rises from zero to one. Find each crossing by dividing the intercept difference by the slope difference. At the endpoints of each resulting interval compare every line with the proposed winner. Since their difference is affine, these endpoint tests certify the whole interval. At equality take the lower code, then the smaller size. Check withdrawal first.
+
+| Experiment | Mode | Choices in order | Crossings |
+|---|---|---|---|
+| Shallow retreat | maker | (2,2), (2,1) | 47/64 |
+| | taker | (0,2), (0,1) | 23/64 |
+| | mixed | (0,2), (2,2), (0,1) | 3949/10176, 1591/2880 |
+| Noisy disposal | maker | (2,2), (2,1) | 221/896 |
+| | taker | (0,2), (0,1) | 29/896 |
+| | mixed | (2,2), (0,1) | 89413/362880 |
+| Costly second lot | maker | (2,2), (2,1) | 103/224 |
+| | taker | (0,2), (0,1) | 55/224 |
+| | mixed | (0,2), (2,2), (0,1) | 84835/448224, 296861/756000 |
+
+Vary activity $x$ from $5/8$ to $7/8$. Add back the entry charge to each positive ticket and all values scale together with $x$. The least guaranteed value of the best one-lot choice across these nine rows at $3/4$ is $3043/4096$. At the lower endpoint even $(3043/4096+1/8)5/6-1/8>0$. Thus withdrawal never wins. Only the finite set of attainable probabilities matters in implementation. For example, the second taker row always chooses one lot because the forecast cannot reach $29/896$ from above.
+
+For a full hour, use $m_i=P_ix-1/2$ and $V_i=x(A_i+B_ix)$ for mode $i$ with coefficients local to this test. The fixed charge covers four openings. The order identities and conditional independence of the contact coins give linear first moments and at most quadratic second moments. Recover the two affine functions $m_i,V_i/x$ at the endpoints by exact summation of the stream words and verify at $3/4$. All means are positive and the possibility of both nonfill and gain ensures positive variances. For a pair $i,j$ remove the positive factor $x$ in the squared Sharpe comparison. Expand
+$$
+m_i^2(A_j+B_jx)-m_j^2(A_i+B_ix)=\sum_{r=0}^3 c_rt^r,\qquad x=5/8+t/4.
+$$
+Multiplying each $t^r$ by $(t+1-t)^{3-r}$ gives coefficients $b_k=\sum_{r\le k}\binom{k}{r}c_r/\binom{3}{r}$ on $\binom3k t^k(1-t)^{3-k}$. The four weights are nonnegative and sum to one. The following ranges enclose all four exact coefficients, rounded out to integers. A positive range favors the first mode. None spans zero.
+
+| Experiment | Maker against taker | Maker against mixed | Taker against mixed | Highest Sharpe |
+|---|---:|---:|---:|---|
+| Shallow retreat | [−1585, −620] | [−16655, −8358] | [−8301, −4327] | mixed |
+| Noisy disposal | [1739, 3518] | [253, 549] | [−3832, −1912] | maker |
+| Costly second lot | [−5887, −2820] | [−6965, −3461] | [1076, 2359] | taker |
+
+### Does the learning rule preserve earlier preferences?
+
+It matters which part of a history survives into a decision. In [H09's own comparison](../hard/H09-online-insurance-against-a-changing-exit-depth-predictor.md#11-neighbours-and-when-to-choose-it) the restricted state loses the first outcome **and** the prices, quantities and later summaries that could reveal it. Pool complete words by the two previous cues, the second label and the present cue. For each group sum the cash objective of each fixed ticket before choosing the maximum. Refining the group by the first label can only improve this choice. The difference on Shallow retreat is $3945465x/67108864$ for $5/8\le x\le7/8$, including all charges. A private draw cannot improve the pooled maximum. A rival permitted to carry an unrestricted predictor of the earlier public outcome can tie it.
+
+The reverse tests use the earlier contracts, capital and preference criteria. Repeating their comparisons gave these gaps in favor of the earlier rule. Each row below has three test points. The two paired mode rows for E06 give identical results, bringing the total to 15 checks.
+
+| Contract and criterion | Inputs | Advantage in input order |
+|---|---|---|
+| [E06](../easy/E06-underwriting-size-against-a-vanishing-exit-level.md#11-neighbours-and-when-to-choose-it) maker and mixed, decrease in exponential risk | .1, .5, .9 | .02914614, .05223809, .01010390 |
+| [H02](../hard/H02-buying-information-with-a-small-firm-quote.md#11-neighbours-and-when-to-choose-it) increase in information-sensitive value | 1/2, 3/4, 7/8 | .00693798, .01040697, .01214147 |
+| [H08](../hard/H08-two-sided-quotes-against-one-adverse-joint-law.md#11-neighbours-and-when-to-choose-it) maker, increase in worst-law value | 5/8, 6/8, 7/8 | .06734604, .08081525, .09428446 |
+| H08 mixed, same criterion | 5/8, 6/8, 7/8 | .12111654, .14533985, .16956316 |
+
+* E06 sees four outside lots in either a 3+1 or a 2+2 split. Supply the same auxiliary variation and aggregate, weights and opportunity to H09. Its size input does not distinguish the split. Give the rival a free ticket on each side with a fixed affirmative quantity, allowing a different price, role or veto in each book. A split-dependent reduction of the submitted quantity or several tickets would invalidate the bound. The minimum over fixed plans of affine risks minus the owner's affine risk is concave, so the endpoint checks suffice.
+* H02 can price the distinction between a private denial and a live order that never filled. Both leave the account flat and give the public learner identical inputs. Let the rival veto on a private receipt and vary its role and price while keeping the affirmative clip unchanged. The earlier comparison gives $7275p/524288$ on its full interval. A private observation that changes size would remove the restriction.
+* H08 chooses a joint distribution over prices **and sizes** before the law can see its draw. On each fixed public history H09 chooses one positive size per side if it trades. Even granting private pricing, different roles and withdrawals leaves it in the fixed-size comparison. The H08 bound permits refusing one leg to respect gross capacity. The numerical differences scale with activity as in that contract. Randomizing the positive sizes privately would require solving a different decision problem.
+
+
+### When can the disposal account stop?
+
+The dealer may still have positive equity when the venue refuses to reserve a reduction. To identify the binding event, replay every legal ticket, both signs, both labels, both mark innovations and the availability of zero, one or two lots on the continuous FIFO book. Include withdrawal and both clip caps. Across 1,728 combinations the account processed 2,304 sends, 1,872 fills including 1,008 reductions, 96 partially filled posts and 48 partially filled immediate orders. The test checked the public sweep, each charged amount, time at each quantity and release of residual orders. Every position ended flat on the funded paths.
+
+With opening size $n$, price code $i$ and actual fill $z$, write the required balances for the opening and first reduction in tick-lots measured **before** the window.
+$$
+H_o=nP_0/5-n(g+i-f)+c,\qquad
+H_r=z[P_0+d(vk-a)]/5-z(g+i-f+vk-a)+2c.
+$$
+Reserve against the whole opening at par, allowing for the execution concession net of fee. At the first reduction use the new marked notional on the filled lots, subtract the actual marked gain and allow for both submissions. Take $H_r=0$ if flat, both requirements zero if silent. The second reduction has one lot left at most. In the tested cases the fall in required margin exceeds any first close charge, and maintenance never binds first. Checking all event balances gives $\max(H_o,H_r)$ on every path. There is no assumed credit for an unexecuted close.
+
+The worst single visit across the unrestricted ticket menu is a full short at $i=0$ with adverse news $k=-1$. It maximizes both the notional and the adverse movement. The requirement is $nP_0/5+6n(a+v)/5-n(g-f)+2c$. For two lots the first safe balances in eighths are 3277.375, 3284.125 and 3273.375 in market order. One eighth below each, the first reduction can fail. This calculation does not guarantee the next visit.
+
+**Required balance over a full hour.** Fix one complete cue and outcome word per stream. For each of the four funded decisions retain the highest required balance $H_j$ and largest cash loss $D_j$ over the remaining independent execution, direction and news draws. Interleave the decisions in chronological order. Then maximize
+$$
+H=\max_{\text{word pairs},j}\left(H_j+\sum_{\ell<j}D_\ell\right),\qquad
+D=\max_{\text{word pairs}}\sum_jD_j.
+$$
+For each prefix the earlier worst losses and the next highest requirement can be realized together, conditional on that pair of words. Choosing the worst order independently on each date could combine mutually inconsistent histories.
+
+A second calculation uses just four maxima over **one** stream. Number its two paid dates 1 and 2 locally. Set $A=\max H_1$, $B=\max D_1$, $F=\max(D_1+H_2)$ and $G=\max(D_1+D_2)$. The successive prefix requirements are $A,B+A,B+F,G+F$ because the two streams have independent support. Their maximum gives $H$, and $D=2G$. For Noisy disposal mixed these four inputs are 3280.1, 14.875, 3282.6 and 17.375. Both computations agreed on 126 policy maps including cap one. The chronological test evaluated 13,876 pairs of distinct attainable decision and outcome sequences across these maps, replayed each funding witness and verified a refusal one grid unit below the first safe balance.
+
+For $N$ independent hours the exact threshold is $H+(N-1)D$ since every worst hour can be followed by the worst prefix. Round up to the next eighth only after this sum. The table gives the unrounded thresholds for the baseline two-lot mandate and the count guaranteed by 4096.
+
+| Market | Mode | $H$ | $D$ | Hours | One day | Thirty days |
+|---|---|---:|---:|---:|---:|---:|
+| Shallow retreat | maker | 3281.925 | 11.5 | 71 | 3546.425 | 11550.425 |
+| | taker | 3287.925 | 19.5 | 42 | 3736.425 | 17308.425 |
+| | mixed | 3297.925 | 27.5 | 30 | 3930.425 | 23070.425 |
+| Noisy disposal | maker | 3296.725 | 31.5 | 26 | 4021.225 | 25945.225 |
+| | taker | 1652.675 | 14 | 175 | 1974.675 | 11718.675 |
+| | mixed | 3299.975 | 34.75 | 23 | 4099.225 | 28285.225 |
+| Costly second lot | maker | 3283.925 | 19.5 | 42 | 3732.425 | 17304.425 |
+| | taker | 3284.425 | 22 | 37 | 3790.425 | 19102.425 |
+| | mixed | 3283.925 | 19.5 | 42 | 3732.425 | 17304.425 |
+
+Of the 63 full-cap policies, 58 guarantee a day and six guarantee a month. The six choose one lot throughout. With volatility or adverse move estimated 50% high, Noisy disposal maker and mixed post at code two and need 3079.75 for a month. Costly second lot taker with either high estimate needs 1996.75. For a one-lot mandate 52 of 63 guarantee a month. No baseline at the two-lot cap does. These are conditional requirements on the physical support. An advance check can use the full decision map before seeing the first cue, provided the adverse bound is certified independently of the possibly mistaken pricing estimate. A desk guarding against the full 128-tick revision instead can guarantee the first hour on just 15 of the 63 full-cap maps. The journal supplies this clearance to the dispatcher.
+
+**Probability of declining the last hour.** In Noisy disposal mixed, combine each realized gain and required balance pair $(G,H)$ with the next $(g,h)$ by $(G+g,\max(H,h-G))$. This follows by shifting the second reservation back to the first opening. Compute the joint law after conditioning on both words and then mixing. For each of the first 23 hours the excess of gain over the worst gain is nonnegative. Keep the running excess in eighths. Once it reaches $8(3300+23\cdot34.75-4096)=26$, even the worst suffix can fund hour 24. Truncating there leaves four possible low balances, 3296.75, 3298.375, 3298.75 and 3299.125. Their total probability is $6.094509885675\cdot10^{-128}$. A guard requiring 3300 declines in all four cases.
+
+Without the guard weight each remaining balance by the probability that the next hour's actual requirement exceeds it. The resulting probability of a reservation refusal is $1.129659840084\cdot10^{-133}$. An independent convolution of 46 stream laws followed by chronological first refusals gives $2.97868917\cdot10^{-135}$ at the first reduction of date 7 and $1.09987295\cdot10^{-133}$ at that of date 8. Earlier dates cannot fail since $B+A=3294.975$ is below every remaining balance. Equity still exceeds maintenance at the refusal. The continuing profile assumes access to the extra margin. Neither probability measures liquidation risk on another venue.
+
+
+### Certifying the disposal return distribution
+
+Expand one stream by complete words and expert paths. Each path with $r$ stays and $h$ correct predictions contributes $13^r7^h/(4\cdot16^3\cdot16^4)$ to a specified cue and label word, including the four fair cues. Summing over continuations of each prefix conditional on its next cue gives 170 forecast inputs and 33 distinct probabilities without using the online recursion. Apply the ticket inequalities on each one. Multiply the two conditional cash polynomials **before** summing over complete words. On Shallow retreat mixed adding the marginal date variances misses 1.6363091568 of 146.8070035759 in hourly variance. With the low adverse forecast the shortfall reaches 1.9172570008.
+
+The independent construction and shared calculator agreed as rational numbers on all 5,930 positive hourly gain masses across the 63 full-cap cases. There are 36 distinct stream distributions at that cap and 43 including cap one. With $D(u)$ denoting the single-stream Laurent polynomial in eighths, the loss extremum solves $uD'(u)=0$ in $(0,1)$ and the adjustment root is $-8\log u$ at the smaller solution of $D(u)=1$. Bisection using this cash distribution agreed with the calculator to relative errors below $7.78\cdot10^{-16}$ and $3.83\cdot10^{-13}$ respectively.
+
+**Exact day counts.** Shift out the lowest eighth-unit gain and put the probabilities over a common denominator $P(1)$ with integer numerator polynomial $P(u)=\sum w_i u^i$. For $N$ streams let $B=P^N$. Comparing coefficients in $PB'=NP'B$ gives
+$$
+b_0=w_0^N,\qquad
+k w_0 b_k=\sum_{i=1}^k ((N+1)i-k)w_i b_{k-i}.
+$$
+For $N=48$ all divisions were exact. The sum was $P(1)^N$ and the four cumulants after restoring the shift equaled the stream cumulants times 48. Sum strictly negative gains for loss. For the worst five percent, with $c$ counts below the current atom and $b$ on it, assign $\max(0,\min(20b,P(1)^N-20c))$ units of mass in the numerator of the tail mean over denominator $P(1)^N$. This includes only the required part of the crossing atom.
+
+**Monthly bounds.** For $N=1440$ start with each probability rounded down to an integer multiple of $1/A$, $A=10^{25}$. Multiply integer coefficient arrays exactly and floor each coefficient divided by $A$ after every multiplication in repeated squaring. Nonnegative coefficients preserve lower bounds. Packing coefficients in base $10^{51}$ permits exact integer multiplication since any convolution coefficient is at most $A^2$. Keep track of the origin even when a rounded endpoint disappears. If the final missing mass is $\epsilon$, a lower cumulative probability reaching the target with its predecessor plus $\epsilon$ below target proves the atom is the exact quantile. For a fifth-percentile return $q$ and return variable $R$, signed shortfall equals $q-20E[(q-R)_+]$ by splitting that atom. The uncertainty is at most $20\epsilon(q-\min R)$.
+
+For a rare loss choose a rational $0<t<1$ bringing the single-stream mean under probabilities $p_k t^k/D(t)$ close to zero. In the terminal distribution multiply tilted masses for $k<0$ by $t^{-k}$ and then multiply their sum by $D(t)^N$. The first multipliers are at most one, so the tilted omitted mass bounds the missing part of the sum. Process consecutive indices from the lowest to $-1$ by $h\gets t(h+p_k^{\rm tilted})$ from zero. Use lower and upper rounding, adding the missing probability only to the upper bound, and directed 60-digit arithmetic for the final normalization. This preserves accuracy even if the final probability cannot be stored as an ordinary double.
+
+The bounds enclosed the exact day results on all 43 laws. For the month, omitted mass stayed below $1.628\cdot10^{-19}$ untilted and $1.378\cdot10^{-19}$ tilted. The largest fractional shortfall interval width was below $2.364\cdot10^{-17}$ and the largest relative loss interval width below $1.214\cdot10^{-17}$. All 630 day and month quantiles over the full-cap cases agreed exactly with the calculator. Its maximum absolute errors were below $3.93\cdot10^{-11}$ in fractional shortfall and $1.60\cdot10^{-12}$ in log loss. Of the 63 monthly probabilities, 23 rounded to zero and two were subnormal. The two were within one unit of floating-point spacing, which can still mean relative error near $4.88\cdot10^{-7}$. Use the logarithms. Every one of these laws allows a loss.
+
+### Verifying the delayed exit dispatcher
+
+Both completed strategy checks reproduced 33 baseline profiles, three Common results and 1,350 metric values for the 54 changed forecasts against nine active controls. Each covered 36 formula families with a total of 297 parameter comparisons. The control and stress certificates check both caps, every legal opening, the scored history, mass, payment channels, residence and renewal. Centering the exact hourly cash distribution gave the four calculated rates. Contour differentiation with 96 nodes at radii .004 and .006 gave a largest relative discrepancy of $3.46\cdot10^{-8}$ over the 63 cases.
+
+Start flat before the first public score. Use four hours, 131,072 paths, seed 5902103 and tilts $\pm1,\pm2,\pm3,\pm4$ divided by 1024 in inverse cash. Compare the eight finite moments and mean with the four-hour law. For idle markets take four decision intervals with 64 paths and the same tilts. The largest difference across the simulations was below 2.102 standard errors. The zero-error cases matched exactly. These tests use the joint stream law. The separate order replay checks which physical events the aggregation preserves.
+
+The first attempt failed the 10 ms elapsed limit on maker in Costly second lot with the volatility estimate halved. Over 14,976 calls the median was .011750 ms, the 99th percentile .01484425 ms and the maximum 16.693458 ms. That last call used .035291 ms of thread CPU. The highest thread CPU time in the group was .103625 ms. These measurements cannot identify the cause of the delay. The deadline applies to elapsed time.
+
+With the same policy, timing threshold and test cases the complete runs on Python 3.9.6 produced the following measurements. Each included three broad timing groups and 63 separate control and forecast groups.
+
+| Catalogue state at check | Decisions | Maximum elapsed ms | Maximum thread CPU ms | High-water bytes | Preparation at most, seconds |
+|---|---:|---:|---:|---:|---:|
+| Planned, repeat | 1,078,656 | 3.13537 | .160959 | 218284032 | 1.88347 |
+| Drafted | 1,078,656 | 5.54971 | .156709 | 194363392 | 1.67211 |
+
+These are observations on one host. A slow opening must be withheld without deleting its public observation. A missed exit leaves the dealer exposed, invalidates the assumed cash law and requires reconciliation before further openings. Treat prior live instructions as executable until proved otherwise.
