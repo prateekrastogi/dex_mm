@@ -1035,6 +1035,15 @@ class Market:
             move = self.news_move
             adverse = move*float(law.active*law.response)
             displacement = self.grid.tick*sqrt(4+5*float(law.far))
+        if product == "spot" and isinstance(self.customer_demand, LocalPriceSession):
+            law = self.customer_demand
+            if h != law.at(law.slots):
+                raise ValueError("local numbers require a full visit")
+            nu = probability = float(7*law.activity/16)
+            gross = 2*nu*z*w/h
+            displacement = law.gap*self.grid.tick
+            expected_news = 1. if self.news_move else 0.
+            move, adverse = self.news_move, self.informed_move
         if product == "spot" and isinstance(self.customer_demand, SplitSession):
             law = self.customer_demand
             nu = probability = float(law.activity*law.offer/2)
@@ -12493,24 +12502,33 @@ def _symmetric_start(kernel, p):
 
 @dataclass(frozen=True)
 class InactiveSpotPair:
-    """Exact joint law of two marked spot endowments and the A price on the preset clocks.
+    """Exact joint law of one or two marked spot endowments and the A price on the preset clocks.
 
     The caller must prove inactivity on every possible observation. Common runs
-    all four books. Elsewhere run A1 with B1 or a second book of A. For Slow block the
+    all four books. Elsewhere run A1 alone or paired with B1 or A2. For Slow block the
     continuous kernel is an embedding at clearing dates only. Between clearings
     the physical law defers informed jumps (see conditional below).
     """
     block_seconds = None
     channels = InactivePerpetualAccount.channels
     same_asset: bool = False
+    single_site: bool = False
+
+    def __post_init__(self):
+        if type(self.single_site) is not bool or type(self.same_asset) is not bool:
+            raise ValueError("expected boolean site and asset flags")
+        if self.single_site and self.same_asset:
+            raise ValueError("select either one A book or two")
 
     @property
     def funded(self):
+        if self.single_site:
+            return ("A1",)
         return ("A1", "A2" if self.same_asset else "B1")
 
     def states(self, env):
         if env.name not in PRESET_ROWS or env != market_preset(env.name):
-            raise ValueError("the inactive spot-pair reduction uses the unmodified presets")
+            raise ValueError("the inactive spot reduction uses the unmodified presets")
         if env.name != "Common":
             return ((0, 0, 0),)
         return tuple((d, a, v) for a in (1,-1) for v in (1,-1) for d in (1,-1))
@@ -12553,10 +12571,11 @@ class InactiveSpotPair:
         drift = d*env.drift_amplitude
         scale = env.reference_laws(bool(d))["volatility_scales"][int(v>0)] if d else 1.
         s2 = (env.sigma*scale)**2
-        if self.same_asset:
-            # One common A price, two fully exposed endowments.
-            load = np.array([2*q, 1.])
-            return self._marked(2*q*drift), drift, s2*np.outer(load, load), (q,q,2*q)
+        if self.single_site or self.same_asset:
+            exposure = q if self.single_site else 2*q
+            load = np.array([exposure, 1.])
+            holdings = q if self.single_site else (q,q,2*q)
+            return self._marked(exposure*drift), drift, s2*np.outer(load, load), holdings
         # W = q*(A+B), X = A. Only continuous innovations share a factor.
         cov = s2*np.array([[2*q*q*(1+env.correlation), q*(1+env.correlation)],
                            [q*(1+env.correlation), 1.]])
@@ -12564,7 +12583,7 @@ class InactiveSpotPair:
 
     def branches(self, state, env, mode, decision):
         if decision:
-            raise ValueError("the spot-pair reduction requires zero submitted orders")
+            raise ValueError("the inactive spot reduction requires zero submitted orders")
         common = env.name == "Common"
         law = env.reference_laws(common)
         if common:
@@ -12577,7 +12596,8 @@ class InactiveSpotPair:
         p = math.fsum(mass*env.informed_chance(n) for n,mass in env.size_law)
         # A news event moves A only once even with three venues. Informed
         # requests on each A book move A independently, including misses.
-        books = ((True, 3 if common else 2),) if self.same_asset else ((True, 3 if common else 1), (False, 1))
+        books = ((True, 3 if common else len(self.funded)),) if (
+            self.single_site or self.same_asset) else ((True, 3 if common else 1), (False, 1))
         shares = (2 if self.same_asset else 1)*env.size_benchmark
         for is_a, count in books:
             for rate, size in ((env.news_rate/2, env.news_move),
@@ -12590,7 +12610,7 @@ class InactiveSpotPair:
         state = self.states(env)[0]
         scale = env.size_benchmark*env.half_spread
         return dict(horizon_seconds=env.decision, initial=0, paths=65536, seed=911051,
-                    starting_state=f"endowed A1/{self.funded[1]}, no orders, (direction,activity,volatility)={state}",
+                    starting_state=f"endowed {'/'.join(self.funded)}, no orders, (direction,activity,volatility)={state}",
                     cash_unit="settlement currency", tilt_unit="1/settlement currency",
                     tilts=tuple(i*.025/scale for i in (-4,-3,-2,-1,1,2,3,4)))
 
@@ -12609,9 +12629,8 @@ class InactiveSpotPair:
             r = 2*env.signal_rate
             shares = 2*q if self.same_asset else q
             return -shares*d*env.drift_amplitude*expm1(-r*T)/r
-        u, w = tilt*q + price_tilt, tilt*q
-        if self.same_asset:
-            u, w = 2*tilt*q + price_tilt, 0.
+        u = tilt*q*(2 if self.same_asset else 1) + price_tilt
+        w = 0. if self.same_asset or self.single_site else tilt*q
         def jumps(size):
             return 2*(math.sinh(u*size/2)**2 + math.sinh(w*size/2)**2)
         news = env.news_rate*T*jumps(env.news_move)
@@ -15063,6 +15082,291 @@ class SplitRound:
             raise ArithmeticError("missing residence time")
         return dict(calendar_inventory={q: float(p) for q, p in held.items()},
                     inventory_extrema=tuple(bounds),
+                    roi_options={days: dict(max_enumeration_ops=512, max_lattice_bins=524288,
+                                            wrap_tolerance=1.e-14, lattice_loss_cutoff=.5)
+                                 for days in (1, 30)})
+
+
+@dataclass(frozen=True)
+class LocalPriceSession(_ScheduledFIFO):
+    """A hidden spot dislocation. Only dated local prices, prints and own inventory are public to the policy."""
+    gap: int
+    accuracy: Fraction
+    activity: Fraction
+    survival: Fraction
+    reach: Fraction
+    slots = 4
+    slot = 60
+    cutoff_quarters = 3
+
+    def __post_init__(self):
+        if not _integer(self.gap) or self.gap not in range(3, 16, 2):
+            raise ValueError("odd hidden gap required")
+        object.__setattr__(self, "gap", int(self.gap))
+        for field in ("accuracy", "activity", "survival", "reach"):
+            x = getattr(self, field)
+            if not _band_input(x) or not 0 <= x <= 1:
+                raise ValueError("invalid local market probability")
+            object.__setattr__(self, field, _band_number(x))
+        if not .5 < self.accuracy < 1 or not 0 < float(self.reach) < 1:
+            raise ValueError("require informative, imperfect prints and finite positive decay")
+        self._check_clock()
+
+    @staticmethod
+    def high(w, y):
+        # Integrate the within-tick residual before collapsing to two closing levels.
+        return Fraction(3, 8) if not w else int(w == y)
+
+    def print_mass(self, o, y, busy):
+        present = 1 if busy else Fraction(1, 2)
+        agree = self.accuracy if busy else Fraction(5, 8)
+        return present*(agree if o == y else 1-agree) if o else 1-present
+
+    @lru_cache(maxsize=32)
+    def evidence(self):
+        """Prior over hidden signs and the complete public history, before execution."""
+        rows = []
+        for w in (-1, 0, 1):
+            for y in (-1, 1):
+                for busy in (0, 1):
+                    prior = Fraction(1 if w else 6, 32)
+                    for o in (-1, 0, 1):
+                        for v in (-1, 0, 1):
+                            mass = prior*self.print_mass(o, y, busy)*self.print_mass(v, y, busy)
+                            if mass:
+                                rows.append((w, o, v, y, busy, mass))
+        return tuple(rows)
+
+    def fill(self, code, reach, busy=None, side=None):
+        """First release averages an independent side. Second conditions on the side moving the price."""
+        if not code:
+            return 0
+        if abs(code) == 3:
+            return self.survival
+        chance = self.activity*(reach if abs(code) == 2 else 1)
+        if side is None:
+            return chance/2
+        return (chance if busy else chance/2) if code*side > 0 else 0
+
+    def closing_levels(self, w, y, side, news, adverse):
+        high = self.high(w, y)
+        for j in (-1, 1):
+            shock = j*news-side*adverse
+            for extra, p in ((0, 1-high), (1, high)):
+                if p:
+                    yield y*(self.gap//2+extra)+shock, y*self.gap+shock, j, Fraction(p, 2)
+
+
+def local_price_preset(name, *, news, adverse, maker=.125, taker=.125, cost=.125, **inputs):
+    law = LocalPriceSession(**inputs)
+    if (any(not _reported_number(x) or x < 0 or x % 1 for x in (news, adverse))
+            or law.gap+int(news)+int(adverse) > 24):
+        raise ValueError("require integral innovations within the funded spot band")
+    if (any(not _band_input(f) or not 0 <= f <= 1 or (8*_band_number(f)) % 1
+            for f in (maker, taker, cost)) or _band_number(maker) >= 1+_band_number(taker)):
+        raise ValueError("charges must be in eighths with an admissible passive midpoint")
+    base = _inventory_service_market(maker=float(maker), taker=float(taker), message=float(cost),
+                                     decision=law.at(law.slots))
+    return replace(base, name=name, customer_demand=law, half_spread=1., size_benchmark=2.,
+                   kappa=-log(float(law.reach)), informed_move=adverse, news_move=news,
+                   informed_probability=1., dislocation=0., signal_rate=0., reversion=0.,
+                   size_at_depth=1, max_orders=1, max_messages=1, snapshot_interval=law.slot,
+                   message_window=law.slot, observation_delay=12., effect_delay=12.)
+
+
+class LocalReport(NamedTuple):
+    source: int
+    center: int
+    trade: int
+    shares: int
+
+
+class LocalWindow(NamedTuple):
+    time: float
+    lag: object
+    reports: tuple
+    touch: Touch
+    pending: tuple = ()
+    stopped: bool = False
+
+
+class LocalResult(NamedTuple):
+    weight: Fraction
+    move: int
+    cash: tuple
+    gain: Fraction
+    position: int
+    side: int
+    news: int
+    recovery: int
+    codes: tuple
+    events: tuple
+
+
+@dataclass(frozen=True)
+class LocalPriceRound:
+    """Exact joint law of the recurring wallet gain and the new unreported valuation."""
+    block_seconds: float
+    channels = InactivePerpetualAccount.channels
+
+    def states(self, env):
+        law = env.customer_demand
+        if (not isinstance(law, LocalPriceSession) or self.block_seconds != law.at(law.slots)
+                or env != local_price_preset(env.name, news=env.news_move, adverse=env.informed_move,
+                                             maker=env.maker_fee, taker=env.taker_fee,
+                                             cost=env.new_cost, **vars(law))):
+            raise ValueError("expected the dated single-stock market")
+        moves = {int(y*law.gap+j*env.news_move-b*env.informed_move)
+                 for y in (-1, 1) for j in (-1, 1) for b in (-1, 1)}
+        return (0,)+tuple(sorted(moves-{0}))
+
+    def observe(self, state, env):
+        return env.customer_demand
+
+    def holding(self, state, env, decision):
+        return (0.,)*len(self.channels), 0., np.zeros((2, 2)), 2
+
+    @staticmethod
+    def _order(view, env, mode, intents):
+        t = len(view.reports)-1
+        report = view.reports[-1]
+        required = 2-report.shares if t == 3 else 0
+        if not intents and not required:
+            return 0
+        if not t or len(intents) != 1 or (t == 3 and not required):
+            raise ValueError("missing restoration or extra local order")
+        intent, = intents
+        if (not isinstance(intent, QuoteIntent) or not _integer(intent.side) or intent.side not in (-1, 1)
+                or not _integer(intent.size) or intent.size not in (1, 2)
+                or not _integer(intent.priority_rate) or intent.priority_rate or intent.reduce_only is not False
+                or not _band_input(intent.reservation) or not _reported_number(intent.good_through)
+                or intent.expiry_clock != "time" or intent.good_through != report.source+45
+                or env.effect_at(view.time) > report.source+30):
+            raise ValueError("ineligible or late local order")
+        order = mode_order(mode, int(intent.side), intent.reservation, int(intent.size), view.touch, env.grid,
+                           env.trading_fee("maker"), env.trading_fee("taker"),
+                           good_through=intent.good_through)
+        if (order is None or order.lots > 2
+                or not 0 <= report.shares+order.side*order.lots <= 4):
+            raise ValueError("order size or role unavailable")
+        # An IOC sees one opening lot. The midpoint customer wants a single
+        # share at an improvement. At the old price even a deep sweep uses
+        # one lot ahead before reaching us. Additional lots expire.
+        depth = order.side*(report.center-order.limit)
+        if order.kind == "ioc" and depth == -1:
+            code = 3
+        elif order.kind == "post_only" and depth in (0, 1):
+            code = 1+depth
+        else:
+            raise ValueError("outside the protected price menu")
+        if required and (order.side*order.lots != required or code != (3 if mode == "taker" else 1)):
+            raise ValueError("must restore the original endowment")
+        return order.side*code
+
+    def visits(self, env, mode, decision, *, lag=0, trace=None):
+        self.states(env)
+        if not _band_input(lag) or not 0 <= lag <= 6:
+            raise ValueError("appointments require lag in [0,6]")
+        law, lag = env.customer_demand, _band_number(lag)
+        maker, taker, cost = map(_band_number, (env.maker_fee, env.taker_fee, env.new_cost))
+        news, adverse = int(env.news_move), int(env.informed_move)
+
+        @lru_cache(None)
+        def send(reports):
+            current = reports[-1]
+            m = current.center
+            depth = 2 if len(reports) == 4 else 1
+            view = LocalWindow(float(current.source+12+lag), lag, reports, Touch(m-1, m+1, depth, depth))
+            code = self._order(view, env, mode, decision(view, env, mode))
+            if trace is not None:
+                trace(view, code)
+            return code
+
+        def outcomes(code, chance):
+            if chance < 1:
+                yield 0, 1-chance
+            if chance:
+                yield (1 if code > 0 else -1), chance
+
+        @lru_cache(None)
+        def settle(y, x, mid, codes, changes):
+            cash = dict.fromkeys(self.channels, 0)
+            wallet = cash["messages"] = -cost*sum(map(bool, codes))
+            q, events = 2, []
+            for t, (code, change) in enumerate(zip(codes, changes), 1):
+                if not change:
+                    continue
+                take = abs(code) == 3
+                m = 100+mid if t == 3 else 100
+                mark = 100+(x if t == 3 else y*law.gap)
+                price = m+(1 if code > 0 else -1)*(int(take)-int(abs(code) == 2))
+                fee = taker if take else maker
+                for key, gain in fill_attribution(q, change, price, m, mark, 0, fee).items():
+                    cash[key] += gain
+                wallet -= price*change+abs(change)*fee
+                q += change
+                if not 0 <= q <= 4 or wallet < -250:
+                    raise ArithmeticError("unfunded spot trade")
+                events.append((law.slot*t+(24+lag if take else 42), change, take))
+            n = -changes[-1]
+            cash["inventory_mark"] = 2*x+n*(x-y*law.gap)
+            if q != 2 or wallet+2*x != sum(cash.values()):
+                raise ArithmeticError("local restoration or wealth mismatch")
+            return tuple(cash.values()), wallet, tuple(events)
+
+        for w, o, v, y, busy, prior in law.evidence():
+            prefix = (LocalReport(0, 100+w, 0, 2),)
+            send(prefix)
+            first = prefix+(LocalReport(60, 100, o, 2),)
+            a = send(first)
+            for q, p in outcomes(a, law.fill(a, law.reach)):
+                second = first+(LocalReport(120, 100, v, 2+q),)
+                k = send(second)
+                for b in (-1, 1):
+                    for dq, r in outcomes(k, law.fill(k, law.reach, busy, b)):
+                        n = q+dq
+                        weight = prior*p*r/2
+                        for mid, x, j, mass in law.closing_levels(w, y, b, news, adverse):
+                            close = send(second+(LocalReport(180, 100+mid, 0, 2+n),))
+                            cash, wallet, events = settle(y, x, mid, (a, k, close), (q, dq, -n))
+                            yield LocalResult(weight*mass, x, cash, wallet, n, b, j,
+                                              mid-j*news+b*adverse, (a, k, close), events)
+
+    @lru_cache(maxsize=16)
+    def paths(self, env, mode, decision):
+        return tuple(self.visits(env, mode, decision))
+
+    @lru_cache(maxsize=16)
+    def payments(self, env, mode, decision):
+        masses = {}
+        for row in self.paths(env, mode, decision):
+            key = row.move, row.cash
+            masses[key] = masses.get(key, 0)+row.weight
+        if sum(masses.values()) != 1:
+            raise ArithmeticError("missing local price outcomes")
+        return tuple(masses.items())
+
+    def branches(self, state, env, mode, decision):
+        for (x, paid), mass in self.payments(env, mode, decision):
+            cash = list(paid)
+            cash[self.channels.index("inventory_mark")] -= 2*state
+            yield MarketBranch(x, mass, tuple(cash), x-state)
+
+    def timing(self, env, mode, algorithm, *, lag=0, trace=None):
+        decision = algorithm(env.customer_demand, env, mode)
+        paths = (self.visits(env, mode, decision, lag=lag, trace=trace)
+                 if lag or trace is not None else self.paths(env, mode, decision))
+        held = {}
+        for row in paths:
+            q, start = 2, 0
+            for t, change, _ in row.events:
+                held[q] = held.get(q, 0)+row.weight*(t-start)
+                q, start = q+change, t
+            held[q] = held.get(q, 0)+row.weight*(240-start)
+        if sum(held.values()) != 240:
+            raise ArithmeticError("missing local residence time")
+        return dict(calendar_inventory={q: float(p/240) for q, p in held.items()},
+                    inventory_extrema=max(held),
                     roi_options={days: dict(max_enumeration_ops=512, max_lattice_bins=524288,
                                             wrap_tolerance=1.e-14, lattice_loss_cutoff=.5)
                                  for days in (1, 30)})
