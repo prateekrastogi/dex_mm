@@ -120,21 +120,24 @@ def _phase(view, plan):
               and view.cue in (0,1))
     else:
         ok = (slot >= 4 and not view.history and view.cue == -1 and view.bad in (0,1)
-              and 0 <= view.position*view.direction <= min(plan.clip,3-phase)
+              and 0 <= view.position*view.direction <= plan.clip+1-phase
               and abs(view.mark-env.capital_mark) <= 128)
     if ok and view.touch == env.customer_demand.touch(view.mark, view.direction, phase, view.bad):
         return phase
     return None
 
 
-def policy(state, env, mode, *, estimates=None, clip=2, prepared=None):
+def policy(state, env, mode, *, estimates=None, clip=None, prepared=None):
     """A bounded recomputation from the completed dated records in this stream only."""
     law = env.customer_demand
     if not isinstance(law, fw.ExitScoreSession) or mode not in CODES:
         return ()
     if prepared is None:
-        prepared = _prepare(env, mode, truth(env) if estimates is None else tuple(estimates), clip)
-    if prepared.env != env or prepared.mode != mode:
+        prepared = _prepare(env, mode, truth(env) if estimates is None else tuple(estimates),
+                            2 if clip is None else clip)
+    elif (prepared.env != env or prepared.mode != mode or
+          clip is not None and clip != prepared.clip or
+          estimates is not None and tuple(estimates) != prepared.estimates):
         return ()
     if state is law:
         return prepared

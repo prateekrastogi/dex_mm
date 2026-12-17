@@ -343,11 +343,11 @@ Start flat with 500 tick-lots and a common three-lot limit in either direction. 
 |---|---|---|
 | [E04](../easy/E04-recycling-inventory-through-size-at-fixed-ticks.md) | Changes quantities at fixed prices. Here one customer cannot use the extra quantity. | $1/3\le p\le2/5,\ 0\le J\le3$ |
 | [E05](../easy/E05-inventory-release-at-two-distinct-thresholds.md) | Retains the last boundary crossed to decide when to reopen. M01 changes the outward price with current lots. | $1/3\le p\le2/5,\ 0\le J\le3$ |
-| [H01](../catalogue.md#strategies) | Planned drawdown control chooses size and timing given the price schedule. Allow it even unrestricted withdrawal here. | $1/3\le p\le2/5,\ 0\le J\le3$ under that control set |
+| [H01](../hard/H01-inventory-under-a-running-drawdown-service-budget.md#4-policy) | Drawdown control chooses size and timing on a fixed price schedule. Grant unrestricted withdrawal here. | $1/3\le p\le2/5,\ 0\le J\le3$ under that control set |
 
 At $p=3/8,J=2$ maker and mixed coincide. The calculator gives risks .488436, .503020 and .531216 for M01, E04 and E05, with mean gains 7.4750, 7.3984 and 6.4375. All three takers stay flat with risk one and zero gain.
 
-The first tie with [discretionary withdrawal](../framework/metrics.md#how-much-can-discretionary-withdrawal-improve-the-comparison) rises from 3.29777 to 3.36902 ticks as $p$ increases. At $p=3/8$ it occurs at $J\approx3.34403$. [E05](../framework/metrics.md#when-does-the-terminal-shock-favour-e05) ties at $3.94240$ and wins .585871 to .587727 at four. Recheck H01 when implemented. The [proof](#a-bound-for-price-calendars) requires precommitted rival prices. Free repricing can win even at $J=2$ by charging two on the final outward order at one lot.
+The first tie with [discretionary withdrawal](../framework/metrics.md#how-much-can-discretionary-withdrawal-improve-the-comparison) rises from 3.29777 to 3.36902 ticks as $p$ increases. At $p=3/8$ it occurs at $J\approx3.34403$. [E05](../framework/metrics.md#when-does-the-terminal-shock-favour-e05) ties at $3.94240$ and wins .585871 to .587727 at four. In the [H01 replay](../framework/metrics.md#testing-the-earlier-preferences-against-h01) at mark 100 and touches 60 and 140, the closing prices round to 98 and 102 regardless of inventory. The [proof](#a-bound-for-price-calendars) requires precommitted rival prices. Free repricing can win even at $J=2$ by charging two on the final outward order at one lot.
 
 [On their own services](../framework/metrics.md#when-size-or-a-release-threshold-beats-inventory-pricing) E04 wins when a customer can use extra size, and E05 when an earlier visit to the cap identifies a costly final fill.
 

@@ -85,6 +85,8 @@ before accepting a window series
     verify the appointment law, margin facility, price grid and timer test in §8
     solve backwards for the selected mode, forecasts and clip
     bind its action table to the live policy
+    pin the market, role, tariff, clip and forecasts until the contract ends
+    prevent writes to that table and prepare a separate one for any change
     initialize the confirmed account, empty pending set and no last consumed date
     set opening high to current equity, no breach, empty history and service owed
     reject a series with a known gap in required deliveries or dispatch
@@ -98,6 +100,12 @@ on a private execution, cancellation, expiry or risk notice
 on an outside book update or trade
     store the dated observation, without inferring an own fill from public depletion
     if the assumed quote protection, clock or settlement ordering fails, latch stop
+
+on an independent timer for each due source
+    process reports due at this instant before testing for missing information
+    latch stop if the statement is absent at source + 60
+    latch stop if no eligible poll has consumed the date by source + 120
+    require terminal evidence on all its orders by source + 240
 
 at each new statement including the last one
     reconcile earlier orders and all cash through the indicated mark
@@ -403,6 +411,8 @@ Estimate $A$ by averaging $-eX$ on active appointments with a known sign. Recove
 To check worst cases, keep the maximum of $aM-Y$ by holding for $a=0,.1,.2,.4$, with $Y$ cumulative gain. Start at $100a$ flat. A path ending at a new holding adds $aX-y$ to the previous maximum for that slope. At admission just after charges use $a=.2\lvert q'\rvert$ for every possible fill subset, subtracting the execution gain of that subset. At every new mark use $.1\lvert q'\rvert$. This enumerates the [funding constraints](../framework/environment.md#funding-the-opening-tickets) since the controls under credit are invariant to cash and price translation. Maximizing over signed paths gives an upper bound for positive marks. The exhibited positive path attains it. The funded matcher needed 4,071.3125 for 120 windows and 121,434.3125 for 3,600. Removing $1/1024$ in either case caused rejection of the last buy. These are support bounds. Moreover 25 inactive slots with negative news reach mark zero with positive probability. The finite positive-mark matcher cannot guarantee this signed-grid operating profile for any starting wallet.
 
 **Outage.** Reject unsupported clocks before taking the assignment. With checks every 63.8 seconds the fifth wait is 60.8 seconds. On Sparse taker the first window ends flat with probability $5/8$ and at each unit position with probability $3/16$. Only a first invitation opposing a nonzero position triggers dispatch. A missed fifth appointment therefore loses a mandatory submission on $13/16$ of paths. On a supported path holding one lot, a timely sale at 101 leaves a four-unit worst dated drop. Missing it leaves exposure through marks 96 and 91, taking that drop to twelve. Stop new submissions on clock, receipt, collateral or history failure. Continue reconciling live commitments and marking residual holdings. Resume only on a fresh authorized boundary after resolving the service failure.
+
+An [expanded timing test](../framework/hard-audit.md#which-histories-did-the-timing-checks-exercise) recorded a 13.42 ms taker call on Persistent offers with markout estimated 50% high. The same group passed on repeat. If the dealer withholds the second release on every path from flat, the [dated breach probability](../framework/metrics.md#what-happens-if-the-second-h01-decision-is-late) rises from .087461 to .291138 under that forecast. A first admitted IOC satisfies the mandate even when unfilled. It does not remove the risk on lots that actually traded.
 
 **Robustness.** Run `--robustness` to regenerate the following panels. Change one estimate by ±50% and solve again at the original tariff. Reach becomes $\sqrt R$ or $R^{3/2}$. Volatility means the independent innovation size $J\tau$ and markout means $A\tau$. All actual draws, equity statements and payment rules keep their original law. Sensitivity rows then apply §8's physical interventions to this particular decision rule. All 54 variants earn positive edge. In Thin, underestimating any one input changes the leader from taker to mixed. In Sparse, underestimating markout makes taker lead. The largest conditional score loss occurs on Persistent mixed with one unit held and volatility underestimated.
 

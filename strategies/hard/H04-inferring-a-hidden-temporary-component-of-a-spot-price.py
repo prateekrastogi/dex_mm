@@ -149,7 +149,7 @@ def _solve(env, mode, forecast, clip=2, feed="both"):
 def _bind(env, mode, estimates, clip, feed, lots):
     fw.LocalPriceRound(env.decision).states(env)
     plan = _solve(env, mode, _forecast(env, estimates), clip, feed)
-    return partial(policy, clip=clip, estimates=estimates, plan=plan, expected=(env, mode), feed=feed, lots=lots)
+    return fw.bind_policy(policy, clip=clip, estimates=estimates, plan=plan, expected=(env, mode), feed=feed, lots=lots)
 
 
 def _valid(state):

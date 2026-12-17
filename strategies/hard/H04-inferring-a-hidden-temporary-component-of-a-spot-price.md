@@ -112,7 +112,7 @@ For current midpoint $m_t$ and chosen side $a=\pm1$ write the external limit as 
 
 ## 5. Algorithm
 
-Before the visit bind the [Python entry](H04-inferring-a-hidden-temporary-component-of-a-spot-price.py) with `dispatch = policy(env.customer_demand, env, mode)`. Call `dispatch(window, env, mode)` on each release. A cold call to `policy(window, env, mode)` can run the solver inline and is outside the live budget. For a restricted feed pool public histories *before* optimization. Retain all nine first and 81 second choices, including those needed only for alternative first actions.
+Before the visit bind the [Python entry](H04-inferring-a-hidden-temporary-component-of-a-spot-price.py) with `dispatch = policy(env.customer_demand, env, mode)`. On the active service call `dispatch(window, env, mode)` on each release. With no service, the binding returns `()` immediately. Keep valuing the wallet without invoking a callback. A cold call to `policy(window, env, mode)` can run the solver inline and is outside the live budget. For a restricted feed pool public histories *before* optimization. Retain all nine first and 81 second choices, including those needed only for alternative first actions.
 
 ```text
 prepare(market, mode, forecasts, band, allowed observations)
@@ -161,6 +161,8 @@ on any unrelated block or funding notice
     if execution rules changed, stop and revalidate the market
 ```
 
+For each source date send at $12+\ell$ seconds and require effect at $24+\ell$ with the same reserved lag $0\le\ell\le6$ throughout. Match the passive customer at 42, expire after the inclusive cutoff at 45 and require final evidence by 57. Withhold a late proposal, retain earlier holds and suspend renewal if a restoration fails.
+
 The synthetic sender memoizes one decision per public prefix within each visit. An external adapter needs its own epoch and consumed-release register. A stateless lookup cannot detect a complete, internally consistent replay of a previous dispatch. Treat any backlog exceeding the four authorized records as a recovery event. No action may be placed on that partial history. Maintain reservations on the stopped path until actual confirmations arrive. Failure to restore terminates the renewal law.
 
 The policy stores two small immutable dictionaries. Checking a prefix uses at most four records and issuing a final order may require both lookups. With $S_c$ decision cells, $A_c$ actions and $H_c$ hidden branches per cell, table construction costs $\Theta(S_c A_c H_c)$ weighted terms on a rectangular grid and storage $\Theta(S_c)$ after integration. These counts fix the cash grid and arithmetic precision. The published exact solve uses rational numbers on a bounded input set. An unlimited increase in denominator length would add integer arithmetic cost. Live dispatch is constant time and memory on this protocol. Neither posterior gridding nor dynamic programming runs between receipt and release.
@@ -194,6 +196,8 @@ The centre columns use the original presets. All selected actions remain uniquel
 The **illustrative** profiles use settlement currency, seconds, shares and fractional ROI. The source order is spread, fees, fair-value basis, contemporaneous fill mark, inventory mark, funding, rewards and messages. The letters $B,F,I$ in the source rows count filled joins, all filled maker lots and all filled taker lots respectively. Inside $D$ the indicator $I$ concerns rounding only. In the cost rows $K$ counts submitted instructions and $h$ is the probability of a second passive hit. The signs in the scaling column refer to correctly estimated active presets unless an idle regime is specified.
 
 The service requires $450U$. One visit starts at par and ends after 240 seconds. The one-day and thirty-day calculations use 360 and 10,800 visits. They require the continuing funding assumption of §10. Ordinary markets instead start with $Q=3$ shares and the same value in cash. A zero relaxation horizon has no reference variance for fitting a second regression. This leaves the decision-horizon regression intact. “Unbounded” in the Common comparison means that a positive exponential buffer coefficient does not exist.
+
+In the ordinary columns, ROI below $-1/2$ implies a negative terminal price for A. Both lower quantiles and the worst 5% mean cross that level on Toxic flow at both dates and on Jump-prone and Slow block at 30 days. The [inactive account calculation](../framework/hard-audit.md#what-remains-exposed-without-a-customer) explains the limit.
 
 <!-- profile:begin -->
 

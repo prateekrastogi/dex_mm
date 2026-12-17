@@ -277,10 +277,10 @@ Use the [one-visit comparison](../framework/metrics.md#can-either-name-alone-mat
 | Neighbour | Difference | Preferred region |
 |---|---|---|
 | M06 | Chooses a location for one deliverable. Both locations bear the same move and only one has eligible supply. | $p_A>p_0$ for all $p_B,d$ |
-| H07 | The planned customer offset uses a perpetual on A. Here it has no paying A customer. Two funded spot bids need neither hedge nor covariance. | $p_A>p_0$ for all $p_B,d$ |
+| H07 | The [customer comparison](../framework/metrics.md#do-paid-customer-orders-displace-a-hedge-or-a-pooled-bid) gives H07 the B spot book and an A perpetual without a paying customer. The threshold here also grants access to A spot as an alternative to B. | $p_A>p_0$ for all $p_B,d$ |
 | M14 | A scarce message on one product cannot purchase both names. Grant a free choice of product before supply. | $p_A>p_0$ for all $p_B,d$ |
 
-On Split, maker's loss is .457852 against a best enlarged single-product value .501129. Keeping both books but fixing the assignment before seeing B gives .470730 or .464667. The advantage comes from changing the allocation. Mixed leads on long-run Sharpe at this same point. The two comparisons answer different questions. When $p_A=p_B=d=1/8$, maker's .564696 loses to .501129 despite positive mean gain.
+On Split, maker's loss is .457852 against a best enlarged single-product value .501129. Keeping both books but fixing the assignment before seeing B gives .470730 or .464667. The advantage comes from changing the allocation. Mixed leads on long-run Sharpe at this same point. The two comparisons answer different questions. When $p_A=p_B=d=1/8$, maker earns a positive mean gain yet its loss .564696 exceeds .501129 for the enlarged rival with A spot access. Against the B spot and A perpetual mandate, maker wins for all $p_A,p_B,d$ even with free reallocation of the rival’s unused cash.
 
 ## 12. Provenance
 

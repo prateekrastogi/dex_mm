@@ -6742,6 +6742,20 @@ def roi_profile(kernel, capital, *, initial=0, **options):
 # Policies on finite market grids
 
 
+@dataclass(frozen=True, eq=False)
+class _BoundPolicy:
+    decide: Callable
+    keywords: Mapping
+
+    def __call__(self, state, env, mode):
+        return self.decide(state, env, mode, **self.keywords)
+
+
+def bind_policy(decide, **settings):
+    """Keep the offline plan and its inputs together. Only the three live inputs vary."""
+    return _BoundPolicy(decide, MappingProxyType(settings))
+
+
 class MarketBranch(NamedTuple):
     """Atomic event or block branch. Cash is in the owning model's channel order."""
     next_state: object
@@ -12212,7 +12226,7 @@ def lot_capacity(edge_at_lots, lots, lot_size):
 
 
 def time_decisions(decide, inputs, repeats=16):
-    """Use elapsed time for the deadline. Bound each call with a second, thread CPU clock."""
+    """Time warmed decisions. Indices into the input sequence and repetitions start at zero."""
     cases = tuple(inputs)
     if not cases or repeats<1:
         raise ValueError("provide at least one decision state and repetition")
@@ -12233,6 +12247,8 @@ def time_decisions(decide, inputs, repeats=16):
     slowest = int(times.argmax())
     return dict(calls=len(times),median_ms=float(np.median(times))*1e-6,
                 p99_ms=float(np.quantile(times,.99))*1e-6,max_ms=int(times[slowest])*1e-6,
+                slowest_input=slowest%len(cases),slowest_repeat=slowest//len(cases),
+                late_calls=int(np.count_nonzero(times > 10_000_000)),
                 cpu_at_max_ms=int(cpu[slowest])*1e-6,max_cpu_ms=int(cpu.max())*1e-6)
 
 
@@ -12504,13 +12520,13 @@ def catalogue_block(catalogue):
         cells = [cell.strip() for cell in row.strip("|").split("|")]
         if cells[-1] not in ("planned", "drafted", "done"):
             continue
-        match = re.search(r"\b([EMH]\d{2})\b", cells[0])
+        match = re.fullmatch(r"([EMH]\d{2})", cells[0])
         if not match or match[1] in statuses:
             raise ValueError(f"missing or duplicate strategy ID in {row}")
         statuses[match[1]] = cells[-1]
-    ids = [f"{tier}{i:02}" for tier, count in (("E",20),("M",20),("H",10)) for i in range(1,count+1)]
+    ids = [f"{tier}{i:02}" for tier in "EMH" for i in range(1, 21)]
     if set(statuses) != set(ids):
-        raise ValueError("catalogue needs one row for each E01–E20, M01–M20 and H01–H10")
+        raise ValueError("catalogue needs one row for each E01–E20, M01–M20 and H01–H20")
     result = ["<!-- comparison:begin -->", "| ID | Mode | Mean one-day ROI | Sharpe / √s | Signed skew time (s) | Kurtosis time (s) | 1 / (drawdown exponent × capital) |",
               "|---|---|---:|---:|---:|---:|---:|"]
     for identifier in ids:
@@ -14994,7 +15010,7 @@ class PairWindow(NamedTuple):
     position: int
     ticket: int
     pending: tuple = ()
-    secured: bool = True
+    secured: bool = False
 
 
 class PairVisit(NamedTuple):
@@ -15075,7 +15091,8 @@ class PairRound(_ScheduledRound):
         @lru_cache(None)
         def send(direction, mark, position, ticket):
             s = 0 if direction else 60
-            view = PairWindow(s, s+12, direction, mark, law.touch(mark, direction), position, ticket)
+            view = PairWindow(s, s+12, direction, mark, law.touch(mark, direction), position, ticket,
+                              secured=True)
             intents = decision(view, env, mode)
             if trace is not None:
                 trace(view, intents)
@@ -15227,7 +15244,7 @@ class ExitScoreWindow(NamedTuple):
     cue: int
     bad: int = -1
     pending: tuple = ()
-    secured: bool = True
+    secured: bool = False
 
 
 @dataclass(frozen=True)
@@ -15297,7 +15314,7 @@ class ExitScoreRound(_ScheduledRound):
                 start = (2*len(history)+stream)*360
                 for d in (-1, 1):
                     chosen.add(send(ExitScoreWindow(start, start+12, d, par, law.touch(par,d,0,0),
-                                                0, history, cue)))
+                                                    0, history, cue, secured=True)))
             if len(chosen) != 1:
                 raise ValueError("a common menu is required across orientations and streams")
             return chosen.pop()
@@ -15310,8 +15327,9 @@ class ExitScoreRound(_ScheduledRound):
                         for phase in (1, 2):
                             src = slot*360+phase*60
                             touch = law.touch(mark, d, phase, bad)
-                            for n in range(min(3-phase, self.clip)+1):
-                                send(ExitScoreWindow(src, src+12, d, mark, touch, d*n, (), -1, bad))
+                            for n in range(self.clip+2-phase):
+                                send(ExitScoreWindow(src, src+12, d, mark, touch, d*n, (), -1, bad,
+                                                     secured=True))
         pairs = {}
         for word, w in law.records():
             steps = []

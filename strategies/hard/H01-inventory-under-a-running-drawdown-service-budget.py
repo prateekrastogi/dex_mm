@@ -3,12 +3,13 @@
 import argparse
 from dataclasses import replace
 from fractions import Fraction
-from functools import lru_cache, partial
+from functools import lru_cache
 import gc
 import json
 import math
 from pathlib import Path
 import sys
+from types import MappingProxyType
 
 import numpy as np
 
@@ -96,21 +97,22 @@ def _solve(env, mode, clip, forecast, divisions):
                     values[key] = tuple(scores) if scores[0] is not None else None
                     actions[key] = tuple(chosen)
         scale *= mass
-    return actions, values, mass
+    return MappingProxyType(actions), MappingProxyType(values), mass
 
 
-def policy(state, env, mode, *, clip=2, forecast=None, divisions=LEVELS, table=None):
+def policy(state, env, mode, *, clip=2, forecast=None, divisions=LEVELS, table=None, expected=None):
     """Offline binding at the window boundary. Live calls use delivered statements only."""
     if mode not in fw.MODE_NAMES or not fw._integer(clip) or clip not in (1, 2):
         raise ValueError("invalid mode or lot limit")
     law = env.customer_demand
-    if not isinstance(law, fw.DrawdownSession):
+    if not isinstance(law, fw.DrawdownSession) or (expected is not None and expected != (env, mode)):
         return ()
     if forecast is None:
         forecast = fw.DrawdownRound.forecast(env)
     if state is law:
         actions = _solve(env, mode, clip, forecast, divisions)[0]
-        return partial(policy, clip=clip, forecast=forecast, divisions=divisions, table=actions)
+        return fw.bind_policy(policy, clip=clip, forecast=forecast, divisions=divisions,
+                              table=actions, expected=(env, mode))
     if (not isinstance(state, fw.DrawdownWindow) or state.stopped is not False or state.pending != ()
             or not isinstance(state.earlier, tuple) or len(state.earlier) > 2
             or not isinstance(state.served, bool) or not isinstance(state.touch, fw.Touch)
@@ -136,18 +138,22 @@ def policy(state, env, mode, *, clip=2, forecast=None, divisions=LEVELS, table=N
     if state.touch != law.touch(m, side):
         return ()
     equity = num(state.equity)
-    peak, breached = None, False
-    for j, item in enumerate(state.earlier+((source, equity),)):
+    # Express previous balances relative to the current statement in sixteenths.
+    # The final relative balance is zero. _index tests its deficit and clips a
+    # negative peak to zero, but zero must not enter the peak at earlier dates.
+    unit = tick*lot
+    peak, breached = 0, False
+    for j, item in enumerate(state.earlier):
         if (not isinstance(item, tuple) or len(item) != 2 or not all(map(fw._band_input, item))
                 or num(item[0]) != source+(j-i)*h):
             return ()
-        amount = num(item[1])
-        if (16*(equity-amount)/(tick*lot)).denominator != 1:
+        relative = 16*(num(item[1])-equity)/unit
+        if relative.denominator != 1:
             return ()
-        peak = amount if peak is None else max(peak, amount)
-        breached |= peak-amount > BUDGET*tick*lot
-    d = (peak-equity)/(tick*lot)
-    k = divisions+1 if breached else _index(_units(d), divisions)
+        amount = relative.numerator
+        peak = amount if j == 0 else max(peak, amount)
+        breached |= peak-amount > LEVELS
+    k = divisions+1 if breached else _index(peak, divisions)
     if table is None:
         table = _solve(env, mode, clip, forecast, divisions)[0]
     sizes = table[i, side, q, not state.served][k]
@@ -302,14 +308,21 @@ def _mean(rows):
     return k._block_inverse()[0] @ rows[indices[ids], -1]
 
 
+def _frozen_rows(model, physical, mode, bound):
+    """Evaluate unchanged tickets on the authorized flow or movement intervention."""
+    settings = dict(bound.keywords, expected=(physical, mode))
+    return model.mean_rows(physical, mode, fw.bind_policy(policy, **settings))
+
+
 def _changes(env, mode, bound):
     """Recompute control for a new legal tariff or clip. Leave market forecasts fixed."""
     model = _model(env)
     def evaluate(physical, clip=2):
-        decision = bound(physical.customer_demand, physical, mode, clip=clip)
+        decision = policy(physical.customer_demand, physical, mode, clip=clip,
+                          forecast=bound.keywords["forecast"], divisions=bound.keywords["divisions"])
         return _mean(model.mean_rows(physical, mode, decision))
     def shift(**params):
-        return _mean(model.mean_rows(replace(env, **params), mode, bound))
+        return _mean(_frozen_rows(model, replace(env, **params), mode, bound))
     # At the saturation point every nonzero holding goes to zero
     # deficit or breach after a shock of the varied kind.
     fee = fw._band_number(env.maker_fee)/fw._band_number(env.grid.tick)
@@ -333,7 +346,7 @@ def _flow(env, mode, bound):
     model = _model(env)
     def rows(x):
         physical = replace(env, customer_demand=replace(env.customer_demand, arrival=x))
-        return model.mean_rows(physical, mode, bound)
+        return _frozen_rows(model, physical, mode, bound)
     a, z, middle, last = rows(0), rows(1), rows(Fraction(1, 2)), rows(Fraction(2, 3))
     s = 8*middle-a-z
     c = (27*last-a-8*z)/Fraction(2)-s
@@ -540,7 +553,8 @@ def _verify(name, mode):
     for i in (14, 15):
         h = Fraction(1, 2**i)
         def physical(t):
-            return _mean(model.mean_rows(replace(env, customer_demand=replace(law, arrival=t)), mode, call))
+            market = replace(env, customer_demand=replace(law, arrival=t))
+            return _mean(_frozen_rows(model, market, mode, call))
         comparison[f"flow-{i}"] = (values[1], x*(physical(x+h)-physical(x-h))/(2*h*flow))
     return comparison
 

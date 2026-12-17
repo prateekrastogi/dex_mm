@@ -228,7 +228,7 @@ Above the §8 cost break, service loses money. Toxic flow gives negative fitted 
 
 ## 11. Neighbours and when to choose it
 
-Compare maker or mixed on the same single visit. For the free-ticket bound allow at most one ticket per side. It may change price or abstain on either split. Splitting a fixed total across several prices can change the executed size and defeats that bound. E08 submits the same clip under both splits because its marginal concession is unchanged. [M09](../medium/M09-marginal-exposure-at-a-maintenance-mark-boundary.md) withholds opening orders on both splits. Check H09 on implementation.
+Compare maker or mixed on the same single visit. For the free-ticket bound allow at most one ticket per side. It may change price or abstain on either split. Splitting a fixed total across several prices can change the executed size and defeats that bound. E08 submits the same clip under both splits because its marginal concession is unchanged. [M09](../medium/M09-marginal-exposure-at-a-maintenance-mark-boundary.md) withholds opening orders on both splits. The [H09 comparison](../framework/metrics.md#does-the-learning-rule-preserve-earlier-preferences) holds the aggregate depth, auxiliary variation, weights and trading opportunity fixed across the two splits. Each side keeps its chosen size across splits, even if the dealer can change its price, switch roles or withdraw.
 
 | Neighbour | Difference | Preferred region |
 |---|---|---|

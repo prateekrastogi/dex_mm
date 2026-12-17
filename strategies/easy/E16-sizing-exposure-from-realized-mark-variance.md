@@ -221,7 +221,7 @@ Use the [single customer](../framework/environment.md#risk-from-the-two-latest-m
 |---|---|---|
 | E04 | Inventory feedback gives the same flat clip after either excursion. | $.045327<\pi<.975238$ with one fixed ticket per side. |
 | M16 | The liquidity filter may defer its fixed clip, missing the only customer. | $.045327<\pi<.975238$ even allowing free withdrawal by signal. |
-| H01 | Peak and drawdown remain identical through both flat histories. | $.045327<\pi<.975238$ when size is fixed before the excursion. |
+| H01 | In the [drawdown replay](../framework/metrics.md#testing-the-earlier-preferences-against-h01) both flat histories have the same equity, peak and service state. The bound permits withdrawal after the signal. | $.045327<\pi<.975238$ when size is fixed before the excursion. |
 
 At $\pi=.5$, [allowing forecast errors](../framework/metrics.md#when-the-last-move-misleads-the-dealer) preserves the advantage below a mismatch probability of .360995 with the same marginal laws. At independence E04 does better with one lot, band $3/8$, feedback $1/2$ and a two-lot cap. With paid tickets and no forecast error, [both fixed sizes lose](../framework/metrics.md#when-the-last-move-misleads-the-dealer) for every $0<\pi<1$. Access to the middle mark for sizing or conditional splitting changes that result.
 

@@ -278,7 +278,7 @@ Withhold stale, invalid, late or underfunded decisions. While unmatched, attempt
 
 ## 11. Neighbours and when to choose it
 
-Use §8's appointment loss at equal capital 500 tick-lots. Require $.94\le r\le.96$ and $.96\le p\le.98$. M05 earns at least 7.5689 in expectation. At $(.95,.97)$ its loss is .436037. The [complete comparison](../framework/metrics.md#what-does-waiting-for-the-first-fill-buy) prices 74 reduced plans and checks 292 corner differences. Each difference is separately affine in the two probabilities. With [M06's two-second commitment](../framework/metrics.md#the-value-of-choosing-the-service-location), the next admission falls after the second appointment even if the first receipt arrives early. The H03 and H05 bounds depend on the mandates below.
+Use §8's appointment loss at equal capital 500 tick-lots. Require $.94\le r\le.96$ and $.96\le p\le.98$. M05 earns at least 7.5689 in expectation. At $(.95,.97)$ its loss is .436037. The [complete comparison](../framework/metrics.md#what-does-waiting-for-the-first-fill-buy) prices 74 reduced plans and checks 292 corner differences. Each difference is separately affine in the two probabilities. With [M06's two-second commitment](../framework/metrics.md#the-value-of-choosing-the-service-location), the next admission falls after the second appointment even if the first receipt arrives early. The [H03 comparison](../framework/metrics.md#earlier-queue-and-venue-comparisons) gives completion probability first priority after a confirmed purchase. A finite bonus for completion can change that choice.
 
 | Neighbour | Difference | Preferred region |
 |---|---|---|
@@ -286,7 +286,7 @@ Use §8's appointment loss at equal capital 500 tick-lots. Require $.94\le r\le.
 | H03 | Completing a fixed customer target by deadline favours a certain exit over a higher protected price that can miss. | The contingent post beats the certain deep IOC for $p>.948308$. All 58 completion plans lose by $>.01282$ on the rectangle. Best central loss .460077. |
 | H05 | A dispatch pays a toll and moves goods. Independent local service may sell even after the first bid misses. | Require actual shipment on a positive-probability branch or service after a miss when $p(4.75-h_0)>.25$, with $h_0$ the local continuation premium per sold share. With $h_0\le4$ and that service rule, all 68 nonshipping alternatives lose by $>.02117$. Best central nonshipping loss .466758. |
 
-Without the service or dispatch condition, a dealer free to copy the identical contingent trades can tie. Shorter transfer delay alone cannot improve the already funded feasible menu.
+Applying the [H05 operating objective](../framework/metrics.md#when-does-the-maker-need-the-other-location-to-buy-a-share) to these two appointments gives an offer at 105 on A2 even after a missed A1 bid in maker and mixed. Neither mode ships on this expanded menu. A sale after a miss leaves just one share, with no later restoration. Without the service or dispatch condition, a dealer free to copy the identical contingent trades can tie. Shorter transfer delay alone cannot improve the already funded feasible menu.
 
 ## 12. Provenance
 

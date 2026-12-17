@@ -46,7 +46,7 @@ Admission requires eligible appointment, message and wallet terms, strictly inte
 
 The physical state includes the two marks and books, each position, collateral, messages in flight, the notice queues, session clock and most recent closing displacements. Only current delivered marks, touches, directions, holdings, active commitments, wallet clearance and dates are available when deciding. At the decision times all earlier orders must have resolved. The next available public marks are unknown. A valid account can retain the same policy following a cash gain or loss if the remaining funding guarantee still holds. No independent use of prior returns is allowed in this solve.
 
-For $t<2$ choose one code per book simultaneously. Code zero sends nothing. Codes one and two post passively at $M_i-d_i(g_i+z_i)$. Code three sends an IOC limited to $M_i-d_i g_i$. Let $e(z)$ equal $z$ on posts and zero otherwise. Require $q_i+d_i n$ within the band to send any ticket. A hit indicator $I_i$ has conditional probability $p_i(z_i)$ taken in order from $(0,x_i,x_i r,u_i)$, independently across the books. Set $q'_i=q_i+d_i nI_i$. The order charge applies even to zero allocation. The same enrolled size applies throughout the two customer windows. At stage two restore exactly $b$ at the mark by a passive fill, or one tick worse for a taker. Both incur fees. The last P1 trade must reduce only. The last B1 trade restores actual shares.
+For $t<2$ choose one code per book simultaneously. Code zero sends nothing. Codes one and two post passively at $M_i-d_i(g_i+z_i)$. Code three sends an IOC limited to $M_i-d_i g_i$. Let $e(z)$ equal $z$ on posts and zero otherwise. Require $q_i+d_i n$ within the band to send any ticket. A hit indicator $I_i$ has conditional probability $p_i(z_i)$ taken in order from $(0,x_i,x_i r,u_i)$, independently across the books. Set $q'_i=q_i+d_i nI_i$. The order charge applies even to zero allocation. Use $n=1$ for the baseline and $n=2$ for the capacity comparison. The same enrolled size applies throughout the two customer windows. At stage two restore exactly $b$ at the mark by a passive fill, or one tick worse for a taker. Both incur fees. The last P1 trade must reduce only. The last B1 trade restores actual shares.
 
 Before restricting the role, require the following for all three nonzero codes on both books at the physical inputs and again at the chosen forecast
 $$
@@ -101,7 +101,7 @@ prepare(env, mode, n, forecast)
     for each of the two windows extend support by all legal full hits and misses
         and both news signs, using that window's direction also on a miss
     for each stage and book index the valid touch by (mark, holding, direction)
-        using direction zero at restoration
+        using zero only as the internal per-book direction key at restoration
     solve V2, then the nine inventories for V1, then V0 at b
     bind the forty action pairs and the two support tables to this admission
     reclaim unused forecast objects outside the live callback
@@ -122,8 +122,9 @@ at source s = 0, 60, 120
     require declared typed marks, sides, position support, prices and both depths
     on failure disable the pair, retain all outstanding reservations and reconcile
     if valid and s < 120 read the action pair at (s/60, holdings, directions)
-    if valid and s = 120 derive the exact two signed corrections
-    price each selected ticket as in §4 with inclusive expiry s + 42
+    if valid and s = 120 require ClientWindow.sides to be the empty tuple ()
+        for each asset send the sign and absolute size of b_i minus q_i, skipping zero
+    price each selected ticket as in §4 with inclusive expiry at absolute source + 42
     reserve full calls on cash, stock and position before either send
     before each send check elapsed time and reserved effect time again
     if over 10 ms or effect s + 24 can no longer be met, suppress unsent orders
@@ -173,6 +174,8 @@ The first interval is roughly $(.50044,.62741]$. At $\rho=7/8$ maker wins there.
 ## 7. Profile
 
 The tables use settlement currency, seconds and the [shared conventions](../framework/metrics.md#expression-scaling-value-and-later-estimation). Active portfolio coordinates are $(q_A,q_B,q_A+\rho q_B)$ in lots. The last is the loading on an A innovation in units of its standard deviation, with the orthogonal residual explained below. Calendar risk in the capacity cell is the average conditional variance if a shock of the stated size occurred at a uniformly chosen time. The objective charges only actual shock times. The ordinary columns show B alone, P1 identically zero. All values use illustrative markets, with no statistical inference about traded products.
+
+In the ordinary columns, ROI below $-5/11$ implies a negative terminal price for B. Both lower quantiles and the worst 5% mean cross that level on Toxic flow at both dates and on Jump-prone and Slow block at 30 days. The [inactive account calculation](../framework/hard-audit.md#what-remains-exposed-without-a-customer) explains the limit.
 
 <!-- profile:begin -->
 

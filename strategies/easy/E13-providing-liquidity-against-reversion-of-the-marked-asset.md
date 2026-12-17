@@ -227,10 +227,10 @@ Compare expected exponential loss $E e^{-.08\sum Y}$ at equal capital from flat 
 | Neighbour | Difference | Preferred region |
 |---|---|---|
 | E15 | Uses a local book discrepancy against the current mark. Both books here are centered. | In the stated region, first-visit risk $\le.902783$ against $\ge.993788$. |
-| H04 | Infers a temporary component from local prices and trades without the contractual level. | Even granting perpetual access, two-visit risk $\le.815584$ against $\ge.817500$. |
+| H04 | The [local filter](../framework/metrics.md#testing-the-earlier-preferences-against-h04) infers temporary displacement from prices and trades. Even granting the current mark at 100, contract identity, collateral terms and local history must jointly leave the anchor hidden. | Even granting perpetual access, two-visit risk $\le.815584$ against $\ge.817500$. |
 | E18 | Requires the time and displacement of an identified external sweep. No such event separates the openings. | For $1\le n\le2$ the same strict bounds apply even allowing entry before a sweep. |
 
-At $(x,p,u)=(.95,.48,.45)$ the two-visit calculator gives .797172, .716449 and .715629 against .826880. The [438-menu comparison](../framework/metrics.md#what-can-a-dealer-learn-about-the-anchor) checks 270 transforms. The enlarged rival overtakes maker by visit three and the others by five. A [symmetric proxy](../framework/metrics.md#partial-information-about-the-opening-anchor) up to 65% accurate preserves both visits. At 90% the rival beats maker on visit two at the central point.
+At $(x,p,u)=(.95,.48,.45)$ the two-visit calculator gives .797172, .716449 and .715629 against .826880. The [438-menu comparison](../framework/metrics.md#what-can-a-dealer-learn-about-the-anchor) checks 270 transforms. The enlarged rival overtakes maker by visit three and the others by five. A [symmetric proxy](../framework/metrics.md#partial-information-about-the-opening-anchor) with independent errors and accuracy up to 65% preserves both visits. A different feed reveals the anchor on 30% of openings and leaves a fair guess on the rest. At the central point this also gives 65% accuracy and can beat maker on visit two. At 90% the rival beats maker on visit two at the central point.
 
 ## 12. Provenance
 

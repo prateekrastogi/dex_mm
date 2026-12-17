@@ -294,7 +294,7 @@ On [matched Common paths](../framework/metrics.md#time-at-the-inventory-limit), 
 |---|---|---|
 | E04 | Its sizes repeat at identical inventory. The release rule can still block the bid after a sale. | $G>0$ under both §8 inequalities. |
 | M01 | Its inventory grid moves prices at the current position. | $G>0$ even allowing arbitrary current-state prices. |
-| H01 | The two prefixes have identical equity histories and reset service state. Their inventory histories differ. | $G>0$ at the stated reset. |
+| H01 | With free tickets and service counters reset, the [drawdown replay](../framework/metrics.md#testing-the-earlier-preferences-against-h01) gives identical dated equity and current holdings after different inventory histories. | $G>0$ at the stated reset. |
 
 ## 12. Provenance
 

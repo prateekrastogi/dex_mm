@@ -122,7 +122,7 @@ def _solve(env, mode, forecast, clip=2, restriction=None):
 def _bind(env, mode, estimates, clip):
     fw.SplitRound(env.decision).states(env)
     plan = _solve(env, mode, _forecast(env, estimates), clip)
-    return partial(policy, estimates=estimates, clip=clip, plan=plan, expected=(env, mode))
+    return fw.bind_policy(policy, estimates=estimates, clip=clip, plan=plan, expected=(env, mode))
 
 
 def _valid(state, law):

@@ -10,6 +10,7 @@ import json
 import math
 from pathlib import Path
 import sys
+from types import MappingProxyType
 
 import numpy as np
 
@@ -95,7 +96,7 @@ def _solve(env, mode, forecast, clip=2, grid=None):
         follow = {label: max(scores, key=scores.get) for label, (_, _, scores) in rows.items()}
         value = sum(w*scores[follow[label]] for label, (w, _, scores) in rows.items())
         if best is None or value > best[0]:
-            best = value, d, follow
+            best = value, d, MappingProxyType(follow)
     return best
 
 
@@ -137,17 +138,17 @@ def _response(record, env, side, opening, source, distance, size, stage, lag):
     return "hit", n
 
 
-def policy(state, env, mode, *, clip=2, estimates=None, plan=None):
+def policy(state, env, mode, *, clip=2, estimates=None, plan=None, expected=None):
     """Bind the forecast before dispatch. Live calls only see dated books and reconciled reports."""
     if mode not in fw.MODE_NAMES or not fw._integer(clip) or clip not in (1, 2):
         raise ValueError("invalid order role or clip")
     law = env.customer_demand
-    if not isinstance(law, fw.ProbeSession):
+    if not isinstance(law, fw.ProbeSession) or (expected is not None and expected != (env, mode)):
         return ()
     if state is law:
-        est = truth(env) if estimates is None else estimates
+        est = truth(env) if estimates is None else tuple(estimates)
         chosen = _solve(env, mode, _forecast(env, est), clip)
-        return partial(policy, estimates=est, plan=chosen, clip=clip)
+        return fw.bind_policy(policy, estimates=est, plan=chosen, clip=clip, expected=(env, mode))
     if (not isinstance(state, fw.ProbeWindow) or state.stopped is not False
             or not isinstance(state.pending, tuple) or state.pending or not fw._band_input(state.lag)
             or not isinstance(state.history, tuple) or len(state.history) > 2

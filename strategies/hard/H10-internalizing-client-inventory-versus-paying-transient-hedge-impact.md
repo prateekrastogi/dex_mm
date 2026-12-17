@@ -130,6 +130,7 @@ ON HOUR BOUNDARY
 ON BOOK, INDEX OR OUTSIDE TRADE
     order by sequence within each book, buffer until the dated pair is complete
     reconcile the published mark, previous revisions and visible response
+    revalue both actual holdings once at each sequenced index change, even on a miss
     at 2,3,4 accept only reset to zero or persistence of the response owed
     never treat outside depth or trades alone as a receipt
 
@@ -139,7 +140,6 @@ ON OWN RECEIPT
     P1 sale adds to s, P1 buy subtracts from s
     spot buy adds to y and adds H times the allocation to pending response
     spot sale subtracts from y
-    revalue at each independent index change using the two signed holdings
     on terminal notice release only quantities proved unable to execute
     on duplicate ignore an identical report, freeze on any conflict
 

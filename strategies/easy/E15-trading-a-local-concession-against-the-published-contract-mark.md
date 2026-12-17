@@ -224,7 +224,7 @@ Compare expected $\exp(-Y/8)$ on two windows at capital 500 tick-lots. A fair si
 |---|---|---|
 | E02 | A positive historical margin can leave its lot open on reversal. | Throughout the box $R<\min(e^{-D/8},p e^{-(2D-.5)/8}+(1-p)e^{(D+.25)/8})$. |
 | M05 | Both funded spot ladders permit replacement but jointly hide the first sign. | $R<e^{-D/8}$ throughout with total deviation limited to one lot. |
-| H04 | Local spot history leaves the first displacement hidden. | $R<e^{-D/8}$ throughout, even with full information after first service. |
+| H04 | The [local spot replay](../framework/metrics.md#testing-the-earlier-preferences-against-h04) discloses cash and shares. Marked equity would reveal the displacement before the first order. | $R<e^{-D/8}$ throughout when the first history hides the sign and repricing draw, even with full information after first service. |
 
 At $D=6,p=.88$ maker risk is .336758 and both other risks .446131 against lower bounds of approximately .471122 for E02 and .472367 for spot. The [disclosure test](../framework/metrics.md#how-much-of-the-initial-sign-can-the-spot-feed-reveal) requires the repricing draw to be independent of the first sign and report jointly.
 

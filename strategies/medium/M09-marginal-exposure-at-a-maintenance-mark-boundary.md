@@ -272,7 +272,7 @@ Begin with one visit at the boundary $y=a=0,p=1$, with equal capital 42, the §2
 | M08 | Funding entitlement uses the eligible balance at a transfer. No funding cash changes hands here. | $.4\le x,s\le.6$ with zero funding, no signed fixing and the same two-lot limit. |
 | E06 | Accessible residual exit depth governs intake even with slack collateral. Here both outside ladders stay fixed as the tier changes. | $.4\le x,s\le.6$ with one opening ticket, identical depth and no interim intervention. |
 
-The advantage over the enlarged tier-independent choices exceeds .00164708 on the boundary and .00051061 throughout the stated interior region. The guarantee can fail when high maintenance becomes almost certain. Check H01's information and sizing on implementation. The reverse M08 and E06 comparisons still hold.
+The advantage over the enlarged tier-independent choices exceeds .00164708 on the boundary and .00051061 throughout the stated interior region. The guarantee can fail when high maintenance becomes almost certain. In the [H01 replay](../framework/metrics.md#testing-the-earlier-preferences-against-h01) changing maintenance alone leaves opening size unchanged at fixed equity, peak, price, service and initial margin. The reverse M08 and E06 comparisons still hold.
 
 ## 12. Provenance
 

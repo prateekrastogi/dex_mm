@@ -31,7 +31,7 @@ Admit $0<x,u_0\le8/9$, $0<u_1,u_2\le1$, $0<r<1$, $0\le e\le1$ with the physical 
 | $P_0$ | 8,192 ticks | Opening spot index and contractual payment notional per share |
 | $i,S,M$ | $i=0,1,2,3$, positive tick marks | Stage, spot index, perpetual mark |
 | $B,b,B'$ | Whole ticks | Opening basis from two ordered levels $0\le B_-<B_+\le32$, interim basis 1 or 5, next independent opening basis |
-| $P,D_{\max},D$ | Whole tick samples $-24\le P_-<0<P_+\le26$, whole tick cap in $[1,12]$ and signed payment in ticks | Final sample, payment bound, amount per eligible short share |
+| $P,D_{\max},D$ | Whole tick samples $-24\le P_-<0<P_+\le26$, whole tick cap in $[1,12]$ and signed payment in half-tick multiples | Final sample, payment bound, amount per eligible short share |
 | $a,v$ | 1–8 whole ticks, 2–18 even ticks | Pressure magnitude and first news standard deviation |
 | $o,j,\ell$ | Each $-1,+1$ | Selection sign, first news sign and second news sign |
 | $x,u_i,r,e$ | Probabilities from §2 | Passive demand at mark, IOC availability, reach factor, chance that a second passive short qualifies |
@@ -130,10 +130,11 @@ At source 60i plus 12 seconds
 At the matcher and clearing account
     Charge each submission. Process at source plus 24 on the effective book.
     Reject a post that crosses. Cancel every unexecuted IOC residual immediately.
+    On each fill update legal positions, fees and remaining reservations immediately.
+    Release each private execution report twelve seconds after the fill.
     Match outside customers at plus 36 in price and FIFO order.
     At second 102 pay on the P1 balance just before that instant, once.
     Only then match a tied second purchase against the still-live dealer sale.
-    Charge each fill and update legal positions and remaining reservations.
     After the final allowed print expire residuals and report the disposition.
     Apply each price change to actual holdings. Check maintenance on every change.
 
@@ -142,7 +143,7 @@ After the last appointment
     Keep actual remaining cash. Stop on unresolved exposure or inadequate cash.
 ```
 
-A1 has no reduce-only flag. Its sale is bounded by settled free stock. A P1 cover cannot reverse the position. At the largest exposure the dealer holds two shares and owes at most two. Each customer match respects the requested quantity. The two final messages use separate per-book quotas. All potentially relevant private notices from a prior stage are due by its source plus 54, before the next stage. A pure function cannot detect an identical old callback replayed with its original timestamp. The consuming dispatcher and monotone watermark are essential. These invariants leave no order outstanding at a successful reset.
+For example, a match at second 96 earns funding at 102 even though the dealer learns the fill at 108. A tied second fill at 102 is ineligible. A1 has no reduce-only flag. Its sale is bounded by settled free stock. A P1 cover cannot reverse the position. At the largest exposure the dealer holds two shares and owes at most two. Each customer match respects the requested quantity. The two final messages use separate per-book quotas. All potentially relevant private notices from a prior stage are due by its source plus 54, before the next stage. A pure function cannot detect an identical old callback replayed with its original timestamp. The consuming dispatcher and monotone watermark are essential. These invariants leave no order outstanding at a successful reset.
 
 Live time per event is $\Theta(1)$ on two bounded reports with at most one table lookup and two tickets. The dispatcher binds the plan once before trading. Each callback checks membership in the input grid. For $S_c$ decision states and $A_c$ candidate codes, bounded branch multiplicity gives $\Theta(S_c A_c)$ arithmetic operations and $\Theta(S_c)$ cached choices. There are two first bids, eight short decisions and six early decisions at full size. The smaller experiment never needs the states with two shares. No gridding of the absolute spot level enters the optimization. The implementation uses exact rational comparisons for the published prices and chances. Growth with arbitrary input precision is not a fixed-word claim. No decision requires reacting faster than one millisecond.
 
@@ -274,7 +275,7 @@ These are illustrative markets. Only the last three columns admit the package. O
 
 <!-- claim:utility -->
 
-**Verification by backward induction.** The expiry rule and the firm final market make the terminal action unique for every legal pair of balances. A negative $G_3$ is unavoidable on that branch. At each earlier decision, condition on everything known. If the realized gain to date is $y$, every remaining alternative has its expected loss multiplied by the same $H(y)>0$. The separate funding bounds below ensure that this history cannot remove a feasible action. Marks in the future gains enter only through differences, so neither absolute price nor earlier cash is needed to compare codes. [T §11.1] [T §11.4]
+**Verification by backward induction.** The expiry rule and the firm final market make the terminal action unique for every legal pair of balances. The terminal gain $G_3$ is nonpositive and strictly negative for any required order at the published charges. A flat pair owes nothing. At each earlier decision, condition on everything known. If the realized gain to date is $y$, every remaining alternative has its expected loss multiplied by the same $H(y)>0$. The separate funding bounds below ensure that this history cannot remove a feasible action. Marks in the future gains enter only through differences, so neither absolute price nor earlier cash is needed to compare codes. [T §11.1] [T §11.4]
 
 Given $s,k,b$ the next independent move has coefficient $s-k+h$ after covering. Integrating its two signs supplies exactly $A$ in $V_2$. At the preceding release $s-k$ is already exposed before a cover can be sent. The eligible part of the short receives $dD$ before this price move, and variation on the whole short supplies $k(B-b)$. Conditional on the next observed state no further random variable from this stage changes attainable continuation loss. Substitution of the minimizing $V_2$ therefore gives a lower bound for every stage-one policy, attained by the stored decisions. Repeating with the **joint** law of $s,o$ gives $V_0$. Randomizing averages conditional losses and cannot improve their minimum. Keeping the first minimizer resolves even unreachable ties. This proves optimality for the enrolled size, admitted roles and specified information. It gives no optimality claim for a dealer allowed to borrow or renegotiate the size after seeing $B$.
 
@@ -718,7 +719,7 @@ Compare **one visit** on Exposed hedge. Each dealer starts flat with 65,536 per 
 
 For the last comparison even let the factor dealer use A1 as its primary instrument. In the [factor pricing equations](../medium/M10-whole-lot-factor-hedge-after-an-inventory-fill.md#4-policy), shift the current P1 mark and both touches by the same whole number of ticks. Keep covariance, hedge ratio, charges and depth fixed, with credit slack. The per-lot hedge cost uses price minus mark. Its score, the variance relief and the primary order remain unchanged. This grants a stronger opportunity than a dealer needing an absent B1 client. A rule that prices the expected basis convergence on entry has acquired another signal and is outside this restriction.
 
-At $u_1=63/64$ the [funded comparison](../framework/metrics.md#how-much-is-the-first-basis-observation-worth) gives .82050874 for mixed, .85446699 for the best P1-only rival and .83535785 for the best independent first ticket with all extra rights. Each fixed plan has expected loss affine separately in $e$ and $u_1$. The same H06 plan beats the best enlarged independent rival at all four corners by more than .00075548. Interpolation against **each** competing plan proves the strict bound throughout the rectangle. The fully informed enlarged rival can score .72684125 at the preset. Do not extend the claim to that rival. Recheck the client-first assumption when the planned impact strategy is implemented.
+At $u_1=63/64$ the [funded comparison](../framework/metrics.md#how-much-is-the-first-basis-observation-worth) gives .82050874 for mixed, .85446699 for the best P1-only rival and .83535785 for the best independent first ticket with all extra rights. Each fixed plan has expected loss affine separately in $e$ and $u_1$. The same H06 plan beats the best enlarged independent rival at all four corners by more than .00075548. Interpolation against **each** competing plan proves the strict bound throughout the rectangle. The fully informed enlarged rival can score .72684125 at the preset. Do not extend the claim to that rival. The [client-first rule](../framework/metrics.md#when-should-the-dealer-keep-the-earlier-mandate) admits no A1 purchase before a confirmed P1 short. The sole spot opening here precedes that short.
 
 The [reverse comparison](../framework/metrics.md#can-the-spot-leg-overturn-m08-on-its-own-funding-calendar) preserves the earlier funding-only choice. With 10,000 total and no outside spot customer, reserving spot principal leaves room for only one contract. Removing the hedge can free enough collateral to earn more on the fixing.
 

@@ -132,7 +132,7 @@ def _solve(env, mode, n, forecast):
 def _bind(env, mode, n, estimates):
     fw.DeliveryRound(n).states(env)
     plan = _solve(env, mode, n, _forecast(env, estimates))
-    return partial(policy, size=n, estimates=estimates, plan=plan, expected=(env, mode))
+    return fw.bind_policy(policy, size=n, estimates=estimates, plan=plan, expected=(env, mode))
 
 
 def _valid(view, law, n):

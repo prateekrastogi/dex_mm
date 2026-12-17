@@ -9,6 +9,7 @@ import json
 import math
 from pathlib import Path
 import sys
+from types import MappingProxyType
 from typing import NamedTuple
 
 import numpy as np
@@ -56,9 +57,9 @@ def _loss(amount):
 
 
 class Plan(NamedTuple):
-    first: dict
-    second: dict
-    close: dict
+    first: MappingProxyType
+    second: MappingProxyType
+    close: MappingProxyType
     value: Fraction
 
 
@@ -106,7 +107,7 @@ def _solve(env, mode, size, forecast):
         return best(first,B,0,size,enter)
 
     loss = sum(map(bid,law.basis))/2
-    return Plan(first,second,close,loss)
+    return Plan(MappingProxyType(first), MappingProxyType(second), MappingProxyType(close), loss)
 
 
 @lru_cache(maxsize=192)
@@ -116,7 +117,7 @@ def _bind(env, mode, size, estimates):
     if min(law.activity, *law.immediate) <= 0:
         raise ValueError("each carry window needs a positive chance of execution")
     plan = _solve(env, mode, size, _forecast(env,estimates))
-    return partial(policy, size=size, estimates=estimates, plan=plan, expected=(env,mode))
+    return fw.bind_policy(policy, size=size, estimates=estimates, plan=plan, expected=(env,mode))
 
 
 def _valid(view, env, size):

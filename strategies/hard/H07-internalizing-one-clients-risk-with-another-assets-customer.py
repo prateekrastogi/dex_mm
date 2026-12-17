@@ -9,6 +9,7 @@ import json
 import math
 from pathlib import Path
 import sys
+from types import MappingProxyType
 from typing import NamedTuple
 
 import numpy as np
@@ -48,7 +49,7 @@ def _forecast(env, estimates):
 
 
 class Plan(NamedTuple):
-    actions: dict
+    actions: MappingProxyType
     value: Fraction
 
 
@@ -117,7 +118,7 @@ def _solve(env, mode, size, forecast):
         q = (x,2+y)
         values[q] = sum(decide(1,q,d,close) for d in law.sides)/4
     optimum = sum(decide(0,law.start,d,values.__getitem__) for d in law.sides)/4
-    return Plan(actions,optimum)
+    return Plan(MappingProxyType(actions),optimum)
 
 
 @lru_cache(maxsize=32)
@@ -129,9 +130,13 @@ def _support(par, gaps, adverse, news, size):
         states.append({(s-d*adverse+j*news,x+d*n)
                        for s,x in states[-1] for d,j in law.sides
                        for n in (0,size) if abs(x+d*n) <= 2})
-    return tuple(tuple({(s,x+b,d): law.touch(s,d,g)
-                        for s,x in pairs for d in ((0,) if t == 2 else (-1,1))}
-                       for b,g in zip(law.start,gaps)) for t,pairs in enumerate(states))
+    return tuple(
+        tuple(MappingProxyType({
+            (s,x+b,d): law.touch(s,d,g)
+            for s,x in pairs for d in ((0,) if t == 2 else (-1,1))
+        }) for b,g in zip(law.start,gaps))
+        for t,pairs in enumerate(states)
+    )
 
 
 @lru_cache(maxsize=192)
@@ -144,7 +149,7 @@ def _bind(env, mode, size, estimates):
         _admit(env,size,forecast)
     support = _support(env.capital_mark,env.customer_demand.gaps,env.informed_move,env.news_move,size)
     plan = _solve(env,mode,size,forecast)
-    return partial(policy, size=size, estimates=estimates, plan=plan, expected=(env,mode), support=support)
+    return fw.bind_policy(policy, size=size, estimates=estimates, plan=plan, expected=(env,mode), support=support)
 
 
 def _valid(view, support):
@@ -423,7 +428,7 @@ def _audit(env, mode, forecast, size, start=(0,2), rival=None):
     if not rival:
         for x,y in product((-size,0,size),repeat=2):
             continuation(1,(x,2+y))
-    return Plan(actions,value)
+    return Plan(MappingProxyType(actions),value)
 
 
 def certificate(fw, module, cases, env, mode, estimates, algorithm):

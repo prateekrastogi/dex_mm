@@ -112,8 +112,10 @@ on sequenced public trade, placement, withdrawal or book update
     if sequence breaks, block new submissions through reconciliation
 
 on private fill, admission, rejection, cancel or expiry report
-    match visit, location and ticket, discard repeated execution IDs
-    debit principal and execution fee once, update confirmed lots and remaining holds
+    match visit, location and ticket, ignore only identical retransmissions
+    freeze and reconcile conflicting reports with the same execution ID
+    debit purchase principal or credit sale proceeds, charge the execution fee once
+    update confirmed lots and remaining holds
     credit a completed disposal only through slot 3's physical cutoff
     remove unexecuted remainder only after conclusive release
     reconcile queue, holdings, marks and ticket debits with the next joint statement
@@ -145,6 +147,8 @@ on settlement
 ```
 
 There is no block or funding callback. Dates advance in seconds. Each dealer instruction leaves at $12+\ell$ relative to its slot start and takes another 12 or 18 seconds. An IOC expires on execution or failure, with an outer cutoff of +36. The passive expiry is +36 for an opening, last release or restoration, and +132 for a first child. The review race at +21 precedes both cancel effects, even at zero lag. At lag six A2 can arrive at +36. The customer trades after this arrival and before inclusive expiry. Notices of the latest execution arrive by the next boundary. If this ordering is unavailable, the service requires a new timing analysis. [T §2.5] [T §13.7]
+
+Use `(None, None)` for the two touches at the cancellation review and omit the A2 touch with `None` at intake. In the final allocation window, remove the dealer's remaining size from aggregate displayed depth. The external touch reports the outside prefix plus suffix. Keep the dealer's own size separately in its queue record. When both sites fill at one timestamp, record A1 first for intermediate inventory extrema. Neither side can rely on proceeds or confirmation from the other.
 
 `CancelIntent(1)` identifies the first disposal child under the visit and book key. A1's intake has a different key. The adapter must retain the venue order ID for each. A confirmed active child appears in its line and can coexist with an empty unresolved-report list. A lost cancel acknowledgement makes that list nonempty. All still-executable quantities remain reserved. A numeric callback cannot authenticate an old, otherwise well-formed statement. The dispatcher verifies sequence, account and originality. A second outstanding obligation or unrelated wallet user violates these assumptions.
 
@@ -182,6 +186,8 @@ The rates are per square-root second. Each winner holds throughout $|x-x_0|\le1/
 ## 7. Profile
 
 All columns describe illustrative markets. The first eight hold the same share on two books. Use the idle formulas of §8 throughout those columns. The last three use funded appointments and continuing credit. Their denominator is $900U$ even if one site later draws on its operating line. A positive loss probability below floating-point range is printed as an exponential. The inventory coordinates give A1, A2 and total A shares. Only the total is exposed to the common price. In the tables $d$ in the curvature expression means tick $\tau$, and $k_3,k_4$ are per-visit cumulants of $G$. The one-day and thirty-day rows start at par. The decision regression uses the stationary previous displacement.
+
+In the ordinary columns, ROI below $-1/2$ implies a negative terminal price for A. On Rebate venue at 30 days the 5% quantile remains above that boundary while the lower 5% mean falls below it. Check the [price limits on the inactive account](../framework/hard-audit.md#what-remains-exposed-without-a-customer) before using these tails.
 
 <!-- profile:begin -->
 
@@ -416,6 +422,8 @@ A frozen trading policy loses when $xH<c$, when a supported increase in fees or 
 The table changes $\kappa$, volatility $J$ and markout $A$ by ±50% one at a time. The one-tick reach forecast becomes $\sqrt r$ or $r\sqrt r$ for the two decay changes. Use the unrounded $J/2,3J/2,A/2,3A/2$ in the objective even when they are fractional. All estimates are applied before opening. The six policies per mode are then executed on the original integer price grid with the original probabilities and account. The ordinary presets remain unchanged since there is no contract. All 25 cells are recomputed, including local residence, the two regression horizons and physical sensitivities.
 
 A larger estimated decay on Busy second queue maker sends both initial children to A1. The chance of completing two lots conditional on intake falls from $2508921/4194304$ to $1215/2048$ while mean cash per visit rises from 9.405 to 9.861 rounded. An alternative with a worse primary objective can earn more. On Durable bids maker the high volatility and high markout estimates each cut intake to one lot. On Costly delay taker either error suppresses the opening. The dealer then carries four shares with zero net trading cash. From par, terminal cash-equivalent gains are $-28,-4,4,28$ with equal probabilities. Every positive whole-visit horizon has strict loss probability one half, zero loss rate and bounded buffer exposure. Continuing variance is zero and Sharpe is undefined. The decision slope remains four.
+
+**Simultaneous errors can reverse the sign of edge.** On Costly delay taker, halving either the volatility or markout estimate alone leaves the one-lot opening intact. Halving both switches to two lots at every tested reach slope. Mean operating gain falls from $989/2048$ to $-649/8192$ tick-lots per visit. With forecast markout two ticks, the [two-lot decision boundary](../framework/hard-audit.md#when-do-two-forecast-errors-buy-an-extra-lot) is $\widehat J^2<1076/153$. The change comes from the greater likelihood of retaining inventory through repricing. The customer concession and physical exit probabilities are unchanged.
 
 <!-- robustness:begin -->
 
