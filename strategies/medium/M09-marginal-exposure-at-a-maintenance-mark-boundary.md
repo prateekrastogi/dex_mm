@@ -264,7 +264,7 @@ Time and memory per event are constant at two candidate sizes and fixed depth. O
 
 ## 11. Neighbours and when to choose it
 
-Compare equal capital 42 in one visit with $y=a=0,p=1$, the §2 charges and $r=1/128$. Minimize $E e^{-Y/128}$. Use the same mandatory interim check, opening expiry and final reduction opportunity. Grant competitors free tickets and marking of a surviving holding at the final price. [T §11.1]
+Begin with one visit at the boundary $y=a=0,p=1$, with equal capital 42, the §2 charges and $r=1/128$. The same comparison holds [inside the operating region](../framework/metrics.md#which-price-compensates-for-a-maintenance-change) for $0<y,a,1-p\le1/4096$. Minimize $E e^{-Y/128}$. Use the same mandatory interim check, opening expiry and final reduction opportunity. Grant competitors free tickets and marking of a surviving holding at the final price. [T §11.1]
 
 | Neighbour | Difference | Preferred region for M09 maker |
 |---|---|---|
@@ -272,7 +272,7 @@ Compare equal capital 42 in one visit with $y=a=0,p=1$, the §2 charges and $r=1
 | M08 | Funding entitlement uses the eligible balance at a transfer. No funding cash changes hands here. | $.4\le x,s\le.6$ with zero funding, no signed fixing and the same two-lot limit. |
 | E06 | Accessible residual exit depth governs intake even with slack collateral. Here both outside ladders stay fixed as the tier changes. | $.4\le x,s\le.6$ with one opening ticket, identical depth and no interim intervention. |
 
-The smallest verified advantage over the enlarged tier-independent choices exceeds .00164708. The guarantee can fail when high maintenance becomes almost certain. Check H01's information and sizing on implementation. The reverse M08 and E06 comparisons still hold.
+The advantage over the enlarged tier-independent choices exceeds .00164708 on the boundary and .00051061 throughout the stated interior region. The guarantee can fail when high maintenance becomes almost certain. Check H01's information and sizing on implementation. The reverse M08 and E06 comparisons still hold.
 
 ## 12. Provenance
 

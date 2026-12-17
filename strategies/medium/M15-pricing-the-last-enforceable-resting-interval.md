@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Tier and class | medium, I |
-| Signature | A customer can exercise a firm quote through a scheduled interval even if the dealer cannot cancel it later<br>Delivered horizon-specific value over the quote's signed legal lifetime<br>Forecast-decay horizon, venue cutoff rule, quote effect time, likely ability to send a replacement<br>Choose the good-through timestamp/height on placement, independent of later acknowledgement<br>Reserve through the last eligible match and value partial fills; no terminal forced sale in maker<br>One venue with native expiring firm limits<br>Signed lifetime enforced by the matcher, including the last eligible event |
+| Signature | A customer can exercise a firm quote through a scheduled interval even if the dealer cannot cancel it later<br>Delivered horizon-specific value over the quote's signed legal lifetime<br>Expected mark loss on a late hit, early fill sizes, order effect time and inclusive match cutoffs<br>Choose the good-through timestamp/height on placement, independent of later acknowledgement<br>Reserve through the last eligible match and value partial fills; no terminal forced sale in maker<br>One venue with native expiring firm limits<br>Signed lifetime enforced by the matcher, including the last eligible event |
 | Requires | One P1 linear perpetual, continuous price-time priority, post-only, IOC, reduce-only, inclusive signed expiry, delivered mark and dated order reports. ExpirySession and ExpiryRound. |
 | Classes | Positive skew in all active modes<br>Negative decision curvature, no positive relaxation horizon<br>Bounded tails at fixed dates<br>Active latency class min on aligned rational timers<br>Two funded lots with a single opening deadline |
 | Sources | [T §1.1] [T §1.3] [T §2.2] [T §2.5] [T §3.3] [T §11.1] [T §11.3] [T §17.1] [T §20.3] [C1 pp. 21–24] [arXiv:2101.06291 pp. 3–8, 11–12, 18–19] [D:dYdX Chain, Orders] [D:dYdX Chain, Limit Order Book and Matching] |
@@ -258,7 +258,7 @@ Compare maker service on $40U$. A rival can set either lifetime for each funded 
 | M20 | Sizes a replacement under uncertainty about the earlier fill. A signed expiry prevents a future match even with perfect knowledge of the first fill. | $\mathcal R$ with exact first quantity on review and $p>0$ for transmitting the replacement. |
 | E07 | Starts a local pause and requests cancellation after an external sweep. With an early miss there is no trigger. | $\mathcal R$ with $1-r>0$ and residual uncertainty about the forecast even given the sweep history. |
 
-At $p=1/2$ on Frequent early fills the expected losses are .98461714 for the conditional rule and .98508744 for the best enlarged rival. Lower wins. A perfect proxy or guaranteed free revision can tie. At higher risk aversion a second late lot can increase loss even on a weak forecast.
+The bound assumes the dealer sends its signed order on time. A [missed opening](../framework/metrics.md#how-often-can-the-initial-expiry-instruction-be-lost) can overturn it. At $p=1/2$ with no proxy on Frequent early fills the expected losses are .98461714 for the conditional rule and .98508744 for the best enlarged rival. Lower wins. A perfect proxy or guaranteed free revision can tie. At higher risk aversion a second late lot can increase loss even on a weak forecast.
 
 ## 12. Provenance
 

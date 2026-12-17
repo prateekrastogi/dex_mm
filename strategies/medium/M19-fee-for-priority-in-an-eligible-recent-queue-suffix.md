@@ -25,7 +25,7 @@ Before reduction the mark becomes $S'=P_0+\epsilon Jz\tau$, where $\Pr(z=0)=1/2$
 | Launch | 1 | $1/32,3/32,1/4,5/8$ |
 | Continuing | $a$ | $(1-r)/4,(1-r)/4,(1-r)/2,r$ |
 
-Use the unit grid with one-lot minimum, no minimum notional, no other flows, funding or incentives. Require zero spare ticks, $0<a,r<1$, $0<\eta<1$ and both observed ages on opposite sides of the lock threshold at effect. In opening half-spreads the common execution charge is $2f$, the placement charge per lot $2c$ and mean adverse movement $J\eta$. The illustrative $(a,r,J)$ are $(15/16,11/16,7)$ for Deep sweeps, $(1/8,1/8,8)$ for Rare reach and $(3/4,1/2,5)$ for Split entry. None of the eight base markets including Common has the eligible service. Hold the one-lot margin there and stay flat.
+Use the unit grid with one-lot minimum, no minimum notional, no other flows, funding or incentives. Require zero spare ticks and $0<a,r<1$. The two possible ages of the first addition at effect straddle 400 ms. The later addition is always younger than 400 ms. For the funded launch and its continuation use $\eta=f=1/8$, $c=1/16$ and integral $1\le J\le9$. The sensitivity tests in §8 start from the continuing account. A change that leaves enough stake to buy another rank requires a separate balance state. In opening half-spreads the common execution charge is $2f$, the placement charge per lot $2c$ and mean adverse movement $J\eta$. The illustrative $(a,r,J)$ are $(15/16,11/16,7)$ for Deep sweeps, $(1/8,1/8,8)$ for Rare reach and $(3/4,1/2,5)$ for Split entry. None of the eight base markets including Common has the eligible service. Hold the one-lot margin there and stay flat.
 
 ## 3. Formal problem
 
@@ -217,7 +217,7 @@ A(p')+1\le V<A(p)+1.
 $$
 Subtract the two cash ledgers on the same customer. Multiply the probability of this event by its conditional margin, subtract $d(p')-d(p)$ on **every** placement. The conditional margin equals $g$ here by independence [T §10.3]. A model where larger customers cause greater adverse moves needs the margin specific to that interval.
 
-At launch, improving to low adds $g/4-P/(320\tau)$, improving again if young adds $3g/32-P/(640\tau)$. Both exceed zero throughout $1\le J\le9$ since $g\ge50/16$ on a passive reduction and $P\le104\tau$. Low also beats crossing by $1-g/8-P/(320\tau)>0$. If locked, high gives no extra fills. The resulting unconditional execution chance is $59/64$. Expected payment in tick-lots is $100(1/320+3/640)/2=25/64$. A fill-only charge would incorrectly exclude misses.
+At launch use $f=\eta=1/8$ and $c=1/16$. The [two thresholds](../framework/metrics.md#can-the-dealer-pay-twice) distinguish a change of rate from a change of available funds. Improving to low adds $g/4-P/(320\tau)$, improving again if young adds $3g/32-P/(640\tau)$. Both exceed zero throughout $1\le J\le9$ since $g\ge50/16$ on a passive reduction and $P\le104\tau$. Low also beats crossing by $1-g/8-P/(320\tau)>0$. If locked, high gives no extra fills. The resulting unconditional execution chance is $59/64$. Expected payment in tick-lots is $100(1/320+3/640)/2=25/64$. A fill-only charge would incorrectly exclude misses.
 
 <!-- claim:ledger -->
 <!-- claim:launch -->
@@ -275,7 +275,7 @@ Read eligible assets, rate units, priority window, message terms, grid and match
 
 At frozen choices $FJ\eta>2M$ makes recurring edge negative. Too large a stake invalidates the balance reduction. A different spot conversion alters both affordability and payment. [Finite wallet calculations](../framework/metrics.md#can-the-trading-wallet-afford-the-reduction) show that Rare reach mixed can need $28.85U$ of trading funds before adding stake. The credit profile assumes continuing service even after losses.
 
-Stop opening on unconfirmed tickets, stale balances, unknown rival terms, changed book or missed deadlines. Reconcile outstanding exposure through expiry [T §17.1]. On a missing exit retain the actual marked position and stop renewals until confirmed flat. The [measured implementation](../framework/metrics.md#numerical-checks-on-the-funded-launch) uses less than 8 GB working memory and no offline optimization. Enforce the earlier of the 10 ms decision limit and dispatch cutoff. The supported entry latency class is min with independent scheduled callbacks.
+Stop opening on unconfirmed tickets, stale balances, unknown rival terms, changed book or missed deadlines. Reconcile outstanding exposure through expiry [T §17.1]. A [withheld launch](../framework/metrics.md#what-happens-if-the-paid-launch-never-leaves-the-dealer) pays nothing. Do not run the depleted maker or mixed continuation with the original half token. On a missing exit retain the actual marked position and stop renewals until confirmed flat. The [measured implementation](../framework/metrics.md#numerical-checks-on-the-funded-launch) uses less than 8 GB working memory and no offline optimization. Enforce the earlier of the 10 ms decision limit and dispatch cutoff. The supported entry latency class is min with independent scheduled callbacks.
 
 ## 11. Neighbours and when to choose it
 

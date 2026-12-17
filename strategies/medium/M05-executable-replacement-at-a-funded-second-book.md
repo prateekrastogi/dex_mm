@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Tier and class | medium, F |
-| Signature | Local users pay a concession to a dealer able to acquire or dispose of a matched unit on a second live book<br>Side-specific contingent acquisition/disposal proceeds on the other venue after fees and delay<br>Both delivered actual ladders, fees and available balances<br>Price local lot, then issue a legal remote hedge conditional on confirmed primary fill<br>Reserve both funded legs and price every surviving partial hedge; no bridge<br>Two venues trading the same deliverable spot<br>Independent price-time execution and separate prefunded wallets |
+| Signature | Local users pay a concession to a dealer able to acquire or dispose of a matched unit on a second live book<br>Side-specific contingent acquisition/disposal proceeds on the other venue after fees and delay<br>Both delivered actual ladders, fees and available balances<br>Price local lot, then issue a legal remote hedge conditional on confirmed primary fill<br>Reserve both funded legs and retry an unmatched remote lot after reconciliation without a transfer<br>Two venues trading the same deliverable spot<br>Independent price-time execution and separate prefunded wallets |
 | Requires | A1 and A2 spot in the same units, separate stock and cash, dated depth and private receipts, fixed per-share charges, FIFO, post-only, protected IOC and inclusive expiry. Use the portfolio price, flow, book, second venue and payment modules. |
 | Classes | Common fitted skew negative in all modes at 60 decisions<br>Common decision curvature estimates positive for maker and negative for taker and mixed, relaxation estimates positive, signs uncertain<br>Both fixed-date physical tails exponential on presets<br>Common maker supported at 1 s (s) on independent paths, other Common cutoffs unresolved<br>One lot subject to stock and quote currency at each location |
 | Sources | [T §2.8] [T §14.4] [T §17.5] [H17 pp. 363–368] [L1 pp. 62–69] [B5 p. 84] [arXiv:1812.00595 pp. 8–11] |
@@ -278,7 +278,7 @@ Withhold stale, invalid, late or underfunded decisions. While unmatched, attempt
 
 ## 11. Neighbours and when to choose it
 
-Use §8's appointment loss at equal capital 500 tick-lots. Require $.94\le r\le.96$ and $.96\le p\le.98$. M05 earns at least 7.5689 in expectation. At $(.95,.97)$ its loss is .436037. The [complete comparison](../framework/metrics.md#what-does-waiting-for-the-first-fill-buy) prices 74 reduced plans and checks 292 corner differences. Each difference is separately affine in the two probabilities. These are bounds for the specified competing controls, to recheck at implementation.
+Use §8's appointment loss at equal capital 500 tick-lots. Require $.94\le r\le.96$ and $.96\le p\le.98$. M05 earns at least 7.5689 in expectation. At $(.95,.97)$ its loss is .436037. The [complete comparison](../framework/metrics.md#what-does-waiting-for-the-first-fill-buy) prices 74 reduced plans and checks 292 corner differences. Each difference is separately affine in the two probabilities. With [M06's two-second commitment](../framework/metrics.md#the-value-of-choosing-the-service-location), the next admission falls after the second appointment even if the first receipt arrives early. The H03 and H05 bounds depend on the mandates below.
 
 | Neighbour | Difference | Preferred region |
 |---|---|---|

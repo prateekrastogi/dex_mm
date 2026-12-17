@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Tier and class | medium, I |
-| Signature | Customers pay for the quote reached; a scarce placement/cancel right preserves a later higher-margin action<br>Delivered mark adjusted by foregone value of the next permissible message<br>True remaining exchange-window slots, upcoming refresh and eligible changes on both sides<br>Choose which simultaneous viable actions to submit now, retain a slot if its next use is more valuable<br>Old requests remain reserved until effective and reconciled<br>One CLOB account with a shared rolling or fixed-window quota<br>Scarce messages jointly constrain several distinct permissible orders |
+| Signature | Customers pay for the quote reached; a scarce placement/cancel right preserves a later higher-margin action<br>Delivered mark adjusted by foregone value of the next permissible message<br>Remaining message allowance, reset time, live book and forecast probability of a dry second opening<br>Spend the last message on one side now or preserve it for a fresh choice at the next opening<br>Old requests remain reserved until effective and reconciled<br>One CLOB account with a shared rolling or fixed-window quota<br>Scarce messages jointly constrain several distinct permissible orders |
 | Requires | One P1 account, fixed shared message allowance and reset statement, continuous FIFO, post-only, IOC, reduce-only, inclusive expiry, mark, dated forecast and opening receipts. QuotaSession, QuotaRound, MessageWindow. |
 | Classes | Positive skew in all active modes<br>Negative decision curvature, no positive relaxation horizon<br>Bounded tails at fixed dates<br>Active latency class min on aligned rational timers<br>One lot per ticket, two funded lots and one shared opening message |
 | Sources | [T §1.2] [T §2.2] [T §2.5] [T §2.8] [T §3.3] [T §4.7] [T §7.1] [T §9.8] [T §11.1] [T §14.1] [T §17.1] [T §18.2] [T §20.3] [H14 pp. 305–307] [C10 pp. 234–235] [C10 p. 246] [arXiv:1806.05849 pp. 5–9, 13–15] [D:dYdX Chain, Rate Limits] |
@@ -36,9 +36,9 @@ Use $0<a<1$, $1/8\le r\le7/8$. Illustrative $(a,r)$ pairs are $(1/2,7/8)$ on Fre
 | $i,\epsilon,s$ | Opening index, public sign and dealer side | $0,1$ and signs $\pm1$ | Dimensionless |
 | $J,\eta,b$ | Jump size, directional bias and expected narrow cost $J_n\eta/2$ | Nonnegative integer, $[0,1]$, nonnegative | Ticks except bias |
 | $f,c$ | Fee per share and placement cost | Nonnegative, $1/8,1/16$ | Ticks and $U$ |
-| $q,L_{\rm msg}$ | Actual position and remaining allowance | $\lvert q\rvert\le2z_0$, zero or one message | Shares, requests |
+| $q,L_{\rm msg}$ | Actual position and remaining allowance | $\lvert q\rvert\le z_0$ on the trading account, zero or one message | Shares, requests |
 
-The evaluator tracks mark, queue, customer draws, messages, cash, holdings and quota. Begin flat without pending requests. The dealer sees only the published book, mark, terms, forecast, calendar, current sign, account statement, sent ticket and delivered reports. Commit $C=2m_{\rm init}P_0z_0=40U$ with operating credit. Select an opening time, side and zero or one lot to maximize expected net cash at visit end. The mandate fixes the execution role by mode and family, with a compulsory same-role reduction of actual fills. There is no new intake at slot 2. [T §1.2] [T §2.8] [C10 pp. 234–235]
+The evaluator tracks mark, queue, customer draws, messages, cash, holdings and quota. Begin flat without pending requests. The dealer sees only the published book, mark, terms, forecast, calendar, current sign, account statement, sent ticket and delivered reports. Commit $C=2m_{\rm init}P_0z_0=40U$ with operating credit. The [capital comparison](../framework/metrics.md#can-the-dealer-still-use-an-unsent-message) places $20U$ on the trading account for one signed lot and holds $20U$ idle. All §7 returns use the full commitment. Select an opening time, side and zero or one lot to maximize expected net cash at visit end. The mandate fixes the execution role by mode and family, with a compulsory same-role reduction of actual fills. There is no new intake at slot 2. [T §1.2] [T §2.8] [C10 pp. 234–235]
 
 ## 4. Policy
 
@@ -243,7 +243,7 @@ Read grids, tariffs, allowance, eligible attempts, reset convention and margin f
 
 ## 10. Limits and failure modes
 
-A stale rule loses for $\lambda bL>B$. Reject a forecast whose calibration no longer supports the service model. On lost receipts, unexpected depth or tariffs, overlapping limits, external usage, missed deadlines or inconsistent inventory, suspend new openings. Keep every possible fill funded until reconciled. On a verified open position use its permitted reduction if still accessible. Otherwise retain the marked lot and resume only after a confirmed offset and clean account. Without the exit customer the passive renewal law fails. A finite margin wallet can also stop before a reported horizon.
+A stale rule loses for $\lambda bL>B$. Reject a forecast whose calibration no longer supports the service model. On lost receipts, unexpected depth or tariffs, overlapping limits, external usage, missed deadlines or inconsistent inventory, suspend new openings. Keep every possible fill funded until reconciled. On a verified open position use its permitted reduction if still accessible. Otherwise retain the marked lot and resume only after a confirmed offset and clean account. After a local discard the opening stop stays in force through the visit. A confirmed unfilled submission has spent the allowance. Without the exit customer a filled passive opening can leave inventory. A finite margin wallet can also stop before a reported horizon.
 
 Time per event and working memory are constant at fixed depth. Offline cost is parameter loading without a solve. Reserve dispatch time and enforce the 10 ms computation limit. Latency class is min through 300 s on the specified rational timers.
 

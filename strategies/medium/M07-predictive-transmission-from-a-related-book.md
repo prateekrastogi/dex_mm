@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Tier and class | medium, F |
-| Signature | Customer flow remains available before a public innovation in a related market fully transmits to the quoted contract<br>Delivered follower contractual mark plus expected remaining innovation from an earlier observable leader price change<br>A delivered leader snapshot/print innovation, follower's on-venue mark, their timestamps; no hidden Brownian increment<br>Shift primary bid/ask only by the surviving elapsed-time forecast; never hedge or trade leader<br>Bound the follower exposure until its own next fills<br>One follower perpetual traded; a second related instrument supplies information only<br>Lead-lag in two price increments after feed and message latency |
+| Signature | Customer flow remains available before a public innovation in a related market fully transmits to the quoted contract<br>Delivered follower contractual mark plus expected remaining innovation from an earlier observable leader price change<br>Two consecutive dated B1 quotes and the current P1 contract mark and book<br>Shift primary bid/ask only by the surviving elapsed-time forecast; never hedge or trade leader<br>Bound the follower exposure until its own next fills<br>One follower perpetual traded; a second related instrument supplies information only<br>Lead-lag in two price increments after feed and message latency |
 | Requires | B1 dated outside quotes, P1 mark and outside depth, continuous FIFO, post-only, protected IOC, reduce-only, inclusive expiry, timely private reports. TransmissionSession and TransmissionRound. |
 | Classes | Negative skew except positive Near-certain maker on active markets<br>Positive decision curvature on active markets, no positive renewal relaxation horizon<br>Bounded fixed-horizon tails<br>Active latency class min on aligned rational timers<br>One funded follower lot, one ticket per window |
 | Sources | [T §2.2] [T §2.5] [T §2.6] [T §3.4] [T §5.2] [T §5.4] [T §11.1] [T §14.1] [LA pp. 298–302] [LA pp. 316–319] [arXiv:1712.09854 pp. 7–12] [arXiv:1303.7177 pp. 3–9, 14–15] |
@@ -67,7 +67,8 @@ at source h: require current B1 and P1 images on delivery
     take first eligible timer after delivery, retaining its original lag
     reserve both dispatch dates at that lag before opening
     reject if either actual effect would miss its customer
-    require previous B1 source exactly h earlier and both spreads two ticks
+    require the previous B1 source exactly h earlier and both B1 spreads two ticks
+    require a centered P1 book with spread two or eight ticks
     take half the signed midpoint change only if its magnitude is two ticks
     if flat and eligible, attempt the opening of §4
 at source 2h: on delivery use the reserved callback, even after an opening miss
@@ -254,17 +255,17 @@ For later estimation, retain consecutive leader snapshots and classify their mid
 
 ## 10. Limits and failure modes
 
-Stop opening when the admission test fails, either feed loses sequence, execution can follow transmission, required depth disappears, a balance is unresolved, or the estimated conditional gain is nonpositive. Keep prior reservations until expiry or confirmation. Reconcile first, then work a still-held position at the next valid reduction appointment. No stale entry authorizes a later reduction from flat. Persisting customer absence can leave a maker holding a lot indefinitely.
+Stop opening when the admission test fails, either feed loses sequence, execution can follow transmission, required depth disappears, a balance is unresolved, or the estimated gain of the service is nonpositive. Apply the §8 mean test before observing width. On Partial transmission the mixed rule still posts on the wide book, where the conditional mean on activity is $(4.3-4.395-.01)/2=-.0525$ tick-lots. Skipping that order would change the policy. Keep prior reservations until expiry or confirmation. Reconcile first, then work a still-held position at the next valid reduction appointment. No stale entry authorizes a later reduction from flat. Persisting customer absence can leave a maker holding a lot indefinitely.
 
 At the original posted prices a true forecast below $D_0$ gives negative edge. Equal closing correlations across two assets can coexist with opposite causal directions. Asynchronous sampling and a centered trend can put future moves into a historical forecast. Test actual increments after executable entry. A delayed view of the leader cannot create a second move in the follower. [LA pp. 298–302] [LA pp. 316–319]
 
-In the [missed-customer calculation](../framework/metrics.md#when-the-second-customer-is-absent), maker loses its Partial Sharpe lead when the probability of no last customer exceeds .04478542, long before losing its mean advantage at .20295983. Immediate exits stay available in that test. If their book can disappear too, the quoted thresholds cease to apply.
+In the [missed-customer calculation](../framework/metrics.md#when-the-second-customer-is-absent), maker loses its Partial Sharpe lead when the probability of no last customer exceeds .04478542, long before losing its mean advantage at .20295983. Immediate exits stay available in that test. If their book can disappear too, the quoted thresholds cease to apply. With both customers present and independent [missed reduction callbacks](../framework/metrics.md#when-the-exit-order-misses-its-deadline), maker keeps the Partial lead up to a miss probability of .47077059, rounded. Estimate late submissions separately from customer absence.
 
 Time per event and working memory are $\Theta(1)$ on these fixed-depth books. Store one previous dated midpoint beyond the latest snapshots, confirmed exposure and one commitment. No offline solve is needed. The [timing tests](../framework/metrics.md#transmission-deadlines-and-cash-on-a-missed-dispatch) found an 11.53 ms maker call in the first individual check and five more misses in 377,088 stress calls. With storage allocated beforehand, all thread times were below .282 ms, but elapsed time reached 16.34 ms. Withholding late orders can leave inventory exposed. The largest separate doubled-grid calculation used under 711 MB and 23 seconds with one worker. The operating limits are 10 ms per decision, 8 GB working memory and 30 minutes of offline preparation on eight cores.
 
 ## 11. Neighbours and when to choose it
 
-Compare one 120-second visit on the [shared comparison market](../framework/environment.md#a-dated-move-on-a-related-book). Fix initial marked capital $500U$ and minimize $E e^{-.05Y}$. Use $a=1$, $J=6$ and the same costs. Each rival's entire opening observation set is at best one symmetric report of $y$ with accuracy $\alpha\in[.5,.575]$, plus conditionally uninformative observations. Each can trade up to two books under a one-net-lot change limit. Use the same price move, widths and customer law. [T §11.1]
+Compare one 120-second visit on the [shared comparison market](../framework/environment.md#a-dated-move-on-a-related-book). Fix initial marked capital $500U$ and minimize $E e^{-.05Y}$. Start at the activity boundary $a=1$ with $J=6$ and the same costs. The [interior comparison](../framework/metrics.md#how-much-can-a-dealer-earn-without-the-earlier-midpoint) also covers $.98\le a<1$ if the information limit holds conditional on activity. Each rival's entire opening observation set is at best one symmetric report of $y$ with accuracy $\alpha\in[.5,.575]$, plus conditionally uninformative observations. Each can trade up to two books under a one-net-lot change limit. Use the same price move, widths and customer law. [T §11.1]
 
 | Neighbour | Difference | Preferred region for M07 |
 |---|---|---|

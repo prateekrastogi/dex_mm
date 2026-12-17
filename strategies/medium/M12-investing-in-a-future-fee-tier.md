@@ -72,14 +72,20 @@ On each private fill, reconcile id, role, side, tick, timestamp, fee and execute
     Reserve the unreported remainder until fill, IOC completion or confirmed expiry.
 On every new outside trade or book event, update the delivered book, never v.
 At each of the six reserved callbacks in slot order
+    Start the elapsed clock before checking the report.
     Check the fresh book, account, tier, amounts, quota and absence of old orders.
     On an even slot require flat. Recover side and distance from the signed gap.
         At slot 2 check twice the preceding exit size against settled volume.
         Compute the two values in §4 and select the permitted role or skip.
         Request min(a,n), one, or min(a,2) in slots 0, 2, 4 respectively.
     On an odd slot skip flat. Match the actual opening receipt and released residual.
-        Send a reduce-only exit of the held lots in the mode's exit role.
+        Prepare a reduce-only exit of the held lots in the mode's exit role.
     For a selected order give the all-in limit and inclusive expiry at age 3h/4.
+    Before dispatch check elapsed time and remaining delay through effect.
+    If over 10 ms or too late for the customer, discard the result even if empty.
+        Block new entries for the rest of this visit and reconcile under §10.
+        Preserve the position until an authorized reduction actually fills.
+    Otherwise release the selected instruction, if any.
 At fee reset use the new signed statement. Funding transfers are zero.
 At visit end require flat and all tickets closed. Retain actual wealth and volume.
 On contradiction withhold new orders and enter the reconciliation rule in §10.
@@ -245,9 +251,9 @@ Obtain tick, lot, tariff, quota, margin, eligibility units and signed deadlines 
 
 ## 10. Limits and failure modes
 
-A dealer using stale forecasts loses when $J\eta N_3/2>B$. The extra trade itself loses when the actual probability-weighted later savings fail to cover its sacrifice. Missing the last sweep leaves maker inventory. Stop new openings on any late decision, inconsistent report, missing exit, exhausted credit or changed fee rule. Keep earlier orders reserved through effective expiry and confirmed release. Mark any residual until an actual authorized offset. Do not restart the renewal profile until flat with a reconciled statement. A continuing failure needs a new inventory and funding model.
+A dealer using stale forecasts loses when $J\eta N_3/2>B$. The extra trade itself loses when the actual probability-weighted later savings fail to cover its sacrifice. A [missed final opening](../framework/metrics.md#what-if-the-dealer-qualifies-but-cannot-use-the-discount) leaves the account flat with no saving. An absent exit sweep in slot 5 leaves a maker position if slot 4 filled. Stop new openings on any late decision, inconsistent report, missing exit, exhausted credit or changed fee rule. Keep earlier orders reserved through effective expiry and confirmed release. Mark any residual until an actual authorized offset. Do not restart the renewal profile until flat with a reconciled statement. A continuing failure needs a new inventory and funding model.
 
-Time per event and working memory are constant at fixed depth. Offline cost is parameter setup with no solve. The latency class is min through 300 s on aligned rational timers. Enforce the 10 ms live deadline inside the reserved dispatch allowance. The [timing tests](../framework/metrics.md#checking-the-completed-volume-profile) observed scheduling misses. A timely fill law cannot price those missed services without a delay model.
+Time per event and working memory are constant at fixed depth. Offline cost is parameter setup with no solve. The latency class is min through 300 s on aligned rational timers. Include the 10 ms live allowance in the reserved effect delay. The [timing tests and missed exits](../framework/metrics.md#what-happens-if-the-last-reduction-is-late) show why a higher marked balance can accompany an open position. The profile assumes timely dispatch. Applying it to a service with late decisions requires a model for those delays.
 
 ## 11. Neighbours and when to choose it
 

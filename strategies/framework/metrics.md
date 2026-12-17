@@ -3924,7 +3924,7 @@ The wealth mark $S_i$ is common. Only P1 publishes the oracle and contract mark,
 
 Even allowing any admissible E02 band, positive target and integer service age, an opening can only fill in direction $y$. The risk deadline is at least 24 after an IOC and 25 after a post. Decision 20 is too early to invoke it. E02 skips an order whose effect reaches the deadline. A post through 25 could still meet that customer at the target. On reversal no passive offset at 100 recovers the opening price, fees and a positive margin. A deeper post misses. The first fill then earns at most $-D-.25$ even allowing a free second ticket. After normal repricing two midpoint fills earn at most $2D-.5$, and a surviving position earns at most $D-.25$. The first-fill indicator is independent of $b$. Conditional on no first fill, even a favorable second-window entry earns at most $D$. Use the smaller of the two conditional lower bounds on expected exponential loss below.
 
-**The funded spot alternatives.** Give both planned dealers full knowledge of $y,b$ after the first window. Allow any second-window terminal balance respecting the net cap, including delayed or partial replacement or simultaneous rebalancing. Write $N,q,Q$ for total shares initially, after first service and at the horizon. Executions at either midpoint would weakly improve dealer proceeds. Including the initial endowment,
+**The funded spot alternatives.** Give both spot dealers full knowledge of $y,b$ after the first window. Allow any second-window terminal balance respecting the net cap, including delayed or partial replacement or simultaneous rebalancing. Write $N,q,Q$ for total shares initially, after first service and at the horizon. Executions at either midpoint would weakly improve dealer proceeds. Including the initial endowment,
 $$
 \begin{aligned}
 Y &\le -(q-N)100-(Q-q)L_2+QS_2-100N\\
@@ -6657,6 +6657,24 @@ Subtract this polynomial from each conditional M01 risk $P_k$ in the [reach calc
 
 Bisect the difference with exact rational arithmetic before converting $X$ back to ticks. As an independent check, retain signed terminal position, receipts and number of long reaches on **all eight** visits. For every represented path with $h$ long reaches and receipts $g$, weight its terminal cost by $t^g p^h(1-p)^{8-h}/256$. Use the [FIFO calculator](environment.md#inventory-price-service) separately for maker and mixed. In each mode it verified 140 transitions for $W$ and 160 for M01. The forward risks agree exactly with the backward values at $L,B,D,H$ and $p\in\{1/3,41/120,7/20,11/30,3/8,23/60,39/100,47/120,2/5\}$. These points identify both polynomials since the degrees in $X$ and $p$ are at most three and eight.
 
+#### Can a missed inventory quote reverse the preference?
+
+Use the [eight-visit comparison](../medium/M01-inventory-opportunity-cost-at-a-reflecting-cap.md#11-neighbours-and-when-to-choose-it) with three lots of headroom from flat and 500 tick-lots each. Allow the competing dealer timely submissions. M01 discards the whole order group if its local decision misses the deadline. Assume this happens with conditional probability at most $u$ on **each** visit given the preceding history. The customer side, reach and final shock remain hidden and independent of the discard. The [purge](environment.md#inventory-price-service) leaves no earlier order live at the next opening. There is no placement charge for the unsent group.
+
+Maker and mixed retain the strict comparison over $1/3\le p\le2/5$ and $0\le J\le3$ for $u\le .0004362489$. At $u=.0004362490$, independent discards already let E04 win at $p=1/3,J=0$. These are bounds on a hypothetical dispatch risk. An average miss frequency across decisions cannot certify the conditional upper bound.
+
+To check this, write $v=(a,b,c,d)$ for the remaining exponential losses at absolute positions zero through three and $t=.9$. Let $F(v)$ be the [on-time update](../medium/M01-inventory-opportunity-cost-at-a-reflecting-cap.md#a-bound-for-price-calendars) with the worse endpoint for far reach. A missed submission keeps the position unchanged with zero receipts. Taking the worse of discard probabilities zero and $u$ separately in each state gives the componentwise update
+$$
+ v\ \longleftarrow\ F(v)+u\,(v-F(v))^+ .
+$$
+This bounds all history-dependent discards by induction. Each possible choice combines continuation values with nonnegative weights. Their maximum preserves convexity in $X=(t^J+t^{-J})/2$. Start with the [terminal vector](#when-does-the-terminal-shock-favour-e05) and apply eight updates. At $u=.0004362489$ the flat losses are below .461337284525 for $J=0$ and .530253274 for $J=3$. The competing calendar's tangent lower bounds there are .46133728453125 and .537036803419921875. Convexity of the upper bound and concavity of the lower bound cover the interval between them. The upper bound also stays below one, implying positive mean.
+
+For the reversal use fixed reach $1/3$ and discard probability .0004362490 throughout. Average the timely update and the unchanged value with these dispatch weights. At zero shock the resulting loss exceeds .461337284560, while E04 attains .46133728453125.
+
+**At the worked comparison.** With $p=3/8,J=2$ the dealer has more room. Hold reach fixed in $F$ and use the actual terminal costs instead of their tangent for the competing calendar. Minimizing over withdrawals for each of the $4^8$ price pairs of schedules gives $23468918131640851/46656000000000000$, about .50302036. E04 attains it. The M01 upper bound increases with $u$ since each step takes a maximum over an expanding set of probabilities. At .0385293203 it remains below the rival by more than $2.13\cdot10^{-11}$. Independent discards at .0385293204 put it above by more than $1.71\cdot10^{-11}$. For example, with independent misses the M01 losses at 3% and 4% are .49975168 and .50358621. The weak-reach, zero-shock threshold would be much too restrictive at these inputs.
+
+For an independent check, the [FIFO calculator](profile.py) settled 56 timely and 56 discarded M01 cases and 56 timely E04 cases across signed positions, customer sides, reach limits and both modes. Propagate the resulting probabilities forward on signed lots and total receipts, retaining all eight visits. Exact rational comparison agreed with the fixed-discard recursion for all 216 M01 risks at $p=1/3,3/8,2/5$, $J=0,1,2,3$ and discard probabilities zero, .0004, both pairs of bracket endpoints, .01, .03 and .04 in each mode.
+
 ### Pricing forced and informed volume
 
 The [one-second customer law](environment.md#forced-and-informed-customers-at-the-same-queue) gives a tractable comparison for [M02](../medium/M02-pricing-the-mix-of-forced-and-informed-hits.md). It separates the price a customer will pay from the risk that the customer's identity implies. The four-book Common comparison below measures the same policy under changing ranks, multiple arrivals and delayed reports.
@@ -6941,6 +6959,31 @@ $$
 $$
 the ranking cannot switch back. The calculations used the fractional [cash and exponential bounds](#can-another-dealer-recover-the-difference-over-repeated-visits) above, enclosing square roots by squaring adjacent multiples of $10^{-24}$. The rounded matrices are for display. Mixing correct and reversed reports in the actual signed FIFO kernel at 12 accuracies independently reproduced $K_p$ to $10^{-14}$ relative error, with exact zeros.
 
+#### What if a decision misses while M02 holds a lot?
+
+Use the [comparison with a fallible report](#when-does-report-accuracy-change-the-preferred-dealer) against the first class of dealers. They set normal prices before learning the pressure sign and submit on time. M02 maker discards the entire group on a missed deadline. Give each visit an independent discard probability $u$ between zero and .1, independent also of the report, customer and position. The next visit still takes place. Keep the same three balances, carry the mark and retain the one-lot limit.
+
+Even with no final news, an [ordinary informed customer](environment.md#forced-and-informed-customers-at-the-same-queue) moves the mark three ticks on a miss. The dealer pays no ticket. From flat there is no gain. With one lot held, the dealer gains or loses three ticks with equal conditional chances on that event. Put $a=(1-x)(1-r)3/4$. In flat and held order, conditioning before each decision gives the new tilted matrix
+$$
+ D=\operatorname{diag}(1,1+a[\cosh(3\gamma)-1]),\qquad
+ B(u)=(1-u)K_p+uD .
+$$
+In the preceding example the second diagonal entry is 1.006793976. At report accuracy .96 and discard probability .01, M02's expected exponential loss from flat exceeds the best rival's by .00003287 after 32 visits. Replacing $D$ by the identity would instead put it ahead by .00049555.
+
+For the stated accuracies $p$, M02 has lower risk at **every positive whole horizon** through the threshold $u_*$, inclusive. Above the threshold the rival eventually wins. Rates refer to the specified service, independently of any observed machine timings.
+
+| Report accuracy | Lower endpoint for $u_*$ | Upper endpoint for $u_*$ |
+|---|---:|---:|
+| .96 | .0092310334 | .0092310335 |
+| .98 | .0327510795 | .0327510796 |
+| 1 | .0551811594 | .0551811595 |
+
+To verify, write $v=(1,z)^\top$. At $z=1,1.035$ both entries of $(D-K_p)v$ exceed .02. At those same endpoints and $u=0,.1$ the ratio of held to flat in $B(u)v$ lies strictly between 1 and 1.035. The cross-multiplied inequalities are affine separately in $u,z$. Thus all continuation vectors stay in the ratio interval. Applying the positive matrix to them proves strict increase of finite risk in $u$. The positive eigenvector comparison used for report accuracy also gives strict increase of the leading root.
+
+At the two endpoints in each row, that root lies respectively below and above the rival's. Use the [two-root formula](#when-does-report-accuracy-change-the-preferred-dealer). Across each bracket the leading coefficient $d$ of M02 is between .9829 and .9834 against the rival's .98411543 rounded. The magnitudes of both secondary ratios are below .301. At equal roots the total error in comparing the two coefficients from visit four onward is at most $.035(.301)^4<.00029$. For visits one through three direct multiplication puts M02 ahead by more than .00070 even at the upper endpoints. Hence M02 wins at equality, and a larger leading root eventually reverses the order.
+
+The [FIFO calculator](profile.py) verified the no-order row at all three signed starting positions. Mix the actual correct and reversed report matrices with the no-order law. Forward losses from flat on the three signed positions agreed with the two-state calculation to relative error below $10^{-12}$ at zero and both bracket endpoints for each report accuracy and at 1, 2, 3, 4, 6, 8, 16, 32 and 64 visits. The root brackets and 32-visit reversal use the same rational exponential bounds and outward square roots as the report calculation.
+
 #### Checks against the earlier one-visit comparisons
 
 The first two checks test what the dealer learns and which orders it can submit. The scheduled services specify customers directly and default to zero forced intensity in the pricing inputs. To exercise M02, supply its forecast separately, keeping the service histories unchanged. Give it the stress sign, $k_L=1$, $r_L=\kappa=0$ and $j_{\rm inf}=3$ ticks. For E08 use forced rate $r$ and ordinary rate $(1-r)/2$ per side per second, with the corresponding low or high conditional move probabilities. Without the added inputs M02 abstains.
@@ -7015,6 +7058,42 @@ To see which observations matter, residualize $X^2$ on $(1,X)$ separately in eac
 **Fourfold maker repeat.** At exactly the same fitted horizon, seeds 67200001–67200480 give $-268.62\pm223.17$ and 67300001–67301920 give $-123.31\pm125.91$. The difference is .567 joint errors by linearization and .551 by deletion. The slope differences also pass, at .940 and .925 errors. An independent calculation with 64-digit decimal arithmetic residualized each regressor against the other two and reproduced both coefficients and their linearized errors within $10^{-10}$ relatively. The fresh estimates agree with each other. The original maker estimate remains unreliable in sign and magnitude.
 
 **Nearby horizons.** The two endpoints include settlement and matching at their respective dates, before any new decision there. Orders sent at the opening decision can affect the gain. Use all overlapping whole-second windows contained in the second hour, the real payment dates and whole-history deletions. The 192 maker training histories give −170.80 ± 12.98 at five seconds and −167.86 ± 13.26 at six seconds. The separate [192 matched histories](#which-m02-mode-leads-at-the-same-funding-dates) give −156.58 ± 12.96 and −147.36 ± 13.13 respectively. At four seconds, taker and mixed on these same fresh histories give −178.63 ± 13.99 and −196.53 ± 13.48. These estimates use many more observations, different start dates and integer horizons. They cannot supply the coefficient at the unrounded relaxation time.
+
+#### Can the maker use the curvature in the M02 table?
+
+Keep the [fitted horizon](#how-precise-is-curvature-at-the-inventory-relaxation-time) fixed at 5.97831315018693 s. Rebuilding the 12 s phase law from the original 192 two-hour histories and 512 extra openings gave this same horizon. One physical simulation can supply all sixty starting phases if each endpoint has the same law as a separate stop. This estimates a regression at the specified horizon. It leaves uncertainty in the horizon itself.
+
+Use the [four-book simulator](profile.py) on Common with only P1 funded. Start flat. At seconds $s=120,\ldots,179$, record the mark and wealth before sending any new order. For each terminal time $u=s+h$, let $a$ and $b$ be consecutive event dates with $a<u<b$. No trade, settlement, basis jump or other event occurs between $a$ and $u$. With operating credit there is no margin stop. Conditional on the information at $a$ and the next event date, drift and volatility are fixed until just before $b$. Copy the price generator before that increment. Apply the [price law](environment.md#price-signals-and-the-book) over $u-a$ to the copy and revalue the position from time $a$ using the resulting spot price, with basis unchanged. This uses exactly the normal draw a simulation ending at $u$ would use. Leave the continuing simulation untouched. These alternative stops can share shocks with later observations. They cannot be assembled into a price path for measuring drawdown.
+
+Only starts 175–179 cross the minute boundary at 180. Add one sixtieth of the funding payment on that eligible balance, as in the original regression. Standalone runs matched the price change, wealth change and conditional payment exactly for all sixty starts on seed 64600001 and the assigned start on each of the other 119 original seeds. The 120 original pairs also reproduced the stored results.
+
+Take two independent groups of 2,048 histories beginning at seeds 68100001 and 68200001. Each has 122,880 observations. For the [linearized errors](#how-precise-is-curvature-at-the-inventory-relaxation-time), perturb the weight of a whole history. Its coefficient derivative is the sum of its sixty observation derivatives by linearity of the differentiated normal equations. The variance estimate is the number of independent histories times the sample variance of these sums. As a separate check, [delete one history](#comparing-paid-edge-on-matched-paths) at a time from all sixty phases together and refit. Both methods retain the covariance of overlapping observations.
+
+| Histories | Slope in shares | Curvature in settlement currency per squared price unit | Curvature SE from deletions |
+|---|---:|---:|---:|
+| First 2,048 | .00148 ± .01077 | −120.15 ± 31.54 | 31.58 |
+| Second 2,048 | .01452 ± .01090 | −149.93 ± 31.18 | 31.21 |
+| All 4,096 | .00803 ± .00766 | −135.21 ± 22.17 | 22.18 |
+
+The ± entries give one linearized standard error. The groups differ by .851 joint errors in slope and .671 in curvature. Both differences also pass with deletions. Direct regression with the calculator, the normal equations in ticks and separate residual regressions in half-spreads agreed within $10^{-8}$ relatively on the coefficients. The two independent implementations of both errors met the same tolerance. Ignoring dependence between phases would put the pooled curvature error at 11.86.
+
+**Use the pooled estimate at this horizon.** The 120-pair table value is 4.42 joint errors below it. Each of the three subsequent estimates from 480, 480 and 1,920 observations is within .60 joint errors of it. Of 245,760 new observations, 91,426 have $|X|>2w$. They contribute +298.51 to curvature, offsetting −433.72 from the rest. These large moves account for 79.23% of the squared residual weight, close to the original 79.28%, but the sign of their contribution changed.
+
+For a fitted gain $f$, the average of $f(2w)$ and $f(-2w)$ minus $f(0)$ is $\Gamma(2w)^2/2$ since the linear terms cancel. With $w=.0002$ and one tick-lot worth .0001, the correction changes this fitted difference from −1.164 to −.108 tick-lots, with a pooled standard error of .018. This quantity describes the quadratic fit. It gives neither the realized loss on a four-tick move nor the risk of carrying inventory across a different horizon.
+
+#### Does any M02 mode have less curvature on the same clock?
+
+All three curvatures are negative on the larger sample. The evidence leaves their ordering unresolved. Use the following estimates for the [M02 relaxation rows](../medium/M02-pricing-the-mix-of-forced-and-informed-hits.md#7-profile). The generated rows retain the original 120 pairs for reproducibility.
+
+| Mode | Own fitted time (s) | Slope at own time | Curvature at own time | Curvature at maker time |
+|---|---:|---:|---:|---:|
+| Maker | 5.978313 | .00803 ± .00766 | −135.21 ± 22.17 | −135.21 ± 22.17 |
+| Taker | 4.163942 | .00366 ± .00654 | −183.54 ± 22.72 | −164.95 ± 22.30 |
+| Mixed | 4.117553 | .00372 ± .00643 | −187.22 ± 22.28 | −164.62 ± 21.90 |
+
+Use the same 4,096 seeds and sixty starts as for [maker](#can-the-maker-use-the-curvature-in-the-m02-table). Rerun taker and mixed orders on each market. For each mode compute both its own unrounded endpoint and the maker endpoint from the continuing path. At the shorter horizons only starts 176–179 cross second 180. Rebuilding each shorter clock from its 24 original two-hour histories and 512 extra openings returned the same unrounded value. The 120 original seeds for each mode at both dates gave 480 exact matches against separate stops. The two independent groups agree within .86 joint standard errors on every slope and curvature, with the fitted horizons held fixed. The ± entries give one linearized error allowing for all dependence within a seed.
+
+At maker time all 245,760 mark changes agreed across modes. The least-squares design is therefore identical. Multiplication by the same matrix $(D^\top D)^{-1}D^\top$ takes the difference of two gain vectors to the difference of their fitted coefficients. Fit that gain difference on each matched observation and [delete whole seeds](#comparing-paid-edge-on-matched-paths) jointly to measure uncertainty. Curvature differences are −29.41 ± 17.55 for mixed less maker, −29.73 ± 18.81 for taker less maker and +.32 ± 7.49 for mixed less taker, using deletion errors. The direct differences agreed with subtracting coefficients within $10^{-8}$ relatively. Each contrast also agrees across the two groups within 1.35 joint errors. None clears three errors from zero. The apparent gain in choosing maker over mixed on curvature shrinks from 52.01 units with different end dates to 29.41 on the same clock.
 
 #### How much information does the twelve-second state need?
 
@@ -7860,7 +7939,7 @@ The first term averages to zero even when the dealer has changed depth, since a 
 
 Since $e^x\ge1+x$ (the difference is minimized at zero), the conditional loss factor is at least $1+g(f_T+f_M)$ before charges. An executed first-appointment IOC is worse than skipping. If the first execution of this kind is at the second appointment after $n$ useful early joins, retain their sunk factor $T^n$ in that bound. Canceling all useful joins instead costs at most $T^nD^2$ including the original placements, strictly less. Previously sunk extra charges multiply both options. On this service the book before either decision is known from the delivered history and own deterministic actions. No information arriving before effect changes an IOC's outcome. In particular a randomized action is an average of the corresponding deterministic risks. This covers histories on which an IOC changes the book for another order. It does not extend to automatic recentering or to a hidden side correlated with the dealer's trade.
 
-**What the strict comparison establishes.** The minimum requires both early through-customer joins, retaining exactly fronts and canceling exactly rears. Other expiries, labels or message orderings with the same fills and debits can tie. Changing those economic actions with positive probability or paying additional debits strictly increases risk. At the one-tick spread E10 has no spare tick to improve and no favourable immediate price. H03 has no acquired client residual to complete at inception. A fresh priority action under M19 cannot improve placement here. Positive payment on a resting order loses, and a dealer making its decision without a rank signal faces the blind comparison if no proxy is available. **M19 can tie** if its zero-rate branch duplicates the same dated decisions with the same payments. Its eventual policy must be checked for a positive-probability difference before asserting an unconditional strict comparison against that named rule. The same requirement applies to any later extension of a neighbour's controls.
+**What the strict comparison establishes.** The minimum requires both early through-customer joins, retaining exactly fronts and canceling exactly rears. Other expiries, labels or message orderings with the same fills and debits can tie. Changing those economic actions with positive probability or paying additional debits strictly increases risk. At the one-tick spread E10 has no spare tick to improve and no favourable immediate price. H03 has no acquired client residual to complete at inception. A fresh priority action under M19 cannot improve placement here. Positive payment on a resting order loses, and a dealer making its decision without a rank signal faces the blind comparison if no proxy is available. The [implemented M19](../medium/M19-fee-for-priority-in-an-eligible-recent-queue-suffix.py) requires a fresh order and enabled paid priority. Here it abstains in every mode, so its risk is one. Extending its zero-rate branch to duplicate the dated retention and cancellation decisions with the same payments would produce a tie.
 
 **Gains and verification.** The two-join expected gain from flat is $2G$. On independently redrawn translated visits with one-lot clips, purged limits and carried stock, flat enters either signed position with probability $r/2$ each. From either bound the one inward quote returns to flat with probability $r/2$. Symmetry makes the prior lot's expected mark zero. The invariant masses are one third each, since transitions between flat and each bound balance. The three conditional means $G,2G,G$ give $4G/3$ per two-second visit. This proves positive recurring edge only. The preference proof is for one visit.
 
@@ -7928,7 +8007,7 @@ P(x,y)=T^2[(1-x)(1-y)A_0+(x+y-2xy)A_1+xyA_2],
 \qquad
 R_* =\min(1,L(x),P(x,y)).
 $$
-Revealing a previously hidden rank strictly improves a decision on that side. Both ranks have positive probability and the unique best choices are opposite even with the other action fixed. Hence $s<v$, $A_0<A_1<A_2$ and $P$ increases strictly in each erasure probability. The competing single opening has risk at least $L(0)>T^2 A_0$, and abstaining costs one. Therefore M03 strictly beats the best rival if **either** erasure probability is positive. With both zero the rival can tie. This is a sufficient information restriction for comparing a zero-rate fallback under M19. The actual fallback still needs its information checked.
+Revealing a previously hidden rank strictly improves a decision on that side. Both ranks have positive probability and the unique best choices are opposite even with the other action fixed. Hence $s<v$, $A_0<A_1<A_2$ and $P$ increases strictly in each erasure probability. The competing single opening has risk at least $L(0)>T^2 A_0$, and abstaining costs one. Therefore M03 strictly beats the best rival if **either** erasure probability is positive. With both zero the rival can tie. This bound also covers a hypothetical zero-rate fallback under M19 that loses some turnover reports. M19 itself has no review of a standing ticket.
 
 **Which opening?** For fixed $x$ use both sides if
 $$
@@ -8150,6 +8229,36 @@ $$
 For $s<1$ each signed edge balances its reverse, so the three holdings have equal mass. There are $4/3$ permitted sides per visit on average and each visit takes two seconds. At $s=1$ the initial position never changes and the edge is zero. The edge is strictly positive for $s<\min(1,G/(L+B+c))$ when $G>0$. On the three [FIFO comparisons](#direct-checks-on-two-fifo-markets) in table order, the zeros before one are $29/31$, $53/187$ and $39/107$. The second market already loses if only the opening is timely.
 
 The calculator ran each schedule in every mode on the three markets, suppressing dispatch at the specified times and letting all earlier instructions stand. The 36 kernels matched the signed transition probabilities and all three conditional cash means exactly in rational arithmetic. Combine their paid branches with the four schedule probabilities before solving for the stationary law. The 42 active mixtures at $s=0,1/8,1/2,.99$, the respective internal zero and offsets of $10^{-6}$ on either side reproduced the mean rates to relative error below $10^{-10}$ with exact zeros. This illustration leaves the public market unchanged. Missing the feed itself would invalidate the decision inputs.
+
+#### When do missed decisions cost M03 its rank advantage?
+
+Keep the [three FIFO markets](#direct-checks-on-two-fifo-markets), start flat and compare expected exponential loss at $g=.01$ per tick-lot. M03 receives the turnover reports, with the independent dispatch misses just defined. The [best dealer without those reports](#does-the-rank-advantage-survive-repeated-visits) always dispatches on time. The table brackets two miss probabilities. At the first, M03 still wins at **every positive finite horizon**. Above it, at least one horizon favours the other dealer or ties. The second is the first tie at one visit. The last column is the separate break-even test for the mean.
+
+| Turnover $r$ | Largest $s$ winning at every horizon | First one-visit tie | Mean reaches zero |
+|---|---:|---:|---:|
+| $1/2$ | (.16387761056, .16387761057) | (.16461603421, .16461603422) | $29/31$ |
+| $1/4$ | (.27382411868, .27382411869) | (.27917126516, .27917126517) | $53/187$ |
+| $3/4$ | (.14568942732, .14568942733) | (.14639866634, .14639866635) | $39/107$ |
+
+**Payments.** Use the [two rows for flat and held inventory](#when-does-the-cancellation-bill-overturn-m03s-lead). Denote by $J(r)$ the early join retained unconditionally. A missed review leaves this order live. A missed opening followed by a timely review instead gives $J(0)$, since the new order can never get to the front. With neither dispatch the old lot still sees the two possible directions of the shock. The matrix of paid loss factors for either posting mode is therefore
+$$
+P(s)=(1-s)^2K+s(1-s)[J(r)+J(0)]+s^2\operatorname{diag}(1,(u+v)/2).
+$$
+Mix before multiplying across visits. From flat the rival uses $J(r)$ in the first and third markets. In the second the rival stays flat, giving loss one at every horizon.
+
+**Locating the boundary.** Take $(h,Z)=(.17,1.001),(.28,1.001),(.15,1.0005)$ respectively. For $z=1,Z$ and each matrix $A= P(0),P(0)+hP'(0)/2,P(h)$, the two components of $A(1,z)^\top$ satisfy $0<x<y<Zx$. This proves the inequalities for $P(s)$ over $0\le s\le h$ and $1\le z\le Z$. Indeed the quadratic is the sum of these three matrices with weights $(1-w)^2,2w(1-w),w^2$ for $w=s/h$, and the tests are affine in $z$. Both components of $P'(s)(1,z)^\top$ are positive at the four corners, hence throughout by separate linearity. Thus increasing $s$ increases every finite loss by induction from $(1,1)^\top$. The leading root increases strictly too. Continuity of $y/x$ gives a fixed point in $[1,Z]$, hence a positive right eigenvector. Apply the larger matrix to this vector and multiply by its positive left eigenvector to obtain the strict comparison of roots.
+
+Write $\lambda,\rho,S$ for the leading root, ratio of the other root to it and leading coefficient in the [two-root loss formula](#when-does-the-cancellation-bill-overturn-m03s-lead). Use subscript $b$ for the rival, taking $(1,0,1)$ for abstention from flat. The first brackets enclose the crossing $\lambda=\lambda_b$. There M03 wins at one visit and $0<S<1$. At $n\ge2$,
+$$
+S+(1-S)|\rho|^2 < S_b-(1-S_b)|\rho_b|^2 .
+$$
+The right side exceeds the left by more than .000012 in all three cases. These bounds on the normalized losses handle even a negative second root. Above the crossing through $h$ the larger leading root eventually gives M03 the higher loss. Beyond $h$, the one-visit loss is a concave quadratic already above its rival at $h$ and equal to one at $s=1$.
+
+**Horizon check.** In table order, at $s=.164,.275,.146$ M03 first loses at 536, 21 and 49 visits respectively. In the first market at $s=.17$ it loses at one visit, wins at two through ten and loses thereafter. These are illustrative dispatch probabilities. For each switch at $m$ to persistent underperformance, multiply the rows directly through $m$ and verify
+$$
+(\lambda/\lambda_b)^m[S-(1-S)|\rho|^m]>S_b+(1-S_b)|\rho_b|^m .
+$$
+The lower bound increases thereafter and the upper bound cannot increase. The [rational exponential bounds](#the-value-of-retaining-a-place-in-the-queue) and outward rounding to $10^{-30}$ verified the brackets, all 36 ratio inequalities, 24 derivative signs and 617 finite comparisons. The [signed FIFO calculator](profile.py) ran the four dispatch schedules and each rival in maker and mixed. The 30 kernels contained 1,440 paid branches. All 120 aggregated entries and 192 mixture entries agreed within $10^{-14}$ relatively with exact zeros. At 1, 2, 10, 11, 20, 21, 48, 49, 64, 535, 536 and 2,000 visits, 1,152 losses including the rival in each test agreed within $2.84\times10^{-13}$ relatively.
 
 #### Two clocks for M03
 
@@ -8639,6 +8748,43 @@ n(z_*-z_n)\longrightarrow\frac{u\log(w_K/w_A)}{u'_K-u'_A}\simeq.70938435 .
 $$
 For $n=120,250,500,2000$ the scaled gaps are .727014, .717645, .713470 and .710398. At 5, 10 and 100 million visits, bisecting the log loss difference at 80-digit precision gave scaled gaps within $5.70\times10^{-7}$ of the limit relatively. Centered root differences at spacing $10^{-18}$ reproduced both derivatives at $.2,.25,.26,z_*$ within $10^{-32}$ relatively.
 
+#### How often can M04 miss an exit?
+
+On the [backstop market](#which-side-of-the-surviving-depth-should-quote-first) keep the same fees, clock, information and comparison from flat. M04 dispatches on time when flat. When holding a lot it misses the decision with probability $m$, independently of the current book, customer and past. Discard the unsent reduction without a ticket charge. The three rivals are timely. The one-visit ranking from flat cannot change. The largest $m$ for which maker and mixed still beat **all three rivals at every positive whole horizon** depends strongly on cancellation probability $z$.
+
+| $z$ | Rival setting the limit | Largest $m$, bracket | Example $m$ above the limit | First visit count at which that rival wins |
+|---:|---|---:|---:|---:|
+| .261875 | E10 | (.000002683954, .000002683955) | .125 | 36 |
+| .262 | E10 | (.000680270544, .000680270545) | .001 | 12,036 |
+| .27 | E10 | (.042651126241, .042651126242) | .125 | 51 |
+| .30 | M03 | (.089317530806, .089317530807) | .125 | 58 |
+| .50 | M03 | (.104839812616, .104839812617) | .125 | 57 |
+| .75 | M03 | (.114495774790, .114495774791) | .125 | 66 |
+
+**Inventory and gain.** Write $A(z)=\left(\begin{smallmatrix}a&b\\c_1&d\end{smallmatrix}\right)$ locally and retain $c$ for the ticket charge. An unsent reduction leaves the old lot at risk of the ordinary three-tick move. The new matrix is
+$$
+A_m=\begin{pmatrix}a&b\\(1-m)c_1&(1-m)d+mW\end{pmatrix},\qquad W=(1-z)H+z.
+$$
+Entry probability $z$ balances exit probability $(1-m)z/2$, giving held mass $2/(3-m)$. From flat the expected payment is $z(4-f_M-c)$. From a bound it is $(1-m)[z(3-f_M)/2-c]$, since the old lot's mean revaluation vanishes. The resulting rate $(1-m)[z(7-2f_M-c)-2c]/(3-m)$ stays positive for $m<1$ throughout $z_*\le z\le.75$. Positive mean alone misses the switch.
+
+**Limit.** For each rival matrix $B$ of E10 or M03 let $U$ be its larger root. Use
+$$
+L=d+\frac{bc_1}{U-a},\qquad m_B=\frac{U-L}{W-L}.
+$$
+The limit is the smaller of these two $m_B$. E18 stays flat and E10 beats it throughout this range. To see the formula, the first row of $A_m$ fixes the ratio of held to flat in a right eigenvector with root $U$ at $(U-a)/b$. The second row then requires $U=(1-m)L+mW$. The timely comparison gives $U\ge\lambda_A$, so $U\ge L$ by the characteristic equation. Also $W>U>a$. Hence $0\le m_B<1$ and the root at this miss probability is the larger one.
+
+For continuation ratio $y\ge1$, the held row applied to $(1,y)^\top$ exceeds the flat row. Indeed $d>b$, $c_1+d>a+b$ and $W>c_1+d$. The held component increases strictly with $m$ since the increment per unit is $(W-d)y-c_1>0$. Induction gives nondecreasing loss at every horizon. Above $m_B$ the characteristic polynomial at $U$ is $(U-a)[U-(1-m)L-mW]<0$, so M04 eventually loses from flat. Even at $m=1$ the larger root $W$ is reached through the positive entry $b$.
+
+At equality use the [two-root representation](#which-side-of-the-surviving-depth-should-quote-first). Write $q,Q$ for the respective smaller roots divided by $U$ and $w,w_B$ for the leading weights of $A_m,B$. Here $0<q,Q<1$ and $0<w<w_B<1$. M04 wins if $(1-w)(1-q^n)>(1-w_B)(1-Q^n)$. For $q\le Q$ this follows from the weights. For $q>Q$ it follows from the strict one-visit comparison by multiplying each side by its geometric sum through power $n-1$. This includes every finite horizon at the limit.
+
+The rival with the lower leading root sets the smaller miss limit, since $L$ decreases in $U$ and $W>U$. At E10's leading root $U=z+(1-z)r$ with $r$ the [ordinary root](#does-the-price-advantage-survive-a-carried-position), evaluate the M03 characteristic polynomial. It is quadratic in $z$, negative at .261874 and positive at .75. It changes sign between .27901022771008 and .27901022771009. This is the sole crossing on that interval, with E10 limiting below it. E10's root is above the smaller M03 root there, since it exceeds both M03 diagonal entries.
+
+**Checks.** Use the same exponential and square-root enclosures as for $z_*$. Verify the row tests, roots and weight inequalities on 489 intervals from .261874 to .75, splitting at all interior multiples of .001. For the smaller M04 root $v$ at equality use $a-v=(W-U)bc_1/[(U-a)(W-d)-bc_1]$ from the characteristic equation. This avoids subtracting two nearly equal estimates of the larger root.
+
+For the last column, let the actual larger roots be $u,U$ with $u>U$ and now normalize each smaller root by its own larger one. For the displayed switch $N$ and $k=\min(120,N-1)$ check the two losses directly for $1\le n<k$. Over $k\le n<N$ their ratio is at most $(u/U)^{N-1}[w+(1-w)q^k]/w_B<1$. At every $n\ge N$ it is at least $(u/U)^N w/[w_B+(1-w_B)Q^N]>1$. At $z=.262$ these bounds are .999986955 and 1.000013689 rounded outwards. Use interval powers rounded outwards at $10^{-30}$.
+
+The [FIFO calculator](profile.py) also tested $z=.375,.6$. In maker and mixed, run M04 with every exit sent and with every exit discarded, plus both active rivals. The 64 kernels covered 1,920 signed branches. For each $z$ use zero, the two bracket endpoints displaced outwards by $10^{-6}$, the example miss probability (.125 in both additional cases), .5 and .999. All 96 balance, mean and leading-root comparisons passed. The 288 matrix checks agreed within $4.45\times10^{-16}$ absolutely. At visits 1, 2, 8, 32, the two adjacent switch counts and 2,000, the 2,016 fixed-start log losses agreed within $2.85\times10^{-12}$ absolutely. The two additional switches were at 57 and 59 visits respectively.
+
 #### What happens on the earlier comparison books?
 
 Use the earlier markets with their own payment rules, horizons and criteria. Replay the [M04 order rule](../medium/M04-gap-placement-before-a-sweep.md#4-policy) including its decision to sit out. Across the five experiments 3,666 calls checked actual ticket type, tick, size, occupied levels, cap and reduction flag. No passive opening joined or improved an occupied best.
@@ -9099,6 +9245,34 @@ R_{H05}-R_M\ge .00063982a+.02117454323b .
 $$
 In the stated service region $a+b=1$. Even outside it a positive $a$ or $b$ suffices. Any other deterministic choice differing from M05 after reduction still pays the unrestricted excess loss. Unnecessary messages on a copied plan also strictly raise loss.
 
+#### What if M05 cannot send the second order?
+
+Keep the [two appointments](environment.md#two-appointments-on-funded-spot-books) and compare M05 maker with the timely plans above. Let $\alpha$ be the probability the local decision misses the dispatch deadline. Let $\beta$ be the probability of missing the remote sale **conditional on a timely bid and its confirmed fill**. Neither decision can use the unrevealed customer draw. Keep $r$ unchanged conditional on dispatch and $p$ unchanged conditional on the local outcome and either remote decision. These are sensitivity inputs.
+
+A discarded opening costs nothing. The second A1 book admits no fresh opening. A discarded hedge leaves three shares and gain $4-1/8-1/8=15/4$. A submitted hedge that expires unfilled also leaves three shares but earns only $7/2$ after the A2 ticket. Thus the discarded hedge has loss factor $e^{21/32}$. With $F(p)=pe^{-33/32}+(1-p)e^{11/16}$, the [portfolio loss](#what-does-waiting-for-the-first-fill-buy) and mean become
+$$
+R(\alpha,\beta)=\alpha+(1-\alpha)[R_M+r\beta(e^{21/32}-F(p))],
+\qquad
+E Y=(1-\alpha)\left[-(1-r)/8+r\left(\tfrac{15}4\beta+(1-\beta)(3.5+4.75p)\right)\right].
+$$
+
+Each entry brackets the first bound $s$ where strict preference can fail on $.94\le r\le.96,\ .96\le p\le.98$. The first two columns vary only the indicated probability from zero through $s$. The third allows each independently to range from zero through $s$.
+
+| Timely alternatives | Opening only | Hedge only | Both |
+|---|---:|---:|---:|
+| 31 plans restricted to one location | (.38753612436, .38753612437) | (.14863527130, .14863527131) | (.11739176184, .11739176185) |
+| 58 plans with the stated completion requirement | (.02361813653, .02361813654) | (.00905847973, .00905847974) | (.00657860521, .00657860522) |
+| 68 local service plans without shipment | (.03694074701, .03694074702) | (.01464307165, .01464307166) | (.01056630422, .01056630423) |
+| Same trades as timely M05 plus one shipment after a missed fill | (.00109235287, .00109235288) | (.00043324939, .00043324940) | (.00031028165, .00031028166) |
+
+The last row is an enlarged comparison allowing a rival to copy the contingent trades and send one share from A2 to A1 at 1.25 s only if the timely A1 bid **did not fill**. At second two that share is in transit. Counting it once preserves $Q=2$ on this branch. Loss rises by $(1-r)e^{1/64}(e^{1/64}-1)$ over timely M05. This is the cheapest positive shipment for a deterministic copy under the [dispatch assumptions](#what-does-waiting-for-the-first-fill-buy). The row places a limit on a guarantee against that enlarged class. It does not predict the orders of a dealer with a particular delivery mandate.
+
+At $r=.96,p=.98$ an opening miss probability of .001 alone leaves M05 ahead of the shipping copy by .00005409 in loss. Moving the same probability to the hedge alone puts M05 behind by .00083698. If both dealers face identical missed decisions and make identical trades, the positive toll can only hurt the shipper.
+
+**Check.** For each plan the difference is affine separately in $r,p,\alpha,\beta$. The minimum over each box is attained at a corner, and enlarging the box cannot increase that minimum. At each lower endpoint every difference is positive. At each upper endpoint the first two rows fail at $(.96,.96)$ against the local 100 sale and the deep IOC respectively. The third fails at $(.94,.98)$ against an immediate 97 purchase and a 105 offer. The last fails at $(.96,.98)$. The 73 other reduced trading plans taken together have the same boundaries as the completion row. Charging for shipment can only worsen those plans under the removal argument above.
+
+The [calculator](profile.py) replayed the four dispatch schedules, four customer outcomes and 74 plans. It checked wealth and shares before and after the extra shipment settled. Using the degree-42 bounds above, all fifteen brackets including the combined test of 73 alternatives separated. At the corners and center of the probability rectangle, the resulting 600 checks of mean and loss, including coincident endpoints when one miss probability is fixed at zero, agreed with the separate account sums within $10^{-55}$ absolutely.
+
 ### Can the mark be inferred from a second wallet?
 
 On [E15’s two windows](#does-the-contract-mark-change-the-completed-trade), the two spot books coincide and use equal per-venue charges. At either touch the remote disposal bid is already below a local purchase at the bid after costs. The same argument rules out selling. No ticket reaches a matcher. Each wallet reports one share and 150 in quote currency regardless of the hidden direction. The two shares still earn $2(2b-1)Dy$, giving half the sum of $e^{D/4}$ and $e^{-D/4}$ in expected exponential loss. At $D=6,p=.88$ this gives 2.352410 against E15 taker's .446131. The calculator found no order on any of the 36 paths. The criterion here has no separate terminal inventory cost. [T §14.3]
@@ -9378,6 +9552,30 @@ The fraction increases with $W_2$ and $R_2$ since $W_2>1>R_2$. It is largest at 
 At .90 the dealer earns a positive mean and beats abstention, yet following the indication loses to the best A1/B1 allocation. This is an attainable bound for the enlarged controls. The [implemented M11](../medium/M11-allocating-shared-cash-to-two-simultaneously-funded-bids.md#4-policy) requires a second, dated resale opportunity. On this single appointment with unchanged marks it abstains, with loss one. The enlarged control retains its advantage at .90.
 
 **Checks.** Replay the 545 A1/B1 plans and the A2 pair with the shared matcher on each of seven branches at both true sites. All 7,644 outcomes agreed with separate exact cash and inventory arithmetic. Fix $b=.125$, cross $a=.10,.125,.15$ with $r=.30,.34,.38$ and verify the maker and mixed decisions on both reports. Minimize over the plans at the accuracy threshold, at offsets of $\pm10^{-8}$, and at $.90,.95,.97,1$. At 50 decimal digits all 63 comparisons agreed with the stated loss or difference within $10^{-43}$.
+
+#### Does the location of a missed decision matter?
+
+Yes. Keep the [imperfect indication](#how-accurate-must-the-customer-indication-be) and let $d_i$ be the chance of a late decision conditional on report $i$. Assume the deadline event reveals nothing further about the true site or customers given the report. The dispatcher withholds both unsent orders, leaving gain zero and loss one. Sending just one would cost a ticket and leave any fill unpaired. The enlarged A1/B1 rival remains timely.
+
+Put $G_i=1-L_i$. The advantage over abstention is $[(1-d_1)G_1+(1-d_2)G_2]/2$. The rival can earn $\max(0,G_1)/2$ of that same improvement over abstention. If $G_2\le0$ M06 cannot win strictly. Otherwise $G_1>G_2>0$ and M06 wins exactly when
+$$
+d_1G_1+d_2G_2<G_2.
+$$
+An equal miss rate $d$ at both sites therefore requires $d<G_2/(G_1+G_2)$. If only the average $\bar d=(d_1+d_2)/2$ is known, a guarantee for **every** allocation requires $\bar d<G_2/(2G_1)$. Indeed misses on report 1 are costlier. Assign them there first until $d_1=1$, at which point strict preference is already impossible.
+
+| Report accuracy $h$ | Equal rate cutoff | Average rate cutoff for a guarantee |
+|---:|---:|---:|
+| .916696 | .000006328356 | .000003164198 |
+| .917 | .004712013360 | .002367160773 |
+| .92 | .046884166702 | .024595209241 |
+| .95 | .257648346517 | .173535241221 |
+| 1 | .366601176765 | .289392057040 |
+
+Each exact cutoff lies strictly between the displayed number and that number minus $10^{-12}$. At each listed accuracy these are the minima over the customer rectangle. Both cutoffs increase with $G_2/G_1$. Fixing either $a$ or $r$ makes the ratio a quotient of affine functions of the other, with positive denominator. Its derivative has constant sign or vanishes. The four corners thus suffice and $a=.15,r=.30$ minimizes both. At perfect accuracy $a$ drops out.
+
+At that corner and $h=.917$ the timely rival scores .98121844. A .003 miss probability on each report gives M06 .98118614, still better. Concentrating the same number of misses on report 1 gives .98124222, worse. Concentrating them on report 2 gives .98113006. None of these probabilities is inferred from machine timing.
+
+**Verification.** The [shared matcher](profile.py) and independent account sums agreed on 7,672 outcomes for the 545 A1/B1 choices, the A2 pair and its two single orders, seven customer outcomes and both true sites. Each of the four possible single releases lost to abstention on every outcome. With the earlier $a,r$ grids and $b=.125$, both posting modes passed 72 send or withhold decisions. Across the five accuracies and .90, 108 conditional rival minima and 636 comparisons agreed within $10^{-64}$ absolutely, including offsets of $10^{-8}$ around each applicable cutoff. The [degree-42 exponential bounds](#what-does-waiting-for-the-first-fill-buy) enclose both cutoffs at each corner.
 
 ### Five funded services
 
@@ -9710,6 +9908,12 @@ X&=xB L(2.52)+(1-x)[L(.01)+B L(4.395)]/2.
 $$
 Each is separately affine in $x,D$. Linear interpolation in each variable bounds all three by their largest corner value. At $J=6$, $.90\le x\le.97$, $4.5\le D\le4.9$ it is below .934897. For $.5\le\alpha\le.575$ every rival factor exceeds .936599. Hence all three modes win and earn positive mean in this region. A factor below one suffices for positive mean by the same convexity bound. At $x=.94,D=4.65$ the respective factors are .914401, .922934 and .923196, against a lower bound .949210 at maximum report quality. The FIFO calculator used 864 outcomes at $x=.90,.94,.97$ crossed with $D=4.5,4.65,4.9$ across modes. The three means at the middle point were 2.095, 2.0022 and 2.00955 tick-lots.
 
+**When the leader sometimes stays still.** Condition first on an active innovation and impose the same limit on rival information on that event. Activity is independent of the opening width. If B1 stays still, M07 submits nothing and has loss factor one. Give the rival advance knowledge of inactivity. With no price move, its expected gain is then bounded by the same spread allowance $2(1-x)2.875$ alone. Its conditional loss factor therefore exceeds .936599 on either event. For activity $.98\le a<1$, the M07 loss is below
+$$
+1-a+a\cdot .934897\le .93619906 .
+$$
+The advantage exceeds .00039993 in all three modes. On the same nine width and transmission settings, varying $a$ over $.98,.99,.999$ gave 3,240 settled outcomes. The 648 inactive outcomes had zero cash in every channel. For all 81 comparisons both the direct settlement sum and the conditional mixture agreed with the [finite transform](profile.py) within $8\cdot10^{-16}$ absolute.
+
 ### When the second customer is absent
 
 Keep the calibrated opening rule on the three transmission presets. Independently delete the last customer with probability $0\le r<1$. The immediate reduction still has outside depth, so only maker changes. Entering a new visit with inventory, it skips opening, holds the lot through the next mark and works a reduction at the last appointment, even on a quiet visit. Remaining inventory earns the entire price change. A pre-existing lot needs the correct customer sign, now a fresh fair coin. Charging a ticket on every reduction attempt is important when this side is rarely reached.
@@ -9761,6 +9965,33 @@ For a held position $L_1=0$. The opportunity to sell a carried long passively de
 With timing storage allocated beforehand and a collection before each mode, no collections occurred in the measured intervals. The maximum thread time was .282 ms rounded up. Three of 188,544 calls were still late, using less than .25 ms of thread time each. Their maximum elapsed time was 16.344 ms rounded up. The respective maker, taker and mixed 99th percentiles were below .064, .072 and .070 ms. These observations support keeping allocation and cleanup outside the decision path and checking the clock at dispatch. They do not identify the cause of the first missed deadline.
 
 With the same policy and 10 ms threshold, the second individual check used Darwin arm64, Python 3.9.6, and 7,856 timed decisions per mode. Maximum elapsed times were 7.941, .422 and 2.111 ms rounded up. Loading and preparing the cases took .550 s and peak process memory through the timed checks was 120,340,480 bytes. In separate input tests 36 pairs of histories agreed on both latest prices and the entire P1 image but had opposite earlier B1 changes. Both openers selected opposite sides or both declined the wide taker entry, as required. Checks included 858 malformed observations, 120 invalid requests, 1,350 fee and tick boundaries, 576 carried positions and 240 shifted dates. The shared clock change also passed the E19 and E20 calendar proofs at 406 parameter points and 6,480 appointment tests.
+
+### When the exit order misses its deadline
+
+On Partial transmission, deleting the final customer with probability .05 puts taker first. If instead the dealer misses .05 of the reduction callbacks, maker still leads with Sharpe .047269 against .043752 for taker and .040206 for mixed per square-root second. The immediate modes now risk carrying the lot too. A missed submission also saves a ticket.
+
+Keep both customers and every opening decision on time. At each exit attempt, including a retry on an old lot, independently withhold the order with probability $0\le r<1$. Use the [actual payment law](#transmission-deadlines-and-cash-on-a-missed-dispatch) with operating credit. Take the baseline entry probability $F$, mean $b$ and variance $v$ per visit and conditional gain $G$ given an opening fill from [M07 §8](../medium/M07-predictive-transmission-from-a-related-book.md#8-derivations). Thus $F$ is $7/16,21/32,49/64$ for maker, taker and mixed respectively and $FG$ excludes unfilled tickets.
+
+Write $I,I'$ for occupancy at the two visit boundaries. From flat the chance of carrying a lot is $t=Fr$. Starting occupied, let $p$ be the probability of release and $f$ that of submitting without a fill. Maker has $p=f=(1-r)/2$ by the fresh customer sign. Taker and mixed have $p=1-r,f=0$. The stationary probability of starting occupied is $z=t/(t+p)$.
+
+Subtract $(Q+c)(I'-I)$ from paid gain, with $Q$ the reduction cost above and $c=.01$. From flat this charges the full round trip on entry. The adjusted gain has baseline moments and covariance $t(G-b)$ with $I'-I$. From a held lot it is the signed price change minus $c$ on a charged failure. The move has mean zero and variance $175/8$ independently of the reduction outcome. A charged failure and a release are mutually exclusive, so the adjusted gain has covariance $-cfp$ with $I'-I$.
+
+Subtract another $k(I'-I)$, with $k=(b+cf)/(t+p)$. Both conditional means now equal $u=b-kt=-cf+kp$. The [bounded correction argument](#when-the-second-customer-is-absent) gives $120\mu/U=u$ and
+$$
+120c_2/U^2=(1-z)[v+k^2t(1-t)-2kt(G-b)]
+ +z[175/8+c^2f(1-f)+k^2p(1-p)+2kcfp]=V.
+$$
+From flat the expected gain over $n$ visits in tick-lots is $nu+(Q+c+k)z[1-(1-t-p)^n]$, retaining the final inventory term. At $r=0$ only flat is reachable at the boundaries.
+
+| Transmission | Highest Sharpe for timely openings |
+|---|---|
+| Partial | Maker below .47077059, taker above |
+| Strong | Taker throughout |
+| Near-certain | Mixed below .06431787, taker above |
+
+At the unrounded switches the two modes tie. All means are positive since $u=(bp-cft)/(t+p)$ and even for maker $b>cF$. Variance is positive from sign noise. Compare $(u_i^2 V_j-u_j^2 V_i)/(1-r)^2$ for maker against taker, maker against mixed and taker against mixed, in that order. Substituting $r=y/(1+y)$ gives positive denominators and degree-six numerators. In increasing powers of $y$ the signs on Partial are $+++----$, all positive and all positive. On Strong they are all negative, all negative and all positive. On Near-certain they are all negative, all negative and $-++++++$. The [one-change test](#transmission-strength-and-changes-in-fees) and rational bisection isolate each switch within $3\cdot10^{-17}$.
+
+**Verification.** Suppress only reduce-only orders in the missed branch of the [shared matcher](profile.py). All 2,160 signed cases matched the payment and final position formulas. At $r=0,.01,.05,.10,.25,.50,.90,.995$ the 72 reachable kernels reproduced the first two rates, boundary probabilities and fixed-start means for 1, 8, 720 and 21,600 visits within $1.03\cdot10^{-11}$ relative error, with exact zeros. The calculator confirmed the leader on both sides of each switch at offsets of $10^{-7}$.
 
 ## Valuing a position at the funding cutoff
 
@@ -9864,6 +10095,40 @@ The production inversion used full support on 13 of 18 cases and bounded wrap ma
 
 In a separate stress test, use 587 inputs per mode including the last timely callback, with 128 repetitions. Appending timing rows to a growing list gave two misses among 225,408 calls. One call took 21.691 ms with a full collection occupying over 21.55 ms. Preallocating storage and collecting before each group removed all in-group collections. Four of those 225,408 calls still missed the deadline. Each used less than .21 ms on its own thread. In the latter run all three 99th percentiles were below .105 ms. This distinguishes runtime scheduling risk from an expensive pricing branch without establishing the cause of the original mixed miss. Keep cleanup outside the callback and enforce the wall deadline on dispatch.
 
+The Medium audit recorded a 12.5335 ms maker decision in its first timing group. The full repeat passed all 28,176 calls, with maxima of .332, 1.200 and .190 ms rounded up. The first run recorded elapsed time alone, so its cause is unknown.
+
+A separate run measured elapsed time and thread CPU time on each of the same 587 inputs per mode, repeated 128 times. It used preallocated storage and collected garbage before each group. No collections occurred during measurement. One of 225,408 decisions took 16.530167 ms elapsed and .393125 ms on its thread. Replaying that input identifies a mixed opening on Split settlement. With a premium of −14 ticks, the dealer would buy two lots. The callback occurs at second 90 with a 15-second effect delay, exactly at the last permissible dispatch time for the customer at second 105. Charge computation to the delay allowance. If the order would arrive late, suppress it. The account starts flat and then has no funding entitlement or closing order on this visit.
+
+### Can a zero-mean funding payment change the preferred mode?
+
+Yes. On Early second lot suppose the dealer misses 40% of reduction callbacks. The maker Sharpe rate is .022046 against .021982 for taker per square-root second. Omitting only the funding payment on inventory carried from a previous visit leaves the means unchanged but puts taker first, .028373 to .027357. This is an illustrative stress under operating credit. A missed reduction also invalidates the flat-start [wallet bound](#capital-needed-to-reach-the-funding-exit).
+
+Keep the [funding calendar](environment.md#a-final-premium-and-two-matches-around-settlement) and every opening callback. Miss the reduction with probability $0\le d<1$ independently of the visit, including every retry. A timely reduction always fills in full. Use the timely [M08 gain](../medium/M08-funding-entitlement-at-the-settlement-cutoff.md#8-derivations) $Y$ from flat and let $n$ be the actual opening size, zero on a miss or abstention. Put
+$$
+F=\Pr(n>0),\quad m=EY,\quad v=\operatorname{Var}Y,\quad
+C=\operatorname{Cov}(Y,\mathbf1_{\{n>0\}}),\quad N_2=E n^2.
+$$
+A carried signed lot earns $s(4Z-D)$ before reduction. The independent fair sign gives zero mean. Since $E[4Z]=.5$ and $E[(4Z)^2]=8$, the second moment is $H=8+E[D^2-D]=11.75(1-x)+38x$. Two carried lots face the same shock, quadrupling this contribution.
+
+Write $y=d/(1-d)$ and $w=1+Fy$. The mass leaving flat with size $n>0$ is proportional to $d\Pr(n)$ and each occupied state releases with probability $1-d$. Thus the boundary probabilities are $1/w$ for flat and $y\Pr(n)/(2w)$ per nonzero sign and size. For a position of size $n>0$ let $L(n)=.05+nv_2$ be the eventual exit bill, with $v_2$ from the [cash rule](#monitoring-a-missed-settlement-order). Set $L(0)=0$. Subtract the change in $L$ from each paid gain. The result from flat is $Y$, and from inventory it is the carried funding and mark change.
+
+With $I$ indicating occupancy, subtract a further $k(I'-I)$ where $k=m(1+y)/w$. From flat and held the means become $m-kFd=k(1-d)=m/w$. The [same conditional variance argument](#when-the-exit-order-misses-its-deadline) applies. From flat the variance is $v+k^2 Fd(1-Fd)-2kdC$. From a signed holding of size $n$ it is $n^2H+k^2d(1-d)$. Weighting by the boundary probabilities gives
+$$
+240\mu/U=m/w,\qquad 240c_2/U^2=W/w^3,\qquad
+W=(v+yHN_2)w^2+m^2Fy[1+(2-F)y]-2myCw.
+$$
+The omitted payment would replace $H$ by 8. For $j$ visits from flat, add the expected terminal correction to $jm/w$. It equals $(k+E[L(n)\mid n>0])(1-1/w)[1-(d(1-F))^j]$ by iterating the occupancy probability $P'=Fd+d(1-F)P$.
+
+| Market | Highest Sharpe as $d$ increases | Other tie below the leader |
+|---|---|---|
+| Occasional cap | Maker to .70565059, then taker | Taker and mixed at .08996122 |
+| Split settlement | Mixed to .04226811, then taker | Maker and mixed at .49245925 |
+| Early second lot | Taker to .38117652, then maker | Maker and mixed at .02356566 |
+
+All nine means are positive. Compare $m_i^2w_iW_j-m_j^2w_jW_i$. In ascending powers of $y$, the three coefficient sign strings for maker against taker, maker against mixed and taker against mixed are respectively $(+++--,+++++,-++++)$, $(-----,--+++,-++++)$ and $(-++++,-++++,+++++)$. Each change gives a [unique positive root](#transmission-strength-and-changes-in-fees). Use equality at the unrounded roots. Exact polynomial isolation gave intervals of width at most $10^{-20}$ in $y$.
+
+The [calculator](profile.py) settled 4,320 outcomes across the five starting positions, including the missed reductions. Using only reachable signed states, 81 kernels at $d=0,.01,.05,.1,.25,.4,.5,.8,.995$ reproduced the rates, state probabilities and means after 1, 8, 360 and 10,800 visits to relative error under $6.90\cdot10^{-12}$. All six ties reversed the pair order at offsets of $10^{-7}$ in $d$. Removing only the carried funding at $d=.4$ confirmed the variance change in all nine cases.
+
 ## When one more lot puts the whole account at risk
 
 ### Collateral before and after a forced trade
@@ -9926,6 +10191,16 @@ $$
 Taking mixtures cannot reduce their minimum. The lower bounds are 1, .9854583289045 and 1.0351207361679 rounded down. M09's upper bound is .9838112470136 rounded up. Their strict separation exceeds .00164708. For an outward check on all exponentials, sum the series through degree 29 at argument $z$ and bound the remainder by $|z|^{30}/(30!(1-|z|/31))$. Here $|z|<.44$. The same calculation at $x=.8,s=.5$ favors the free one-lot alternative. At $x=.5,s=.039$ the free two-lot bound falls below M09. These reversals limit the guarantee. They do not show that a particular fee-paying rule attains the free bound.
 
 Replaying nine probability pairs with three modes produced 324 settled paths. The 27 transforms agreed within $3.34\times10^{-16}$ absolute. There were also 36 funded paths for the ideal alternatives and 480 for paid prices and disposals. E06 cannot tell the tiers apart from its current accessible exit ladder. M08 has no signed funding fixing. Check H01 on implementation. If it can take different sizes at identical marked wealth, peak, service obligation, price and initial margin solely because of the announcement, the bound needs revision. In the reverse comparison on E06's split ladder, M09 stays idle. E06 maker and mixed each had loss factors .561677, .625620 and .689562 rounded to six places at split probabilities .1, .5 and .9. [E06 comparison](../easy/E06-underwriting-size-against-a-vanishing-exit-level.md#11-neighbours-and-when-to-choose-it)
+
+**Positive probabilities for all opening and recovery events.** Keep the same rival restrictions and vary $0<y,a,1-p\le1/4096$. The opening displacement is two, the customer hits the nominated side and the recovered mark is unchanged with probability $(1-y)p(1-a)=1-\delta$. Thus $\delta\le3/4096$. On this event the preceding proof applies to every allowed choice, even if the rival chose it knowing the new probabilities. The announcement, sign and interim stress have the same conditional law. A dealer using the maintenance tier to select the opening size remains outside the rival class.
+
+On the remaining outcomes any rival has nonnegative exponential loss. For M09 a miss costs $1/16$. A surviving fill of $n$ lots yields $n(d-1/4+2Z)-1/8$, and the forced two-lot close yields $-893/16+2(d-2)$ by the [isolated settlement rule](environment.md#an-isolated-account-between-two-margin-marks). Hence no gain falls below $-893/16$. The preceding exponential bound gives $L(-893/16)<1.55$. Subtracting the M09 loss from the rival loss gives a gap greater than
+$$
+(1-\delta)\cdot .00164708-1.55\delta>.00051061 .
+$$
+M09 mean gain is at least $(1-\delta)10957/5120-\delta\cdot893/16>2.09$ tick-lots. This is a sufficient region. The bound gives away all rival loss on the exceptional events.
+
+Cross $x,s$ independently over $.4,.5,.6$ with $(y,1-p,a)$ equal to $(1,1,1)/4096$ or $(1,1/3,1/4)/4096$. The [calculator](profile.py) settled all 2,592 signed outcomes with the three payments above. All 18 means matched the rational sums exactly. The largest absolute difference between a directly summed loss and the one-visit transform was below $4.5\cdot10^{-16}$.
 
 ### How long can a finite wallet keep trading?
 
@@ -9995,6 +10270,29 @@ A missing opening leaves a flat account with no bill. A missing exit is differen
 **Timing.** A taker call in the first individual check took 16.0732 ms. A separate timing experiment used all 1,739 inputs per mode and 32 repetitions with preallocated timing storage, first without intervention and then with garbage collection before each group. Among 333,888 calls three took over 10 ms, with a maximum of 14.330 ms rounded up. All three used under .536 ms on their own thread, and no in-group collection occurred. All six 99th percentiles were below .153 ms. Elapsed time includes delays off the executing thread. There was no thread measurement on the original miss.
 
 The unchanged individual check repeated on Darwin arm64 and Python 3.9.6. Across 27,824 calls per mode the maximum elapsed times were 4.200, .941 and 6.127 ms rounded up for maker, taker and mixed. High-water memory through timing was 121,733,120 bytes and preparation took less than 1.746 s. All 996 numerical comparisons passed. At the nine active settings simulation began flat before the first announcement. Seed 909061 gave 131,072 independent eight-visit histories per case. Mean gain and all eight transforms at tilts $\pm.002,\pm.004,\pm.006,\pm.008$ per currency unit passed the three-standard-error test. The 24 inactive checks used 64 histories each. A fresh calculator run reproduced all 825 entries and three Common rows.
+
+### How often does a late exit break the flat-start assumption?
+
+Consider the [50-unit wallet](#how-long-can-a-finite-wallet-keep-trading) for 30 days. Keep openings timely. Independently miss each required voluntary reduction with probability $d$. Measure the probability $R$ of seeing a residual before the mandate ends, including a missed exit on the last visit. Stop the comparison at the **first** such position. Its subsequent liquidation price and ultimate return require a further law. The flat renewal and the marked gain at the missed callback cannot supply either.
+
+At 19.767 misses per million required reductions, $R$ is below 1% for all nine cases. At 19.768 per million, Frequent review maker exceeds 1%. This hypothetical limit concerns only residuals. Even with every message on time, almost every Frequent review maker account stops after a forced close within the month.
+
+**Payment and eligibility.** In [M09](../medium/M09-marginal-exposure-at-a-maintenance-mark-boundary.md#8-derivations), the opening fill probabilities $F$ for maker, taker and mixed are $p,y,y+(1-y)p$. A forced close requires a fill, a loose tier and the severe move. Its probability on each eligible visit is $h=F(1-x)/128$. A voluntary reduction is needed with probability $L=F-h$. Two lots still require only one ticket. A miss on that branch leaves a residual even if the timely exit would have exhausted the wallet.
+
+Let $K$ count required reductions on the timely path, through its last eligible visit. Couple the two paths until the first missed reduction. Then
+$$
+R=1-E(1-d)^K\le d\,E K,\qquad E K=L\sum_{t=1}^N a_{t-1}(0)=\frac Lh\Pr_0(\text{forced by }N).
+$$
+Here $N=10800$ and $a_t(d)$ is the probability of still being eligible and flat after $t$ visits. The inequality adds the individual miss probabilities on the timely path. The [wallet table](#how-long-can-a-finite-wallet-keep-trading) gives $E K<446$ for every case except Frequent review maker. All eight therefore have $R<.00882$ at either displayed rate.
+
+For the remaining case $h=1/1024$ and $L=511/1024$. Set $b=dL$ and $q=1-h-b$. Write $D_t(d)$ for the probability of an ordinary cash failure at visit $t$ without a previous stop or residual. The paths counted here are a subset of the timely failures at that date. Starting at $a_0=1$, successive substitution of $a_t=q a_{t-1}-D_t(d)$ gives
+$$
+R=b\sum_{t=1}^N a_{t-1}(d)
+ =\frac b{h+b}\left[1-q^N-\sum_{t=1}^N(1-q^{N-t})D_t(d)\right].
+$$
+The sum over ordinary cash failures is between zero and $\sum D_t(0)<1.555\cdot10^{-13}$. Rational powers give $R<.009999694$ at the lower rate and $R>.010000194$ at the upper. Since $K>0$ with positive probability, the switch is unique.
+
+**Verification.** The [shared calculator](profile.py) paired 1,296 timely histories with the corresponding withheld exit. Every signed residual, avoided ticket and execution cost, forced trade and deficit agreed. For a separate integer calculation, split the ordinary cash masses by whether the dealer has to send a reduction. Route a fraction $d$ of each required branch to a residual before applying the cash floor to the rest. At 1, 2, 8, 16 and 32 visits with $d=1/65536,5/131072,1/1024$, all 135 results met the bounds. Residual and forced probabilities were exactly in the ratio $dL/h$.
 
 ## Reducing common risk with a second instrument
 
@@ -10320,6 +10618,29 @@ Here $R_s<R_6<R_m$, since $R_6/R_s=e^{-1.75/8}\cosh(3)/\cosh(2)>1$ and $R_m/R_6=
 | 24 | .76877 | .77808 | .79364 |
 
 The calculator settled 17,280 four-book histories. For each integer discount and each of the three loadings, it ran all three modes of M05, M06 and M07 and the M10 taker on all 32 combinations of the two customer indicators, withdrawal and both signs. The 33,750 loss calculations agreed within $10^{-13}$ relative error. A separate sum over the paid gains checked 213 boundary cases at the attainable ties between the two active A strategies or between M05 and M10, including points $10^{-6}$ on both sides. Some pairwise ties occur where a third policy does better.
+
+#### When the second appointment and the bid fail together
+
+At the same [discounted A1 book](environment.md#a-discount-with-an-uncertain-replacement-bid) keep the opening on time. Apply a common second-appointment deadline to each dealer. Let $\ell$ be the chance the dispatcher withholds a late instruction and $h$ the chance of **both** this delay and the A2 withdrawal. The pair of indicators is independent of the two customers and final price signs. The order rule cannot use the future cancellation. The four joint probabilities, in order of neither event, withdrawal alone, delay alone and both, are
+$$
+1-u-\ell+h,\quad u-h,\quad\ell-h,\quad h .
+$$
+Nonnegativity gives $\max(0,u+\ell-1)\le h\le\min(u,\ell)$, and any such $h$ is attainable by this law.
+
+With a late second order M05 retains three A shares and pays no replacement ticket. Its gain is then exactly M06's $d+.625+24X$ whether or not the bid disappears. An empty submitted order costs .25 more. The A2 event does not affect M10, which retains both B shares on a [missed hedge](#what-if-the-hedge-misses-dispatch). Using the losses above gives
+$$
+R_{05}'=R_s+(u-h)(R_m-R_s)+\ell(R_6-R_s),\qquad
+R_{10}'=R_{10}+\ell(R_0-R_{10}).
+$$
+When $R_{10}'<\min(1,R_6)$, M10 beats the implemented alternatives precisely for
+$$
+h < u-\frac{R_{10}'-R_s-\ell(R_6-R_s)}{R_m-R_s}.
+$$
+Equality ties M05. More overlap means fewer empty paid orders at fixed withdrawal and delay probabilities.
+
+For $d=19$, $b=4.5$, $u=.035$, $\ell=.01$ the threshold is .00575475 rounded. M10 scores .42176281. Independent events give $h=.00035$ and M05 loses at .42441534. If every delay coincides with withdrawal, $h=.01$ and M05 wins at .41967933. The two marginal frequencies alone cannot settle the comparison.
+
+The [calculator](profile.py) settled 960 histories for M05 and M06 in taker and mixed modes and for M10 taker across three loadings, both arrival indicators, both price signs and all four delay and bid outcomes. Cash, shares and contracts agreed exactly. At $p=r=.20$ and $\ell=.001,.01,.02$, the 615 loss checks included 14 interior boundaries with offsets of $10^{-7}$ on either side. The largest relative difference was below $2.1\cdot10^{-15}$.
 
 ### When does the second contract pay?
 
@@ -11601,6 +11922,39 @@ For an enumerated discrete kernel, let $d_i^{(k)}$ be the least cash on a path o
 
 For example, on Costly resale the worst maker operating cash is $4.5$. Both names sell the dealer one share, B has its high ask, and the two marks fall. The previous endowed stock can reverse four more units on entry. Ending four below par after starting four above par therefore leaves $4.5-8=-3.5$. This path is reachable on the second visit. Across a complete sequence only the last four-unit decline survives. The distinction also matters for order failures. A missed resale can leave inventory in the account, invalidating the five-state calculation.
 
+#### Can one unsold share stop both businesses?
+
+Yes. If a resale instruction is withheld, [M11](../medium/M11-allocating-shared-cash-to-two-simultaneously-funded-bids.md#5-algorithm) keeps the shares. Even with no outstanding orders and ample cash, the next opening requires exactly two shares per name. At the next resale, the dealer would need a new purchase receipt for the excess. No such receipt can arrive because both openings were suppressed. Induction blocks all later orders unless a separate recovery procedure restores the starting stocks. Keep the [same spot price law](environment.md#two-funded-spot-bids-and-a-dated-resale) with no outside intervention.
+
+Suppose the B sale alone misses dispatch with probability .0001 when required, independently of prices, customers and earlier visits. On Split allocation, maker and mixed buy B at either opening ask. Taker buys B only at the cheaper ask, which appears half the time. Thus the probability of a residual per active visit is .0001 for maker and mixed and .00005 for taker.
+
+| Split allocation | Probability of a residual by day 30 | Expected gain at one day | Expected gain at 30 days | Timely 30-day mean |
+|---|---:|---:|---:|---:|
+| Maker | .884687 | 10,029.10 | 127,725.94 | 311,849 |
+| Taker | .660414 | 7,026.96 | 131,257.08 | 214,649 |
+| Mixed | .884687 | 7,684.48 | 97,868.70 | 238,949 |
+
+All gains are in tick-lots from par, retaining all stock at its mark. This comparison ranks expected wealth. The published mode frontier uses the Sharpe rate with timely resale.
+
+**Mean.** Use $G=g+n_AX_A+n_BX_B$ and $u=EG$ from [M11 §8](../medium/M11-allocating-shared-cash-to-two-simultaneously-funded-bids.md#8-derivations). Let $I$ indicate that a required sale was withheld, $r=EI$, and $D$ be the saved tickets plus $v_i$ per unsold share, zero when timely. For an unsold lot replace its planned sale mark by the final mark. Both have the same conditional mean since the withholding rule is independent of the moves given size. The four endowed shares together have expected final change $-1$. Visit $j$ is reached with probability $(1-r)^{j-1}$, independently of that visit's cash and orders. Hence
+$$
+E[W_N-W_0]=(u+ED)\sum_{j=0}^{N-1}(1-r)^j-1 .
+$$
+For Split the three $u$ are $231/16,159/16,177/16$, and $ED$ is $.0001$ times $15/64,21/32,21/16$ respectively. Taker first exceeds mixed at 4,549 visits and maker at 19,530. The ratio of taker's next expected increment to either rival's grows by $.99995/.9999$ each visit. Each difference therefore falls first and then increases. Exact integer powers and the calculator agree on both sides of both crossings. A positive hazard limits total expected gain, so the asymptotic mean rate is zero in this stress.
+
+**Distribution.** Let $L(t)=E e^{tX_i}$ as in §8. Put $a_i$ equal to the unsold count and define
+$$
+P_j(t)=E[(1-I)e^{tg}\prod_i L((n_i+j)t)],\qquad
+B(t)=E[I e^{t(g+D)}\prod_i L((n_i+2)t)] .
+$$
+If the first miss occurs before the final visit, already sold shares earned their visit's price, while unsold and endowed shares earn the final price. These two draws are independent. Use
+$$
+C(t)=E[I e^{t(g+D)}\prod_i L((n_i-a_i)t)L((a_i+2)t)] .
+$$
+The complete transform from par is $P_0^{N-1}(P_2+B)+C\sum_{j=0}^{N-2}P_0^j$, with empty sum zero. In particular an A sale followed by a withheld B sale needs two different A marks if the horizon extends beyond the interruption. Using the same A mark for both gave a relative error above .0015 in the checks.
+
+**Verification.** Withhold neither instruction, each separately or both. Keep the physical wallet when the [calculator](profile.py) rejects an incomplete resale from the five-state calculation. Reconcile the final notices and replay all four later mark pairs. All 1,152 initial outcomes and 3,264 later visits agreed on orders, cash, positions and wealth. A kernel retaining both holdings and both price signs checked misses on B alone and on the whole resale callback at probabilities .0001, .001, .1 and 1. For $N=1,2,8,720,21600$, the 1,800 means and transforms at $\pm.01/N,\pm.04/N$ agreed within $3.1\cdot10^{-12}$ relatively.
+
 #### A fee change that removes one name
 
 Add $x\ge0$ ticks per share to both transaction fees, holding tickets fixed. The buy ceiling after subtracting taker fees is $96-2x$ and the unrounded passive price is $96.125-2x$. Post at most one tick below the ask. The A crossing therefore survives through $x=1$, cheap B through $1/2$. After clipping, passive A remains eligible through $25/16$, cheap B through $17/16$, wide B through $1/16$. A post sells at the new midpoint in maker. Taker and mixed sell one tick below. The sale reservations shift with the taker charge and those liquidation roles do not change. [M11 policy and controls](../medium/M11-allocating-shared-cash-to-two-simultaneously-funded-bids.md#4-policy)
@@ -11730,6 +12084,27 @@ All 90 reported quantiles matched, with minimum distance from an adjacent cumula
 
 An initial time test saw a maker call of 16.2072 ms. Of 167,744 further calls, five exceeded 10 ms elapsed. The slowest took 18.355583 ms, including .456125 ms on the executing thread. All used at most .563625 ms of thread time. A separate individual gate saw 19.9445 ms. The policy now checks the six scheduled callbacks together at admission and verifies the current publication and deadline at each callback. On Darwin arm64, Python 3.9.6, the next individual check measured 41,936 decisions, maximum 4.94729 ms, process high-water 127,107,072 bytes and 5.63127 s to prepare verification inputs. No offline policy solve is required. Keep a dispatch deadline. A finite timing check cannot guarantee OS scheduling.
 
+### What happens if the last reduction is late?
+
+The [M12 dispatch check](../medium/M12-investing-in-a-future-fee-tier.md#5-algorithm) protects the deadline by discarding a late order. The last trade can then leave a position open. Let $k$ be the absolute number of lots awaiting reduction in slot 5, $F$ the current fee per share in ticks and $e$ the immediate exit indicator. Assume the same final mark under both actions. There is no later price move inside this visit. A passive sale or purchase closes at the mark, an immediate one gives up one tick, and a sent reduction pays both the fee and the ticket. For $k>0$,
+$$
+ Y_{\rm discarded}-Y_{\rm timely}=k(e+F)+c .
+$$
+The higher marked balance comes with $k$ open lots. The fee record contains $k$ executions in place of $2k$. Both counts fall below six. With no position there is no saving. Never start the next visit on the assumption of a flat account after missing a required exit.
+
+The matcher ran both actions on every one of 192 draws, three markets, three modes and opening lags of zero and 7.5 seconds. Of 3,456 pairs, 864 were already flat. The remaining 2,592 had equal counts of longs and shorts and equal counts of one and two lots. They included 984 discounted exits. Each difference matched the expression above. Skipping the order left the position exposed for another 75 seconds in 1,008 cases and 67.5 seconds in 1,584 through second 240. These counts give coverage, not probabilities.
+
+The first three timing attempts in the Medium audit stopped at 10.7395 ms in maker, 11.2596 ms in taker and 11.8107 ms in maker. A separate timing run above the same 10 ms limit reached 11.988291 ms in mixed. Those elapsed times alone do not identify the cause. On 128 passes over the 923 maker, 779 taker and 919 mixed inputs, preallocate the timing records and collect garbage before each group. There were no collections within a group. Four of 335,488 calls exceeded 10 ms. The following rows use the actual input to each late callback. Gains are in tick-lots at second 240.
+
+| Market and mode | Callback (s) | Elapsed (ms) | Thread CPU (ms) | Timely gain | Gain after stopping | Remaining lots |
+|---|---:|---:|---:|---:|---:|---:|
+| Late recovery taker | 165 | 13.989333 | .482084 | −2.875 | −.5625 | +2 |
+| Sparse later sweeps taker | 157.5 | 16.410083 | .374958 | 2.375 | 3.5625 | +1 |
+| Deep passive flow taker | 97.5 | 12.948209 | 2.390875 | −2.25 to 13.75 | 1.875 | 0 |
+| Late recovery mixed | 165 | 10.319542 | .364500 | 10.375 | 11.5625 | +1 |
+
+For the three reductions the account had qualified. At $F=1/8$ the avoided charges and spread give $37/16$ on two lots or $19/16$ on one. In the Deep case, the slot 3 callback returned no instruction. Merely dropping that empty result would leave the later trade available. Stopping new openings instead kept the first pair's $15/8$ on all 24 compatible outcomes. The timely range reflects the future depth and move, which the dealer could not observe at the callback. [Completed-volume calendar](environment.md#completed-volume-and-the-price-of-the-next-trade)
+
 ### How much is the last qualifying lot worth?
 
 Use the same three appointments and compare **expected exponential loss of the entire visit** on equal capital, with $g=.1$ per tick-lot. A lower value is preferred. Restrict both dealers to taker service. This removes passive score and priority, and each exit and opening has its own message window. Allow the rival any legal immediate size at each opening and the full offset of its actual position on the following book. At the third opening grant the rival the realized capacity $K$ before trading. Give it the cheaper fee if earned. Neither dealer sees future price changes. [T §11.1] [T §20.3]
@@ -11759,6 +12134,39 @@ It is strictly positive exactly when the evidence leaves some ambiguous historie
 For $x,y\in[1/4,3/4]$, $0\le\eta\le1/4$ and $d\in[1/4,1/2]$, the two no-proxy gaps exceed .00503148 and .00552696. The first is increasing in $d$ and the second is constant in $d$. Each is separately affine in the other three variables, so their minima occur at corners. The taker mean is $15/8-2cx+(1+y)(2-2\eta+2xd)-2c>0$. At the shared preset $C_0=.8574308778$, $H_b C_d=.7928775479$ and the threshold posterior is $(H_b-1)C_0/[H_b(C_0-C_d)]=.30408797$. The [policy comparison](../medium/M12-investing-in-a-future-fee-tier.md#11-neighbours-and-when-to-choose-it) reports the corresponding three matcher results.
 
 **Independent comparison check.** At the endpoints and midpoint of each interval, calculate purchase principal, sale proceeds, fees and ticket charges separately. There are five feasible combinations of first capacity and clip, two middle actions, two middle shocks, five combinations of later capacity and clip, and three final shocks. The resulting 24,300 terminal payoffs over 81 settings give full later size in every case. For each setting, compare four contingent middle plans for each of the five reduced earlier plans plus two common actions on the full plan. All 1,782 comparisons matched within $10^{-34}$ absolute using rational exponential series through degree 48. For an argument $v$ the omitted terms are bounded by $|v|^{49}/[49!(1-|v|/50)]$ by bounding every successive ratio by $|v|/50$. This was below $10^{-45}$ for the tested terms. The separate shared matcher replay used three parameter triples at $x=1/2$ and three policies each. Its nine costs agreed with the expressions within $10^{-14}$ absolute.
+
+### What if the dealer qualifies but cannot use the discount?
+
+Keep the [six appointments](environment.md#completed-volume-and-the-price-of-the-next-trade). Independently with probability $w$, the dealer misses the slot 4 dispatch deadline while flat. The time and the last price move still count. No order goes out, so there is no ticket charge, exit or saving. Earlier fees, mark changes and the expense of securing the tier still count. A submitted passive order that goes unfilled would instead cost $c$. This is a one-visit comparison. The published profiles assume timely decisions.
+
+**Price of the qualifying pair.** After four settled lots let $L=V(f-d)-V(f)$ from [M12 §4](../medium/M12-investing-in-a-future-fee-tier.md#4-policy). Both last actions are chosen only if dispatch is possible. Their optimal expected values before knowing dispatch therefore scale by $1-w$. At the presets, the middle trade fills with probability $t=1/2$ for maker and $t=1$ for the other modes. Its expected concession after selection, fees and spread is zero before tickets. It costs one ticket for the attempt and one for each actual exit. Conditional on four lots the advantage over skipping is
+$$
+ t(1-w)L-(1+t)c .
+$$
+Mixed still prefers an immediate qualifying trade to posting whenever that trade pays. Its passive alternative loses one tick on a fill before the continuation and charges, and has half the reach. With fewer than four lots neither role pays. If the risk of a missed dispatch is known in advance, skip at or above the following $w$.
+
+| Mode | Sparse later sweeps | Late recovery | Deep passive flow |
+|---|---:|---:|---:|
+| Maker | $1/3$ | $25/33$ | $17/21$ |
+| Taker | $8/9$ | $8/9$ | $8/9$ |
+| Mixed | $8/9$ | $197/229$ | $55/63$ |
+
+For Late recovery mixed the lift is $229/256$ since the cheaper rate changes the role. The cutoff is $1-(1/8)/(229/256)$. A surprise miss cannot undo the qualifying trade.
+
+**Risk of the published taker rule.** Keep its middle decision fixed. Set $Q_j=w+(1-w)C_j$ for $j=0,d$ using the [whole-visit loss factors](#how-much-is-the-last-qualifying-lot-worth). At the equal first-size probabilities of all three presets, loss is $a_0(Q_0+H_bQ_d)/2$. The factor $H_b$ multiplies even the missed branch. When the rival faces the same risk and has no proxy for the count, always qualifying costs $a_0 H_b(Q_0+Q_d)/2$ and always skipping costs $a_0Q_0$. Skipping ties M12 when
+$$
+ w=\frac{C_0-H_b C_d}{C_0-H_b C_d+H_b-1}=.66241871\ldots .
+$$
+Above this point both middle trades increase exponential loss. The skipped pair wins even while the mean gain on qualification remains positive up to $8/9$. Below the tie, the argument against encoding the first size by trading less still holds with $Q_j$ in place of $C_j$.
+
+If only M12 misses, the best timely rival retains its original loss. Divide the smaller of the two initial gaps by the slope of M12's loss to get
+$$
+ w=\frac{\min\{C_0-H_b C_d,(H_b-1)C_0\}}{1-C_0+H_b(1-C_d)}
+ =.07372772\ldots .
+$$
+At $w=.08$ the timely dealer who always trades wins, .69576926 against .69676397. With the same miss probability on both sides M12 wins against both alternatives, .70861190 for always trading and .72029068 for skipping. These hypothetical probabilities are independent of earlier trades and all market draws. Timing measurements alone cannot establish that independence.
+
+The shared matcher replayed 8,064 histories, covering 192 draws for timely and discarded openings in all nine mode and market combinations, both with the published rule and with the qualifying pair suppressed, plus always qualifying in taker mode. All 42 laws closed flat. The exact charges, volume at the review and mark gains agreed path by path. The resulting distributions gave 45 rational checks of the mean difference and 81 exponential loss checks within $10^{-50}$ absolute at 55 decimal digits. Both risk reversals held at offsets of $10^{-8}$ on either side in each market.
 
 ## Checking the finite pool profile
 
@@ -11845,6 +12253,34 @@ These matcher comparisons also tested foregoing the first customer, carrying the
 
 **Scope.** The paid *association* can distinguish M13 from a rule earning an ordinary size margin, even if that rule knows both marginals. In particular the conditional mark law of an extra lot in E08 is identical across reports. A fee tier, queue precedence, a funding cutoff and competing bids for a shared budget likewise give no information on this association under the stated restrictions. The report is public, so a dealer adding its sufficient statistic can remove the advantage. Nor does the maker argument establish unrestricted mixed optimality. Taking the first trade, posting that exit and skipping the later opening earns $19/8+J_a j+4/(1+W)$. This gives losses .98435227 and .98447532 at four and six ticks, below the prescribed mixed mandate's .99185135 and .99069494. The mixed frontier compares the named service policies.
 
+### Which reward forecasts can the dealer afford to miss?
+
+Consider [M13 maker](../medium/M13-marginal-rebate-dilution-in-a-finite-reward-pool.md#11-neighbours-and-when-to-choose-it) after its first post goes unfilled. The placement has cost $c$, the account is flat and its score is zero. Suppose the slot 2 decision misses dispatch with probabilities $w_l,w_h$ conditional on the low and high reports. Conditional on the report, the miss is independent of all other draws. A missed dispatch spends no further ticket, earns no points and leaves both mark changes on the calendar. Compare one epoch with a timely dealer who knows neither the report nor a proxy, can choose either clip and faces the same customers. With two points already earned both dealers abstain and get their original final reward.
+
+**Mean cash.** Let $m_1=(11p-1)/16$ be the expected second service gain from one lot at either report. From [the marginal payment](../medium/M13-marginal-rebate-dilution-in-a-finite-reward-pool.md#4-policy), two lots give $m_l=m_1-11p/288$ on low and $m_h=m_1+19p/288$ on high. Thus a timely fixed order maximizing mean uses two. M13 earns $(1-w_l)m_1$ on low and $(1-w_h)m_h$ on high in conditional expectation. Subtract the fixed alternative and weight the two reports equally. M13's whole-epoch advantage in tick-lots is
+$$
+ \frac{1-r}{2}\left(\frac{11p}{288}-w_l m_1-w_h m_h\right).
+$$
+
+**Exponential loss.** At the published reports $d_l>d_h>0$ in the [risk comparison](#when-does-the-joint-forecast-pay), so a timely fixed order minimizing loss uses one lot. Write $B_l=1-R_1$ and $B_h=1-R_1+d_h$ for the reductions in loss from successful dispatch before conditioning on fills. A miss has factor one for that service. Reinstating the failed first placement, the rival's loss less M13's is
+$$
+ \frac{(1-r)e^{gc}}{2}\left(d_h-w_l B_l-w_h B_h\right).
+$$
+Retain the prescribed clips in these tests. A missing report with enough time to place a fallback order has a different cost, as the earlier erasure calculation shows.
+
+For average miss probability $w=(w_l+w_h)/2$ the three columns substitute $(0,2w),(w,w),(2w,0)$. The entries are ties, rounded. Below a tie M13 wins under that criterion. Both $m_h>m_1$ and $B_h>B_l$, so losing only high reports gives the tightest bound for every feasible allocation at the listed averages.
+
+| Second sweep probability and test | Miss only high | Same rate | Miss only low |
+|---|---:|---:|---:|
+| $1/2$, mean | .030387 | .032070 | .033951 |
+| $1/2$, exponential loss | .033881 | .035069 | .036344 |
+| $7/8$, mean | .028000 | .029423 | .030998 |
+| $7/8$, exponential loss | .031026 | .032019 | .033078 |
+
+At $p=7/8$ and 3% average misses, the dealer still improves mean over always quoting two if the entire delay falls on low reports. Evenly spread misses reverse that result. Under either allocation it still beats one lot on exponential loss. At 3.2% the risk comparison itself reverses between the two extreme allocations. These are illustrative conditional rates, with denominator the number of second decisions following a first miss.
+
+The four [pool appointments](environment.md#a-finite-reward-pool-with-correlated-outside-scores) gave 9,504 matched histories for the three active markets and a fourth case with $r=1/2,p=1,J_a=6$. At each setting replay the joint rule, both fixed orders and suppression on either or both reports. All 24 laws agreed on settled points, holdings, marked wealth and tickets with direct calculation. Mixing the suppression laws on the sixteenth grid gave 1,156 pairs of probabilities. The means agreed exactly and the exponential loss differences agreed within $10^{-52}$ absolute using 60 decimal digits. The signs also agreed $10^{-9}$ on each side of all 24 ties.
+
 ## Checking the message allowance
 
 [M14](../medium/M14-opportunity-cost-of-the-last-message-slot.md) uses a single funded account on the [two-window clock](environment.md#two-openings-under-one-message-allowance). What happens if a dealer has cash for both opportunities and pays a tiny ticket fee? On wide, the higher early hit probability is .30 and the later one is .40. With zero charges the dealer waits if $u\le 1-.30/.40=1/4$. With the published fees and tickets the threshold is $27/98$. The chance to use the message again after a miss is zero in both cases. Removing the fee does not remove the choice.
@@ -11889,6 +12325,34 @@ With no proxy, $\pi=1/2$. The best rival waits on wide and sends early on narrow
 | Even passive odds | .98754567 | .98810555 | .98818370 | .98877798 |
 | Rare dislocations | .99563388 | .99589474 | .99604127 | .99590843 |
 
+### Can the dealer still use an unsent message?
+
+The [M14 service](environment.md#two-openings-under-one-message-allowance) separates available capital from permission to place an order. Every account in the comparison commits $40U$. The matching account starts with $20U$ against one lot in either direction and a second $20U$ stays idle. It earns nothing. The one-lot order limit and the single message imply at most one outstanding opening or position. A wider account with all $40U$ deposited and a two-lot position limit therefore admits exactly the same instructions. Replaying all 1,944 mode and market histories with this change gave identical instructions, balances after subtracting the initial deposit, holding times, price moves and payment channels. With only the single-lot deposit committed, every realized ROI and cash buffer as a fraction of capital doubles, while strict loss probabilities, standardized moments and cash gains stay fixed. These comparisons retain operating credit. [Capital convention](#edge-risk-and-tails)
+
+A sent order expiring unfilled costs a ticket and consumes the shared allowance. A late decision discarded **before dispatch** does neither. Keep the published [timing choice](../medium/M14-opportunity-cost-of-the-last-message-slot.md#4-policy) and assume that required reductions always arrive. At intended openings in slots 0 and 1 let the local discard probabilities be $w_0,w_1$, independent of each other and all market draws. Consider two responses to an early discard.
+
+* With the opening stop in force until the next visit, set $k=0$.
+* For a separate recovery test set $k=1$. Require positive confirmation of no dispatch, no obligation, flat holdings and a fresh statement with the allowance intact before the next callback. Clear the local stop only then. Evaluate the new book in slot 1. An uncertain transmission never qualifies.
+
+For a live book let $B_i=1-R_i$ be the improvement over staying flat in [maker exponential loss](#when-is-the-last-message-worth-saving). Write $\bar B_i$ for the average over the two book families with weights $a$ for narrow and $1-a$ for wide. The improvement over the whole visit is
+$$
+ \frac12\left[(1-w_0)\bar B_0+
+ \left(\frac78+k w_0\frac58\right)(1-w_1)\bar B_1\right].
+$$
+The low dryness report leads directly to waiting, with a $7/8$ chance of a live book. The other report triggers the first attempt. Its local discard can restore the late opportunity only under recovery, and then the live probability is $5/8$. Replacing $B_i$ by $V_i$ gives mean gain. If starting from scratch with known discard rates and verified recovery, a first attempt beats waiting in mean exactly when $(1-w_0)[V_0-(1-u)(1-w_1)V_1]>0$. A local discard on that attempt then leaves the same next choice as voluntary delay.
+
+The best timely rival with no forecast proxy has improvement $E[\max(B_0,3B_1/4)]$, taking the maximum **inside** the average over families. Compare this with the displayed improvement for the fixed M14 choice. The entries below are the discard probabilities where the rival catches up, rounded. M14 wins below them.
+
+| Market | Only early, stop | Only early, recover | Only late, either | Same rate, stop | Same rate, recover |
+|---|---:|---:|---:|---:|---:|
+| Frequent passive hits | .089181 | .412356 | .081279 | .042523 | .065348 |
+| Even passive odds | .094763 | .454328 | .085527 | .044954 | .069106 |
+| Rare dislocations | .131788 | .950146 | .109293 | .059745 | .092533 |
+
+Each crossing is unique. In both families $B_0>5B_1/8>0$, so even full recovery cannot make an increase in either discard rate beneficial along these paths. With both rates at 5% on Frequent passive hits, stopping puts the rival ahead by .00015242 in expected loss. Verified recovery puts M14 ahead by .00020944.
+
+The shared matcher checked 12,312 histories including the deposit comparison, the timely rival and the four combinations of local availability with a separate replay for recovery after an early discard when the late dispatch works. In 540 recovered histories the dealer sent the later order. None of the 1,134 unfilled early posts permitted a later submission. For both responses the two discard rates varied independently on the tenth grid. All 726 means agreed exactly and all 726 exponential loss improvements agreed within $10^{-52}$ absolute using 60 decimal digits. Ninety bisections on the settlement mixtures bracketed each of the 18 ties including the repeated late-only comparison.
+
 ## Checking the last eligible customer
 
 For [M15](../medium/M15-pricing-the-last-enforceable-resting-interval.md), the [two-customer calendar](environment.md#one-firm-limit-through-two-customer-times) leaves the dealer with a single commitment between the two sweeps. Replay 96 physical branches per mode and active environment. These are two displacements, two sides, two forecasts, three early quantities, two late quantities and two mark signs. Use lags $0,h/4$, with and without the final customer. Test price and lot grids $(1,1),(.02,.3),(.1,.1),(.0025,.125),(.29,.1)$ with corresponding monetary rescaling. The 17,280 visits gave 2,880 first-date partial fills, including 720 split executions. Only the withheld customer left inventory, on 3,240 visits. Every visit matched a separate signed calculation of cash, holdings, time, receipts and exposure. The 604,560 malformed report tests included removing or altering individual fill evidence. All prevented sending.
@@ -11905,7 +12369,7 @@ The day distribution was also obtained by positive convolution. Multiply 30 copi
 
 ### Can a later instruction replace a signed expiry?
 
-Use expected exponential loss at $\gamma=1/200$ per tick-lot [T §11.1]. The comparison grants extra actions to each rival. Before the current forecast, choose how many of the two available lots have long lives. Allow every earlier predictor and the current book. After the forecast, choose any subset and any order. A single lot receives one lifetime. Selecting between multiple signed deadlines for that same lot *after* the forecast implements M15's control. With probability $p$ no update succeeds between customers. Otherwise grant the dealer knowledge of $K$ and any cancellation or replenishment up to the remaining funded amount. This can improve on the physical market. Charge at most one opening ticket even if split and waive the review charge. Charge the actual closing ticket. Both dealers must close their actual fills in maker mode. Six older lots at each touch prevent a less aggressive opening from earning a better price on the four available lots. A displaced exit cannot obtain a better passive price either.
+Use expected exponential loss at $\gamma=1/200$ per tick-lot [T §11.1]. The comparison grants extra actions to each rival. Before the current forecast, choose how many of the two available lots have long lives. Allow every earlier predictor and the current book. After the forecast, choose any subset and any order. A single lot receives one lifetime. Selecting between multiple signed deadlines for that same lot *after* the forecast implements M15's control. Choose the ordered subset before learning $K$ or knowing whether review will work. With independent probability $p$ no change or fresh order reaches the book between the two customers. Otherwise disclose $K$ after the short expiry and grant any cancellation or replenishment up to the remaining funded amount, before observing $L$ or the mark. This can improve on the physical market. Charge one opening ticket exactly when the initial subset is nonempty. Refund extra split placements and all review placements, even a first entry at review. Charge the actual closing ticket. Both dealers must close their actual fills in maker mode. Six older lots at each touch prevent a less aggressive opening from earning a better price on the four available lots. A displaced exit cannot obtain a better passive price either.
 
 For each $D,u$, let $W_{n,l}$ be expected loss on $n$ final lots conditional on $L=l$, before paying the opening fee. Direct substitution gives
 $$
@@ -11939,6 +12403,39 @@ $$
 $$
 The ratio of geometric sums $(1+\cdots+t^{38})/[t^{103}(1+\cdots+t^{24})]$ decreases from $39/25$ to zero on $t>1$. Its numerator has logarithmic slope at most 38 and the denominator at least 103. Thus there is one positive tie at ratio $71/57$. The same exponential bounds locate it at $.0093859478829956<\gamma<.0093859478829959$.
 
+
+### How often can the initial expiry instruction be lost?
+
+The [M15 bound](#can-a-later-instruction-replace-a-signed-expiry) assumes delivery of the opening instruction. Contrast a missed rival review with a local failure to dispatch the original M15 order. Use the same one-visit maker comparison, no forecast proxy for the rival at commitment, $\gamma=.005/U$ and timely reductions. Let $Z_*$ be M15's loss averaged over the books and forecasts, and $R(p)$ the enlarged rival's minimum at review failure probability $p$. Give only M15 an independent probability $w$ of missing the opening. It then stays flat, with no ticket bill and loss factor one. Its advantage is
+$$
+ R(p)-Z_*-w(1-Z_*).
+$$
+Thus the maximum tolerable $w$ at equality is $(R(p)-Z_*)/(1-Z_*)$. If both dealers instead lose the entire visit together, the original gap simply scales by $1-w$.
+
+For a given displacement fix two deadline labels before the report. After the report choose a sequence of labels to submit. With $n$ submitted, $x=\min(K,n)$ execute early. On a failed review the quantity after a second customer is $y=x$ plus the number of long labels remaining after those $x$ fills. On success the best **target** at that customer is $t=x$ for strong selection and $t=2$ for weak selection, by the signs of the two marginal losses above. The target is chosen before knowing whether the customer will come. A zero initial quantity still allows fresh entry on a successful review. Including the actual opening bill, each sequence costs
+$$
+ \exp(\gamma c\,1_{n>0})\, E_K\left[
+ \frac{W_{x,0}+pW_{y,2}+(1-p)W_{t,2}}2\right]
+$$
+in the unit grid. Pair the strong and weak sequences compatible with the same initial labels. Average their two costs. With zero, one or two long labels there are respectively 3, 5 or 3 ordered subsets per report including abstention. Minimize the resulting $3^2+5^2+3^2=43$ affine functions of $p$ separately for each book, then weight by book probability.
+
+In order of increasing $p$, each entry below shows a minimizing **strong / weak** pair. S expires at the first customer, L at the second, and a dash withholds both lots. The numbers mark changes of the minimizing pair, rounded. At zero a guaranteed review allows other ties.
+
+| Market | Two ticks | Four ticks |
+|---|---|---|
+| Frequent early fills | SS / SS | LS / SL |
+| Scarce early fills | SS / SS to .125583, S / SL to .172734, then — / LL | LL / LL to .138426, L / LL to .215203, then — / LL |
+| Occasional displacement | SS / SS to .581138, then S / SL | LL / LL to .613031, then L / LL |
+
+| Initial discard probability at equality | $p=1/128$ | $p=1/2$ | $p=1$ |
+|---|---:|---:|---:|
+| Frequent early fills | .000478 | .030573 | .061147 |
+| Scarce early fills | .004043 | .086977 | .086977 |
+| Occasional displacement | .002233 | .142920 | .217820 |
+
+On Scarce early fills the rival eventually stops relying on review altogether. On a strong forecast it submits nothing, and on a weak one both lots survive. Hence the tolerable discard rate stops rising. On Frequent early fills with $p=1/128$, even one loss of initial dispatch per thousand visits gives the rival the advantage. The assumed rates are stress inputs.
+
+The six book and market combinations gave 1,836 plan tests with arbitrary review targets. Each target's loss was checked at $p=0,1$ since the difference is affine. For each candidate pair, intersect its 42 linear inequalities against the others with $[0,1]$. Twelve minimizing intervals remain, six interior switches in all. Using the degree-24 calculation above, $10^{-14}$ inside both ends of each interval the smallest separation between distinct lines was above $3.69\cdot10^{-18}$. This exceeds twice the exponential error bound. At each switch every third line was more than $1.97\cdot10^{-6}$ higher. The two crossing lines therefore exchange order within the tested offsets, with no other intervening winner. At zero the ties come from identical full early fills with successful revision. At one there is a positive gap to the next distinct line. Replaying the 1,184 matcher histories and 288 pairs of timely and withheld M15 visits gave 32 checks of the optimized loss within $2\cdot10^{-14}$ absolute. The calculator confirmed all 61 feasible signs $10^{-8}$ either side of the corresponding initial discard thresholds.
 
 ## Checking the depth filter
 
@@ -12051,6 +12548,36 @@ When $x_2\ne x_3$, the optimal choice reverses with $x_1$. Let $\pi$ be the prob
 **Reproduction.** Run the [calculator](profile.py) on the six-slot FIFO at $h=40$ seconds. Measure each limit in ticks from the current midpoint toward the far side. Enumerate early omission and offsets $-1,0,1,2,3,4$. Permit omission or $-1,0,1$ after a miss, dropping the redundant alternatives after $3,4$. Close actual fills at $0$ or $1$. These 44 schedules on all 576 signed outcomes gave 25,344 exact cash, price move and flatness checks. Weight each outcome by the indicated $(a,r)$. Group by $d$ and the available reports, minimize weighted loss over schedules within each group and run each selected policy in mixed mode. Compare all three information sets and the actual maker policy using the one-visit transform at $-.005$ and its mean at zero. The 624 conditional action risks and 32 transform or mean checks agreed to absolute error below $2.1\cdot10^{-15}$.
 
 **When does order matter even at fixed count?** On Scarce reach $(a,r)=(1/8,3/8)$ restrict both sides to maker service. At $d=6$, $W=.99964503<1$. The risk and mean cutoffs from $G=0$ and $B=0$ are .268909 and $37/133$. Both select immediate entry on $100$ and waiting on $010$ despite identical count and last size. A dealer seeing just count and last size assigns $u=9/32$ to this pair. Grouping the same signed paths by $d$, count and final bit gives calculator risk .99856282 for the best such dealer against .99855610 for M16. This smaller-reach comparison is specific to the passive role.
+
+#### What does a lost release cost after three depth reports?
+
+Keep the [M16 comparison](#how-much-is-the-earliest-depth-report-worth) with the timely dealer who knows the last two sizes. M16 maker has two opening dates and three kinds of intended submission. Denote the conditional probabilities of withholding a planned early post, a deliberately deferred first post and a retry by $x,y,t$ respectively. Use constant probabilities given the kind of instruction, independent of the future tape. All reductions are timely in this comparison. Retain the original deadlines and decision rule.
+
+* Withhold the early instruction and the entire visit earns zero. On the next callback the [policy](../medium/M16-waiting-for-executable-depth-under-hidden-liquidity-risk.py) reconstructs the decision to start early but finds no ticket, live notice or expiry. It cannot retry.
+* Withhold the first post after deliberate deferral and the visit also earns zero. No ticket was due earlier.
+* Withhold a retry and the visit earns $-c$. The first ticket went live and expired without filling. The closing appointment is unused in all three cases.
+
+Let $I$ indicate the decision to start early, $v=r(1-u)$ and $Z=E[IP(u)+(1-I)W]$ with the notation above. The first two losses change from $P(u)$ or $W$ to one. After a paid miss the loss changes from $DW$ to $D$. Thus the expected loss increases by
+$$
+ xA+yB+(1-x)tC,\qquad
+ A=E[I(1-P(u))],\quad B=E[(1-I)(1-W)],\quad
+ C=E[I(1-v)D(1-W)].
+$$
+Here $A,B,C$ are local loss differences. The factor $1-x$ excludes retries on tickets never sent. All three coefficients are positive. A timely rival of loss $R$ wins once the increase exceeds $R-Z$. For a common probability $p$ the increase is $p(A+B+C)-p^2 C$. Since $A+B=1-Z>R-Z$ and the curve is concave with zero start, there is exactly one tie in $(0,1)$. Its probability is
+$$
+ \frac{2(R-Z)}{A+B+C+\sqrt{(A+B+C)^2-4C(R-Z)}}.
+$$
+
+| $(a,r)$ | Only early $x$ | Only deferred $y$ | Only retries $t$ | Common $p$ |
+|---|---:|---:|---:|---:|
+| $(1/2,7/8)$ | .026830 | .032986 | .099181 | .012897 |
+| $(1/4,15/16)$ | .032416 | .039588 | .139145 | .015827 |
+| $(3/4,31/32)$ | .021524 | .024468 | .093939 | .010218 |
+| $(1/2,1)$ | .023896 | .027194 | .115015 | .011466 |
+
+Entries give equality rounded to six places. On Frequent reach, $I$ has probability one half. Losing 3% of early releases or 3% of deliberately deferred posts suppresses a first order on the same fraction of visits. The timely rival wins in the first case alone.
+
+**Verification.** On the unit grid at zero lag, run all 576 signed outcomes in all three modes with no suppression and separately with each of the three callbacks silenced in turn. These 6,912 [calculator](profile.py) visits matched the eight cash channels, price change and final inventory. The 1,368 nonflat visits all lost their reductions. Each saves $c+f$ plus a tick on an immediate exit, retains the mark change and requires a reconciled close before renewal. For maker, weight the histories at the four rows above. Compare the cash transform at $-.005$ with the degree-30 sum for each paid outcome on $\{0,.01,1\}^3$ and at offsets $\pm10^{-8}$ from every tie. All 140 losses agreed within $2\cdot10^{-14}$ absolute and all 32 signs matched. These probabilities stress dispatch independently of reach. The elapsed-time tests do not estimate them.
 
 ## Checking a financed disposal
 
@@ -12243,6 +12770,25 @@ For example, under Frequent blocks mixed the marked gain averages 18.87860107421
 
 Reuse exact conversions for repeated values on the same tick, quantity and time grids. Reuse the disposal table for the same immutable market, mode, schedule, mandate and forecast. Check the current position, reported fees, eligibility and receipts on every call. The 5,393 distinct inputs gave identical decisions before and after the change. A stand-alone timing run still saw an 18.302917 ms maker call despite 99th percentiles below .067 ms in all three modes. In the complete check on Python 3.9.6, maxima across 36,784 maker, 22,448 taker and 27,056 mixed calls were 9.02525, .850084 and .128041 ms respectively. Preparing the verification cases took 7.29399 seconds and peak memory at measurement was 129,564,672 bytes. Keep the 10 ms dispatch guard even on a machine passing this check.
 
+#### Can losing the intake reverse the block comparison?
+
+For the [schedule comparison](#what-is-the-disposal-schedule-worth-before-a-block-trade) an unsent intake leaves no ticket and zero gain, hence loss one. All accepted blocks must still finish flat. Keep the timely rival and Frequent blocks terms except for $a,b$. Conditional on the discount $d$ and schedule $H^k$, let $e_{dk}$ be the probability of discarding the intake before submission. Assume the discard conveys no additional information about customers or news. Write $w_{dk}$ for the probability of these terms and $L_{dk}$ for mixed M17's selected loss in the intake table. Its lead survives exactly when
+$$
+ \sum_{d,k}w_{dk}e_{dk}(1-L_{dk}) < aB(b)-(1-a)C(b).
+$$
+A discard costs most on a seven-tick discount with early cheap disposal, where M17 would have crossed. It costs least on a four-tick discount with late cheap disposal. To bound the damage given only the overall discard rate, allocate the lost probability first to the largest $1-L_{dk}$, up to that cell's mass, then to the next. Moving any positive mass from a smaller coefficient to a larger one increases loss. Reverse the order for the smallest damage.
+
+| $(a,b)$ | Most costly first | Uniform rate | Least costly first |
+|---|---:|---:|---:|
+| $(63/64,1/2)$ | 328.94 | 335.51 | 1,261.10 |
+| $(63/64,3/4)$ | 14.93 | 15.30 | 57.25 |
+| $(127/128,1/4)$ | 40.40 | 40.80 | 154.89 |
+| $(255/256,7/8)$ | 384.11 | 391.05 | 1,472.62 |
+
+Each number gives the overall lost intakes per million visits at equal expected loss, rounded. In both extreme columns the first cell alone suffices. On Frequent blocks at 500 lost intakes per million visits, restricting discards to the four-tick offers at a constant conditional rate of .032 preserves M17's lead. Spreading them uniformly reverses it. If the same independent discards affect both dealers, the original difference simply scales by the probability of timely entry.
+
+**Check.** Run the mixed policy on each of the 512 signed outcomes with and without permission to dispatch at intake. The 1,024 settlements agree with the conditional cash laws. All suppressed visits finish flat with no payment despite the mark changes. Use the [one-visit transform](profile.py) on the four mixtures for the timely rival and 65 M17 laws. Test uniform discards and discards confined to either discount or either extreme cell at the tie and $10^{-8}$ either side in conditional probability. Include all five 500-per-million cases on Frequent blocks. All 40 signs matched the rational sums and loss errors were below $2\cdot10^{-15}$. The rates are sensitivity thresholds. A lost reduction that leaves stock cannot be compared on this flat mandate.
+
 ## Checking the replenishment decision
 
 [M18](../medium/M18-competing-with-replenishment-through-displayed-supply.md) sends an order before the only proposal. Check its effect after counting the effective displayed depth. At the retry require both the expired dealer order's removal and any actual outside addition. Changing reported depth and both matching touch fields together used to evade a check against only the private history. An offered old fill with the expired ticket's identifier could also pass. Reconcile the public events and require any carried fill to precede this visit and the submitted ticket. This blocked all 24 altered retry reports on both sides, with and without a refill, at zero and maximum lag. At reduction the authorized order follows a reconciled private fill and confirmed inventory.
@@ -12391,6 +12937,21 @@ The last two rows test the boundary and reversal as the target falls. If the riv
 
 **Reproduction.** In [RefillRound](profile.py) use wait, best, second, one tick deeper and IOC. For the four first actions allowing a retry, give independent choices from those five for each later rival outcome. A first IOC ends entry. Test both closing roles for each plan. This gives $2(4\cdot5^2+1)=202$ plans. For each of two directions, two distances, two response types, four proposal intervals, two customer times and three shocks, compare actual cash and the residual position with a signed transaction ledger. The 38,784 settlements matched, as did 192 additional marked-hold cases. For every plan, distance and response type form a one-state AdditiveKernel on 240-second payments $(H-Y)^+$. Minimize after weighting the types for each possible first action. All 808 conditional costs at $H=21/4$ and aggregate risks at 24 target and probability combinations matched direct rational enumeration within $10^{-14}$.
 
+#### Which replenishment queue can tolerate a missed retry?
+
+Use the [shortfall comparison](#what-is-the-value-of-knowing-whether-other-dealers-will-refill) with the same timely rival. Withhold only requested retries after a submitted first post has expired. Do not interrupt the reduction or the first order following deliberate deferral. In mixed mode the relevant post occurs at $D=5$ on strong response. Its expiry requires the later sweep, of probability $3/4$. The earlier display has already changed the probability of an outside addition to $43/64$.
+
+With conditional probability $x$ discard the new join when no supplier has appeared. With probability $y$ discard the IOC when the supplier is present. Neither event may predict the news within its queue. The discarded visit earns $-5/8$ in either case. Sending adds $27/8$ in conditional mean in the first queue, $19/8$ in the second. The best possible gain after paying the expired ticket is $39/8<H$, so the cap changes neither difference. The increase in expected shortfall is exactly
+$$
+ ab\,\frac34\left(\frac{21}{64}\frac{27}{8}x+
+                    \frac{43}{64}\frac{19}{8}y\right).
+$$
+Subtract it from the timely rival's excess shortfall above. At $a=7/8,b=1/2,H=21/4$ the lead disappears at $x=4/243$ if only joins are lost, at $y=28/2451$ if only IOCs are lost and at $x=y=7/1038$ for equal conditional rates. For example, discarding one retry in 160 on average gives opposite choices. With $(x,y)=(2/105,0)$ the rival wins by .00093994 tick-lots. With $(0,2/215)$ M18 wins by .00111084. The clear queue is rarer but each lost order there costs more.
+
+**Check.** At lags zero and 15 seconds on Costly retry, run all three modes on each of the 192 signed outcomes. Use timely dispatch, suppress dispatch at the second opening in turn at depths one and two (including delayed first orders in this wider test), and separately withhold the first order wherever scheduled. All 4,032 [settlements](profile.py) agreed with the signed ledger. In 60 checks without the first order the later book showed an extra supplier on an unchanged proposal. A missing ticket precludes an assumed expiry and retry. The 48 mixed checks discarding a genuine retry retained exactly the first charge.
+
+Price the 202 rival plans at the three displayed mixtures for $H=21/4$ and also at $H=41/8,11/2$ on the first mixture. Check all three equality cases in each market and $10^{-8}$ on either side of each conditional probability. The 53 shortfall values, including the five rival optima and three allocations of one discard in 160, matched the exact sums within $10^{-14}$.
+
 ## Checking paid queue priority
 
 [M19](../medium/M19-fee-for-priority-in-an-eligible-recent-queue-suffix.md) starts with one useful priority payment. Under its chosen launch policy every maker and mixed history consumes at least .3 of an initial .5 token at par. None can afford a later rank improvement. Every lower bid is dominated by zero. Taker keeps the full stake, with no use for it in this mode. Thus the [calculator](profile.py) needs only the first-visit indicator and the prior mark after that. Replacing an unspendable residual by .2 in the continuing simulation preserves every subsequent increment and occupation time. Do not change opening wealth or the capital denominator. Abort compilation if an opening maker or mixed plan could leave more than .2. A larger budget or a different launch policy needs another reduction or an explicit balance state.
@@ -12458,7 +13019,7 @@ For each sign, rate $1,312500,468750,10^8$ and quantity 1, 2 or 3, compare expir
 
 ### Can the dealer pay twice?
 
-For [M19](../medium/M19-fee-for-priority-in-an-eligible-recent-queue-suffix.md) the opening image at one second contains two earlier additions at the same price. Their rates follow the public schedule. At application the first is either 410–470 ms or 200–260 ms old. The second is 100–160 ms old. Only the younger first order can lose priority to a higher bid. Ties remain behind the earlier order. If the customer stops just in front of an unpaid post, remove the remainder by expiry before the outside quote is reset. Otherwise the reset can fabricate a fourth execution for a three-lot customer. [D:Hyperliquid, Priority fees] [T §2.5]
+For [M19](../medium/M19-fee-for-priority-in-an-eligible-recent-queue-suffix.md) the opening image at one second contains two earlier additions at the same price. Their rates follow the public schedule. At application the first is either 410–470 ms or 200–260 ms old. The second is 100–160 ms old. A higher priority payment can overtake the second order in either case. It can overtake the first only at 200–260 ms. Ties remain behind the earlier order. If the customer stops just in front of an unpaid post, remove the remainder by expiry before the outside quote is reset. Otherwise the reset can fabricate a fourth execution for a three-lot customer. [D:Hyperliquid, Priority fees] [T §2.5]
 
 The four possible balances after a paid start are $.5-Pp/10^8\in\{.0125,.05,.175,.2\}$. Even at the lowest price 96 the cheapest improvement costs $.3$. Smaller bids give no improvement. Unspent units remain in wealth and cannot finance a trade. Thus all these balances induce the same continuing orders and gains. Taker keeps the full endowment. The price increment still depends on the previous mark because the flat reset is a price movement.
 
@@ -12466,6 +13027,12 @@ The four possible balances after a paid start are $.5-Pp/10^8\in\{.0125,.05,.175
 * Test abstention and all permitted roles. At launch also test each of the two threshold rates and one integer unit either side. Allow both closing roles in mixed mode. The 41,904 settlements at the same delays and interruption included 8,640 paid starts, of which 3,456 missed. These are counts over alternatives. The probability of a miss under the selected paid start is $(1/8+1/32)/2=5/64$.
 * The next higher binary lag after .06 s and $-10^{-6}$ s were refused before the first callback on all 6,048 trials. At the endpoint lags, deduplicate by delivered state within preset and mode. On 192 active opening views and 1,032 active reductions, all 84,840 mutations of timestamps, public opening events, account, price ladder, stake, ticket or fill evidence prevented dispatch.
 * Run a single account from each opening side and age in each case. Set launch volume to one for a short and four for a long, with $z=-1$. Then shuffle all 96 operating outcomes successively for the three lags in increasing order. Use Python seeds 190100–190135 in preset, mode, side $(-1,+1)$ and age (locked, young) order. Keep the actual terminal mark, cash, stake, sequence and previous fill. Across 10,404 visits the 36 accounts submitted 13,884 orders and completed 5,208 pairs. The 24 maker and mixed accounts paid exactly once each. All 8,605 substitutions of a current-visit date on an old fill at opening and 5,172 substitutions of an old fill at reduction were refused.
+
+**When does the first payment change?** Keep $f=1/8$, $c=1/16$ and the launch volume law. Write $v=J\eta$ and measure $P$ in ticks. For maker and mixed, the [opening scores](../medium/M19-fee-for-priority-in-an-eligible-recent-queue-suffix.md#4-policy) use $g=59/16-v/2$. Low beats free precisely when $g>P/80$ since the extra quarter of reach costs $P/320$. When both additions are eligible, high beats low precisely when $g>P/60$ since the further $3/32$ of reach costs $P/640$. At equality the cheaper rate wins. Free beats an immediate buy or sale for $g\le 8/3$ because $5g/8\ge g-1$. At larger $g$ low beats the immediate trade since $1-g/8-P/320>0$ over the launch range. Whenever low beats free, its score is positive.
+
+The largest nominated price is 104. Thus all posted rates have their original values for $v<469/120$, obtained from $g>104/60$. At equality the young sell order switches to low. Through $469/120\le v<191/40$ every path still pays at least .3, since $g>104/80$, but the launch probabilities and payments require repricing. At $v\ge191/40$ a sell launch no longer pays for rank. At that price high cannot beat low even if both rivals are eligible. The dealer keeps the full half token on that side, so an exhausted balance can no longer represent every continuing state. For instance at $J=9,\eta=7/8$ even the gross margin is negative and both modes omit the launch.
+
+For each integer $J$ from one through nine, check $\eta=1/8,7/8$ and every admissible threshold in $v$ at equality and $10^{-12}$ to either side. Enumerating all rates and the allowed roles gave the same winner on 408 menus. With one or four customer lots, positive news and lags zero or 60 ms, 1,344 placements left the permitted residual and the [funding check](profile.py) rejected all 288 attempts to carry an unpaid start into the depleted state. The published launch uses $v\le9/8$. Changes in the operating sensitivities hold its balance class fixed.
 
 ### What if the last customer disappears?
 
@@ -12507,7 +13074,7 @@ B_0(x) B(x^5)^{n-1}
 $$
 gives probability at ROI $k/1640$. Indeed, a launch index $j$ and operating sum $h$ add to $j+5h$ on the finer grid, with independent probabilities. The month has one launch and $359+29(360)=10{,}799$ ordinary visits. Repeating the first day's law thirty times changes expected ROI by $29(E[L]-E[Y])/20.5$. For Rare reach maker the two means are $2545/1024$ and $15/128$, giving an overstatement of $70325/20992$ ROI.
 
-Paid launch costs in eightieths are 24, 26, 36 or 39. All other cash flows are multiples of five in those units. Hence maker and mixed can end only at residues 1 and 4 modulo five. Zero is impossible. In taker the highest loss is $-U/8$ and zero occurs. Including zero would raise taker loss probabilities by 0.0275% to 3.05%.
+Paid launch costs in eightieths are 24, 26, 36 or 39. All other cash flows are multiples of five in those units. Hence maker and mixed can end only at residues 1 and 4 modulo five. Zero is impossible. In taker the negative gain closest to zero is $-U/8$. Zero also occurs. Including zero would raise taker loss probabilities by 0.0275% to 3.05%.
 
 The last loss in the paid modes is $-U/80$ except in Rare reach mixed at thirty days. There each operating increment in eightieths is 50 modulo 160. The launch law shifted by $359(50)$ gives residues $1,121,124,134,136,146,149,159$ modulo 160. Another $10{,}440(50)$ shifts them by 80, leaving $41,44,54,56,66,69,79,81$. The final negative occupied cell moves from $-1$ to $-79$. The calculator still integrates every negative grid cell, including the empty cells near zero.
 
@@ -12563,6 +13130,24 @@ Randomization cannot improve this conditional minimum. It is positive exactly wh
 Every useful payment leaves at most $0.2U$, below the next useful charge of at least $0.3U$. With identical continuation the wealth transform over $n\ge1$ visits is $B_0(\theta)B_{\rm op}(\theta)^{n-1}$, where $B_0$ is the launch transform. Only a finite gain comes from priority. Its mean contribution per second vanishes as $n$ increases. A dealer conserving the stake for a later opportunity would require a separate balance state and a different comparison.
 
 **Reproduction.** In [SuffixRound.settle](profile.py) enumerate $J=1,\ldots,9$, both sides, both ages, four sizes, three shocks and ten entries. Use omission, IOC, zero priority, each threshold and one rate unit on either side of each, and the highest affordable rate. Compare all 4,320 settlements with an independent signed cash and stake ledger. At $J=5$ and lags of 0, 30 and 60 ms, compare 1,440 pairs of closing choices and check 864 additional placements one and two ticks deeper at rates $0,p_L,p_H$. All reconciled within $10^{-14}$ tick-lots. For every conditional plan and the three aggregate choices at each $J$, one-state AdditiveKernel means over 240 seconds for $Y$ and $(H-Y)^+$ matched rational enumeration. The installed policy also matched the ledger on all 3,888 first visits over nine jumps, three modes, three lags and 48 physical outcomes.
+
+#### What happens if the paid launch never leaves the dealer?
+
+In the [first-visit comparison](#what-are-the-timestamps-of-the-two-rival-orders-worth) a withheld launch gives zero gain, with the full half token unspent. An expired post pays both its ticket and its priority fee. Only the latter of these two outcomes can enter the depleted maker or mixed state. If the dealer misses its launch, stop before projecting later visits. Resuming with normal customer sizes and spendable stake would require valuing the remaining balance under that law. Repeating the unusually deep launch customer would change the market.
+
+Denote the selected capped gain by $V_{Pi}$ at price $P$ and age category $i$. It equals $V_L$ if locked, $V_L+A$ if young. Write $V_* = \sum_{P,i} V_{Pi}/4$ and let $V_R$ be the timely rival's expected capped gain. Conditional on these four cases, a discard with probability $e_{Pi}$ independent of customer volume and news increases M19's shortfall by $\sum_{P,i} e_{Pi} V_{Pi}/4$. Compare this with $V_*-V_R$. For a common probability the tie is $1-V_R/V_*$. Keep all reductions timely.
+
+| News size $J$ | Against a payer without age information | Against ordinary orders |
+|---|---:|---:|
+| 1 | .027045 | .112914 |
+| 5 | .030327 | .142345 |
+| 7 | .022976 | .186994 |
+| 8 | .016710 | .156636 |
+| 9 | .006810 | .108669 |
+
+On Split entry ($J=5$) a 6% discard rate confined to young additions loses to the uninformed payer. Confined to locked additions, the same 6% rate retains the lead. Both rules lose 3% of all openings. The young lot is the one a higher rate can overtake. Neither rule loses to the ordinary rival.
+
+**Verification.** For $J=1,\ldots,9$ on the unit grid, run all 48 launch outcomes at lags zero and 60 ms in each mode. Dispatch normally, withhold the opening or withhold the reduction. All 7,776 [settlements](profile.py) matched paid gain, remaining stake, price change and position. Each of the 1,728 withheld maker and mixed openings failed the check for entering the depleted state. All 1,944 residual positions arose after withheld reductions. Each retains the opening costs and news, saving the exit ticket and fee plus the crossing tick on a taker exit. For each rival apply a uniform discard rate to all openings, young only, locked only, the highest value case or the lowest value case. The 270 calculator shortfalls agreed with the rational sums within $10^{-14}$ at the 90 ties and $10^{-8}$ to either side in conditional probability. All 180 signs agreed.
 
 ## Checking orders before fill confirmation
 
@@ -12664,3 +13249,30 @@ For 297 conditional action laws and 153 aggregate laws, verify the first four cu
 ### Replacement decision deadlines
 
 On Darwin arm64, Python 3.9.6, each complete timing pass covered 22,256 maker, 21,680 taker and 22,256 mixed decisions including both admission lags. The first individual check reached 8.39046 ms. A second check stopped after a 14.8423 ms mixed call, above 10 ms. That run recorded elapsed time only. Its cause is unknown. Two instrumented repetitions timed each call on both clocks. With the action menu warm, maximum elapsed and thread times were 1.650208 and .270166 ms. Clearing the action cache before each of the sixteen repetitions gave maxima .353333 and .216917 ms. The full check on the unchanged rules then passed with a maximum of 8.97325 ms, peak sampled process memory of 132,907,008 bytes and preparation in 2.142 s. Both completed checks reproduced all 33 market and mode profiles and 271 formula comparisons. Leave automatic collection enabled. As in the [deadline rule](easy-audit.md#decision-deadlines), suppress any instruction that misses its send time and reconcile all earlier risks. The measurements establish no guaranteed bound on host scheduling.
+
+#### Is a dropped replacement equivalent to choosing zero?
+
+In [M20](../medium/M20-sizing-a-replacement-against-an-uncertain-cancel-outcome.md), withhold a positive replacement at $.85h$ after dispatching the original ticket and any required cancellation. Keep the dealer's intent separate from its transmission record. The old order might already have filled. Its ticket, its cancellation if passive and its actual executions remain payable.
+
+**Installed rule.** At reduction the policy reconstructs the intended positive size but finds no new ticket. The receipt test withholds the reduction and suspends the service. With no separate intervention, the mark gain including payments at the end of the visit is
+$$
+ X(D-e-f+Jz)-(2-e)c,\qquad q=\epsilon X
+$$
+in tick-lots and lots respectively, where $e=1$ for taker and zero otherwise. A passive residual on the original ticket still requires its cancellation evidence. Retain the position and reconcile before any further order. There is no automatic flat restart.
+
+For mixed Thin service let $u_0,u_1$ be the conditional discard probabilities at the first two release classes, independent of fills and news within each. Class two plans no replacement. The discard event has probability $(u_0+2u_1)/4$. The probability of a nonzero residual caused by this failure is
+$$
+ \tfrac14 u_0\tfrac{2}{8}+\tfrac12 u_1\tfrac{7}{8}
+ =\frac{u_0+7u_1}{16}.
+$$
+Its contribution to unconditional mean absolute residual is $(3u_0+16u_1)/32$, using conditional means $3/8$ and one. With equal discard probabilities, two thirds of the dropped replacements leave stock. Even an empty residual does not establish that all receipts have arrived.
+
+**Separate recovery test.** Suppose the sender can prove local non-transmission, preserve the old ticket's history and authorize a reconciled close on the original dates. Only for this test, use the [no-replacement plan](#the-value-of-the-old-transmission-time) at both disposal callbacks. Require the actual old fills and terminal evidence, including the cancellation on any remaining post. A transport timeout alone is insufficient.
+
+In the shortfall table the differences between waiting and the chosen IOCs are $7365/4096$ and $3586/4096$. Hence the recovered policy still beats the timely one-lot rival exactly when
+$$
+ 7365u_0+7172u_1<1559.
+$$
+For equal probabilities the tie is $1559/14537$, about 10.72%. This threshold requires the separate recovery and has no application to the unclosed positions above.
+
+**Verification.** For each of the three markets and modes, at initial lags zero and three seconds, run all 108 signed outcomes under normal service, confirmed local suppression with the installed receipt test, and suppression with the separate recovery. The [calculator](profile.py) reproduced gain, mark changes and residuals in 5,832 visits. Sum the residence times with `math.fsum` to retain 240 seconds across fractional endpoints. The installed check stopped 1,584 otherwise intended replacements, of which 1,056 left a position. Every recovery closed flat. Reweight Thin service at $r=1/8,1/4,1/2,4915/18723$. Check loss at each single-class tie and the common tie and $10^{-8}$ on both sides. All 36 values agreed within $10^{-14}$ with the rational sums.

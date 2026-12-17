@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Tier and class | medium, J |
-| Signature | Earn the spread on a later executable lot when adverse price/depth slippage at current effect is too likely<br>Delivered valuation reduced by posterior expected cost of unusable depth at the proposed action time<br>Public time-stamped depth/trade sequence; innovation state is not delivered; cost of waiting advances on the same clock<br>Start or defer a firm quote or eligible IOC for one interval using the inferred risk of unusable depth<br>Nominate side and lot before the observation period and retain actual inventory through deferrals<br>One CLOB with changing latent liquidity or volatility<br>Predictive state filter for acquisition timing, including opportunity cost of delay |
+| Signature | Earn the spread on a later executable lot when adverse price/depth slippage at current effect is too likely<br>Delivered valuation reduced by posterior expected cost of unusable depth at the proposed action time<br>Three dated public sizes on the nominated side, the withdrawal law and the cost of waiting for the next price<br>Start or defer a firm quote or eligible IOC for one interval using the inferred risk of unusable depth<br>Nominate side and lot before the observation period and retain actual inventory through deferrals<br>One CLOB with changing latent liquidity or volatility<br>Predictive state filter for acquisition timing, including opportunity cost of delay |
 | Requires | P1 linear perpetual, continuous FIFO, dated outside sizes and mark, IOC, post-only, reduce-only, inclusive expiry and private reports. DepthSession and DepthRound. |
 | Classes | Positive skew in active cases<br>Negative decision curvature, no positive relaxation horizon<br>Bounded fixed-date tails<br>Active latency class min on aligned rational timers<br>One nominated lot including commitments |
 | Sources | [T §1.5] [T §2.2] [T §2.5] [T §2.6] [T §3.3] [T §4.7] [T §5.3] [T §11.1] [T §11.3] [T §20.4] [L1 pp. 97–100] [arXiv:2011.10930 pp. 3–12] |
@@ -82,6 +82,7 @@ On receipt match identifier and terms, debit actual fees and update inventory on
 On the first eligible timer after report three apply section 4.
     If released, send one lot and retain its signed terms and submission time.
 At each cutoff process withdrawals, effects, customer and expiry in that order.
+    If released but never sent, skip the remaining openings this visit.
 At the late callback verify the new midpoint, mark and absence of live orders.
     If filled, wait for reduction. If a first post missed, require live then expired.
     If flat and eligible, send one new opening. Retain this ticket instead.
@@ -260,7 +261,7 @@ At frozen dispatch rules $P<B$ loses money. On Scarce reach maker the zero is ne
 
 [Single-visit wallet tests](../framework/metrics.md#how-often-is-the-margin-allocation-insufficient-for-reduction) require up to $25.7U$ for maker and mixed and $26.575U$ for taker at the initial mark. The $20U$ margin denominator alone can leave a closing order unfunded. No finite initial wallet guarantees indefinitely repeated service. Translation can reach nonpositive prices in the additive model. Stop before violating the venue's actual price domain.
 
-Use one ordinary 16–32 GB machine. Three updates and at most two current notices take constant time and space. Reuse up to 16 validated visit calendars, 64 predictions and 96 conditional decisions keyed by their exact inputs. Validate all current receipts, timestamps and prices even on a hit. There is no offline policy solve. Allow 10 ms per decision, under 8 GB working memory and under 30 minutes of offline work on eight cores. The latency class is min. [Timing checks](../framework/metrics.md#checking-the-depth-filter) include late calls under load. Suppress dispatch after the reserved deadline. Missed calls can invalidate the promised offset.
+Use one ordinary 16–32 GB machine. Three updates and at most two current notices take constant time and space. Reuse up to 16 validated visit calendars, 64 predictions and 96 conditional decisions keyed by their exact inputs. Validate all current receipts, timestamps and prices even on a hit. There is no offline policy solve. Allow 10 ms per decision, under 8 GB working memory and under 30 minutes of offline work on eight cores. The latency class is min. [Timing checks](../framework/metrics.md#checking-the-depth-filter) include late calls under load. Suppress dispatch after the reserved deadline. A [withheld opening](../framework/metrics.md#what-does-a-lost-release-cost-after-three-depth-reports) costs no ticket. A withheld retry leaves the charge for the first post. Missed calls can invalidate the promised offset.
 
 ## 11. Neighbours and when to choose it
 
