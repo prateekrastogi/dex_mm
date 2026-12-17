@@ -14363,6 +14363,273 @@ def ordered_service_close(env, mode, policy, first):
 
 
 @dataclass(frozen=True)
+class ProbeSession(_ScheduledFIFO):
+    """A private admission decision and two signed, price-sensitive opportunities."""
+    distance: int
+    activity: Fraction
+    early: Fraction
+    survival: Fraction
+    late: Fraction
+    reach: Fraction
+    admission: Fraction = Fraction(3, 4)
+    slot = 80
+    slots = 3
+    cutoff_quarters = 3
+
+    def __post_init__(self):
+        if not _integer(self.distance) or not 0 <= self.distance <= 6:
+            raise ValueError("late concession outside the posted menu")
+        object.__setattr__(self, "distance", int(self.distance))
+        for name in ("activity", "early", "survival", "late", "reach", "admission"):
+            x = getattr(self, name)
+            if not _band_input(x) or not 0 <= x <= 1:
+                raise ValueError("invalid probe probability")
+            object.__setattr__(self, name, _band_number(x))
+        if not 0 < self.reach < 1:
+            raise ValueError("finite positive decay required")
+        self._check_clock()
+
+    def touch(self, stage, mark, side):
+        if stage == 2:
+            return Touch(mark-1, mark+1, 2, 2)
+        near = mark-side*(1 if not stage else self.distance)
+        low, high = sorted((near, near-3*side))
+        n = stage+1
+        return Touch(low, high, n, n)
+
+    def responses(self, d, reach):
+        """Joint report weights under adverse and favorable signs, conditional on each sign."""
+        if d == 0:
+            return {"idle": (1, 1)}
+        if d not in (1, 2, 3):
+            raise ValueError("unknown diagnostic price")
+        a = self.admission
+        bad = self.activity*(self.survival, self.early, self.early*reach)[d-1]
+        good = bad*reach**(1+(d == 3))
+        return {"denied": (1-a, 1-a), "hit": (a*bad, a*good),
+                "miss": (a*(1-bad), a*(1-good))}
+
+    def available(self, index, reach):
+        """Mass at zero, one or two lots at the tested late price, before clipping."""
+        if index == -1:
+            return (1, 0, 0)
+        if index not in (0, 1, 2):
+            raise ValueError("unknown late price")
+        p = self.activity*(self.survival, self.late, self.late*reach)[index]
+        return 1-p, p/4, 3*p/4
+
+
+def probe_preset(name, *, distance, activity, early, survival, late, reach, adverse, move,
+                 fee=.125, message=.125):
+    law = ProbeSession(distance, activity, early, survival, late, reach)
+    base = _inventory_service_market(maker=fee, taker=fee, message=message, decision=law.at(3))
+    return replace(base, name=name, customer_demand=law, half_spread=1.5, size_benchmark=2.,
+                   size_at_depth=2, size_law=((1, .25), (2, .75)), kappa=-log(float(law.reach)),
+                   informed_probability=.5, informed_move=adverse, news_move=move, dislocation=0.,
+                   signal_rate=0., reversion=0., max_orders=1, max_messages=1, initial_margin=.2,
+                   maintenance_margin=.1, snapshot_interval=law.slot, message_window=law.slot,
+                   observation_delay=law.at(.25), effect_delay=law.at(.25))
+
+
+class ProbeReport(NamedTuple):
+    """One reconciled instruction. The print and the private notice cover the same fill."""
+    submitted: float
+    order: Instruction
+    live: Optional[float]
+    final: float
+    denied: bool
+    trade: Optional[PublicTrade]
+    fee: float
+
+
+class ProbeWindow(NamedTuple):
+    """A dated outside image and the terminal records for all earlier slots in this visit."""
+    time: float
+    source: float
+    side: int
+    mark: int
+    opening: int
+    touch: Touch
+    inventory: int
+    history: tuple
+    pending: tuple = ()
+    stopped: bool = False
+    lag: Union[float, Fraction] = 0.
+
+
+class ProbeOutcome(NamedTuple):
+    weight: Fraction
+    cash: tuple
+    move: int
+    exposure: int
+    quarters: tuple
+    history: tuple
+
+
+class ProbeRound(_ScheduledRound):
+    """Price-time execution, private admission and mandatory funded close on the P1 grid."""
+
+    def states(self, env):
+        law = env.customer_demand
+        if (not isinstance(law, ProbeSession) or env.decision != self.block_seconds
+                or self.block_seconds != law.at(3) or env.grid.tick != 1 or env.grid.lot != 1
+                or env.grid.minimum_size > 1 or env.grid.minimum_notional or env.grid.price_origin
+                or env.matching != "continuous" or env.batch_interval or env.half_spread != 1.5
+                or env.size_benchmark != 2 or env.size_at_depth != 2
+                or env.max_messages != 1 or env.max_orders != 1 or env.observation_delay != law.at(.25)
+                or env.effect_delay != law.at(.25) or env.snapshot_interval != law.slot
+                or env.message_window != law.slot or env.kappa != -log(float(law.reach))
+                or env.informed_probability != .5 or env.size_law != ((1, .25), (2, .75))
+                or env.maker_fee != env.taker_fee or min(env.maker_fee, env.new_cost) < 0
+                or env.capital_mark != 100 or env.initial_margin != .2 or env.maintenance_margin != .1
+                or any(x < 0 or x % 1 for x in (env.informed_move, env.news_move))):
+            raise ValueError("expected the funded three-slot probe law on the unit contract")
+        if any((env.sigma, env.informed_by_size, env.hit_intercept, env.funding_cap, env.news_rate,
+                env.liquidation_rate, env.drift_amplitude, env.reversion, env.dislocation,
+                env.displayed_supply, env.passive_priority, env.hedge_depth_recovery)):
+            raise ValueError("unexpected intervening process")
+        return (0,)
+
+    @staticmethod
+    def _order(view, env, mode, intents):
+        i = len(view.history)
+        if not intents:
+            if i == 2 and view.inventory:
+                raise ValueError("uncovered closing position")
+            return None, 0 if not i else -1
+        if len(intents) != 1:
+            raise ValueError("one nominated order per appointment")
+        intent, = intents
+        e = -view.side if i == 2 else view.side
+        close = view.source+3*env.customer_demand.slot/4
+        if (not isinstance(intent, QuoteIntent) or intent.side != e or intent.priority_rate
+                or intent.expiry_clock != "time" or intent.good_through != close
+                or intent.reduce_only is not (i == 2)):
+            raise ValueError("invalid side, expiry or reduction")
+        ticket = mode_order(mode, e, intent.reservation, intent.size, view.touch, env.grid,
+                            env.trading_fee("maker"), env.trading_fee("taker"), intent.reduce_only, close)
+        if ticket is None:
+            raise ValueError("nonmarketable immediate instruction")
+        distance = e*(view.mark-ticket.limit)
+        if i == 2:
+            if ticket.lots != abs(view.inventory) or distance != -int(mode == "taker"):
+                raise ValueError("closing order does not match the position and role")
+            return ticket, -1
+        a = distance-(env.customer_demand.distance if i else 1)
+        if (a not in (0, 1, 2) or (ticket.kind == "ioc") != (a == 0)
+                or not 1 <= ticket.lots <= min(i+1, 2-abs(view.inventory))):
+            raise ValueError("ineligible opening price, size or role")
+        return ticket, distance if not i else a
+
+    @staticmethod
+    def _match(view, env, order, denied, amount):
+        if order is None:
+            return None, 0, 0
+        due = env.effect_at(view.time)
+        if denied:
+            return ProbeReport(view.time, order, None, due, True, None, 0.), 0, 0
+        post = order.kind == "post_only"
+        contra = view.touch.ask if order.side == 1 else view.touch.bid
+        # A post is strictly inside. The surviving contra count is immaterial
+        # to its admission. No crossing is possible even at the original size.
+        depth = ((contra, view.touch.ask_lots if post else amount, False),)
+        trades, live = match_at_effect(order, depth, current_position_lots=view.inventory, time=due)
+        if post:
+            if live != order.lots:
+                raise ArithmeticError("post failed to reach the front of the improving price")
+            k, = allocate_lots((live,), amount)
+        else:
+            k = sum(size for _, size in trades)
+        when = order.good_through if post else due
+        trade = PublicTrade(when, -order.side if post else order.side, order.limit, k) if k else None
+        receipt = ProbeReport(view.time, order, due if post else None, when, False, trade,
+                              float(k*_band_number(env.maker_fee)))
+        return receipt, order.side*k, 3 if post else 2
+
+    @staticmethod
+    def _cash(view, env, order, change):
+        pieces = fill_attribution(view.inventory, change, order.limit if order else view.mark,
+                                  view.touch.midpoint(env.grid), view.mark, 0, env.maker_fee,
+                                  decimal_bill=True)
+        pieces["messages"] = -_band_number(env.new_cost) if order else 0
+        return tuple(pieces.get(label, 0) for label in ProbeRound.channels)
+
+    def visits(self, env, mode, decision, *, trace=None):
+        """Branches conditional on surviving depth or the tested limit. Unseen depth is integrated out."""
+        self.states(env)
+        law = env.customer_demand
+        mark = int(env.capital_mark)
+        def send(i, side, m, q, history):
+            view = ProbeWindow(law.at(i+.25), law.at(i), side, m, mark, law.touch(i, m, side), q, history)
+            order, index = self._order(view, env, mode, decision(view, env, mode))
+            if trace is not None:
+                trace(view, order)
+            return view, order, index
+
+        for e in (1, -1):
+            v0, o0, d = send(0, e, mark, 0, ())
+            for event, weights in law.responses(d, law.reach).items():
+                if not sum(weights):
+                    continue
+                r0, q, t0 = self._match(v0, env, o0, event == "denied", int(event == "hit"))
+                c0 = self._cash(v0, env, o0, q)
+                v1, o1, a = send(1, e, mark, q, (r0,))
+                for n, mass in enumerate(law.available(a, law.reach)):
+                    if not mass:
+                        continue
+                    r1, k, t1 = self._match(v1, env, o1, False, n)
+                    c1 = self._cash(v1, env, o1, k)
+                    held = q+k
+                    for z, w in zip((1, -1), weights):
+                        if not w:
+                            continue
+                        for j in (-1, 1):
+                            move = e*int(j*env.news_move-z*env.informed_move)
+                            v2, o2, _ = send(2, e, mark+move, held, (r0, r1))
+                            r2, reduction, t2 = self._match(v2, env, o2, False, 2)
+                            if reduction != -held:
+                                raise ArithmeticError("unsettled lot at the next opening")
+                            c2 = self._cash(v2, env, o2, reduction)
+                            cash = [sum(values) for values in zip(c0, c1, c2)]
+                            cash[self.channels.index("inventory_mark")] += held*move
+                            history = (r0, r1, r2)
+                            paid = sum(-r.order.side*r.trade.lots*r.trade.tick-_band_number(r.fee)
+                                       for r in history if r and r.trade)
+                            paid -= _band_number(env.new_cost)*sum(r is not None for r in history)
+                            if paid != sum(cash):
+                                raise ArithmeticError("probe statement failed cash reconciliation")
+                            times = ((0, t0), (q, 4+t1-t0), (held, 4+t2-t1), (0, 4-t2))
+                            yield ProbeOutcome(Fraction(w*mass, 8), tuple(cash), move, held, times, history)
+
+    def branches(self, state, env, mode, decision):
+        if state != 0:
+            raise ValueError("a diagnostic visit must start flat")
+        for result in self.visits(env, mode, decision):
+            yield MarketBranch(0, result.weight, result.cash, result.move)
+
+    def timing(self, env, mode, algorithm):
+        held = {}
+        constant = True
+        decision = algorithm(env.customer_demand, env, mode)
+        for row in self.visits(env, mode, decision):
+            constant &= not any(row.history)
+            for q, duration in row.quarters:
+                if duration:
+                    held[q] = held.get(q, 0)+row.weight*duration/12
+        if sum(held.values()) != 1:
+            raise ArithmeticError("missing probe holding time")
+        options = dict(calendar_inventory={q: float(p) for q, p in held.items()},
+                       inventory_extrema=max(map(abs, held)),
+                       roi_options={days: dict(max_enumeration_ops=10, max_lattice_bins=524288,
+                                               wrap_tolerance=1.e-14, lattice_loss_cutoff=.5)
+                                    for days in (1, 30)})
+        if constant:
+            options["tail"] = dict(lower="bounded", upper="bounded", constant_wealth_path=True,
+                                   basis="No instruction on any supported report from flat")
+        return options
+
+
+@dataclass(frozen=True)
 class ReplacementSession(_ScheduledFIFO):
     """A release date predicts the old fill without revealing its realized size."""
     distance: int

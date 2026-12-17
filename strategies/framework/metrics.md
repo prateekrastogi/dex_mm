@@ -13296,3 +13296,79 @@ In the first three rows maker and mixed agree. They use 500 each. In the last, c
 * **M09.** At unchanged equity, peak, service, initial margin and price, the maintenance announcement alone cannot change H01's chosen size. Thus the tier-independent bound applies, including the compulsory interim stress. The actual and adapted choices gave the expected branch gains across 16,200 settlements. The comparison changes if the policy can use that announcement to select the number of lots.
 
 These checks resolve the four H01 conditions recorded at the earlier audits. The separate [closing mandate](../hard/H01-inventory-under-a-running-drawdown-service-budget.md#11-neighbours-and-when-to-choose-it) uses the opposite direction of preference and a different information test.
+
+## Verifying the information purchase
+
+[H02](../hard/H02-buying-information-with-a-small-firm-quote.md#4-policy) gives the dealer two chances to trade before a mark revision. The second order can depend on whether the first instruction was admitted. To price that distinction, keep all costs in the first appointment, including the fee for a rejected submission. Compare complete plans from the same flat account.
+
+### Can the dealer learn without trading?
+
+In the [Selective demand experiment](environment.md#illustrative-diagnostic-presets), fix mixed execution and late willingness $p=3/4$. For each first action $d$ let $B_d$ be its score under the best continuation from the ordinary receipts. Let $P_d$ be its score when the dealer also learns the adverse sign before choosing the second order. The additional information arrives after the first commitment with independent probability $u$, including after abstention. All dealers receive it. For each report $y$ let $W_{yz}(a,n)$ be the sum of probability times score on the associated physical outcomes with type $z$. These sums already include entry, any partial execution, the common mark change and actual reduction. Thus
+$$
+B_d=\sum_y\max_{a,n}\sum_z W_{yz}(a,n),\qquad
+P_d=\sum_{y,z}\max_{a,n} W_{yz}(a,n).
+$$
+The late menu uses the actual first fill. A first price that improves information can leave fewer lots available for a favorable revelation.
+
+At $d=0,1,2,3$ respectively, $P_d$ equals $37229/4096$, $85179147/16777216$, $91906827/16777216$ and $583623949947/68719476736$. In particular $P_0$ exceeds all three other scores. With occasional publication the objective for each opening is $(1-u)B_d+uP_d$. For each $B_d>B_0$, the public probability making abstention tie that action is
+$$
+u_d=\frac{B_d-B_0}{B_d-B_0+P_0-P_d}.
+$$
+At the largest of these three crossings, $u=35603983/96187140$ or about .37015, declining the test and making the nearer post tie. Above it the test no longer earns its cost. Keeping the tested policy fixed after publication would put the crossing at .23652. A comparison at that lower number denies one dealer use of the extra information. These thresholds concern type disclosure. Observing that a displayed order disappeared is a different experiment.
+
+### How accurate must a final report be?
+
+Keep those same orders available. Deliver a single reconciled first-slot outcome at the second appointment. Hide the original notices and all times that distinguish a denied ticket from a live one. Suppose this new channel can reverse the eligibility label on a confirmed nonfill with probability $\epsilon$, independent of everything else given the report. All balances, fills, fees and approvals remain authoritative. Let $W_R$ and $W_E$ denote the unconditional score contributions after denial and an eligible miss, each a function of the second action. For a recorded denial compare $(1-\epsilon)W_R+\epsilon W_E$ across the available actions. For the other nonfill exchange $R,E$. This order of averaging accounts for unequal report frequencies.
+
+At the winning first post $d=2$, compare the best second actions $(a,n)$ on a recorded denial. Equating their weighted score lines gives the following boundaries. In all three intervals an admitted first hit ends opening activity, and a recorded eligible miss leads to $(0,2)$.
+
+| Probability of a label reversal | Second order on a recorded denial | Who can match the score |
+|---|---|---|
+| $0\le\epsilon<2048/315989$ | Post one at added distance one | A price choice and veto with the same affirmative size on both reports cannot match it |
+| $2048/315989\le\epsilon<83968/283549$ | Post two at added distance one | A common affirmative size suffices, but the two roles still matter |
+| $83968/283549\le\epsilon\le1/2$ | Take up to two | A common action suffices |
+
+At each shared endpoint both adjacent actions maximize score. Each fixed complete plan has affine score in $\epsilon$. Comparing the proposed maximizer with all 595 plans at the two endpoints proves each interval. With a .5% reversal rate the full and common-size scores are 2.22267235 and 2.21984765. At 1% both reach 2.21319295. Following the original clean-report plan instead gives 2.20648273. These are optima for the reduced feed. Under normal reporting an admission time can identify live exposure even if a label is wrong. The normal policy blocks contradictory reports. This test presumes two confirmed flat outcomes. A missing execution report can conceal an open lot and requires reconciliation before another order.
+
+### Earlier pressure comparison
+
+The [M02 price comparison](#how-much-does-knowing-the-forced-side-before-pricing-buy) gives one decision before the customer arrives. H02 has no second opportunity and no scheduled test on that market. From flat the unmodified policy sends nothing and the exponential loss factor is one. The stronger comparison grants any prices fixed before learning the pressure sign and allows later withdrawal. Require every pricing input, including any imported nomination, earlier admission record or print, jointly to leave the new sign fair. At the stated one-second example M02 has loss .944479 against a lower bound .947689 for that enlarged competitor. The same restriction must hold at each visit for the repeated comparison. An informative nomination can invalidate it. Revealing the current sign before pricing permits loss .944197 in the enlarged class. This resolves the earlier H02 condition only for the stated independent input law.
+
+The [shared matcher](profile.py) checked both information experiments at $p=1/2,3/4,7/8$. For each first action and report, send each permissible follow-up and add its probability-weighted realized score, restricting the sum to that report. On a trading branch the sign of the eventual move in the nominated direction identifies $-z$ since $A>J$. Use this identification only in the evaluator to group outcomes for the disclosure experiment. With neither ticket the score is zero for either sign. At each $p$ the 1,296 contributions with a submitted order agreed with the conditional formulas. Pricing all plans at the two end error rates, both internal boundaries, .005 and .01 gave the same four policy maxima as a separate computation from the type and fill probabilities. The public-sign crossing at each $p$ changed the preferred initial action at offsets of .0001 on either side.
+
+### How close are the reported losses to the finite return law?
+
+The 63 controls and altered forecasts in [H02](../hard/H02-buying-information-with-a-small-firm-quote.md#10-limits-and-failure-modes) generated 17 distinct visit laws. For each of the 360- and 10,800-visit horizons the calculator applies its lattice inversion to the original cash in eighths of a tick-lot. The daily transform covers the full support. The monthly calculation bounds wraparound. Compare both with the following independent lower and upper sums.
+
+Write $p_k$ for the one-visit mass at integer index $k$ with smallest supported index $l$. Fix $B=10^{28}$. Start with $\lfloor Bp_k\rfloor$. At every product convolve the integer vectors exactly, then divide by $B$ rounding each entry down. All coefficients are nonnegative. Induction on the products shows that the final retained masses $b_k$ after dividing by $B$ are pointwise lower bounds. Every intermediate vector sums to at most $B$, so each unscaled product coefficient is at most $B^2$. Packing consecutive coefficients at powers of $10^{58}$ introduces no carry. This permits exact long products without storing a full list of rational path probabilities.
+
+For $N$ visits let $\delta=1-\sum_k b_k$ and $F_b$ be the retained cumulative sum. The quantile index at $\alpha$ is $j$ whenever $F_b(j-1)+\delta<\alpha\le F_b(j)$. For $\alpha=.05$ the signed worst-tail ROI is at most
+$$
+E_+=\frac{\alpha j+\sum_{k<j}(k-j)b_k}{8 C\alpha}.
+$$
+The unknown mass below $j$ can only reduce this upper value, by at most $\delta(j-Nl)/(8 C\alpha)$. The expression fills the required probability with the boundary atom. It does not include that atom in full.
+
+For a strict loss choose a rational $0<r<1$ near the point at which $\sum k p_k r^k=0$. Compute $M_r=\sum p_k r^k$ and the tilted probabilities $p_k r^k/M_r$ exactly. Repeat the same lower calculation giving $b'_k,\delta'$. Every path to index $k$ has inverse weight $M_r^N r^{-k}$. For negative $k$, $0<r^{-k}<1$. Therefore with $u=\sum_{k<0}b'_k r^{-k}$,
+$$
+N\log M_r+\log u\le\log\Pr(Y_N<0)\le N\log M_r+\log(u+\delta').
+$$
+The choice of $r$ affects precision but does not change these inequalities. Evaluate logs with outward rounding at 50 decimal digits. Exclude zero in both sums. The four constant-wealth cases use the point mass directly.
+
+| Check | Result before display rounding |
+|---|---|
+| Retained sums | Missing mass below $1.644\times10^{-21}$ on the original law and $1.675\times10^{-21}$ on the tilted law |
+| Quantiles | All 630 agreed. On the 122 active distributions every crossing had probability slack above $2.031\times10^{-8}$ and every 5% atom required splitting. |
+| Signed shortfall | Enclosure width below $2.966\times10^{-16}$ in ROI. Maximum calculator discrepancy below $5.961\times10^{-9}$ absolute and $8.194\times10^{-10}$ relative. |
+| Strict loss | Every active law had a positive zero atom. Log enclosure width below $7.252\times10^{-20}$, maximum discrepancy below $5.492\times10^{-12}$. The 94 positive probabilities representable directly agreed to within $7.941\times10^{-15}$ absolute. |
+
+All 28 positive probabilities too small to represent directly occurred on Deep concession. The daily taker log was about −900.74241935. The monthly maker and mixed logs were −17235.74714135 and the taker log was −26920.68206938. The calculator retained finite logs. Rounding a displayed log to eight significant digits here can change the implied probability by as much as .0142% in relative terms.
+
+### Implementation checks for H02
+
+The [companion](../hard/H02-buying-information-with-a-small-firm-quote.py) computes the order plan from the observation probabilities. A separate enumeration expanded the possible signs, acceptance, surviving size, charges and closing trades. The three baseline markets had 2,313 complete plans across the three roles, before identifying identical choices. All 142,824 weighted histories reconciled to the same joint distribution of reports, executions, holding times, fees and gain. On the 63 fitted plans the test also checked 2,163 conditional action scores and 2,056 signed histories. Replaying the fitted histories at extra lags of 0, .001, .017 and 20 seconds from accounts of 100 and 500 gave 16,448 successful checks of admission, position and maintenance, including at the inclusive cutoff.
+
+In the first implementation a timestamp computed by subtracting a rounded source time from a rounded send time could invalidate the next decision. Preserve the original dispatch lag and compute each scheduled date once. A separate replay on 17 combinations of lag and start time checked 38,964 decisions, including fractional-second clocks, starts away from zero and the last eligible effect. All 7,806 malformed inputs in 40 categories withheld the affected order, including 64 attempts to report a partial fill as complete without changing the account. If the mark authenticates but violates the expected move, the exposure remains real. A valid reduction can still go out. The account adapter must prohibit renewal after the failed market check.
+
+The individual checker started flat before the nomination. At six visits, or 1,440 seconds, it compared the mean and the transforms at $\pm1/800,\pm2/800,\pm3/800,\pm4/800$ per cash unit with the sixth power of the one-visit transform and its derivative. It used 131,072 paths for each active-market calculation, including inactive choices under mistaken forecasts. The eight base markets used 64 paths at six decision intervals. Seed 52011203 passed on the first run. Across 33 baseline calculations and 63 control and forecast calculations the largest discrepancy was below 2.237 standard errors. The control calculations repeat the baseline for comparison. These are 864 scalar checks, including 234 with exactly zero standard error. The 28 formula families supplied 219 additional comparisons. Errors against both derivative contours stayed below $1.94\times10^{-10}$ relative on nonzero derivatives.
+
+On Darwin arm64 with Python 3.9.6 the checker timed 9,664 general decisions and 64,960 calls with the forecast fixed per run. The largest elapsed times in the two full checks were 1.77287 and .250416 ms. The largest recorded preparation bound was .275481 seconds and the largest reported process high-water mark was 173,850,624 bytes. The timing checks include stopped, pending, late and last-eligible states. They do not guarantee that a future process will be scheduled on time. If a dispatch is dropped, retain all previous commitments. Without the authenticated first outcome there is no retry based on an inferred nonfill. A missed final reduction prevents restarting from flat.

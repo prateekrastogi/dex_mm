@@ -8,7 +8,7 @@ The Easy and Medium audits cover 40 strategies. Work on the ten Hard entries pro
 
 The [Easy comparison audit](framework/easy-audit.md) records how all 190 pairs differ, the risks used to choose between neighbours and the assumptions to recheck as later strategies are implemented. The [verification results](framework/easy-audit.md#implementation-checks) cover all 555 Easy market and mode cases.
 
-The [Medium comparison audit](framework/medium-audit.md) covers all 190 pairs within Medium and 400 comparisons with Easy. Its [preference table](framework/medium-audit.md#where-the-preference-holds) shows the risk measure, capital commitment and horizon of each test. The audit left twelve Medium comparisons conditional on planned Hard designs. The [H01 checks](framework/metrics.md#testing-the-earlier-preferences-against-h01) resolve the two involving that strategy and two more from Easy. The [audit results](framework/medium-audit.md#results-of-the-medium-audit) cover all 597 Medium market and mode cases. M08, M12 and M18 missed the 10 ms deadline in earlier checks. All 731,056 calls in the completed runs met it.
+The [Medium comparison audit](framework/medium-audit.md) covers all 190 pairs within Medium and 400 comparisons with Easy. Its [preference table](framework/medium-audit.md#where-the-preference-holds) shows the risk measure, capital commitment and horizon of each test. The audit left twelve Medium comparisons conditional on planned Hard designs. The [H01 checks](framework/metrics.md#testing-the-earlier-preferences-against-h01) resolve the two involving that strategy and two more from Easy. The [H02 comparison](framework/metrics.md#earlier-pressure-comparison) resolves M02’s condition when the current pressure sign is independent of the available pricing inputs. The [audit results](framework/medium-audit.md#results-of-the-medium-audit) cover all 597 Medium market and mode cases. M08, M12 and M18 missed the 10 ms deadline in earlier checks. All 731,056 calls in the completed runs met it.
 
 Check the [decision timing results](framework/easy-audit.md#decision-deadlines) alongside each entry’s runtime. All 238,512 decisions in the successful Easy verification runs met the 10 ms limit. Earlier checks recorded misses. Additional tests saw late calls under load and four misses across two isolated runs, each using less than 1 ms of processor time. A third isolated run with cleanup before each group met the limit on all 370,560 calls. In the [extended M03 tests](framework/metrics.md#decision-deadlines-for-m03), six of 959,344 calls ran late. The longest took 32.13 ms elapsed, including 20.96 ms of processor time. The profiles assume timely dispatch. A late order must be withheld, with earlier orders still counted against the exposure limit until reconciled.
 
@@ -36,18 +36,19 @@ The three M10 fitted Common edges are negative. The [monthly maker and mixed pro
 
 ### How to interpret a profile
 
-The 41 implemented policies have 123 baseline mode tables. Each has 25 rows. An [accuracy label](framework/metrics.md#expression-scaling-value-and-later-estimation) applies to the whole row across its eligible markets. A numerical row can include a value known exactly on an inactive market. An exact row can contain rounded numbers. Neither label measures uncertainty in the market assumptions.
+The 42 implemented policies have 126 baseline mode tables. Each has 25 rows. An [accuracy label](framework/metrics.md#expression-scaling-value-and-later-estimation) applies to the whole row across its eligible markets. A numerical row can include a value known exactly on an inactive market. An exact row can contain rounded numbers. Neither label measures uncertainty in the market assumptions.
 
 | Tier | Mode and market cases | Exact rows | Numerical rows | Leading-order rows |
 |---|---:|---:|---:|---:|
 | Easy | 555 | 687 | 813 | 0 |
 | Medium | 597 | 927 | 573 | 0 |
-| Hard through H01 | 33 | 60 | 15 | 0 |
-| Total | 1,185 | 1,674 | 1,401 | 0 |
+| Hard through H02 | 66 | 120 | 30 | 0 |
+| Total | 1,218 | 1,734 | 1,416 | 0 |
 
 * [Fitted models](framework/format.md#reproducing-an-individual-strategy) use physical simulations to estimate the transition and payment laws. E01, E02, E04–E08, E10, E12, E15, E16, M01–M06 and M10 retain numerical rates, moments, exponents, regressions, inventory, returns, capacity, sensitivities and latency classes. E01 also distinguishes the support of the simulated grid from the physical tails.
 * On the remaining Easy entries numerical minimization, root finding and finite distribution calculations affect both exponents and both returns. E09, E11, E13, E14 and E17 also evaluate the higher cumulants numerically. The response to volatility, adverse selection and fees in E03 and the flow derivative in E09 require separate parameter calculations. The [Medium audit](framework/medium-audit.md#what-the-numerical-checks-cover) identifies the corresponding rows, including M11's two return distributions and M17's fee threshold.
 * [H01](hard/H01-inventory-under-a-running-drawdown-service-budget.md#8-derivations) computes the policy exactly on its payment lattice. Its two exponents, two finite return distributions and flow break use numerical solves or inversion. The [54 separate forecast tests](hard/H01-inventory-under-a-running-drawdown-service-budget.md#10-limits-and-failure-modes) keep actual marks and orders on the physical market. These extra profiles are outside the baseline counts above. The stated 40 units of opening margin require operating credit for continuous service.
+* [H02](hard/H02-buying-information-with-a-small-firm-quote.md#8-derivations) solves the finite information problem exactly. The two exponents, day and month distributions and activity break use numerical calculations. An [independent bound](framework/metrics.md#how-close-are-the-reported-losses-to-the-finite-return-law) confirmed all 630 quantiles across baseline and altered forecasts. The opening margin of 40 also requires operating credit. The [reporting experiment](framework/metrics.md#how-accurate-must-a-final-report-be) shows when an extra lot loses its advantage if the dealer can no longer identify a live offer reliably.
 
 Several conventions can change a choice even when the reported mean is identical.
 
@@ -1839,7 +1840,7 @@ At native 440,208 the cumulative counter was 451,729. Phase 4 had 91,066 credite
 
 </details>
 
-**Excluded native time in phase 5 is 475 s.** Count each verified working interval once, capped by both the native increment and elapsed local time between readings. Deduct two seconds per interval for endpoint uncertainty. Omit any gap without evidence of work.
+**Excluded native time in phase 5 is 922 s.** Count each verified working interval once, capped by both the native increment and elapsed local time between readings. Deduct two seconds per interval for endpoint uncertainty. Omit any gap without evidence of work.
 
 <details>
 <summary>Phase 5 work intervals and exclusions in Kolkata time</summary>
@@ -1853,8 +1854,10 @@ At native 440,208 the cumulative counter was 451,729. Phase 4 had 91,066 credite
 | 2,514–3,680 | 971 | 195 | Credit 971 s at 12:17:25–12:33:38 for checking independent return distributions and dispatch deadlines, pricing all intervention cases and starting the H01 profile and robustness runs. Exclude 193 s through the first logged reading after recovery and two seconds for endpoints. |
 | 3,680–4,687 | 1,004 | 3 | Credit 1004 s at 12:37:00–12:53:46 for checking recovered controls, computing forecast score bounds, deriving the mode frontier, documenting the mandate and reconciling both table renderers. The 63 estimated policies include nine controls. Count overlapping verification once and withhold the endpoint allowance. |
 | 4,687–5,112 | 423 | 2 | Credit 423 s at 12:53:46–13:00:52 for the full H01 checks, review of the funded closing comparison, dispatcher corrections and verification of 504 rational coefficient vectors. The active market runs cover nine controls and 54 changed forecasts. Deduct the clock difference and endpoint allowance. |
+| 5,112–7,514 | 2,187 | 215 | Credit 2187 s at 13:04:24–13:40:53 for reading the H02 sources, deriving the report likelihoods and checking the three menus and their 54 altered forecasts on actual execution paths. Exclude the gap from 5,112 to 5,321 on recovery and allow for the endpoints. Count overlapping receipt, credit and return checks only once. |
+| 7,514–8,308 | 562 | 232 | Credit 152 s at 13:43:13–13:45:47 for reviewing the recovered H02 decisions, formulas, credit limits and shock results, and 410 s at 13:47:07–13:53:59 for reconciling the M02 comparison, repricing 3,888 information outcomes and completing the two individual checks. Exclude 7,514 through the first recovered reading at 7,651 and the uncertainty between each native reading and its local confirmation. Both checks reproduced all 1,350 forecast entries. |
 
-At native 5,112 the cumulative counter was 456,841. Phase 5 had 4,628 credited seconds (5,112 − 9 − 475).
+At native 8,308 the cumulative counter was 460,037. Phase 5 had 7,377 credited seconds (8,308 − 9 − 922).
 
 </details>
 
@@ -1927,3 +1930,4 @@ At native 5,112 the cumulative counter was 456,841. Phase 5 had 4,628 credited s
 | 2026-12-17 11:11 IST | Clarified [M12 dispatch and reconciliation](medium/M12-investing-in-a-future-fee-tier.md#5-algorithm) after three missed deadlines in the audit. The foreground run passed 41,936 decisions at a maximum of 2.84667 ms. A [separate diagnostic](framework/metrics.md#what-happens-if-the-last-reduction-is-late) found four late decisions. In 3,456 paired checks, skipping the last required reduction left open exposure even when the marked gain was higher. The timely policy and all published values are unchanged. |
 | 2026-12-17 11:23 IST | Completed the [Medium audit](framework/medium-audit.md#results-of-the-medium-audit). All 14,925 profile cells and 300 Common figures reproduced. Both M10 simulation repeats passed. The M18 mixed check first exceeded the deadline at 10.5253 ms. Its repeat passed all 34,128 decisions. The twenty Medium rows are done. The ten Hard designs remain planned under the revised scope. |
 | 2026-12-17 13:00 IST | Drafted [H01](hard/H01-inventory-under-a-running-drawdown-service-budget.md). The appointment contract fixes the price concession. The value of future drawdown room determines size and timing. The exact payment grid replaces the two proposed lower resolutions, both of which lost up to .269472 tick-lots in expected score. The individual check verified 23 claims, 33 baseline cases and 54 forecast changes. [Earlier preferences](framework/metrics.md#testing-the-earlier-preferences-against-h01) remain valid within their information sets. The shared calculator now carries a common integer denominator through long powers when feasible. On 504 tests its coefficients matched the prior rational evaluation before rounding. |
+| 2026-12-17 13:53 IST | Drafted [H02](hard/H02-buying-information-with-a-small-firm-quote.md). An admitted quote that expires unfilled and a denied quote can leave the same balance and suggest different next orders. The [comparison](framework/metrics.md#verifying-the-information-purchase) measures the value of distinguishing them, tests a less informative feed and checks M02's earlier preference. Retaining the scheduled lag fixed a receipt mismatch after fractional delays. The two runs passed 74,624 timed decisions each and all 219 formula comparisons. |
