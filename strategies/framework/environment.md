@@ -2960,3 +2960,35 @@ Each sale book displays two lots one tick above and below its center. The bid su
 | Expensive residue | 12 | 10 | 7/8 | 3/4 | 225/256 | 1/2 | 3/4 | 2 | 6 | 1/8 |
 
 Keep the separate first and second cash accounts even when one is never used. Ordinary presets lack this service. Both accounts then remain in cash. There is no diffusion or funding. Use the standard deviation $v$ of the scheduled news for the volatility test and $a$ for the adverse response. The [funding check](metrics.md#financing-the-two-sale-programs) gives the limits for a month of service.
+
+## Two spot books with a stationary price difference
+
+`ResidualSession` and `ResidualRound` describe an illustrative customer schedule on two continuous FIFO spot books. The two assets share a currency and cannot be converted into each other. Mark A at $P+D+dZ$, B at $P+D-dZ$. Write $P=8192$ ticks, with unit tick, lot and multiplier. The common displacement $D$ opens at zero. The three possible signed levels of the price difference are $Z=-1,0,1$ with initial probabilities $1/4,1/2,1/4$. For each of two steps in a visit put
+$$
+ q(z)=\tfrac12+\rho(z^2-\tfrac12),\qquad
+ p_z(\pm1)=(q(z)\pm z/4)/2,\qquad p_z(0)=1-q(z).
+$$
+Take $0\le\rho<1$. The steps preserve the initial law. At a new visit draw a fresh initial level independently of the previous close. Retain the last closing level to measure returns across the boundary. At stationarity the absolute level persists at rate $\rho$ within the hour and the signed level at rate $1/4$. Neither a common price factor nor a conversion contract guarantees a profitable close. The grid and reset are modeling choices. [T §14.3] [T §14.5] [C3 pp. 63–65] [C11 pp. 258–262]
+
+The customer service supplies the following opportunities within each 3,600 s visit. At each scheduled source time the public marks, outside touches with two lots at each best and settled holdings arrive after 12 s. Dispatch then for effect at source plus 24 s. IOC survivors trade then, passive trades occur at plus 54 s, and all remaining orders expire at plus 55 s. Receipts arrive 12 s after the event. Reset the outside queues before each scheduled source. At most two placements per 60 s and two outstanding orders, one per asset. Use the same fee $f$ per share on both roles and pay $c$ per transmission. There is no cancellation charge on expiry. [T §2.2] [T §2.5] [T §2.8]
+
+| Source seconds | Available order and mark change |
+|---|---|
+| 60 | Buy A at level $Z_0$. After a purchase move **both** marks down by $a$ ticks once, before selling B. |
+| 180 | After confirmed purchase, sell at most that many B from stock. |
+| 1260 | Observe $Z_1$. With a prior purchase, the only service is simultaneous reductions of either or both deviations. Otherwise a new A bid is possible under the same rule, including the post-purchase revision. |
+| 1380 | Sell B against a confirmed new purchase only. |
+| 2460 | Observe $Z_2$ and a common independent displacement $v\xi$, equally likely to be $+v$ or $-v$. Restore both share counts through actual trades. |
+| 3600 | Remove the entire common displacement after settlement. Keep $Z_2$ and the two restored holdings. |
+
+At entry A displays ask $S^A+g$, bid three ticks below it. B displays bid $S^B-b$, ask three ticks higher. The dealer can take at the protected contra price or improve its own execution by $i=1,2$ ticks inside. At each opportunity draw an independent uniform variable. The near passive order fills for a draw below $xh$, the further one below $xhr$, and the IOC below $x$. An IOC miss means the two lots left before effect, with no other eligible depth. A passive success is an outside two-lot sweep whose limit reaches the inside price. The order is first at its price and gets its full clip of one or two. It never trades on a failed test. This construction uses exponential *relative reach* $r=\exp(-\kappa)$ over a tick in place of a continuous execution intensity. [GLF pp. 4–5] [T §4.3]
+
+On a reduction use concession $E=e$ at the first opportunity or $E=\ell$ at the last. Center A at $S^A-E$ and B at $S^B+E$ with a tick either side. The dealer sells A or buys B passively at the center, or pays one more tick to take. Independent sweeps reach each post with probability $u_P$ and immediate depth survives with probability $u_I$. Both probabilities are one at final restoration. Even with this last assumption an earlier failed reversal changes the prices, messages and risk that reach the deadline. No fresh risk-increasing trade is allowed during reductions. The dealer bears a common price innovation on the residual mismatch and continues to mark the endowed shares. [H17 pp. 364–368] [T §14.4]
+
+| Illustrative schedule | $d$ | $g$ | $b$ | $e$ | $\ell$ | $x$ | $h$ | $r$ | $u_P$ | $u_I$ | $\rho$ | $a$ | $v$ |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Costly deadline | 10 | 2 | 4 | 1 | 3 | 15/16 | 3/4 | 225/256 | 1/2 | 1/2 | 1/4 | 2 | 5 |
+| Responsive pair | 8 | 2 | 2 | 1 | 1 | 7/8 | 3/4 | 49/64 | 7/8 | 7/8 | 1/2 | 1 | 6 |
+| Fleeting exits | 13 | 2 | 2 | 1 | 5 | 15/16 | 3/8 | 49/64 | 1/8 | 15/16 | 0 | 2 | 3 |
+
+Use $f=1/2$, $c=1/8$ in settlement units. The opening cash balance is 229,376, alongside two shares of each asset. [Cash and stock cover](metrics.md#funding-the-four-sides-of-a-spot-pair) assumes pooled cash available at the next window and no use of simultaneous sale proceeds. No loans, income on stock, funding, rewards or other price or order processes operate. The benchmark is a single A opportunity with half-spread $3/2$, absolute midpoint displacement $|g-3/2|$ and near passive probability $xh$. Report the price difference and its two persistences separately. The news stress uses $v$ and the post-purchase stress uses $a$. At the eight ordinary presets there is no such two-spot service. The unenrolled dealer remains in cash.
