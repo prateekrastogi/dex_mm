@@ -2713,6 +2713,62 @@ The adaptive ranges were checked through 10,800 visits. They are conditional on 
 
 **Verification.** Rebuild the two payment rows with the [calculator](profile.py), removing the bounded stock revaluation. Independently compare all 174 local sale maps across sizes, modes and markets without shipment. Exact rational signs and a separate recursion conditional on the age of a pending shipment agreed on both sides of the 36 switches. Direct cycle moments recovered the original two-state derivatives and the variance increments. For the finite problem all coefficients in the displayed recursion are positive. Evaluate twice with coefficients converted from fractions and all operations rounded down or up at 48 significant digits. The two runs separated every decision and fixed-rule comparison through 10,800 visits, with final relative interval widths below $10^{-38}$. For the three adaptive examples, a second implementation compared all four dispatch maps, pricing completion at age $k$ using $\Pr(K=k\mid K\ge k)$. It rounded the loss relative to holding outward on a $2^{-224}$ grid. It agreed on the switching dates, including all five reversals in the one-day Fading comparison.
 
+#### Does an early delivery change the first price?
+
+On [Durable first bid](../hard/H05-restocking-a-depleted-trading-location-by-delivery.md#two-local-sale-decisions), mixed mode with one share, two routes can have the same distribution of delivery times, the same frequency of repeat demand at the first site and the same loss factor for the installed strategy. Yet after an early receipt one warrants an immediate sale and the other a resting offer. The useful measurement is how often the **next request stays at that site given that a new shipment arrived in time for the first sale**.
+
+Keep the published delay distribution, including the original pending tail. On a new shipment allow the next request and the first usable receipt to be dependent. Use the same joint law for either direction and either first site. All price signs, customer quantities and execution draws retain their conditional laws. Across visits the requests renew independently. Unshipped stock and a shipment pending from a previous visit face the ordinary request law. The dealer sees the receipt before pricing but cannot see the next request. This stress requires remembering whether this visit began with a new dispatch. The [baseline policy](../hard/H05-restocking-a-depleted-trading-location-by-delivery.md#5-algorithm) needs no such distinction.
+
+Let $M=(1-w,w-w^3,w^3-w^7,w^7)$ give the four report masses from [the delivery calculation](metrics.md#checking-the-delivery-decision-independently). The report permits both sales, just the second, neither sale with credit by the end, or neither with credit still missing. Let $y_i$ be the joint mass of report category $i$ and a repeat request. Then $0\le y_i\le M_i$ and $\sum_i y_i=p$. Every such vector is feasible by assigning repeat probability $y_i/M_i$ inside each category. At a first sale after a new shipment to the requested site, the repeat probability is
+$$
+r_s=y_1/M_1,\qquad
+\max(0,1-(1-p)/M_1)\le r_s\le\min(1,p/M_1).
+$$
+The bounds follow by filling or emptying the other three categories first. Both are attainable.
+
+Let $H<1$ be the optimal late factor. For first action $a$ write $C_a=Q_1(a,1)$ and $K_a=1$ for silence, otherwise $K_a=z^{-8c}(1-l_1(a))$ with $l_1$ the first execution probability. The first miss reveals no news and leaves the same stock. The conditional loss is therefore
+$$
+V_a(r_s)=C_a-(1-H)K_a r_s .
+$$
+Compare all permitted actions at the endpoints and at pairwise crossings $(C_a-C_b)/[(1-H)(K_a-K_b)]$ for unequal slopes. The table gives every interior change among the 18 market, size and mode combinations. At each exact tie improve by one tick, following the original priority. At the second sale nothing depends on $r_s$ once the actual request is known.
+
+| Market | Lots | Mode | Feasible $r_s$ | Switch, rounded | Below | Above |
+|---|---:|---|---|---:|---|---|
+| Dear late stock | 1 | Maker | $[4/5,1]$ | .90719421 | Improve | Join |
+| Dear late stock | 1 | Mixed | $[4/5,1]$ | .84039217 | Improve | Join |
+| Durable first bid | 1 | Mixed | $[1/2,1]$ | .68956761 | Take | Improve |
+| Durable first bid | 2 | Mixed | $[1/2,1]$ | .91028490 | Take | Improve |
+
+**What a loss score conceals.** Write $E$ for the optimal first factor when already local, $O$ for holding elsewhere and $d=z^{-8F}$ for the toll factor. For shipping on mismatch only, the ready row of the two-state loss matrix becomes
+$$
+A_a=\tfrac12\{E+d[M_1 C_a+M_2+M_3-(1-H)(K_a y_1+y_2)]\},\qquad
+B=d M_4/2.
+$$
+A second-only receipt pays the late factor only on a repeat. The pending row $(P,u)$ is unchanged. Hence the installed loss factor $(A_a+u+\sqrt{(A_a-u)^2+4BP})/2$ sees the dependence only through $K_a y_1+y_2$.
+
+For the one-lot Durable mixed offer $K_a=(1-3/8)128/127=80/127$. Take the two feasible vectors
+$$
+(1/4,3/8,15/128,1/128),\qquad
+(3/8,301/1016,10/127,0).
+$$
+Both give $K_a y_1+y_2=541/1016$ and an installed loss factor of .81481880. The first gives $r_s=1/2$. Taking immediately after that receipt lowers the factor to .81346026. The second gives $r_s=3/4$ and the original improved offer remains optimal. For calibration, count both requests even when the dealer sold on the first. Conditioning on visits with an unsold share can remove the very histories needed to price the alternative.
+
+**What survives without the conditional estimate.** All 18 plans still dispatch on a mismatch and hold on a match. For a match, shipping away can help only on a switch of site with a timely report. Even assigning zero future loss on an unresolved transfer, the factor is at least $d[1-M_4-(1-H)(1-p)]>E$ in all 18 cases.
+
+On a mismatch, the worst joint law for any fixed first price minimizes $K_a y_1+y_2$. Since $0<K_a\le1$ here, allocate repeats first to categories 3 and 4, then to category 1 and lastly to 2. On all three presets this gives the feasible vector
+$$
+y^*=(M_1,p-M_1-M_3-M_4,M_3,M_4).
+$$
+Let $L_X$ be the best mixed factor without a transfer at the same size. For each installed action the exact inputs give $L_X>u$ and
+$$
+(L_X-A_a(y^*))(L_X-u)>BP .
+$$
+The shipping root is therefore below even $L_X$. Its smallest advantage exceeds .00080241 on Dear late stock taker, one share. Using the best conditional price can only improve the result. In the same mode the holding factor is at least $L_X$, so switching to holding cannot improve the root. Together with the pending row and the match comparison this verifies dispatch by the [positive-column argument](../hard/H05-restocking-a-depleted-trading-location-by-delivery.md#verification-of-the-controller).
+
+If the dealer must commit before learning the dependence, choose the first price at $r_s=1$ after an early new receipt. The same $y^*$ maximizes the loss for that choice and at $y^*$ the choice is optimal. These two inequalities certify the worst-case optimum even against randomization. Two installed prices change. On Dear late stock maker with one lot, joining reduces worst loss from .80391035 to .80369342. On Durable first bid mixed with two lots, improving reduces it from .76530198 to .76443499. Existing local inventory still uses $p$.
+
+**Verification.** For each configuration, fix the first usable receipt and whether the customer stays. Run the [shared matcher](profile.py) through the actual first order, conditional second order and required restoration. Remove the change in marked value of the initial bundle. These 3,400 histories give the conditional rows. Check each winning line against all alternatives at both ends of its interval, giving 138 exact comparisons. A vertex of the constrained mass table has at most one coordinate away from a bound, since otherwise two could be shifted in opposite directions. Enumerating the eight distinct vertices per preset gave 432 action and vertex tests of the common worst law. The distinct roots in the example and the worst factors were bracketed by evaluating the characteristic polynomial on either side of its larger root with rational endpoints less than $3\cdot10^{-39}$ apart. This exercise varies dependence alone. The [delay-tail stress](#can-h05-trust-a-route-with-the-right-mean-delay) changes the pending row and can overturn dispatch.
+
 ### What if the size of the H06 hedge predicts the next move?
 
 Consider Exposed hedge taker. Two shares bought on spot followed by only one perpetual sale leave the dealer long one share through an 18-tick shock. If a small hedge fill predicts a fall, the short can be least available precisely when it is most useful. At the adverse endpoint below, the installed two-lot taker still earns 2.48517 tick-lots per hour on average but its expected exponential loss reaches 1.06048. Retaining cash costs one on that scale.
