@@ -2829,6 +2829,74 @@ To check the inequalities, for $a$ positive price codes enumerate silence, $a$ s
 
 For calibration, use first posts with $l<n$ and retain the stopped records. The fraction with $D_2=Hn$ estimates $(1-\rho)u$. On fully filled positive posts the fraction with $D_2=Hl$ estimates $1-\rho$. Their ratio identifies $u$ only with both kinds of observations, common recovery and positive persistence. When recovery is certain the effect is unobservable and has zero value here. A shift in demand following a displayed order would require a different contact law.
 
+### What if H11 learns the rival’s capacity from an imperfect report?
+
+On **Residual sale**, the value of a capacity report depends on the decision it supports. The [first dealer](../hard/H11-pricing-a-firm-quote-against-a-competing-dealer-with-limited-capacity.md#4-policy) starts changing its maker order just above 58.13% accuracy. It beats the one-lot alternatives on Sharpe only above 85.87%. Using the same report to decide whether a fill is possible can leave a real contract open even at 99% accuracy.
+
+Keep the three [competition markets](environment.md#a-second-dealer-responds-to-the-first-firm-quote) with clip two and $u=1/2$. Change only the report to the first dealer. Conditional on either true capacity $K$, a report $\widehat K$ is correct with probability $\alpha\in[1/2,1]$ and otherwise gives $3-K$. Draw the error independently of the customer, reach, sign and news. The second dealer knows its own capacity and sees the standing order. Each visit starts afresh. The baseline requires a binding capacity declaration. This stress asks what a separately authorized service using an estimate would require.
+
+#### Can a bad report prevent a good reduction?
+
+First send the original ticket for $\widehat K$ and apply the original receipt test as if $\widehat K=K$. On the report of one lot, maker and mixed both post two at level $i=4,4,3$ in market order. If $K=2$ the best reply is two at $i-1$. When the three-lot order reaches level $i$, two go to the rival and **one** to the first dealer. The signed revision is $dX=-a\pm v$. At capacity one, even a better rival price leaves at least two lots for that display on a large sweep. A small sweep cannot generate either of those revisions on these presets. The first dealer therefore refuses its own one-lot reduction at second 72.
+
+The probability per visit is $(1-\alpha)A$, where $A=p x b r^{i-1}/2$. The half is the probability of true capacity two. Conditional on refusal each direction and each news sign have probability one half. The table marks the open position after paying the opening fee and message. An authorized passive close would cost another $f+c=1/4$ and extinguish it. Without a close the gain is still exposed. Taker has no such rejection because the early order trades with a different customer.
+
+| Service | $A$ | Signed revisions | Marked gains at refusal | At least one refusal in 720 visits at $\alpha=.99$ |
+|---|---:|---|---|---:|
+| Residual sale | $1196015625/8589934592$ | −6, −2 | 1.75, 5.75 | 63.33% |
+| Expensive news | $4544859375/34359738368$ | −9, 7 | 1.75, 17.75 | 61.44% |
+| Costly competition | $2480625/16777216$ | −3, 1 | 3.75, 7.75 | 65.54% |
+
+Up to the first refusal and with operating credit, independent renewals give survival $[1-(1-\alpha)A]^{720}$. To keep the probability of any such failure below 5% requires $\alpha>1-(1-.95^{1/720})/A$. All three thresholds exceed .99946. This calculation assumes no other reason to stop. It does not treat an unresolved account as flat in the next hour.
+
+**Receipt rule for the altered contract.** Retain the authenticated journal $(d,\widehat K,i,n)$, including the actual price and size selected on that report. In the [preparation step](../hard/H11-pricing-a-firm-quote-against-a-competing-dealer-with-limited-capacity.md#5-algorithm), take the union of supported $(Y,dX)$ over true capacities having positive probability given $\widehat K$ and every legal rival reply for each. Intersect with any stronger confirmed evidence. Still require the matching decision, actual private fills, clearance, no unresolved order and the correct clock and book. With a binding declaration or $\alpha=1$ the original check applies. Never reinterpret a contradictory binding declaration as an estimate after seeing the fill.
+
+For $\alpha<1$ the only new pairs on these presets are $(1,-a\pm v)$ on report one with a two-lot post at level two or farther. At level one the rival cannot lead. A one-lot request cannot lose a second allocation. Report two already permits every smaller rival order. The [matcher](profile.py) replayed 936 grouped histories across nine original plans and both report outcomes. For all 69 single tickets counted across markets and modes, the union admitted 2,208 of 6,900 closing statements including 72 newly legal ones. It rejected 4,692 inconsistent statements and another 8,832 with altered clearance, pending balance, time or journal code. All comparisons below require valid reduction authority.
+
+#### Which orders use the report?
+
+Estimate the error rate from reports paired with independently certified capacities, including visits with no order. A one-lot reply alone leaves both capacities possible. Both reports have probability $1/2$. Given report $\widehat K$, the probability of $K=\widehat K$ is $\alpha$. For every legal opening $A$, compute the two [conditional scores](../hard/H11-pricing-a-firm-quote-against-a-competing-dealer-with-limited-capacity.md#4-policy) using the true response at each capacity. Select the first maximizer of
+$$
+ \alpha V_{\widehat K}(A)+(1-\alpha)V_{3-\widehat K}(A).
+$$
+Use the same weights on conditional expected paid gain $m$ and raw second moment $N$ of the chosen action, then average over the two reports. The hourly score chooses the ticket. The ranking of modes uses $m/\sqrt{3600(N-m^2)}$ with the unconditional moments. Averaging rival sizes first would change the FIFO allocation.
+
+Each pair in the table gives (level, lots). Level zero is immediate. The last column gives the exact condition for replacing the indicated ticket. Keep the initial order otherwise. Taker ignores the report and takes two, one and two lots respectively across the three markets.
+
+| Service | Mode | Report | Initial | Replacement | Condition |
+|---|---|---:|---|---|---|
+| Residual sale | Maker | 1 | (1,2) | (4,2) | $\alpha>536359724/922640625$ |
+| Residual sale | Maker | 2 | (1,2) | (2,1) | $\alpha>3671/4275$ |
+| Residual sale | Mixed | 1 | (0,2) | (4,2) | $\alpha>1492320244/1537734375$ |
+| Expensive news | Maker | 2 | (4,2) | (1,2) | $\alpha\ge11737868323/19477968750$ |
+| Expensive news | Mixed | 1 | (0,1) | (4,2) | $\alpha>4682777881/6492656250$ |
+| Costly competition | Maker | 1 | (1,2) | (3,2) | $\alpha>219692/320625$ |
+| Costly competition | Mixed | 1 | (0,2) | (3,2) | $\alpha>6074692/6091875$ |
+
+For a market and mode with only one row, use its initial ticket on the other report throughout. For example, on Residual sale after report two, $(1,2)$ scores $2859/2048$ at either capacity. Ticket $(2,1)$ scores $51029/32768$ if the report is right and $54491/131072$ otherwise. Equating the weighted values gives $3671/4275$. At equality the lower code wins. Check each row by comparing the selected line to the entire ticket menu at both endpoints of each interval. Affinity preserves every weak inequality between them.
+
+**Mode selection.** Maker leads on Residual sale and mixed on Costly competition throughout. On Expensive news, mixed leads through $\alpha=4682777881/6492656250$, inclusive. Above it taker leads. At the switch the two mixed actions have equal score. Replacing the immediate order on report one raises unconditional mean cash from 4.029541 to 4.155554 tick-lots at the boundary but lowers Sharpe from .009242902 to .007615263. Taker's .007775620 lies between them. Better information can change the preferred mode even when the optimal score within every mode is nondecreasing.
+
+#### When is a one-lot rule preferable?
+
+Give both sides the same noisy report on Residual sale. Keep the [neighbour menus](../hard/H11-pricing-a-firm-quote-against-a-competing-dealer-with-limited-capacity.md#11-neighbours-and-when-to-choose-it) and $1/2\le s\le3/4$, $w\in\{0,1/8,1/4\}$. Here $u=1/2$ remains fixed. A single lot posted at level four on either report earns Sharpe .007607935 with a passive close. It beats the score-maximizing H11 maker through $\alpha=3671/4275$. Above that threshold the maker beats every distinct active plan among all 441 combinations. The rival restricted to the first two passive levels can tie the maker through the first switch at $536359724/922640625$, then loses strictly.
+
+There is a different boundary if a picker can choose the entire rule to maximize Sharpe. Compare $S$, the constant one-lot plan above, with $D$, the two passive orders $(4,2)$ and $(2,1)$ on reports one and two. For **all** report qualities either $S$ or $D$ is best among the 441. The crossover lies in
+$$
+ .76539176356787 < \alpha_* < .76539176356788 .
+$$
+$S$ wins below, $D$ above and both tie at the root. At accuracy .8, for instance, $D$ earns .007684509 against .007607935 for $S$. The optimal maker under the inventory charge still uses $(1,2)$ on report two, earning .007400822. Its score of 1.498752 beats 1.465240 for $D$. Changing the objective changes which information is worth acting on.
+
+**Certificate.** Between switches, $m,N$ are affine in $\alpha$ for any fixed pair. On an interval $[l,r]$ with endpoint means $m_l,m_r$ for the first pair and raw second moments $N_l,N_r$ for the challenger, put $t=(\alpha-l)/(r-\alpha)$. The product $m^2 N$ across these two plans, multiplied by $(1+t)^3$, has coefficients
+$$
+ (m_l^2 N_l,\ m_l^2 N_r+2m_l m_r N_l,\ m_r^2 N_l+2m_l m_r N_r,\ m_r^2 N_r).
+$$
+Subtract the coefficients with the plans interchanged. Use the leading coefficient at $r$. With both means positive this tests the [Sharpe ordering](metrics.md#when-a-smaller-rival-favours-taking). A negative or zero challenger mean cannot beat a positive one. In the mode test all four differences have one strict sign for each pair on each of the 4, 3 and 3 intervals in market order. Check the selected ticket at a tie using the indicated weak or strict boundary.
+
+For $D$ against $S$ the signs on $[1/2,1]$ are $-,-,+,+$. Dividing by $t$ gives a strictly increasing function for $t>0$. Direct rational evaluation yields opposite signs at the bracket endpoints. To reproduce it, the moments for $S$ are $(30389485829/2^{35},1246955201671/2^{38})$. For $D$ they are $(21008048227/2^{34},5427434725217/2^{39})$ at $1/2$ and $(121842123283/2^{36},8985852369467/2^{39})$ at one.
+
+Exclude the two plans and silence. All four coefficients are strictly positive against each of the remaining 438 plans for $S$ up to the **upper** bracket endpoint and $D$ from the **lower** endpoint. For the actual maker, $S$ beats each of the first two policies on its closed interval. Against the two-level menu all 167 other active plans lose on the first interval, and all 168 lose on the next two. The [calculator](profile.py) reproduced the allocation moments with each opening held fixed across capacities and the appropriate charge for each exit. These tests passed at both endpoints of $s$ and each of the three $w$ values. Neither $S$ nor $D$ uses the immediate customer. For fixed reference moments, comparing against a mixture adds the reference second moment times the variance of challenger means to the weighted comparisons. This proves the same bounds for intermediate $s$ and independent private lotteries on the admitted plans.
+
 ## Individual checks before the tier audit
 
 The following historical counts cover one completed draft check for each of H01–H10, including the last wording review when available. These are historical results. The tier check below tests the edited implementations. The draft checks covered 338 distinct formula families within entries at 2,908 parameter points under the $10^{-6}$ relative test with exact agreement required at zero. The 5,420 additional certificate comparisons tested such details as optimal actions, probability mass and the derivatives of the cash transform. The H08 wording review repeated an identical list of formula checks. Count its 37 families and 291 points once.
