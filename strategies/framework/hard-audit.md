@@ -2746,6 +2746,71 @@ For $a=b$ the change occurs at $(\sqrt{4281}-43)/128\approx.1752293063$, the pos
 
 **Verification.** In the [shared matcher](profile.py) multiply each simultaneous IOC branch mass by the new joint probability for that fill pair divided by its original probability. This preserves the conditional queue and news law. A separate calculation added the four possible fill pairs to the two zero-order queue transitions. All 143 optimized comparisons across the two markets agreed on entry, conditional probability and the first allocation. The 159 settlement checks included forced two-lot service where the dealer elected one. They reconciled 31,068 histories, the realized cash in both wallets and the expected score. Seven exact ties and perturbations of $10^{-6}$ on both sides confirmed the boundary. With equal joint probabilities the selection changed between .1752293063 and .1752293064. Twelve further checks of the explicit cancellation plans covered 1,608 histories.
 
+### When does a more reliable IOC make H04 wait?
+
+On [Thin immediate depth](../hard/H04-inferring-a-hidden-temporary-component-of-a-spot-price.md#6-modes), a mixed dealer who sees an earlier upward tick and a buy posts at the midpoint when IOC depth is unreliable. When opening depth survives with probability at least .6658276611, rounded, the dealer **waits**. An immediate trade after two agreeing prints becomes attractive enough to give up the earlier passive opportunity.
+
+Vary only the true and correctly estimated survival probability $s$ on both opening dates. Draw survival independently on the two dates and keep the guaranteed restoration, two-share endowment, $450U$ capital and credit line. Use the original [decision criterion](../hard/H04-inferring-a-hidden-temporary-component-of-a-spot-price.md#reservation-decisions-by-backward-induction). Greater survival can never worsen the optimal exponential loss. To reproduce opening survival $s_0$ at $s>s_0$, submit each proposed IOC independently with probability $s_0/s$, treating a withheld order as an unfilled attempt. This reproduces the positions and future opportunities while saving tickets. At least one deterministic policy does as well as this lottery. The result concerns operating utility. Neither expected cash nor Sharpe has to improve.
+
+**First order.** With first print $o=1$, list decisions in order of prior tick $w=-1,0,1$. Write 0 for waiting, 1 for a midpoint bid and 3 for an immediate buy. A silent first print gives no order. Reverse both observations and the order for a negative print. Thresholds below are rounded. Use the exact conditional differences to resolve equality.
+
+| Market | Maker at all $s$, mixed at zero | Mixed changes as $s$ rises | Taker |
+|---|---|---|---|
+| Thin | $(0,1,1)$ | At .2144947284 switch to $(0,0,1)$. At .6658276611 switch to $(0,0,0)$. | Always wait |
+| Costly | $(0,1,1)$ | Above .3109502079 use $(0,1,3)$. Above .3937025217 use $(0,3,3)$. | Above .1523657766 use $(0,0,3)$, otherwise wait |
+| Strong | $(1,1,1)$ | Above .4993796421 use $(1,1,3)$. | Always wait |
+
+For example, at $(w,o)=(1,1)$ on Thin the difference $Q_1(0)-Q_1(1)$ near the switch is $.01536473264824-.02307614048769s$. Calculate each endpoint of this line using the local continuation choices held fixed. Its intercept divided by the negative slope gives the threshold. The posting opportunity remains just as likely to fill. By waiting the dealer can choose whether to acquire the share after a second report.
+
+**Choosing the mode.** The second column gives the last $s$ in the initial tie for best Sharpe. Subsequent intervals give strict winners. At the remaining endpoints the adjacent leaders tie unless an order change gives the point to one mode as shown. Values are rounded.
+
+| Market | Maker and mixed tie through | Maker leads | Mixed leads | Taker leads |
+|---|---:|---|---|---|
+| Thin | .1264602131 | $(.1264602131,.1823818463)$ and $(.1881251276,.3434174063)$ | $(.1823818463,.1881251276]$ and $(.3434174063,1]$ | Never |
+| Costly | .0776341004 | $(.0776341004,.0808831913)$ and $(.1007237153,.1053202143)$ | $(.0808831913,.1007237153]$ and $(.1053202143,.5088955610)$ | $(.5088955610,1]$ |
+| Strong | .1171254022 | $(.1171254022,.1210693285)$ | $(.1210693285,1]$ | Never |
+
+Taker sends nothing on either date up through .1190319171, .0488615570 and .1191092726 respectively. There is no continuing taker Sharpe on those intervals. Two further equalities switch second place. Taker overtakes maker at .8346647353 on Thin and .1756353706 on Costly.
+
+At the ends of the short mixed leads, .1881251276 and .1007237153, the second decision after two buys and $w=0$ changes from a midpoint bid to an immediate purchase. On Thin the first bid missed. On Costly it filled. The two choices tie on exponential loss, with posting first in menu order. Reversing all signs gives the corresponding sales. Reprice just those histories under the two tied choices, keeping their common probability at the switch.
+
+| Market | Exponential loss for either whole policy | Mean cash (post, IOC) | Sharpe (post, IOC) | Maker Sharpe |
+|---|---:|---|---|---:|
+| Thin | .995036427 | .514543, .495264 | .00888617, .00871884 | .00887888 |
+| Costly | .992400470 | .307015, .304678 | .00829282, .00819466 | .00822427 |
+
+The minimized loss is continuous. The execution probability and the price paid on a fill both jump. For example on Thin, raising $s$ from one eighth to one quarter reduces mean cash per visit from .516766 to .263735. Over three visits from par the chance of a strict wealth loss rises from .495885 to .497963 while mean gain in the worst 5% improves from $-39.13582$ to $-35.75161$ tick-lots. These calculations retain both shares through the [final revaluation](metrics.md#can-the-two-remaining-shares-change-the-loss-comparison).
+
+#### When can the mixed dealer discard the earlier tick?
+
+Compare the [mixed policies with both records and with prints alone](../hard/H04-inferring-a-hidden-temporary-component-of-a-spot-price.md#11-neighbours-and-when-to-choose-it) after each reoptimizes at the same $s$. On Thin the two attain equal exponential loss from .6658276611 through one. Wait, then take only after matching nonzero prints. On Costly the earlier tick is always valuable. The smallest loss reduction is .0001956639141, attained from zero through .0776341004. On Strong there is an **interior interval of equality** from .2255213856 through .4891671231. A common optimum posts at the midpoint in the direction of a nonzero first print and takes on matching nonzero prints on date two, even after a first fill.
+
+For the lower Strong boundary, at $(w,o,v,q)=(-1,1,1,1)$ compare an immediate buy with silence. The normalized second cost difference is $.00685609835502-.03040110070428s$. For the upper boundary use $(-1,1,-1,1)$ and compare an immediate sale with silence. Its difference is $.00858706262931-.01755445577548s$. As above use the zero of each unrounded difference. At the lower tie the full dealer waits while the prints-only dealer buys. Equal loss therefore does not require equal cash.
+
+The indicated history and its reflection together have mass $2(549/16384)(1/4)=549/32768$. On the buy history the posterior mean closing offset is $3035/1098$ ticks. Write the actual offset as $M$. Cash is $M-1/2$ if waiting, $M-5/8$ if the IOC misses and $2M-15/8$ if it fills. All three are negative precisely for integral $M\le0$. The strict cash loss probability stays .56010426. The prints-only rule adds
+$$
+\frac{549}{32768}\left[-\frac18+s\left(\frac{3035}{1098}-\frac54\right)\right]
+\simeq .00362670
+$$
+to unconditional mean cash while variance rises from 5.320382 to 5.449867. The tie is specific to the loss factor .98241286.
+
+#### Reproducing the survival boundaries
+
+Integrate the [32 residual cells](metrics.md#does-doubling-the-number-of-residual-cells-change-the-decision) with five binary draws, denominator 32 per print and 64 per execution date. Retain the two IOC weights as $64s,64(1-s)$ so the common denominator is $2^{32}$. For each separate first cash amount and remaining gain of $g$ eighths, use integer loss weight $127^{230+g}128^{230-g}$ and divide by $(127\cdot128)^{230}$. Add cash for moments and multiply loss factors for utility. Keep the second customer's direction in both the hit probability and closing offset.
+
+1. At each second history intersect all affine cost lines on $[0,1]$. Select the least, including the published tie order. The resulting lists contain 82 distinct interior thresholds counted separately per market and mode, including choices unreachable under the optimal opening.
+2. On each resulting interval the first fill or miss multiplies an affine continuation, giving degree at most two. Intersect these scores separately at each first history. Two opening switches are rational and four are quadratic irrational. At an irrational endpoint reduce differences modulo the quadratic and take the sign of the linear remainder on its isolating interval. Preserve ties before applying the menu order.
+3. Split at changes of the orders used, retaining the actual endpoint decisions. This gives 9, 15 and 10 intervals across the three modes on Thin, Costly and Strong. For each fixed tree both raw cash moments are at most quadratic. Check the mean and variance signs before comparing [the Sharpe polynomials](../hard/H04-inferring-a-hidden-temporary-component-of-a-spot-price.md#mode-frontier). Isolating all their interior roots to intervals narrower than $2^{-72}$ gives eight simple crossings. Separately, pool histories over $w$ before minimizing to price the prints-only tree. Subtract the minima on the union of the two dealers' cuts. The 35 resulting loss differences are constant or have no interior stationary point on their respective pieces. Check both ends for the smallest gap.
+4. The companion agreed on 48,600 decisions and their values in 540 solves. These include rational boundaries, inputs on both sides of the irrational boundaries and interval interiors. The [shared matcher](profile.py) reproduced utility and both cash moments over 341,232 settlements in 486 solves. A separate 266 solutions compared both information sets, with 14,560 paid histories replayed for 20 of them.
+
+#### How can a simulation with no sampling error fail?
+
+On Costly at $s=0$ the taker never trades. From par after three visits wealth changes by $2X$ and the price by $X$. At joint tilts $(.006,-.012)$ and $(-.006,.012)$ the exponential is exactly one on every path. With 131,072 paths at seed 85400144 the calculator returned 1.0000000000000004 against a simulated one with standard error zero. The prescribed repeat at seed 85400145 and 524,288 paths gave the same failure. Scaling and raising the transition matrix to a power had perturbed a row sum.
+
+In the [block transform](profile.py), for real tilts $u,v$ with $v\ne0$, check the reachable edges. If there is no holding drift or covariance, and $uG_{ij}+v\Delta S_{ij}=0$ on every edge with $G_{ij}$ the **whole** wealth change, the path sum of exponents vanishes. Return one and log value zero. The derivative with respect to $u$ is still the finite mean wealth change since the exponential multiplying it is one. Verify cancellation on the input amounts before returning this identity. An unreached state cannot alter it. A new two-state test keeps a nonzero mean from each initial state. The calculation passed 2,880 checks covering rational and floating weights, both starts, complete and incomplete periods, and three block lengths. Another 6,300 comparisons with changed tilts, drift or covariance were unchanged. No allowance was added to the test.
+
+**Fixed starts.** Repeat on all three markets in table order, with maker, taker and mixed in turn. Use $s=k/8$ for increasing $k=0,\ldots,8$ and start each at par and then at the highest possible previous reference, two shares in each case. Number the 162 settings from zero and use seed $85400000+2i$ with 131,072 paths. For starting displacement $a$, compare three visits against two draws of $G$ followed by an independent draw of the joint payment $G+2(X-a)$. Test mean wealth change, eight wealth tilts $\pm k/625$ for $k=1,2,3,4$, four sign pairs of magnitudes .006 and .012 for wealth and price, and strict loss. All 2,268 checks passed on the revised calculator, with a maximum below 2.871 standard errors. The four continuing cumulants agreed after binary64 rounding over 81 policies and 56,816 settlement histories.
+
 ### When do two H04 prints carry only one signal?
 
 On Thin immediate depth the [second taker buy](metrics.md#a-three-way-execution-test-with-the-same-sign-forecast) at $w=0$ after two buys barely pays for the risk. It ceases to be optimal when the probability of repeating the first symbol reaches about .00004986. The **whole policy** still earns positive cash until that probability reaches $6515/12499$. These are different reasons to change a decision.

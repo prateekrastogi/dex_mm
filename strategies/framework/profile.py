@@ -2753,6 +2753,18 @@ class AdditiveKernel:
             terminal_first = terminal*(residual*d[ids])
             # Use the reachable subgraph for scaling as well as for matrix powers.
             mask = np.isin(self.source,ids)
+            # A portfolio of idle shares can offset the price tilt on every
+            # path. Scaling and powering a stochastic matrix can move its
+            # transform away from one even though the sampling error is zero.
+            if (price_tilt and not np.iscomplexobj(marks) and not np.any(marks[mask])
+                    and not np.any(self.cov[ids]) and not np.any(self.drift[ids])
+                    and not np.any(self.price_drift[ids])):
+                z, v = Fraction(float(theta)), Fraction(float(price_tilt))
+                # Check the input amounts as well as the rounded products.
+                if all(z*(sum(self._exact_atoms[i][1]) if self._exact_atoms else Fraction(self.gain[i]))
+                       == -v*Fraction(self.move[i]) for i in np.flatnonzero(mask)):
+                    value = 0. if log else 1.
+                    return (value, self.finite_mean(T, initial)) if derivative else value
             logs = np.log(self.weight[mask])+marks[mask]
             shift = float(np.max(np.real(logs)))
             with np.errstate(over="raise",invalid="raise",under="ignore"):
@@ -23885,6 +23897,16 @@ def verify_constant_cash():
         poisson = AdditiveKernel(1, [0], [0], [1/120], [gain])
         np.testing.assert_allclose(poisson.cumulants(), [gain**k/120 for k in range(1,5)],
                                    rtol=1.e-12, atol=0.)
+
+    # Two shares and the opposite price tilt cancel even at an
+    # off-centre start. The wealth derivative still includes the mark.
+    idle = AdditiveKernel(2, [0,0,1,1], [0,1,0,1], [.25,.75,.25,.75],
+                          [0.,4.,-4.,0.], [0.,2.,-2.,0.], block_seconds=1.)
+    for start, mean in enumerate((3., -1.)):
+        for logged in (False, True):
+            target = (0. if logged else 1., mean)
+            np.testing.assert_equal(idle.finite(3., .006, -.012, initial=start,
+                                                log=logged, derivative=True), target)
 
     # In binary arithmetic rounding the accrual first would set all
     # three completed payments to zero. A partial step earns no payment.
