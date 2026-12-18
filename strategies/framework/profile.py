@@ -16772,6 +16772,14 @@ class InterestSession(_ScheduledFIFO):
             raise ValueError("invalid passive decay")
         self._check_clock()
 
+    def openings(self):
+        """Opening counts that can be reported under the physical prior."""
+        return tuple((z, p) for z, p in ((8, 1-self.high), (10, self.high)) if p)
+
+    def directions(self):
+        """Relative sides with positive probability at the second appointment."""
+        return tuple((e, p) for e, p in ((1, self.same), (-1, 1-self.same)) if p)
+
     def initial(self, contracts, oracle):
         share = Fraction(contracts*oracle-10*self.par, 6*self.par)
         return Fraction(1, 5)+Fraction(4, 5)*max(0, min(1, share))
@@ -16945,18 +16953,14 @@ class InterestRound(_ScheduledRound):
             return action
 
         rows = []
-        for start, prior in ((8, 1-law.high), (10, law.high)):
-            if not prior:
-                continue
+        for start, prior in law.openings():
             for d in (-1, 1):
                 first = send(0, start, start, d, 1, 0, 8*law.wallet, law.par)
                 i, n = first
                 for y, stock, wallet, prob in law.receipts(start, first, f8, c8, law.reach):
                     if not prob:
                         continue
-                    for e, chance in ((1, law.same), (-1, 1-law.same)):
-                        if not chance:
-                            continue
+                    for e, chance in law.directions():
                         j, size = send(1, start, stock, d, e, y, wallet, law.par)
                         for k, left, q, paid, share in law.settled(stock, y, wallet, e, j, f8, c8):
                             tickets = bool(n)+size+bool(q)

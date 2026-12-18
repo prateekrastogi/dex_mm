@@ -89,12 +89,13 @@ def _bind(env, mode, estimates, clip, opening, later):
     """Index only reports consistent with actual dispatch and the physical market."""
     law = env.customer_demand
     f8, c8 = int(8*env.maker_fee), int(8*env.new_cost)
+    opening = {start: opening[start] for start, _ in law.openings()}
     second, final = {}, set()
     for start, action in opening.items():
         for y, stock, wallet, mass in law.receipts(start, action, f8, c8, law.reach):
             if not mass:
                 continue
-            for e in (1, -1):
+            for e, _ in law.directions():
                 j = later[y, stock, wallet, e]
                 second[start, stock, y, wallet, e] = j
                 for _, left, q, paid, _ in law.settled(stock, y, wallet, e, j, f8, c8):
@@ -256,15 +257,17 @@ def _loadings(rows):
 
 
 def supplement(env, mode, algorithm, profile):
-    cells = {"Time per event": "1 dated receipt, ≤1 order",
-             "Memory": "2 first orders, ≤12 second orders and ≤24 final receipts",
-             "Offline cost": "≤14 opening actions × 3 reports × 2 directions × ≤4 decisions"}
     law = env.customer_demand
     if not isinstance(law, fw.InterestSession):
+        cells = {"Time per event": "1 eligibility check, 0 orders",
+                 "Memory": "0 interest tables or live orders", "Offline cost": "0 interest solves"}
         cells.update({k: "No dated margin service, zero edge, undefined elasticity"
                       for k in fw.PROFILE_METRICS[15:21]})
         cells["Latency class"] = "none"
         return cells
+    cells = {"Time per event": "1 dated report, ≤1 order",
+             "Memory": "≤2 opening, ≤12 continuation and ≤24 final keys",
+             "Offline cost": "≤14 openings × 3 receipts × 2 sides × ≤4 choices, bind supported reports"}
     plan = algorithm(law, env, mode)
     one = policy(law, env, mode, clip=1, estimates=plan.keywords["estimates"])
     small = _summary(_rows(env, mode, one))[0]
@@ -325,10 +328,14 @@ def _residuals(env, mode, estimates, clip, plan):
             expected = (1-hit[j])*end(y)+hit[j]*(law.later_gap+j-fee+end(y+e))-c*(j >= 0)
             yield abs(expected-val)
     choices = plan.keywords["opening"]
+    possible = {z for z, p in ((8, 1-law.high), (10, law.high)) if p}
+    if set(choices) != possible:
+        raise ArithmeticError("opening plan contradicts the prior")
     for start, scores in first.items():
         if set(scores) != {(-1, 0)}.union(product(levels, range(1, clip+1))):
             raise ArithmeticError("incomplete first menu")
-        yield max(scores.values())-scores[choices[start]]
+        if start in choices:
+            yield max(scores.values())-scores[choices[start]]
         for (i, n), val in scores.items():
             total = -c*bool(n)
             for y, z, p in ((0, start, 1-hit[i]), (n, start, hit[i]*(1-law.create)),
@@ -338,7 +345,7 @@ def _residuals(env, mode, estimates, clip, plan):
                 for e, mass in ((1, law.same), (-1, 1-law.same)):
                     node = later[y, z, wallet, e]
                     total += p*mass*(gain+max(node.values()))
-                    if (i, n) == choices[start] and p:
+                    if (i, n) == choices.get(start) and p and mass:
                         order = plan.keywords["second"][start, z, y, wallet, e]
                         yield max(node.values())-node[order]
             yield abs(val-total)
@@ -490,6 +497,17 @@ def claims():
 
 def verification_cases():
     extra = additional_markets()
+    # Conditional values exist for both directions and counts even at the
+    # endpoints. Only positive-probability histories can authorize a ticket.
+    for market in extra.values():
+        for high, same in product((0, 1), repeat=2):
+            law = replace(market.customer_demand, high=high, same=same)
+            trial = replace(market, customer_demand=law)
+            keys = policy(law, trial, "mixed").keywords
+            if (set(keys["opening"]) != {8+2*high}
+                    or any(k[0] != 8+2*high or k[-1] != 2*same-1
+                           for stage in ("second", "final") for k in keys[stage])):
+                raise ArithmeticError("unreachable interest or direction in the live plan")
     evaluations = {m: {} for m in fw.MODE_NAMES}
     timing = {m: [] for m in fw.MODE_NAMES}
     for name, env in fw.profile_markets(extra).items():
