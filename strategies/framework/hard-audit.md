@@ -4203,6 +4203,152 @@ The spot entry was at 8190 and the contract sale at 8211. Each account pays $3/4
 
 The full individual repeat passed 974,400 timed decisions at a maximum of 9.314 ms rounded up, 351 formula comparisons and 864 simulation comparisons. Both generated blocks reproduced under the revised rule.
 
+### How does H11 price a more expensive rival?
+
+The [competition service](environment.md#a-second-dealer-responds-to-the-first-firm-quote) publishes the charge per opening share of the **second** dealer. Set $J_w=8w$ and take every integer from 0 to 128, with other inputs at their presets unless specified. Both suppliers know the charge when choosing orders. This differs from a change [after the first commitment](#why-allow-an-h11-reply-the-dealer-never-predicted).
+
+For each proposed first ticket and public rival capacity, price every reply. If reply $D$ would earn $A_D$ in score without the charge and fill $B_D$ lots on average, its score becomes $A_D-wB_D$. Compare this with every other line and with silence. Use the [menu order](../hard/H11-pricing-a-firm-quote-against-a-competing-dealer-with-limited-capacity.md#4-policy) at equality. On an interval of constant replies the first dealer's entire problem is unchanged. A dearer competitor can still become **more** aggressive. A lower expected volume makes the competing ticket less sensitive to the charge.
+
+With one opening lot in Residual sale, suppose the rival can offer two. Our $(3,1)$ induces $(4,2)$ at $J_w=24$. At $w=1013093/332848$ the rival switches to $(2,1)$, receiving priority. The earlier two-lot answer fills on large sales only, with expected fill .556938. Taking priority with one instead gives .480652. At $J_w=25$ our old ticket's conditional score has fallen from 1.776016 to .667090. We move to $(2,1)$ to induce $(4,2)$ again and recover to 1.557281. Even after repricing, our average score across both rival capacities falls by .109367. Maker and mixed agree here. The only other first-dealer score decline is Expensive news maker, one lot, at $J_w=30$. With capacity two the rival now prefers $(3,1)$ to $(4,2)$ against our $(4,1)$. We change to $(3,1)$.
+
+Across three markets, both caps and three modes there are 2,304 adjacent charge increases. In 67 the realized order pair changes for at least one capacity. In 23 only the reply changes. In 39 the old first order would keep the same answer, but a different first order becomes attractive. The other five change both the first order and the reply that its old order would have elicited. The first dealer's mean cash falls ten times, rises 34 and is unchanged otherwise. Total cash of both dealers rises 23 times. In every one of those 23 the expected quantity served falls, both for the late customer alone and counting the earlier IOC separately. The customers' own valuations are unspecified.
+
+#### How far does the comparison with other strategies extend?
+
+In Residual sale at cap two, for every $0<u<1$ and every immediate survival factor $0\le s\le1$, the maker ticket pair uniquely maximizes positive Sharpe among all 441 plans in the [enlarged comparison](../hard/H11-pricing-a-firm-quote-against-a-competing-dealer-with-limited-capacity.md#11-neighbours-and-when-to-choose-it). The table gives Sharpe per square-root second at $u=1/2$. Use a passive close.
+
+| $J_w$ | Ticket at $K=1$ | Ticket at $K=2$ | Sharpe | Can the two-level rival tie? |
+|---|---|---|---:|---|
+| 0–7 | (4,2) | (2,1) | .00813307010 | No |
+| 8–11 | (4,2) | (3,1) | .00846490978 | No |
+| 12–25 | (2,2) | (2,2) | .00941047094 | Yes |
+| 26–33 | (3,2) | (3,2) | .01043832107 | No |
+| 34–128 | (4,2) | (4,2) | .01052094991 | No |
+
+Intersecting the reply lines gives the first two changes strictly above $w=60505/65264$ and $96341195/65873978$. The last two occur at or above $51029/15750$ and $14898299/3543750$. At a given $u$ a dealer limited to one lot can tie only if $u=0$ and $J_w\le11$. For two levels the additional endpoint ties occur at $u=0$ and $J_w\le7$. At either endpoint only the ticket at the reachable capacity matters. The two-level rule retains codes one and two.
+
+To check the claim compute the means $m$ and raw second moments $N$ conditional on the rival capacity. The nine distinct full menu tables start at $J_w=0,3,8,11,12,19,25,26,34$. For the displayed plan $H$ and each alternative $A$ compute
+$$
+m_H^2 N_A-m_A^2N_H
+$$
+by multiplying the three affine capacity averages without normalizing their coefficients in $u^j(1-u)^{3-j}$. At $s=1$ each table gives 1,676 positive coefficients and 80 zeros across 439 alternatives excluding $H$ and complete silence. Every vector has at least one positive coefficient. At $s=0$ any IOC deterministically loses its submission fee. Replacing it by silence increases mean and decreases raw second moment for the relevant capacity. The remaining $17^2-2$ comparisons yield 1,084 positive and 64 zero coefficients per table. Each comparison is strict in the open interval. Directly restricting to one reached capacity gives the same unique active ticket at both survival endpoints.
+
+For each complete plan at an intermediate $s$ use the mixture of endpoint laws. In the difference above replace $m_A^2$ by $\max(0,m_A)^2$ to include unprofitable alternatives. The new difference is concave in the alternative law since $N_A$ is linear and the squared positive part is convex. This establishes the bound throughout, including private mixtures independent of customer outcomes. Mixing the winning plan with silence strictly reduces positive Sharpe unless the weight on silence is zero.
+
+In Expensive news and Costly competition the enlarged two-level rival can beat maker on the entire open capacity interval with posts alone. Use $(1,1),(2,1)$ in capacity order on Expensive news through $J_w=5$, then $(2,2)$ at both capacities. On Costly competition use $(1,2)$ at both. Applying the same coefficient test with the alternative first gives nonnegative coefficients with a positive entry in each case. These comparisons concern the enlarged menus. They do not presume that another strategy can execute the same orders without those permissions.
+
+#### When does mixed give up the Sharpe lead?
+
+Keep the named $s$, cap two, and vary $u$. On Costly competition the critical charge against a proposed $(3,2)$ with $K=2$ is $1462647/419110$. Above it the rival changes from $(2,2)$ to $(4,1)$, which wins the tie with $(4,2)$. Mixed replaces the IOC for two with the now attractive $(3,2)$. At $u=1/2$ the score rises, yet the Sharpe falls below taker. The loss ranking also depends on the holding period.
+
+| Role and charge index | Score | Sharpe | Down after 1 hour | After 5 hours | After 24 hours |
+|---|---:|---:|---:|---:|---:|
+| Mixed 27 | 3.469606 | .01139669 | .523358 | .039264 | .000005055 |
+| Mixed 28 | 3.472295 | .01010187 | .682504 | .148090 | .000104358 |
+| Taker 28 | 2.089844 | .01039290 | .630859 | .099922 | .000253248 |
+
+Through 26, mixed leads taker for all $u$. At 27 mixed leads below a crossing in $(.784698528367767,.784698528367768)$. At 28–39 maker and mixed agree and lead below a crossing in $(.112804172474265,.112804172474266)$. Taker leads above either crossing and throughout from 40 on. At equality share the lead. For the two crossings the mixed-minus-taker coefficient signs in increasing powers are respectively $+,+,+,-$ and $+,-,-,-$. Divide by $(1-u)^3$ and use $u/(1-u)$. Dividing the first resulting cubic by the cube of this ratio gives a strictly decreasing function. The second is already strictly decreasing. Exact signs at the bracket ends certify each unique root.
+
+#### Can past replies establish that a price is still optimal?
+
+In Residual sale at $J_w=25$, a two-lot maker chooses $(2,2)$ at either capacity. The rival stays out at both capacities. At 128 the rival still stays out against these tickets. The first dealer sees the same allocations and payments even with a complete history of the two selected orders. Yet it should now post $(4,2)$ at both capacities. Mean hourly cash would rise from 2.248219 to 3.007777 and the probability of a loss after a day would fall from .000534054 to .000014547. The missed hourly score is $27624751875/34359738368$. This is the largest gap on the grid, comparing every optimal ticket pair against every other charge at the same market, mode and clip that preserves both replies to the old pair. The largest gain in mean cash from repricing occurs elsewhere. In Expensive news two-lot mixed, keeping the tickets selected at zero when the charge index reaches 16 leaves $270056947531/274877906944$ tick-lots per hour on the table.
+
+The [calibration question](../hard/H11-pricing-a-firm-quote-against-a-competing-dealer-with-limited-capacity.md#9-calibration-interface) is what evidence could distinguish these cases. Keep the charge fixed across the records, with all other inputs and tie rules known. A record gives the capacity, first display and full second order, including confirmed silence. There are 18 types to inspect, two capacities times eight posts or no display. An IOC leaves no standing volume. A missing report cannot establish silence. H11 still requires the published charge before committing.
+
+For each type, intersect the affine inequalities for its reported reply. The possible charge indices form an interval, since equality is either accepted or rejected against each alternative. Mark each adjacent boundary where a target changes. A fixed list of records works exactly when some reply on the list changes at every marked boundary. An uncovered boundary gives indistinguishable neighbours. Conversely, equal answers imply the same answers throughout the intervening interval, which can then contain no marked boundary. Search subsets in increasing size. For adaptive inspection let $I$ be the surviving interval and $I_{er}$ the indices giving reply $r$ to record type $e$. Set depth to zero on a constant target. Otherwise compute
+$$
+d(I)=1+\min_e\max_{r:I\cap I_{er}\ne\varnothing}d(I\cap I_{er})
+$$
+using only types splitting $I$. Every first inspection incurs that worst continuation, and using a minimizing type recursively attains it.
+
+Each cell gives the number of distinct target values, the fewest records when chosen in advance and the least worst-case depth when the next record can depend on earlier replies. The first two targets cover both capacities, both clips and all modes simultaneously.
+
+| Market | Optimal first tickets | Those tickets and replies | Replies to every display |
+|---|---:|---:|---:|
+| Residual sale | 6 / 3 / 2 | 8 / 4 / 3 | 11 / 5 / 3 |
+| Expensive news | 7 / 4 / 3 | 9 / 5 / 3 | 11 / 6 / 3 |
+| Costly competition | 7 / 6 / 3 | 10 / 7 / 3 | 10 / 7 / 3 |
+
+For instance, in Residual sale inspect the response to $(3,1)$ at $K=2$. The answers $(2,2),(4,2),(2,1)$ and silence give indices 0–7, 8–24, 25 and 26–128 respectively. In the second group inspect $(2,1)$ at $K=1$ to split at 12. In the last inspect $(4,1)$ at $K=1$ to split at 34. This recovers the first target. In every market, summing each allocation law over the rival's fills confirmed the same joint distribution of customer size and own fill within each first-ticket class. These bounds assume access to the indicated records. One-lot displays alone can fail. On Expensive news, indices 5 and 6 give identical answers to every absent or one-lot display at both capacities. Yet with $K=2$ and clip two, maker switches from $(1,2)$ to $(2,2)$ and mixed from $(0,1)$ to $(2,2)$.
+
+The adaptive count measures records read, not hours until a particular capacity appears. An independent search covering every pair of indices with different targets and branching over feasible subsets reproduced both minima without assuming intervals. Even seeing both dealers' **fills** cannot replace the replies. In the Residual sale example a display of $(4,2)$ at capacity one would elicit $(3,1)$ at 25 and silence at 128. With $U=0$ both cases yield zero fills. Conditional on the prescribed sequence of 18 passive or absent displays and capacities, all 18 late customers can miss both orders with probability $(29/64)^{18}$ under either charge.
+
+#### Can both H11 accounts keep trading for a month?
+
+Withhold the operating credit and test each 4096 account separately. In a single hour let $R$ be the least opening balance covering all reservations on the realized path, rounded up to an eighth. Let $H=\max R$ and $D=-\min G$, using each account's gain. All active accounts have $D>0$. For $N$ visits the exact requirement on that grid is $H+(N-1)D$. Prior losses cannot exceed this allowance. One may repeat a worst loss on the account in question and then encounter its largest reservation, even if these are different paths. The other account has its own bound. The two worst sequences need not coincide.
+
+To reproduce the reservation, work in fortieths and let $F$ be the opening fee in eighths including the premium. Use $i,n$ for this supplier's code and size. A positive order needs
+$$
+5+n\{8P+5F-40(g+i)\}.
+$$
+For a positive fill $Y$ also take the maximum with
+$$
+10+Y\{8(P+X)+5F-40(g+i+dX)\}.
+$$
+The terms are respectively submission costs, one fifth of the current marked position and fees net of the locked concession including any revision. The first bound increases with the quantity admitted. At closing each reduced lot releases one fifth of the mark, more than the fee and possible one-tick cost. Thus the second maximum occurs before reducing. Silence needs no reservation. The smaller maintenance fraction is covered at both marks.
+
+Of the 2,322 policies the rival never trades in 1,482. In 1,170 of those the first account can guarantee 720 hours. Of the other 840, both accounts guarantee a day. Over 720 hours both pass in 468, only the first passes in 148, only the rival in 138 and neither in 86. All 3,162 positive monthly thresholds were checked by replaying a worst loss, accumulating 719 such losses and testing the final reservation. One eighth below the boundary each failure occurred on submitting the close 72 seconds into the last hour.
+
+Requiring both dealers to retain every legal ticket after losses under their selected plans reduces 468 to 394. Allow arbitrary previous legal orders as well and 108 remain. For the menu test let $n$ be maximum size, $i$ the smallest authorized code for a positive order and $t$ the immediate closing indicator. Use the adverse move $a+v$ on a dealer sale, so the mark rises and the position loses. A three-lot customer with the other dealer silent can reach the entire passive order. An early IOC can also fill in full. In the second bound above put $X=a+v$, $d=-1$, $Y=n$. This dominates every opening. For arbitrary past orders take the largest loss in eighths among a miss costing one and
+$$
+2+Y\{8(a+v+t-g-i)+1+F\},\qquad 1\le Y\le n.
+$$
+Each size can be submitted on its own. The result concerns the legal menu before either player optimizes.
+
+**A dearer rival can restore both guarantees.** In Expensive news mixed with clip one the first supplier always takes one and can cover 982 hours. Both can fund a month at indices 0–17 and 30–39. The rival falls short at 18–29 and 40–59, then stays out. At capacity two its second lot at level four adds
+$$
+\Pr(U\ge4)p\{7+4-1-2/8-3(8^2)/32-w\}
+=\Pr(U\ge4)p(15/4-w)
+$$
+to its score. The extra lot trades only against a large customer, adds no submission and changes squared inventory from one to four. At 30 the smaller ticket wins the tie.
+
+| Index | Rival order at capacity two | Largest requirement before rounding | Largest loss | Guaranteed hours | Required opening balance for 720 hours |
+|---|---|---:|---:|---:|---:|
+| 29 | (4,2) | 3284.15 | 4 | 203 | 6160.25 |
+| 30 | (4,1) | 1642.325 | 2.25 | 1091 | 3260.125 |
+
+The hourly loss probability is unchanged at $457136537/536870912$. Preserving the rival's whole menu at 30 after 719 losses on its chosen tickets would require 4908.25.
+
+#### How likely is an actual refusal?
+
+For that same rival compare a check of the entire selected policy before either capacity is revealed with the first reservation that would actually fail on the drawn path. The latter is a diagnostic using the full draws. The service requires the advance check.
+
+Work now in eighths. After $t$ successes keep $q=\sum(G+D)$, the surplus relative to repeated worst losses. Start with mass one at zero. Draw $(R,G)$ jointly from the selected plan, using both capacities. Stop if $32768-tD+q<R$ or, for the advance check, replace $R$ by $H$. Otherwise add $G+D$ to $q$. Drop all $q\ge H+719D-32768$. The surplus cannot decrease and even the balance in hour 720 would cover the largest reservation. Round each updated mass and each hour's new refusal probability down to multiples of $2^{-p_*}$. At most $720(1+H+719D-32768)2^{-p_*}$ probability is lost when the cutoff is positive, since each retained state and one refusal total lose less than one unit and no later survival step increases omitted mass.
+
+| Index | Earliest possible refusal | Advance check by hour 720 | Actual reservation by hour 720 | $p_*$ |
+|---|---:|---:|---:|---:|
+| 18 | 653 | $1.2953952326\,10^{-636}$ | $4.4664585715\,10^{-638}$ | 3200 |
+| 29 | 204 | $5.0934969832\,10^{-80}$ | $6.7844414513\,10^{-81}$ | 1400 |
+| 40 | 702 | $1.3546417577\,10^{-580}$ | $9.1001416701\,10^{-582}$ | 2400 |
+| 59 | 419 | $2.4862820688\,10^{-185}$ | $3.6498682141\,10^{-186}$ | 1500 |
+
+The displayed figures round both ends of each probability bound to the same digits. The first supplier is funded on every path here. Such small model probabilities depend on independent renewals, the guaranteed close and bounded price support. They cannot certify a hard balance constraint.
+
+#### Which ranking survives a longer holding period?
+
+At the preset capacity probabilities write M for maker, T for taker and X for mixed. Each entry begins with the winning mode or tie at charge zero. A number gives the first index at which the next choice wins. Compare the highest hourly inventory-adjusted score, highest Sharpe, smallest strict loss probability at three horizons and highest signed mean of the bottom 5% of daily cash. Use the funded service with operating credit.
+
+| Market and clip | Score | Sharpe | One hour | Five hours | One day | Daily lower mean |
+|---|---|---|---|---|---|---|
+| Residual sale 1 | MX | MX | T, 26 MX, 34 T | MX | MX | MX |
+| Residual sale 2 | X, 8 MX | M, 8 MX | T, 26 MX, 34 T | M, 8 MX | M, 8 MX | M, 8 MX |
+| Expensive news 1 | X | X | TX | X | X, 33 M | X |
+| Expensive news 2 | X, 6 MX | T | T | T | X, 6 MX | X, 6 MX |
+| Costly competition 1 | MX | MX, 27 T | T | MX, 9 T | MX | MX |
+| Costly competition 2 | X, 28 MX | X, 28 T | X, 28 T | X, 28 T | X, 28 MX | X, 28 MX |
+
+Across adjacent charges, strict loss fell, tied or rose 13, 2,260 and 31 times after an hour, 17, 2,260 and 27 times after five, and 25, 2,260 and 19 times after a day. Daily loss and the signed lower mean rose together six times and fell together five times. Small changes in the chance of crossing zero need not track the worst 5% of cash outcomes.
+
+**Reproduction.** Check both suppliers' payments, all eight first-dealer channels, calendar inventory, the first four cash cumulants and the hourly regression across 260,040 weighted visits. Group first-dealer calculations only by identical state grids and identical ordered sequences of probabilities, payments and marks. This gives 42 different kernels. For hourly cash in eighths use integer masses $b_y$ with common denominator $M_0$. Raise $\sum_y b_y z^{y-y_{\min}}$ to the number $t$ of hours. Shift indices back by $ty_{\min}$ and divide by $M_0^t$. A base greater than $M_0^t$ stores the coefficients with no carry. Sum strictly below zero, take left quantiles and split the last atom of the lower 5%.
+
+All 630 quantiles of the 126 distributions agreed. Maximum relative error in strict loss was $2.28\,10^{-14}$ and maximum absolute error in the lower mean was $1.50\,10^{-12}$ tick-lots. Forcing tilted lattice inversion at one hour left 23 cases unresolved. In all 23 the last negative point was the minimum payout, a lost submission of one eighth. The ordinary calculator used finite enumeration for all 42 one-hour laws. The five-hour and daily lattice checks passed directly.
+
+For each kernel test one hour from par, then five hours from the lowest previous displacement. At starting displacement $x$ the joint target at tilts $(b,h)$ is
+$$
+e^{-hx}(E e^{bG})^{t-1}E e^{bG+hX},
+$$
+because only the last price survives the intervening flat resets. Use the mean, wealth tilts $\pm(1,2,3,4)/1024$, four joint pairs $(\pm.002,\pm.018)$ and strict loss at one hour. Enumerate markets in table order, clips one then two, modes M, T, X and indices increasing fastest. For the first zero-based position $j$ of each kernel use seeds $86800000+4j$ and $86800002+4j$ respectively, 131,072 paths apiece. Exact-law and calculator targets differed by at most $2.45\,10^{-15}$ before simulation. All 1,134 comparisons passed on the first draw, the largest absolute discrepancy 2.757 standard errors.
+
 ### Can the H11 opening and receipt list be changed separately?
 
 Doing so can strand the entire fill. On Expensive news mixed, clip two and rival capacity two, the ordinary immediate order buys one at 8185 with an all-in ceiling of 8185.125 through 55. Replacing only the selected quantity by two leaves a valid-looking order. It buys both contracts with probability $(7/8)(13/16)=91/128$. The old receipt list still names a one-lot request, so it cannot authorize the closing sale after that purchase.
