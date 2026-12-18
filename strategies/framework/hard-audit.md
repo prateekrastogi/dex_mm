@@ -2339,6 +2339,59 @@ Costly delay taker needs no second wallet cash. Its one-lot mandate uses A1 thro
 
 Use zero failure probability at and above a cash cutoff $U\ge4001$ with $z_i^{U-B_i+1}<2^{-60}$. At the first exit across this cutoff the conditional probability of a later failure is below $2^{-60}$ by the marginal moment test. This error applies once. The largest cutoff used was 11,958 eighths. Apply the joint inequality to the resulting lower and upper probabilities, rounding the subtracted product up to the next multiple of $2^{-60}$. For any split already below a required starting balance, use the larger marginal as the lower bound. For each split take the largest lower and largest upper bound across mandates. The winning upper bound lies below every competing lower bound in all four tests. None of the 144,036 cases needed an assumption of independent account outcomes. An independent forward count on Durable taker A2 using quarter units and the two actual disposal attempts recovered the day probabilities .011540960697 and .007559979309 at 250. The small additional chance of A1 failing is included in the first table.
 
+### When do two H04 prints carry only one signal?
+
+On Thin immediate depth the [second taker buy](metrics.md#a-three-way-execution-test-with-the-same-sign-forecast) at $w=0$ after two buys barely pays for the risk. It ceases to be optimal when the probability of repeating the first symbol reaches about .00004986. The **whole policy** still earns positive cash until that probability reaches $6515/12499$. These are different reasons to change a decision.
+
+Keep the [two dated opportunities](environment.md#local-spot-prices-with-a-hidden-temporary-component), even when neither has a trade. In this stress, with probability $\alpha$ the second customer record has the same symbol as the first, including covered silence. Otherwise draw it independently conditional on the hidden sign and activity. This makes each marginal identical to [H04's likelihood](../hard/H04-inferring-a-hidden-temporary-component-of-a-spot-price.md#the-posterior-and-the-fair-price). The coin is independent of the other draws and invisible to the dealer. A duplicate packet from a single event still counts only once.
+
+For $0\le\alpha\le1$ replace $l(o)l(v)$ by
+$$
+l(o)\big[(1-\alpha)l(v)+\alpha\,{\bf1}_{v=o}\big].
+$$
+For unequal records with positive probability the common multiplier cancels in the posterior. For equal records the extra weight is proportional to $l(o)$, so even two successive buys may provide just one observation. Own opening fills still have no signal given the order. Preserve the actual adverse move on a second passive execution.
+
+The following figures use the three [illustrative presets](environment.md#local-price-presets). The installed tree assumes independence. At the first switch a different decision on a reachable history ties the installed optimum. The next two columns give the installed tree's break-even probability under the exponential loss and its expected operating cash at full repetition. A dash means the loss stays strictly below the no-trade value one. The last column gives the smallest worst-case loss when the dealer knows only $0\le\alpha\le1$.
+
+| Market | Mode | First switch | Installed loss reaches 1 | Installed $E[G]$ at 1 | Minimax loss |
+|---|---|---:|---:|---:|---:|
+| Thin | Maker | .00563034 | .24308929 | .33732605 | .99752938 |
+| Thin | Taker | .00004986 | .01876799 | −.09130859 | 1 |
+| Thin | Mixed | .04596335 | .37138402 | .13598633 | .99752938 |
+| Costly | Maker | .02363041 | .44934833 | .15051270 | .99560992 |
+| Costly | Taker | .23535574 | — | .85711670 | .98772090 |
+| Costly | Mixed | .03729639 | .77256291 | 1.74298096 | .97763836 |
+| Strong | Maker | .01174601 | — | .26672363 | .98804217 |
+| Strong | Taker | .27583951 | .36064081 | −.02478027 | 1 |
+| Strong | Mixed | .23588496 | — | .97308350 | .97453963 |
+
+A fixed tree has affine loss and cash in $\alpha$ by conditioning on the coin. For either quantity with endpoints $u_0,u_1$, solve for a level $b$ at $(b-u_0)/(u_1-u_0)$ when the slope is nonzero. Only the two negative taker cells cross zero cash, Strong at $22067/23923$. The robust taker can abstain on those two markets. In Costly mixed even a profitable policy can be undesirable under the specified risk criterion.
+
+**Computing the switches.** At each second history and confirmed position, sum the loss for each admissible instruction against the unnormalized joint masses above. Use [the paid closing levels](metrics.md#does-doubling-the-number-of-residual-cells-change-the-decision) and both possible sides even on a miss. Take the lower envelope of the lines. Partition each first history at every continuation switch. On each open interval sum the selected lines over second symbols and opening fills, multiplying by the first cash loss factor and the corresponding fill or miss probability. Compare the resulting lines for all first instructions, splitting again at crossings. Sum minima over first histories. Zero mass gives zero contribution. Keep a complete tree for each piece, including its decisions on unequal records up to the left limit at one.
+
+The last tree on each row has nonnegative loss slope. Its worst loss is therefore at one, where it is optimal by continuity. Every competing policy must incur at least this much there, proving the minimax column even against randomized alternatives. Assigning arbitrary continuations to histories impossible at one could change the slope. On Costly mixed the limiting tree earns $4041/4096$ at one. It takes in the direction of a nonzero first print and retries a miss on a matching second print. On a first fill it never adds after a repeat. On a silent pair it does nothing.
+
+#### Can the earlier tick recover its value?
+
+Compare the [mixed full and prints-only dealers](../hard/H04-inferring-a-hidden-temporary-component-of-a-spot-price.md#11-neighbours-and-when-to-choose-it) at the preset activity and equal capital. With both dealers reoptimizing, subtract the full loss from the prints-only loss at the union of their breakpoints. Linear interpolation on each subinterval is exact. On Thin and Strong the minima are .00079878369 and .00013913510 respectively. On Costly the additional tick is strictly valuable except on the closed interval with endpoints approximately .41909445 and .79420242 and at one. In that interval both dealers can defer, then take once on two matching nonzero prints. Above it a dealer seeing $w=o\ne0$ benefits from acting sooner. At one, both dealers can use the same first attempt and retry.
+
+The **installed** mixed dealer loses its strict advantage over the reoptimized prints-only rival much sooner. Compare its single loss line against that rival's pieces. Equality occurs at .19754079 on Thin, .08549412 on Costly and .61341480 on Strong, rounded. It loses above each threshold. These comparisons change the evidence law. The original preferences use conditional independence.
+
+#### Can reported agreement identify the order?
+
+With the specified repeat mechanism and known $p$, the frequency of matching symbols has mean $Q+(1-Q)\alpha$ where $Q=E\sum_i l(i)^2$. For Thin, Costly and Strong the independent probabilities are $129/256,81/128,677/1024$. Invert this relation on complete visits. That inversion relies on what is being repeated.
+
+Consider two alternative events. In the first, copy only presence or absence, drawing any new direction independently given $y,g$. In the second, draw presence independently and copy the direction only when both records contain a trade. With just one trade draw its direction from the original sign law. Let $O=p(1-p)+15/256$ and $A_o=O+15/256$. These are the probabilities of opposite prints under independence and presence copying. Indeed a busy visit contributes $p(1-p)$ to each. A quiet visit contributes $(1/2)(1/2)^2\,2(5/8)(3/8)$ under independence and twice that with common presence.
+
+Use presence copying with probability $\alpha$, direction copying with probability $\alpha A_o/O$ and independence otherwise, for $\alpha\le O/(O+A_o)$. This matches the full-symbol stress in two ways.
+
+* Conditional on $y$, both laws have the same presence pairs and the same marginal sign on a single trade. Only the component copying presence changes the frequency of two trades, just as full-symbol copying does.
+* Each opposite-sign pair has half the total opposite mass. The alternative has total $\alpha A_o+[1-\alpha(1+A_o/O)]O=(1-\alpha)O$. The same-sign cells now follow by subtraction from the marginals. The earlier price has the same independent law.
+
+Thus even the joint law of $(w,o,v,y)$ agrees. The hidden busy probabilities can differ. On Thin maker take $\alpha=3/25$, $w=0$, two buys and a missed first midpoint bid. Both laws give probability $2267/2710$ to $y=1$. Under full copying the busy probability is $1072/1355$ and under the alternative it is $7624/9485$. The second midpoint bid fills with probability $x(1+\Pr(g=1\mid w,o,v))/4$. Keep the conditional sign and activity together in the payout. Its loss factors from here are .9998653461 and 1.0005031740. Every other order costs more than one. The first dealer should bid and the second should abstain. Their switches occur at .12199000 and .11310535. Follow the [calibration rule](../hard/H04-inferring-a-hidden-temporary-component-of-a-spot-price.md#9-calibration-interface) and require evidence on comparable second fills and misses before accepting that extra risk. A common rounded-price history and sign forecast cannot resolve it.
+
+**Verification.** The nine full and three mixed prints-only envelopes have 49 pieces in total. Solving again at both ends and the midpoint of each piece gave identical values and tie-resolved instructions in 147 comparisons. For each piece's interior tree and each of the twelve solutions taken directly at one, apply the [shared matcher](profile.py) at both endpoint laws. All 122 gain distributions matched a separate 32-bin integration and cash replay over 65,040 paid histories. The alternative dependence calculation matched every public and hidden-sign cell at $\alpha=.01,.12,.25$ on each market. Each of the 18 optimal maker losses at those points agreed with the matcher.
+
 ## Individual checks before the tier audit
 
 The following historical counts cover one completed draft check for each of H01–H10, including the last wording review when available. These are historical results. The tier check below tests the edited implementations. The draft checks covered 338 distinct formula families within entries at 2,908 parameter points under the $10^{-6}$ relative test with exact agreement required at zero. The 5,420 additional certificate comparisons tested such details as optimal actions, probability mass and the derivatives of the cash transform. The H08 wording review repeated an identical list of formula checks. Count its 37 families and 291 points once.
