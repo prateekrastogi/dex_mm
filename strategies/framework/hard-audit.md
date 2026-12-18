@@ -2830,6 +2830,67 @@ The two exact endpoints solve the equality against that rival at $(u_1,e)=(125/1
 
 **Checks.** Reweighting 3,872 [calculator](profile.py) histories across the eighteen installed plans reproduced the original losses at zero, the mean slopes and the unchanged one-lot cash histograms. A second solve assigning quantity before clipping agreed with the contingent losses, including the actions at the exact breakpoints. For the Exposed comparison, replaying debits, funding, collateral and both leg settlements for 287 plan evaluations gave the same endpoint losses across 91,952 weighted paths. The 5,104 distinct account calculations included 864 with a hedge larger than spot. The quantity restrictions and paid exits used another 50 evaluations on 19,072 paths, counting reuse. The smallest uncommitted spot cash across the two tests was 49,151.5. Initial margin slack exceeded 62,178 and final maintenance slack exceeded 63,822.
 
+#### Can the same funding payments warrant a different hedge?
+
+On [Wide funding](environment.md#conditional-executions), suppose the dealer acquires two spot shares at the high opening basis. The funding sample is negative and the dealer must decide how to sell the perpetual. A second short executed just after the fixing shields the dealer from the next common price move **without** incurring a second funding debit. A single short leaves a share exposed. Both trades produce exactly the same funding statement. The distinction can also change the decision to buy spot before the funding sample is published.
+
+Use the [hourly H06 contract and menu](../hard/H06-matched-spot-perpetual-carry-with-leg-execution-risk.md#4-policy), with the original independent news. Conditional on any fill of a two-lot passive short order, write $(k,d)$ for total and funding-eligible lots. Fix the price and keep the chance of contact independent of the final sample. Preserve the distribution of $d$ at **each** sample and of $(k,d)$ pooled equally over the two samples. Keep the one-lot and IOC laws unchanged. For $\sigma=\operatorname{sign}D$ the full set of such conditional laws is
+$$
+\begin{array}{c|ccc}
+(k,d)&(1,1)&(2,1)&(2,2)\\\hline
+\Pr(\cdot\mid\text{contact},\sigma)&
+[1-\sigma\rho(1-e)]/2&(1-e)(1+\sigma\rho)/2&e/2
+\end{array}
+\qquad -1\le\rho\le1.
+$$
+Indeed $d=2$ fixes the last cell. The probabilities in the middle column across the two samples must sum to $1-e$. Choose one of them anywhere from zero through $1-e$ and the first cell follows by subtraction. If $e=1$ the law is unique. The argument applies separately to each passive price. The parameter may differ between them. This condition concerns orders offered at a fixed price. Switching which price to submit according to the sample can change the observed frequencies.
+
+**The two thresholds.** Use two-lot mixed mode. Let $\rho$ denote the parameter at the mark and let $q_-=7(1-\rho)/16$ be the probability of $(2,1)$ among such orders receiving any fill when $D=-12$. The observed proportion needs a denominator including the single fills. The published mixed dealer takes at both samples after buying two shares at basis 25, so its own passive orders at that size cannot identify $q_-$.
+
+* At $B=25,s=2,D=-12$, post at the mark if $q_-\ge .46523635665$ and take below it.
+* At $B=9$, before the sample is available, bid for two spot shares one tick below par if $q_-> .66923093751$. Otherwise withhold. At $B=25$ continue bidding at par.
+
+The thresholds are rounded. Use the exact comparisons below at a tie. The first gives priority to posting and the second to withholding. For a positive payment of 12 and two shares, take at either basis. A one-share position and an early reduction use the original conditional choices.
+
+**Calculation.** With $s=2$ let $L_z(k,d)$ denote the [short-order loss](../hard/H06-matched-spot-perpetual-carry-with-leg-execution-risk.md#4-policy) conditional on $(k,d)$ under code $z$, including the ticket. For a passive order with contact probability $p_z$ the change is
+$$
+p_z\,\sigma\rho_z(1-e)[L_z(2,1)-L_z(1,1)]/2 .
+$$
+Only the two cells with one eligible contract exchange mass. Future reductions still minimize the same conditional loss, since no future innovation depends on which of the two customer orders cleared before funding. On a positive fixing the immediate factors .29902932 and .51529418 for high and low basis are below the best passive alternatives even at their most favourable endpoints, .42960759 and .60348115 respectively.
+
+At the high basis and negative fixing, the four losses for silence, posting at the mark, posting one tick above and taking are
+$$
+3.140692867,\quad
+.808140386+.246933179\rho,\quad
+1.338387880+.179888774\rho_2,\quad
+.792485468.
+$$
+Divide the immediate factor minus the intercept at the mark by the slope at the mark. This gives $\rho_H\simeq-.06339738663$. Posting one tick above loses for every $\rho_2$.
+
+For $B=9$ enumerate each first order with each possible short decision at the negative sample after a full spot purchase. For other outcomes use the optimal short decision from the appropriate one-share or positive-sample menu. Each resulting first-order loss is affine in the parameter for the price selected. The only nonempty first order that ever beats one bids a tick below par and posts the two-lot hedge at the mark after a negative sample. Its loss is $1.037916432+.071584913\rho$. Setting it equal to one gives $\rho_L\simeq-.52967071432$. Among the other nonempty pairs, the smallest endpoint value is 1.02048714, using that same spot price and a short offer one tick above the mark. The lower basis therefore cannot justify paying for the opening on the strength of the other passive price alone.
+
+For an exact check, use the rational probabilities and the loss powers from the policy. For each basis, at $\rho=-1,\rho_L,\rho_H,1$ and both endpoints of $\rho_2$, compare the chosen value with all four opening codes crossed with all four short codes for that two-share negative fixing. All 256 comparisons passed. The differences are affine on each intervening rectangle, so no interior point overturns the decisions. When a spot bid is withheld its subsequent short controls are irrelevant. An unobserved dependence at the other passive price can change such an unused control.
+
+**Choosing a mode and size.** For the following comparison use a common $\rho$ at the two prices and the same capital for every plan. Solving every continuation first gives the following hourly mixed loss with two lots. Coefficients are rounded.
+
+| Range | Basis 9 bid | Short at basis 25 with two shares and negative fixing | Expected loss |
+|---|---|---|---|
+| $-1\le\rho<\rho_L$ | Par less one tick | Post at mark | $.820993230+.066758792\rho$ |
+| $\rho_L\le\rho\le\rho_H$ | None | Post at mark | $.802035014+.030966336\rho$ |
+| $\rho_H<\rho\le1$ | None | Take | $.800071830$ |
+
+At $\rho=-1$ repricing raises mean hourly cash from 9.97713190 to 14.63093993 tick-lots and variance from 324.656024 to 393.904066 tick-lots squared. Loss falls from .80007183 to .75423444. The installed two-lot mixed plan keeps the same distribution throughout the stress because it never uses an affected short order. It is also optimal against the worst possible dependence, even allowing different parameters by price. Every competitor has worst loss at least its loss at independence, where the installed plan minimizes loss.
+
+With two lots required, mixed minimizes loss everywhere on Wide funding but maker leads on Sharpe exactly for $\rho_H<\rho<.23290593753$, with the upper endpoint rounded. Maker retains mean 10.10650194 and its variance is $322.26303529+46.65823495\rho$. The upper equality follows by equating the two variance-to-squared-mean ratios. At $\rho_H$ the selected mixed order is still passive. Its Sharpe is .00960868 per square-root second, dropping to .00922875 just to the right when it takes. This jump in the ratio coexists with continuity of the minimized loss. If both enrollments are allowed, one-lot mixed leads all six choices on both criteria, with loss .73455698 and Sharpe .01234001.
+
+**Checks.** Reweight the affected settlement histories by $1-\sigma\rho(1-e)$ for $(1,1)$ and $1+\sigma\rho$ for $(2,1)$. Leave every other weight unchanged. Reconstruct cash from the spot purchase and sale, short proceeds less both possible covers, dated funding, fees and tickets. The [calculator](profile.py) and this ledger agreed on 17,216 histories across 76 plan evaluations, including repeated endpoint plans. Across the three services, sizes and modes, 162 checks at $-1,0,1$ reproduced the conditional eligible counts and the pooled joint law for every order. All 38 endpoint plans minimized loss. Another 60 comparisons recovered the loss on each piece from its affine coefficients. Only the two decisions above changed on reachable histories under a common parameter.
+
+To verify the Sharpe comparisons, compute mean $m$ and raw second moment $r$ on each piece. Both are affine because a history can contain at most one affected order. The means and variances are positive throughout by endpoint checks and concavity of $r-m^2$. For two choices compare $f=m_1^2 r_2-m_2^2 r_1$ to zero. It has degree at most three. On $[l,h]$ put $x=(\rho-l)/(h-l)$. Expansion in $(1-x)^3,3x(1-x)^2,3x^2(1-x),x^3$ gives coefficients
+$$
+f(l),\quad f(l)+(h-l)f'(l)/3,\quad f(h)-(h-l)f'(h)/3,\quad f(h).
+$$
+The four weights are nonnegative and sum to one. For each claimed strict ordering all four coefficients had the same strict sign on each piece, apart from the final mixed versus maker comparison, which is affine with the crossing above. At a control switch use the actual tie rule before comparing moments.
+
 ### Can H07 depend on both customers filling together?
 
 A dealer can get each hit probability right and price the pair incorrectly. On [Reliable immediate depth](environment.md#customers-in-two-correlated-assets) the first one-lot mixed decision to sell A and buy B can move from two immediate orders to a deep B bid and back to two immediate orders. Neither the displayed prices nor the covariance of price news change.
