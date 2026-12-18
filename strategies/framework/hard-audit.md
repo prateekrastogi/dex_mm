@@ -6220,6 +6220,129 @@ In the first case, sell two at 8198 from ten, creating two contracts. The opposi
 
 The complete H17 repeat passed 1,066,176 timed decisions with a maximum elapsed time of 2.612 ms rounded up, 318 formula comparisons and 864 fixed-start comparisons. The largest discrepancy was below 1.449 standard errors. Both generated tables reproduced. A separate test of 1,312 reports confirmed the decisions under 2,624 calendar translations.
 
+### Can H18 buy more while earning less on one book?
+
+Yes. Hold the public split charge $K$ fixed and move both books’ opening prices down by one tick. The [routed seller](../hard/H18-quoting-across-books-that-compete-for-the-same-routed-customer.md#4-policy) maximizes proceeds relative to retention. The allocation at a fixed pair of orders therefore does not depend on the opening concession $g$. Each available pair has score
+$$
+ A+gE[q],\qquad
+ A=E\left[\sum_k y_k(i_k-a-2f-t)-cJ-v^2 q^2/32\right].
+$$
+Here $t=1$ for a taker close and zero otherwise. A purchase proves attendance, $J$ counts tickets, and $q$ is total inventory through the news. The slope of the best score increases at a switch. Neither book separately has that guarantee.
+
+On Costly split mixed at size two and $K=0$, the best lines on $[10,11]$ are
+$$
+ (N_2,N_2):\ -469/64+45g/32,\qquad
+ (I,N_2):\ -16853/2048+765g/512.
+$$
+The reversed second pair ties it. Every other pair trails by at least $5715/32768$ at the endpoints and the crossing $41/4$, hence throughout by interpolation on each side. At ten the seller fills two on just one book, with probability $45/128$ at each. At eleven the IOC wins on A and the probabilities of zero, one and two total fills are $(62,135,315)/512$. Expected shares rise from $720/512$ to $765/512$ while their second moment falls from $1440/512$ to $1395/512$. A buys the same $45/64$ shares in expectation at the same gross price $P-11$. Its probability of needing a closing ticket doubles. A’s mean drops from $791/128$ to $1537/256$. Total cash variance falls from 255.3552 to 223.1402.
+
+For each of three schedules, two size caps, three modes and two tolls, intersect the score lines and compare at both ends of each resulting optimal interval. The 131 intervals required 4,178 endpoint comparisons. Of 95 interior changes, 15 reduce expected shares at one site. Six reduce total mean when comparing both orders at the same boundary price. The mean difference at equality is $v^2/32$ times the change in $E[q^2]$. With the action fixed and $\sigma^2=\operatorname{Var}Y$,
+$$
+ \frac{d\sigma^2}{dg}=2\operatorname{Cov}(Y,q),\qquad
+ \sigma^3\frac{d(E[Y]/\sigma)}{dg}
+   =E[q]E[Y^2]-E[Y]E[Yq].
+$$
+These follow by differentiating $Y=Y_0+gq$. Quadratic terms cancel on the right. Both affine signs were positive at the 222 endpoints of the 111 active pieces. The interpolation only locates changes of policy. The actual grid has 540 adjacent comparisons. Of 77 order changes, all raised total expected volume, score and mean. One book lost expected volume in 11, one wallet lost expected income in 12 and total variance fell in 13.
+
+**Equal scores can conceal different risks.** Of 576 whole-tick decisions, 118 had ties. Only six had distinct joint laws of shares, gain and mark among the winners. All six were Costly split mixed with one lot per book, no toll and $11\le g\le16$. Here $(I,N_1)$, its reverse and $(N_1,N_1)$ score $-983/128+45g/32$. At eleven the selected pair has mean $1627/128$, variance $3334815/16384$ and strict loss probability $31/256$. The two near bids give $1717/128$, $4386375/16384$ and $19/64$. Holding the toll at zero for 24 independent visits gives respective strict losses $2.35579\cdot10^{-11}$ and $2.71644\cdot10^{-8}$ by convolution. Use the published tie rule to reproduce the profile.
+
+### How much must each H18 wallet hold?
+
+Keep the mandatory local sale funded. At each site separately, for opening level $i$ and size $n$, maximize the reservation over admitted actions and the loss over their reachable local fills $y$. Include zero loss as a lower bound on the maximum.
+$$
+ H=\max\{n(P-g-i+2f)+2c\mathbf1_{n>0}\},\qquad
+ D=\max\{0,\ c(\mathbf1_{n>0}+\mathbf1_{y>0})+y(a+v+t+2f-g-i)\}.
+$$
+Reserve both fees and both submissions, even before the sale. At the adverse sign the second expression is the debit after restoration. A miss still consumes the opening ticket. An initial $H+719D$ covers the last reservation after any 719 visits. When $D>0$, repeat a local worst receipt, then present the largest reservation. This proves sharpness since the toll and seller redraw independently each hour. For the full menu each $1\le y\le n$ is reachable with the other book silent on these schedules. Apply the maxima to the actual selected pairs for a policy-specific limit.
+
+At the usual Costly split maker size two, the pairs are $(N_2,N_2)$ and $(N_2,F_2)$. Each site has $H=16367.5$, $D=1.5$ and needs 17,446. On the worst local visit, two shares reach a near bid and the other site loses half a tick-lot. The maximum combined loss is two. Pooling gives $32735+719(2)=34173$, short of the two local requirements by 719. For mixed mode the first pair becomes $(I,F_2)$. The largest A loss of 2.25 and its largest reservation arise under different tolls. The two requirements are 17,985.25 and 16,725.
+
+**What a tie costs.** At seven ticks on Costly split maker with size one, keep $(N_1,F_1)$ for free splitting. At the other toll $(-,N_1)$ and $(N_1,-)$ both score $637/256$. The published choice needs 9,803 per site. Moving this single order to A leaves A unchanged and reduces B to $8184.25+719(1.25)=9083$. The joint law of charge, attendance, total position, mark and all eight aggregate cash components agrees. The alternative saves 720 in required cash without changing aggregate returns at the original common capital.
+
+Testing each reservation followed the full 719-loss prefix and last submission at equality and one eighth below. All 576 full-menu and 502 positive selected requirements passed both sides. The remaining 74 selected wallets were unused. In 186 wallets the full menu required more. The maxima were 27,526 for all actions and 18,886 for selected orders. This tests the reserve before dispatch. An isolated check on the opening debit cannot establish the closing reserve.
+
+### Does H18 need the joint survival of both offers?
+
+Conditional on attendance keep both ask survival probabilities at $s$. Allow joint survival $b$ anywhere in $[2s-1,s]$ on these three schedules. Keep the cap, retention, split fee and news independent of these survivals. An action that crosses on just one book never uses the other survival draw. Only $(I,I)$ changes. Its conditional probabilities of zero, one and two shares are $1-2s+b,2(s-b),b$. Set $d=g-a-2f-t-c$. Gain is $q(d+v\xi)-2c$ since each purchased share incurs its own closing ticket. With $M=E[Y]$, $B=E[Y^2]$,
+$$
+ M=2xsd-2c,\qquad B=2x(s+b)(d^2+v^2)-8c xsd+4c^2,\qquad
+ \mathcal J=M-2x(s+b)v^2/32.
+$$
+This leaves the mean fixed and raises both the second moment and risk charge. Reweight the two immediate receipts by the new probability of each labelled survival pair divided by its independent probability. At both limits and at $s^2$ this reproduced mean, second moment, score and strict loss in 1,152 cases. All 9,024 scores matched the original calculator at independence.
+
+Only six conditional decisions change. On Costly split taker at nine ticks, both caps and tolls, buy both below $637/960$ and buy on B alone from equality. On Fleeting limits mixed at seven with cap one and either toll, buy both through $23/32$, then use $(I,N_1)$. These boundaries solve the displayed score against the best unaffected line. At $b=s$ the cost of retaining the independence orders in the two cases is $83/256$ and $7/1024$ respectively.
+
+The mode can change **without any change of orders**. Remove the idle modes, intersect the affine $B/M^2$ lines between successive action changes and choose the lowest, since every active mean and variance is positive. Evaluate exact ties separately. This found 17 settings where the highest Sharpe shifts from taker to mixed as dependence rises. For example on Fleeting limits at eight with cap two, taker uses two immediate bids and mixed uses $(N_2,I)$ throughout. Their $(M,B)$ are
+$$
+ (913/128,\ 76119/1024+(b-1/2) \cdot 31934/512),\qquad
+ (37119/4096,\ 512187/4096).
+$$
+Taker wins below $2305641750923/4190410382988$, mixed above. At independence mixed wins. Maker’s hourly ratio is only .99425 throughout.
+
+### Can a private signal replace H18’s fourth displayed share?
+
+Give the [three-lot rival](metrics.md#what-is-the-value-of-quoting-for-the-routed-parent) a private binary report before dispatch. For each public toll it can encode any function of attendance, both survival draws, cap orientation and retention. The report is independently reversed with probability $\epsilon\in[0,1/2]$. It cannot reveal the news. This is a bound on a rival’s information, with no new signal available to H18.
+
+Let $S_A(\omega)$ be the conditional score of order pair $A$ in seller state $\omega$, averaging only the two news signs. For two possible instructions $A,B$ the best encoder reports the higher score, giving
+$$
+ E[(1-\epsilon)\max(S_A,S_B)+\epsilon\min(S_A,S_B)].
+$$
+The other message would subtract $(1-2\epsilon)$ times the absolute score difference in that state. A randomized encoder or randomized orders cannot improve a maximum over deterministic choices. Compare all 528 unordered choices including repeats among the 32 mixed pairs of total size at most three. Maximize separately at each toll and then weight by its probability.
+
+At $g=12$ on Durable limits put $\alpha=(N_2,I)$, $\delta=(N_2,N_1)$. At the critical error at the center the rival switches between these at zero toll and always uses $\alpha$ at two. Conditional on attendance and zero toll the expected positive advantages of $\alpha$ and $\delta$ over each other are
+$$
+ P_+=10.5s(1-h),\qquad
+ N_+=h\{s(1+p/8)+(1-s)(1-p)\,11.25\}.
+$$
+If the seller retains the residual, only a surviving immediate order trades. With passive contact and survival, the two near bids improve the price by one and save a ticket if A is wide. With contact and a missed ask they add a second share if A is narrow. The rival gains $x(1-u)[(1-\epsilon)N_+-\epsilon P_+]$ over always choosing $\alpha$. H18 gains $xu(5152-4739p)/16384$ from its four-lot order at toll two. Equating gives $8927/21360$ at the center. At error $7/16$ H18 leads the best rival there by $10241/524288$ yet loses by $4361/131072$ at $(x,p,u)=(1,5/8,1/4)$.
+
+For strict preference **throughout** the probability box of H18 §11, the error must exceed the row’s threshold. At equality at least one point ties.
+
+| $g$ | Critical error | $g$ | Critical error |
+|---:|---:|---:|---:|
+| 2 | $201307/578824$ | 8 | $8065347/18715462$ |
+| 3 | $637246/2808667$ | 9 | $8644311/20094638$ |
+| 4 | $499766/1800275$ | 10 | $335985/781906$ |
+| 5 | $58341/179576$ | 11 | $1997789/4466880$ |
+| 6 | $71733/195016$ | 12 | $60137/131760$ |
+| 7 | $3516525/8691674$ | | |
+
+At one and at 13 through 16 even a useless signal permits a tie at $(3/4,7/8,1/4)$. For the other concessions split the $p$ range at changes of H18’s best pair. At $g=3,4,10,11$ the cuts are respectively $2391/3011,1895/2763,6/7,386/581$. Each resulting cell has a common H18 winner per toll at all $(x,p)$ vertices. Every comparison against a fixed rival rule is separately affine in $x,p,u$, so interpolation proves the winner and extends each bound to the full cell. Maximize the break-even error over all cell vertices. At eleven and $\epsilon=4/9$ the smallest H18 lead at the eight original corners is $9291/2097152$. At $(1,386/581,1/4)$ H18 loses by $12509/2719744$. The extra cut matters even though the original box corners all pass.
+
+Replaying 5,712 fixed and 216 chosen policies matched 87,888 and 3,850 settled histories. The independent seller enumeration checked 566,016 signed outcomes, 11,424 conditional scores and 149,856 report choices across the checks. For the 173 critical errors found in 288 tested cases the envelope was tested at equality and at offsets $\pm1/20000000$.
+
+### Why does the H18 loss ranking change after a day?
+
+Among 96 settings of schedule, size and opening price, all three modes trade in 78, two in 14 and none in four. Compare only active modes. In eight settings the highest Sharpe and smallest strict daily loss have no common winner. In 36 the daily strict loss and mean of the worst 5% of daily outcomes choose disjoint sets. Counting zero as a loss leaves a common winner at each of 24 and 720 hours. Just two settings switch strict loss winner between these horizons.
+
+| Schedule at size two | Mode | One day | Thirty days |
+|---|---|---:|---:|
+| Costly split, $g=8$ | Maker | .00014656505 | $8.57996\cdot10^{-91}$ |
+| | Mixed | .00017225959 | $2.06325\cdot10^{-91}$ |
+| Fleeting limits, $g=6$ | Taker | $3.25857\cdot10^{-15}$ | $1.45013\cdot10^{-399}$ |
+| | Mixed | $4.41138\cdot10^{-15}$ | $4.85013\cdot10^{-406}$ |
+
+The first comparison favors mixed at hours 1–10, maker at 11–25, mixed at 26–43, maker at 44–48 and mixed at 49–720. In the second, mixed first wins at hour seven and wins continuously from 46 through 720. These are pairwise comparisons, redrawing the toll each hour. For example at $g=6$ both compared modes lose two eighths on a miss. After adding two eighths their nonzero gain increments are at least 13 in taker and 21 in mixed. At seven hours one small taker gain and six misses still lose. A single mixed gain always covers six misses. As the horizon changes the threshold crosses new integer combinations of fills.
+
+**Reproduction.** For each hourly law shift the lowest gain in eighths to zero, divide the exponents by their common step and write the resulting integer mass polynomial as $A$ with denominator $d$. Let $B=A^n$. Equating coefficients in $AB'=nA'B$ gives
+$$
+ B_0=A_0^n,\qquad
+ B_j=\frac{\sum_{k=1}^j((n+1)k-j)A_kB_{j-k}}{jA_0}.
+$$
+Sum through the last degree strictly below restored zero, divide by $d^n$ and compare by cross multiplication for every $n=1,\ldots,720$. Ordinary convolution also checked hours one, four and 24 for all six policies. Full integer powers at one, four, 24 and 720 visits verified total mass and both moments, weighting only the required fraction of the quantile atom for expected shortfall. The 288 plans give 184 joint gain and mark laws and 183 marginal gain laws. All 3,680 quantiles matched. Maximum absolute log-loss error was below $6.83\cdot10^{-13}$ and absolute shortfall error as a fraction of capital below $1.26\cdot10^{-13}$. Of the 184 monthly checks, 94 positive probabilities rounded to zero in ordinary arithmetic. The smallest was about $10^{-616.09}$. Use the calculator’s logarithm for those comparisons.
+
+**Forecast errors.** Reoptimize at half and at one and a half times the physical value of one input. Settle at the original law. For 288 plans per column the counts of changed policies, positive score regret and negative realized-law scores are as follows.
+
+| Quantity | $\kappa/2$ | $3\kappa/2$ | $v/2$ | $3v/2$ | $a/2$ | $3a/2$ |
+|---|---:|---:|---:|---:|---:|---:|
+| Orders changed | 98 | 50 | 60 | 91 | 28 | 37 |
+| Positive regret | 98 | 50 | 54 | 91 | 28 | 37 |
+| Negative score | 0 | 0 | 20 | 0 | 2 | 0 |
+
+All cash means were nonnegative over 28,744 histories and 57,600 policy checks. On Costly split taker at five ticks, halving forecast news changes silence to two immediate buys, with mean $277/128$ and score $-353/128$. The largest regret, $9191/2048$, occurs with the high news forecast on Costly split mixed at 13 and size two. At either toll $(I,N_2)$ becomes $(-,N_1)$, raising the chance of loss from $31/256$ to $19/64$.
+
+The independent [route and cash checks](metrics.md#checking-paid-routes-across-two-books) covered 34,368 outcomes before news and 68,736 signed settlements. The 4,866 selected histories reproduced clock inventory, four cumulants and the regression against the change from the previous independent mark. For each distinct joint law, simulate 131,072 paths at one hour from par and four hours from displacement $-a-v$. Test mean, eight wealth tilts $\pm(1,2,3,4)/1024$, the four products of tilts $\pm.002$ on gain and $\pm.012$ on displacement, and strict loss at one hour. For zero-based first occurrence $j$ in schedule, cap, mode and increasing price order use seed $93000000+4j$ and add two for four hours. All 4,968 comparisons passed on the first draw. The largest discrepancy was 2.861 standard errors.
+
 ### Can H18 rely on a two-share limit without a common seller?
 
 A one percent chance that the two books serve separate sellers is enough to rule out both opening pairs in the [Durable limits comparison](metrics.md#what-is-the-value-of-quoting-for-the-routed-parent) if the desk must never hold more than two shares. On that illustrative market, a reliable statement of whether the seller is shared is worth .36055 tick-lots per visit in expected score at one percent. With a guarantee of one seller the statement is worth zero.
