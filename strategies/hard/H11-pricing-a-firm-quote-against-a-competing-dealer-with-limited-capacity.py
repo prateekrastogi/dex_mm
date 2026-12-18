@@ -1,7 +1,7 @@
 """H11. A firm first quote priced for the rival's best response and residual demand."""
 
 import argparse
-from dataclasses import replace
+from dataclasses import dataclass, field, replace
 from fractions import Fraction
 from functools import lru_cache
 import gc
@@ -9,7 +9,6 @@ import json
 import math
 from pathlib import Path
 import sys
-from typing import NamedTuple
 
 import numpy as np
 
@@ -35,14 +34,10 @@ def truth(env):
 
 
 def _forecast(env, estimates):
-    slope, v, a = estimates
-    r = env.customer_demand.reach
-    if slope != env.kappa:
-        root = Fraction(math.isqrt(r.numerator), math.isqrt(r.denominator))
-        if root**2 != r or slope not in (env.kappa/2, env.kappa*1.5):
-            raise ValueError("expected a supported change in the distance slope")
-        r = root if slope < env.kappa else root*r
-    return r, num(v), num(a)
+    slope, v, a = fw.execution_estimates(estimates)
+    if min(slope, v, a) <= 0:
+        raise ValueError("positive slope, innovation and selection estimates required")
+    return fw.forecast_reach(env.customer_demand.reach, env.kappa, slope), v, a
 
 
 def _value(env, mode, belief, first, second):
@@ -57,33 +52,41 @@ def _value(env, mode, belief, first, second):
     return cash-RISK*v*v*y2
 
 
-class Dispatch(NamedTuple):
+@dataclass(frozen=True)
+class Dispatch:
     env: object
     mode: str
     estimates: tuple
     clip: int
-    choices: tuple
-    receipts: frozenset
+    choices: tuple = field(init=False)
+    receipts: frozenset = field(init=False)
+
+    def __post_init__(self):
+        if not isinstance(self.mode, str) or self.mode not in fw.MODE_NAMES:
+            raise ValueError("unknown execution role")
+        fw.CompetitionRound(clip=self.clip).states(self.env)
+        estimates = fw.execution_estimates(self.estimates)
+        choices = _choose(self.env, self.mode, estimates, self.clip)
+        object.__setattr__(self, "estimates", estimates)
+        object.__setattr__(self, "choices", choices)
+        object.__setattr__(self, "receipts", _receipts(self.env, choices))
 
     def __call__(self, state, env, mode):
         return policy(state, env, mode, prepared=self)
 
 
-def _prepare(env, mode, estimates, clip, choices):
+def _receipts(env, choices):
     """Bind the closing receipts to the opening journal, allowing every legal rival order."""
     law = env.customer_demand
-    receipts = frozenset(
+    return frozenset(
         (cap, i, n, y, (1-2*big)*env.informed_move+j*env.news_move)
         for cap, (i, n) in enumerate(choices, 1)
         for reply in law.actions("maker", cap)
         for big, y, _, mass in law.allocations((i, n), reply) if mass
         for j in (-1, 1))
-    return Dispatch(env, mode, estimates, clip, choices, receipts)
 
 
-@lru_cache(maxsize=256)
-def _solve(env, mode, estimates, clip):
-    fw.CompetitionRound(clip=clip).states(env)
+def _choose(env, mode, estimates, clip):
     law = env.customer_demand
     belief = _forecast(env, estimates)
     f, c = num(env.maker_fee), num(env.new_cost)
@@ -93,10 +96,13 @@ def _solve(env, mode, estimates, clip):
             second = law.rival(cap, first, *belief, f, c)
             return _value(env, mode, belief, first, second)
         choices.append(max(law.actions(mode, clip), key=score))
-    return _prepare(env, mode, estimates, clip, tuple(choices))
+    return tuple(choices)
 
 
-def _valid(view, plan):
+_solve = lru_cache(maxsize=256)(Dispatch)
+
+
+def _valid(view, e, clip, choices, receipts):
     if (type(view) is not fw.CompetitionWindow or type(view.touch) is not fw.Touch
             or view.secured is not True or type(view.pending) is not tuple or view.pending
             or type(view.opening) is not tuple
@@ -105,7 +111,6 @@ def _valid(view, plan):
                     view.touch.ask_lots, view.position, view.capacity))
             or not 0 <= view.source < 2**53-3600 or view.time != view.source+12):
         return False
-    e = plan.env
     if view.source % 3600 == 0:
         cap = view.capacity
         ok = (not view.opening and view.side in (-1, 1) and view.mark == e.capital_mark
@@ -115,9 +120,9 @@ def _valid(view, plan):
             return False
         d, cap, i, n = view.opening
         ok = (view.source % 3600 == 60 and not view.side and not view.capacity
-              and d in (-1, 1) and cap in (1, 2) and (i, n) == plan.choices[cap-1]
-              and abs(view.position) <= plan.clip
-              and (cap, i, n, d*view.position, d*(view.mark-e.capital_mark)) in plan.receipts)
+              and d in (-1, 1) and cap in (1, 2) and (i, n) == choices[cap-1]
+              and abs(view.position) <= clip
+              and (cap, i, n, d*view.position, d*(view.mark-e.capital_mark)) in receipts)
     law = e.customer_demand
     return (ok and law.narrow != (0 if cap == 1 else 1)
             and view.touch == law.touch(view.mark, view.side))
@@ -125,34 +130,35 @@ def _valid(view, plan):
 
 def policy(state, env, mode, *, estimates=None, clip=None, prepared=None):
     law = env.customer_demand
-    if not isinstance(law, fw.CompetitionSession) or mode not in fw.MODE_NAMES:
+    if (not isinstance(law, fw.CompetitionSession) or not isinstance(mode, str)
+            or mode not in fw.MODE_NAMES):
         return ()
     if clip is not None and (type(clip) is not int or clip not in (1, 2)):
         return ()
-    if estimates is not None:
-        estimates = tuple(estimates)
-        if len(estimates) != 3 or not all(map(fw._band_input, estimates)) or min(estimates) <= 0:
-            raise ValueError("need three positive finite forecasts")
-    if prepared is None:
-        prepared = _solve(env, mode, truth(env) if estimates is None else estimates,
-                          2 if clip is None else clip)
-    elif (type(prepared) is not Dispatch or prepared.env != env or prepared.mode != mode or
-          type(prepared.clip) is not int or prepared.clip not in (1, 2) or
-          type(prepared.choices) is not tuple or len(prepared.choices) != 2 or
-          clip is not None and clip != prepared.clip or
-          estimates is not None and estimates != prepared.estimates):
+    try:
+        inputs = None if estimates is None else fw.execution_estimates(estimates)
+        if prepared is None:
+            if inputs is None:
+                inputs = fw.execution_estimates(truth(env))
+            prepared = _solve(env, mode, inputs, 2 if clip is None else clip)
+        elif (type(prepared) is not Dispatch or prepared.env != env or prepared.mode != mode
+              or clip is not None and clip != prepared.clip
+              or inputs is not None and inputs != prepared.estimates):
+            return ()
+    except ValueError:
         return ()
     if state is law:
         return prepared
-    if not _valid(state, prepared):
+    return _orders(state, env, mode, prepared.clip, prepared.choices, prepared.receipts)
+
+
+def _orders(state, env, mode, clip, choices, receipts):
+    if not _valid(state, env, clip, choices, receipts):
         return ()
     if state.side:
-        choice = prepared.choices[state.capacity-1]
-        if type(choice) is not tuple or len(choice) != 2:
-            return ()
-        i, z = choice
-        if (type(i) is not int or type(z) is not int or not 0 <= i <= 4 or not 0 < z <= prepared.clip
-                or (mode == "maker" and not i) or (mode == "taker" and i)):
+        law = env.customer_demand
+        i, z = choices[state.capacity-1]
+        if not z:
             return ()
         d, distance, expiry = state.side, law.gap+i, state.source+55
     else:
@@ -497,7 +503,10 @@ def _preference(eighths, quarters):
     plan = policy(law, env, "maker")
     actions = {}
     for first in law.actions("mixed", 2):
-        rows = _rows(_prepare(env, "mixed", plan.estimates, 2, (first, first)))
+        # The competing fixed tickets are comparison rules, never live plans.
+        choices = (first, first)
+        fixed = fw.bind_policy(_orders, clip=2, choices=choices, receipts=_receipts(env, choices))
+        rows = fw.CompetitionRound(clip=2).visits(env, "mixed", fixed)
         for debit in range(1+bool(first[1])):
             actions[first, debit] = tuple(
                 tuple(2*sum(r.weight*(sum(r.cash)-debit*r.filled)**j
@@ -547,9 +556,12 @@ def verification_cases():
                     for wrong in (True, 2., 0, 3):
                         if policy(view, env, mode, clip=wrong) or policy(view, env, mode, prepared=plan, clip=wrong):
                             raise ArithmeticError("invalid cached clip")
-                    for bad in ((), ((-1, 1),)*2, ((0, 900),)*2, ((1, True),)*2):
-                        if plan._replace(choices=bad)(view, env, mode):
-                            raise ArithmeticError("invalid cached decision")
+                    for changes in (dict(choices=((1, 1),)*2), dict(receipts=frozenset())):
+                        try:
+                            replace(plan, **changes)
+                        except ValueError:
+                            continue
+                        raise ArithmeticError("opening and receipt permissions must be derived together")
                 if not view.side and view.position:
                     d, cap, i, n = view.opening
                     for wrong in ((), (d, True, i, n), (-d, cap, i, n), (d, cap, i, 0)):
@@ -571,6 +583,21 @@ def verification_cases():
             obj = evaluations[mode][name] = experiment(env, mode, trace=record)
             if name not in extra:
                 timing[mode].append((obj["model"].observe(0, env), env))
+    env = extra["Expensive news"]
+    law = env.customer_demand
+    window = fw.CompetitionWindow(0,12,1,8192,law.touch(8192,1),0,2,secured=True)
+    short = np.float32(10.010185)
+    for v, i in ((short, 3), (float(short), 0), (short, 3)):
+        orders = policy(window, env, "mixed", estimates=(env.kappa,v,1))
+        if fw.CompetitionRound()._order(window,orders,env,"mixed") != (i,1):
+            raise ArithmeticError("the reported forecast changed the rival response")
+    plan = policy(law, env, "maker", estimates=(env.kappa/2,8,1))
+    for mark in (8183,8199):
+        close = fw.CompetitionWindow(60,72,0,mark,law.touch(mark,0),1,0,
+                                     secured=True,opening=(1,2,2,2))
+        ticket, = plan(close,env,"maker")
+        if ticket.size != 1 or ticket.side != -1 or not ticket.reduce_only:
+            raise ArithmeticError("lost a real partial fill after a different rival response")
     return dict(definitions=definitions(), additional_markets=extra, unavailable={},
                 evaluations=evaluations, timing=timing, claims=claims(), prepare=gc.collect)
 

@@ -98,14 +98,18 @@ Prepare the two decisions for each enrolled market, clip, forecast and role. An 
 
 ```text
 prepare(contract, mode, clip, forecast):
-    verify calendar, charges, risk reserve and current authorized mark revisions
+    verify calendar, charges, risk reserve and whole physical revisions in 1 to 64
+    require a Python int cap of 1 or 2 and three positive numeric estimates
+    exclude Booleans before comparing plans or using the cache
+    preserve exact ratios, read movement decimals as published and check the slope
     for K in (1, 2):
         for A in ordered legal menu including silence:
             evaluate every passive response including silence at K
             record first highest rival score and the resulting first-dealer value
         store the first ticket with highest first-dealer value
         enumerate possible (fill, signed revision) for that ticket over all legal replies
-    bind two tickets to this contract, role, forecast and clip
+    bind both tickets and their receipts to this contract, role, forecast and clip
+    keep this plan until the corresponding positions and orders have been resolved
 
 start hour H:
     settle prior funding at zero, reconcile, record previous close, reset par
@@ -137,11 +141,13 @@ on failure:
 
 **Dispatch boundaries.** The input adapter supplies a single reconciled `CompetitionWindow` for each release. It owns monotone sequence numbers, duplicate suppression, outstanding reservations and timeouts. Set `secured` only after it verifies the private journal, eligibility and cash test. The default is false. A public trade cannot substitute for one's own fill report. A pending order cannot release size merely because it no longer appears on the public book. An IOC still consuming its message allowance has no persistent unexecuted balance once terminal. Each callback receives a whole-second source below $2^{53}-3600$, its time exactly twelve seconds later, integer fields and a complete touch. At opening the journal field `opening` is empty. At closing set the current side and capacity codes to zero and supply the recorded $(d,K,i,n)$ from this hour. Include $(i,n)=(0,0)$ on a pass.
 
+**Changing an estimate.** Use the nominal slope or a supported half or one-and-a-half multiple. Even two [apparently equal reports](../framework/hard-audit.md#how-can-a-change-of-forecast-precision-move-h11-to-the-touch) can predict different rival prices. Recompute both tickets and the complete receipt set for a new mandate. Never exchange a single ticket while retaining the [old closing permissions](../framework/hard-audit.md#can-the-h11-opening-and-receipt-list-be-changed-separately). The fixed orders in the neighbour comparison are only for pricing that comparison.
+
 **Checking a receipt.** At preparation, for each capacity and its winning ticket, enumerate the [authorized allocations](../framework/environment.md#a-second-dealer-responds-to-the-first-firm-quote) for every legal second order, including silence. For each positive-mass result and each innovation sign store
 $$
 (K,i,n,Y,(1-2B)a+vj).
 $$
-Use the service's authorized size and revision combinations, independently of the forecast used to rank orders. At both releases reject capacity one if $u=0$ and capacity two if $u=1$. At closing require the journal ticket to match the prepared ticket and the key $(K,i,n,dq,d(S-P))$ to occur in this set, where $S$ is the closing index. No actual rival order is needed. Restricting the set to a predicted best response could reject a real execution when the other supplier chooses differently. The adapter must still match order identifiers, dates, actual fills and any further observed restrictions before setting `secured`.
+Use the service's authorized size and revision combinations, independently of the forecast used to rank orders. At both releases reject capacity one if $u=0$ and capacity two if $u=1$. At closing require the journal ticket to match the prepared ticket and the key $(K,i,n,dq,d(S-P))$ to occur in this set, where $S$ is the closing index. No actual rival order is needed. Restricting the test to the forecast reply can [prevent a valid reduction](../framework/hard-audit.md#why-allow-an-h11-reply-the-dealer-never-predicted) when the actual rival takes two lots ahead of us. The adapter must still match order identifiers, dates, actual fills and any further observed restrictions before setting `secured`.
 
 On Residual sale with $K=1$, a two-lot level-four bid can acquire two only from the large seller. Its closing index must then be 8186 or 8190. A mark of 8198 is legal after a small sale but inconsistent with this fill. Quarantine the statement and obtain actual venue confirmation. A failed check never removes a real exposure. Apply §10 until the journal reconciles.
 

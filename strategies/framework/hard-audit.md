@@ -3324,6 +3324,59 @@ The spot entry was at 8190 and the contract sale at 8211. Each account pays $3/4
 
 The full individual repeat passed 974,400 timed decisions at a maximum of 9.314 ms rounded up, 351 formula comparisons and 864 simulation comparisons. Both generated blocks reproduced under the revised rule.
 
+### Can the H11 opening and receipt list be changed separately?
+
+Doing so can strand the entire fill. On Expensive news mixed, clip two and rival capacity two, the ordinary immediate order buys one at 8185 with an all-in ceiling of 8185.125 through 55. Replacing only the selected quantity by two leaves a valid-looking order. It buys both contracts with probability $(7/8)(13/16)=91/128$. The old receipt list still names a one-lot request, so it cannot authorize the closing sale after that purchase.
+
+For each of the 18 ordinary plans and both capacities, substitute each other positive opening legal for the mode and clip. The earlier dispatcher accepted all 144 substitutions. Every positive receipt from the new ticket then failed the original closing test. The [revised controller](../hard/H11-pricing-a-firm-quote-against-a-competing-dealer-with-limited-capacity.py) computes both winning orders and their receipt list on construction. It rejected all 144 substitutions and 36 attempts to add an impossible closing mark. The fixed tickets used to compare mandates have no live dispatch rights.
+
+### Why allow an H11 reply the dealer never predicted?
+
+Take the correct capacity report and the true physical price support. For each selected order, form three sets of possible receipts, using the forecast best reply, the actual best reply, or every legal reply. A key contains capacity, opening code and size, direction-adjusted inventory and direction-adjusted mark change. Count each key once per plan before expanding the two directions. For each reply, walk the one- or three-lot customer through the price levels in priority order and combine each allocation of positive probability with both news signs.
+
+| Cases | Plans | Capacity rows with different replies | Rows with different receipt sets | Plans missing an actual reduction if only predicted replies are allowed | Missing keys |
+|---|---:|---:|---:|---:|---:|
+| Ordinary and six separate forecast shocks, both clips | 126 | 46 of 252 | 16 | 5 | 10 |
+| All 27 forecast triples, both clips | 486 | 264 of 972 | 88 | 21 | 42 |
+
+The larger panel has 7,626 keys over legal replies, 7,456 under the predicted reply and 7,280 under the actual reply. There are 218 forecast-only keys and 42 actual-only keys. Each of the latter requires a one-lot reduction after a partial fill. An independent reconstruction checked 31,104 signed views, including inconsistent reports. The original order and its actual fill must still be identified in the journal.
+
+**One physical execution.** On Expensive news maker or mixed at half the slope, let $K=2$. The first order is $(2,2)$. The dealer expects $(4,1)$ behind it, but the actual reply $(1,2)$ buys the first two lots from a large seller. A third lot reaches the dealer with probability
+$$
+(57/64)(7/8)(1/2)(225/256)=89775/262144
+$$
+conditional on capacity, or half that before the report. With a bid at 8183, the signed revisions $-9,+7$ give marks 8183 or 8199. A forecast-only test would expect two lots after this large seller and refuse both one-lot receipts. The marked opening gains are $-1/4,63/4$. Selling the confirmed lot passively at the new mark leaves $-1/2,31/2$, with mean $15/2$. Refusing the reduction leaves a live position.
+
+**If the rival’s costs move after commitment.** Keep our original ticket. At each rival premium $w=0,1/8,\ldots,16$ recompute the reply and allocations. Of 4,644 cases over 18 plans and two capacities, 3,235 change the response and 382 require a reduction excluded by the old reply. All 382 concern maker or mixed with clip two, capacity one and first order $(4,2)$. For reply $D$ let $A_D$ denote its score with zero premium and $B_D$ its expected allocation. Solve $A_D-wB_D\ge A_E-wB_E$ against all four other replies including silence. At equal scores use the earlier menu entry.
+
+* On Residual sale the level-three single earns $14898299/8388608-(1771875/4194304)w$. At $14898299/3543750$ the rival withdraws, first at $34/8$ on the tariff grid. Now a small seller reaching level four gives us a single lot with conditional probability $398671875/4294967296$. A purchase at 8184 followed by a sale at 8194 or 8198 earns 9.5 or 13.5.
+* On Expensive news the level-three single stays first through $114699/28472$. The level-four single then ties our price and queues behind us. The rival withdraws from $260056552691/36358875000$. On the grid these changes begin at $33/8$ and $58/8$. Both permit a one-lot receipt with conditional probability $558140625/17179869184$, the small-customer probability times the level-four reach.
+
+This stress changes what the rival does after we have committed. A change to our contract requires renewed clearance.
+
+### How can a change of forecast precision move H11 to the touch?
+
+On Expensive news mixed at cap two, use the ordinary slope and adverse amplitude one. Write $z=\hat v^2$, $r=225/256$, $p=57/64$ and $h=(7/16)r^2$. Suppose the first dealer posts $(3,1)$ and the second can sell or buy two. The [reply scores](../hard/H11-pricing-a-firm-quote-against-a-competing-dealer-with-limited-capacity.md#4-policy) of $(4,2)$ and $(2,1)$ are respectively
+$$
+(7/16)r^3 p(155/8-z/8)-1/8,
+\qquad (7/16)r(251-z)/32-1/8.
+$$
+The deeper order receives two only on a large arrival. The second option goes ahead of the first dealer. The scores cross at $z_0=184079299/1837049$. Code two wins equality. Moving ahead deprives the first dealer of the small customer on mass $h(1-p)=2480625/67108864$.
+
+At this boundary our level-three score falls from $h(283-z_0)/32-1/8$ to $hp(276-z_0)/32-1/8$. The immediate single earns $(91/128)(187-z_0)/32-1/8$. The three values are 1.80554681, 1.52855079 and 1.80333344. The winning ticket switches from the post to the immediate order, so even the optimized score drops by $1065895439/481571373056$. With capacity one the immediate order wins on both sides.
+
+The published decimal of the binary32 signal is 10.010185. The widened report is 10.010185241699219. Their squares straddle $z_0$. Check the 11 first actions and all five or nine replies at each outer endpoint and at the crossing, using the appropriate limiting responses on each side. For a fixed pair the score is affine in $z$, so those inequalities suffice over both intervals. The old cache used the first report for both. The new one reproduced the expected alternation starting at either precision.
+
+**Which order and which close?** At 12, a purchase with $K=2$ has probability $1/4$. Post one at 8182 or buy immediately at 8185, with respective ceilings 8182.125 and 8185.125 through 55. With true volatility eight the physical reply to both is $(4,2)$. The fill probabilities are $h$ and $91/128$. The post loses only on a miss. The immediate order loses on a miss or unfavorable news. The physical charge is twice the fill probability. Summing all 280 physical paths gave the following changes from the post to the immediate request.
+
+| Conditioning | Expected gain | Risk charge | Score | Strict loss probability |
+|---|---:|---:|---:|---:|
+| Both capacities, both directions | $39115139/67108864$ | $391097/1048576$ | $14084931/67108864$ | $-18361/2097152$ |
+
+Conditional changes at $K=2$ are twice as large. At $K=1$ they vanish. Retain the original decision through the close. Switching to the other plan after opening would fail the ticket match on mass $354375/2097152$ for the post or $91/256$ for the immediate order. For example, with a buy, a large seller and negative news the mark is 8183. At 72 the opening plan requires a one-lot reduce-only sale there, net floor 8182.875 through 102. The two opening prices give completed cash $1/2$ and $-5/2$. Losing the plan cannot discharge this obligation.
+
+The full individual check passed 289,408 timed decisions with a maximum of 2.069 ms rounded up, 291 formula comparisons and 864 simulation comparisons. The baseline and robustness tables reproduced unchanged.
+
 ### What if H11 learns the rival’s capacity from an imperfect report?
 
 On **Residual sale**, the value of a capacity report depends on the decision it supports. The [first dealer](../hard/H11-pricing-a-firm-quote-against-a-competing-dealer-with-limited-capacity.md#4-policy) starts changing its maker order just above 58.13% accuracy. It beats the one-lot alternatives on Sharpe only above 85.87%. Using the same report to decide whether a fill is possible can leave a real contract open even at 99% accuracy.
