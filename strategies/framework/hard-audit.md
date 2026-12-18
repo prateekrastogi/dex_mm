@@ -5253,6 +5253,195 @@ The revised dispatcher checks stock and fee records before constructing the expe
 
 The full individual check passed 490,512 timed decisions with a maximum of 0.116 ms rounded up, 312 formula comparisons and 864 simulation comparisons. The baseline and robustness tables reproduced unchanged.
 
+### Can a better B price leave H15 holding more A?
+
+Yes, even with an unchanged A bid. On Expensive residue taker with one permission and one lot allowed in each book, let the B seller’s concession $g_B$ rise from ten to eleven. H15 buys A on exactly the same outcomes as before. Previously it sold A before news. Now it holds A through news when both orders fill. That joint event has probability $49/64$. The expected A cash is unchanged. The chance of losing on the visit rises from $1/8$ to $53/256$.
+
+Change only $g_B$ in the [two-book service](environment.md#two-spot-books-with-a-shared-sale-limit). Given the initial allowance $b$, the [sale recursion](../hard/H15-quoting-two-client-books-against-a-shared-future-disposal-limit.md#4-policy) uses the purchased quantities, with no need to know what they cost. For a fixed bid pair its optimized score is therefore a line in $g_B$ with slope $E[q_B\mid b]$. Raising the concession by one increases the maximizing score by at least the old slope and at most the new one. Each bound follows by evaluating the other bid pair at the new or old price. There is no such bound on $E[s_A\mid b]$, the expected A position across news.
+
+**One unchanged A order.** With only one purchase, sell it early. The two continuation values are $-25/8$ for A and $-33/8$ for B. With both purchased, waiting gives $-19/2$ since the expected outside charge is seven, the two sale messages cost $1/4$ and news risk costs $2(36/32)$. Selling A now gives $-99/8$ and selling B now gives $-91/8$. Each seller stays with probability $7/8$. Substituting the four fill outcomes gives the following scores at $b=1$.
+
+| Opening | Score |
+|---|---:|
+| Neither | $0$ |
+| A only | $265/64$ |
+| B only | $-463/64+7g_B/8$ |
+| Both | $-1233/256+7g_B/8$ |
+
+A alone and both cross at $2293/224$ with abstention on B winning the tie. The two remaining choices trail throughout $[10,11]$ by at least $619/256$. With both filled, A’s expected later discount is $(0+6)/2=3$, the same as selling now. Its expected news gain is zero. At eleven the combined mean is $209/32$ with either allowance. With two permissions sell both before news. The score rises from $1231/256$ to $209/32$. The increase $441/256$ equals the risk charge saved on the common fill. The probability of losing falls to $1/64$ since only the double miss loses. This is a case where extra selling authority improves the score without adding any mean gain.
+
+**A smaller average intake can leave more A exposed.** On Early A sale mixed at $K=2,b=1$, raising $g_B$ from six to seven changes the opening from taking one A alone to bidding two ticks below the ask for two A and one B. Write $w=3375/8192$ for each far fill probability here. With two A only, sell one early and one outside. With both fills, wait to see which name qualifies. The three nonempty continuations $V_1(2,0),V_1(0,1),V_1(2,1)$ are $-10,-11/4,-249/16$. Including the submission charge for each order sent gives the two score lines
+$$
+149/64,\qquad -496489037/1073741824+w g_B.
+$$
+They cross at $2996294221/442368000$. Comparing every other bid pair at six, at the crossing and at seven gives a minimum deficit of $435/4096$. The difference to each fixed competitor is affine on either side, proving the switch. Expected A purchases fall from $15/16$ to $2w$ while expected holdings across news rise from zero to $w(1-w)+2w^2=39038625/67108864$. The strict visit loss increases from $1/16$ to $224666537/536870912$.
+
+**The only tied opening on the price grid.** On Expensive residue taker with $K=b=2$, the scores for sizes $(2,1)$ and $(1,2)$ respectively are $-345/512+7g_B/8$ and $-6169/512+7g_B/4$. At thirteen both give $5479/512$, ahead of the next choice by $707/1024$. Both earn mean cash $803/64$. The [tie order](../hard/H15-quoting-two-client-books-against-a-shared-future-disposal-limit.md#4-policy) picks $(1,2)$ because the smaller A size comes first. Its variance is $305459/4096$ against $302323/4096$ for $(2,1)$. Both lose a quarter on the double miss. Only $(1,2)$ also loses half a unit when B alone fills, only A qualifies later and B receives adverse news. That event has probability $(7/64)(1/2)(1/2)=7/256$. Thus the tied orders have strict loss probabilities $11/256$ and $1/64$. Changing tie order would change the profile.
+
+Across the three services, three modes, two size limits and both reports, changing $g_B$ from one through 32 gives 1,116 adjacent comparisons. Of 75 changes to the pair, all raise expected B intake. Only nine also change the A order, each reducing expected A intake. In 35 the expected A position across news rises and in three it falls. Increasing the allowance from one to two at fixed price changes 184 of 576 openings. The score increases in 488 comparisons and mean cash rises in 418. The latter count is specific to this grid.
+
+### Is keeping one H15 sale permission flexible enough?
+
+For one permitted unit, yes. With two, there can be a cost even if one unit stays unassigned. Start from the [original comparison](../hard/H15-quoting-two-client-books-against-a-shared-future-disposal-limit.md#11-neighbours-and-when-to-choose-it). After first sales, grant the competing dealer one flexible unit if any remain. It can commit the rest after seeing its purchases, before learning which name qualifies later.
+
+With $j$ remaining put $r=\min(1,j)$ and designate $i$ units to A and $j-r-i$ to B. The two possible later limits are $i+r$ on an A report and $j-i$ on a B report. Take the best $0\le i\le j-r$ at every first-sale choice. At $j\le1$ these controls can reproduce H15. At $j=2$ they still suffice if either holding is at most one, by assigning the fixed unit to the larger holding. The only possible deficiency is a purchase of two on both books followed by no early sale. If the desk could **move** one assigned unit in either direction after the report, an initial split of one each would suffice even there.
+
+In 1,152 same-mode comparisons conditional on the opening allowance, H15 beats binding assignment in 488 and beats the stronger rival in 109. It changes the opening relative to the stronger rival in 60 of those 109. In mixed mode the stronger rival loses at $K=b=2$ precisely on Late B turnover for $4\le g_B\le32$ and Early A sale for $8\le g_B\le32$. On Expensive residue it can match H15. There H15 already sells B early after both double fills with two units available, leaving just one flexible choice.
+
+**Where H15 beats the stronger rival.** Use Early A sale mixed with $K=2$ and keep the published probabilities except for $u$, the chance the second report favors A, and $p$, the chance of a two-unit opening. For
+$$
+10\le g_B\le32,\quad 0\le u\le110945/375727,\quad 0\le p\le1,
+$$
+the score advantage is
+$$
+p\,\frac{3375}{8192}\frac{15}{16}\,u\,\frac{25}{4}.
+$$
+With one unit the dealers tie. With two, a maximizing pair for both bids far for two A and takes two B. Sell one A early after an A-only fill and otherwise wait. When both fill the competitor designates one unit to B, leaving one flexible. If A qualifies it can sell only one A cheaply, so a second A must go outside at six, incurring an extra quarter for its ticket. The difference is strictly positive for $p,u>0$. At $u=1/4$ the advantage conditional on two permissions is $1265625/2097152$.
+
+Check the stated fixed choices at all four corners in $(g_B,u)$. For any fixed competing choices the opening gain is affine in the B concession, execution probabilities are unchanged and the two possible continuations mix linearly in $u$. Interpolate each difference from the corners before taking the maximum over competitors. At $g_B=10$ the stronger dealer's score for the stated opening minus taking two A and one B is $15(110945-375727u)/524288$. The latter wins the tie at the upper endpoint without affecting value. Increasing $u$ there by $1/4096$ reduces the advantage relative to the displayed line by $5635905/2^{31}$. The comparison used 1,728 policies and 89,856 settled histories. The corner and boundary checks added 24 policies and 1,344 histories.
+
+### Would pooling H15 cash give the wrong funding decision?
+
+Yes. On Late B turnover maker with $K=2$ and $g_B=4$, solve at the published news size of two, then settle that same policy with news of size 32. The B wallet can guarantee 663 complete visits. A hypothetical joint wallet can guarantee 766. The two actual wallets have the same total capital but no way to spend one book’s proceeds in the other.
+
+For book $i$ let $H_i$ be the maximum cash required during a visit, measured just before each ticket settles, and $D_i$ the largest terminal debit, floored at zero. Include every charge at dispatch even when a later order settles for more. A [separate account](metrics.md#financing-the-two-sale-programs) needs $H_i+719D_i$ for a month. For a hypothetical transferable account sum the outstanding debits at each date on the same history, including both same-date dispatches before either receipt. Take the maximum of this sum to obtain $H_P$ and similarly the greatest joint loss $D_P$. The pooled threshold is $H_P+719D_P$. Subtract it from the sum of separate requirements to get
+$$
+(H_A+H_B-H_P)+719(D_A+D_B-D_P).
+$$
+Both terms are nonnegative. The first may reflect different dates even on the same history. The second reflects whether both worst losses can occur together. Each individual wallet must be able to stand up to its own worst history even when the other book would be profitable on it.
+
+**A stress history.** With one permission the dealer bids far for one A and sells it before news on a fill. With two permissions it bids far for two in each book. If both bids fill, save both permissions for the later qualifying name. At the adverse sign in both books the A and B losses are 54.25 and 74.25 when A qualifies, 66.25 and 58.25 when B qualifies. For instance if B must sell outside, its two shares earn $2(4+2-2-32-8-1)-2/8=-74.25$. The pooled worst is 128.5, below the 140.5 sum of individual maxima. One program sale precedes the outside sale. The two largest pre-sale debits occur at different times.
+
+| Wallet | Peak requirement | Worst loss | Cash needed for 720 visits |
+|---|---:|---:|---:|
+| A | 16,369.25 | 66.25 | 64,003 |
+| B | 16,373.25 | 74.25 | 69,759 |
+| Hypothetical joint account | 32,742.375 | 128.5 | 125,133.875 |
+
+For a positive $D_i$ and opening cash $C_i\ge H_i$ the number guaranteed is $1+\lfloor(C_i-H_i)/D_i\rfloor$. The separate needs total 133,762, so even an initial redistribution of the 131,072 would be insufficient. Holding the orders fixed and reducing news from 32 to 29 gives B a requirement of 65,445. At 30 it needs 66,883. The jump is two shares times 719 prior visits. The original equal split funds the first of those two schedules.
+
+**Across the grid.** All 576 selected plans fund both actual wallets at the published news sizes. The maximum separate requirements are 20,863 on A and 26,793 on B. A joint balance would require less than their corresponding sum in 398 cases. The peak reservations fail to coincide in 325 and the largest losses are incompatible in 367. These counts overlap.
+
+Freeze each policy and change only the physical news size over the 32 permitted integers. All 18,432 cases satisfy the hypothetical pooled test. In 29 cases on 17 distinct policies the B account needs more than 65,536. All use cap two and have positive expected gain. Five cannot be repaired by a different opening split. The same 29 failures arise when only the two-permission report can occur. None arise under the one-permission report alone. The opening stress tests used 967 positive separate requirements and 564 positive pooled requirements at the original news sizes. At each one, the binding order was feasible with exactly the stated cash and failed with one eighth less. The 29 stressed cases reproduced 1,472 histories and the same threshold test on 69 positive cash requirements. The B account's last binding instruction in each of the 29 tests was an outside sale.
+
+### Which H15 mode wins as the likelihood of two permissions changes?
+
+Use the stated first concession and move $g_B$ through all 32 integer ticks. For each service and cap, let $p$ range from zero to one. A given budget's conditional optimum is independent of $p$. Use the [two conditional raw moments](metrics.md#when-does-the-second-permission-change-the-mode) $M_b,S_b$ of each mode. At probability $p$ take the weighted averages $M,S$. Rank positive means with positive variance by $M^2/S$, which increases with $M^2/(S-M^2)$. Exclude a flat, zero-variance mode. Check endpoints before reducing any common factor.
+
+The table lists all interior changes of highest Sharpe. An equals sign joins modes that tie throughout that side of the change. Read numbers in concession order. Each displayed probability is rounded. At equality include the winners on both sides.
+
+| Service | Cap | $g_B$ | Winner below | Winner above | Crossing $p$ |
+|---|---:|---|---|---|---|
+| Early A sale | 1 | 6, 7 | mixed | taker | .00486625, .00434738 |
+| Early A sale | 1 | 9 | taker | mixed | .11003026 |
+| Early A sale | 2 | 1–5 | mixed | taker | .00263732 each |
+| Early A sale | 2 | 6 | mixed | taker | .00205380 |
+| Early A sale | 2 | 9 | taker | maker = mixed | .26756467 |
+| Early A sale | 2 | 14 | taker | mixed | .06742655 |
+| Expensive residue | 1 | 8 | taker | mixed | .98074197 |
+| Expensive residue | 2 | 1–6 | taker | mixed | .14803803 each |
+| Expensive residue | 2 | 7–10 | taker | mixed | .18976031, .49125399, .31212370, .07979773 |
+| Expensive residue | 2 | 11–13 | maker = mixed | taker | .60322301, .47088234, .29925543 |
+| Expensive residue | 2 | 14, 16 | mixed | taker | .22451304, .15118129 |
+
+For each of 192 combinations multiply the nonzero comparison polynomials $M_i^2 S_j-M_j^2 S_i$ for active pairs. Isolate the real roots of the product in $[0,1]$ by rational intervals of width at most $10^{-13}$. Determine which factors vanish in each interval. Compare at one interior rational point between consecutive roots, where the signs cannot change, and retain any ties at the roots. There are 36 distinct interior roots counting each setting separately and 27 changes of winner. No setting has two changes in the open interval. Check $p=0,1$ from the original cash laws. The sole endpoint difference from the adjacent open interval is Expensive residue, two lots, $g_B=14$. Maker joins mixed at zero.
+
+At the published probabilities, the following intervals give the best Sharpe. A change to the second permission's availability can reverse these comparisons even if both traders make identical decisions at one allowance.
+
+| Service | Cap | Maximizing mode at the stated $p$ |
+|---|---:|---|
+| Late B turnover | 1 or 2 | Maker and mixed at 1–6, maker at 7, mixed at 8–32 |
+| Early A sale | 1 | Taker at 6–8, mixed elsewhere |
+| Early A sale | 2 | Taker at 1–8, maker and mixed at 9, mixed at 10–32 |
+| Expensive residue | 1 | Taker at 8–10, mixed elsewhere |
+| Expensive residue | 2 | Mixed at 1–10, taker at 11–32 |
+
+### Why does H15 keep changing the lowest-loss mode?
+
+Use Expensive residue with $K=2$, $g_B=7$ and the published probability $p=3/4$. Taker minimizes strict loss over a day. Mixed wins for the month. In between, the better mode changes repeatedly because the smallest taker gains cover an integer number of misses. At this same price the set of daily winners also depends on whether zero is included. This is the only such disagreement in 192 comparisons at the published probabilities, excluding inactive modes.
+
+Measure cash in eighths, $Z=8Y$. Taker buys two A alone under either allowance. Its five outcomes $(-1,5,53,101,149)$ have probabilities $(16,35,21,35,21)/128$. Each miss costs one. A gain of 53 or more covers an entire day of misses. With only fives and misses, $j$ gains give $6j-24$, so four gains break even. The strict daily loss and equality masses are respectively
+$$
+\sum_{j=0}^3{24\choose j}(35/128)^j(1/8)^{24-j},
+\qquad {24\choose4}(35/128)^4(1/8)^{20}.
+$$
+The first is about $4.77737\,10^{-18}$. The second is larger, $5.15231\,10^{-17}$. Each additional multiple of six hours puts another combination of fives and misses exactly on zero. This explanation concerns the small outcomes. At longer horizons larger gains also admit losing combinations.
+
+Mixed posts for two A when it has one permission. With two, it takes two A and posts far for one B. A two-ticket miss costs two eighths. Shift its one-hour distribution by two and discard powers above 48 for the day. Only degrees $0,1,5,15,21,22$ remain. Their coefficients, times $2^{21}$, are respectively $83208,221888,99225,113400,99225,145614$. Form the 24th power, retaining degrees below 48 for strict loss and 48 for equality. This gives the following values.
+
+| Mode | Negative at 24 hours | Exactly zero | Nonpositive |
+|---|---:|---:|---:|
+| Maker | $2.46267\,10^{-13}$ | $4.68190\,10^{-15}$ | $2.50949\,10^{-13}$ |
+| Taker | $4.77737\,10^{-18}$ | $5.15231\,10^{-17}$ | $5.63005\,10^{-17}$ |
+| Mixed | $1.80333\,10^{-17}$ | $3.38219\,10^{-18}$ | $2.14155\,10^{-17}$ |
+
+To compare every hour through 720 let $d=-\min Z$ for the mode and $Q(z)=E[z^{Z+d}]$. Starting with one, multiply by $Q$ at every step and retain powers through $720d$. Dropped terms can never return to that range. At step $n$ the cumulative mass below $nd$ gives strict loss and the coefficient at $nd$ gives equality. Using only $nd$ as the running cutoff could discard a gain that later misses erode. The first calculation used each law's own integer denominator. A second used $2^{31}$ for all three.
+
+There were no tied minima. Under strict loss, taker wins 44 times and mixed 676 times with 31 changes. Taker wins through six hours, mixed at seven, taker again through twelve and mixed at thirteen and fourteen. The last taker win is hour 96. Including zero changes the decision at 21 of the 720 horizons. It moves the last taker win to 83. At hour 720 the base-ten logarithms of strict loss are approximately $-349.2753,-470.9421,-475.5806$ for maker, taker and mixed. All three ordinary floating-point probabilities would appear to tie at zero.
+
+### When would a forecast error make H15 buy a losing order?
+
+On Late B turnover taker with $g_B=6$, both sellers offer the same concession. An accurate dealer declines both. Underestimating the adverse move from two ticks to one makes a B purchase appear attractive. At either size limit the mistaken policy loses $7/32$ per visit in expectation.
+
+Write $a'$ for the forecast and keep the physical law fixed. From [the admission score](../hard/H15-quoting-two-client-books-against-a-shared-future-disposal-limit.md#4-policy), subtract both fees and the taker discount on sale. A B fill then yields $6-2-a'$ per share before disposal. With one B, wait for the report. The expected outside discount is $8/4$, a sale costs $1/8$ and the inventory penalty is $4/32$. Thus the continuation costs $9/4$. With two B and both permissions available, wait again. One ticket covers the entire sale and the inventory charge quadruples, giving a cost of $4+1/8+16/32=37/8$. Including the opening charge, the two forecast scores are
+$$
+J_1(a')=\tfrac34(4-a'-9/4)-1/8,
+\qquad
+J_2(a')=\tfrac34(2(4-a')-37/8)-1/8.
+$$
+
+For $1\le a'\le2$, buy one B below $19/12$ if either the intake cap or initial allowance is one. When both are two, buy two B below $77/48$. Decline at either respective boundary and above. To verify, compare every legal A and B bid pair at one, at the relevant boundary and at two. Each fixed pair has constant fill chances and the same continuation values across this interval. Its score is affine in $a'$. The smallest gap to an order other than the indicated purchase or abstention at these tests is $1/64$, obtained against one B at $77/48$. Abstention comes first in a tie.
+
+At the true revision of two, the scores are $-5/16$ and $-19/32$. Adding the actual news charge back into each score gives the same expected cash, since $-5/16+(3/4)(4/32)=-19/32+(3/4)(16/32)=-7/32$. The physical scores of the mistaken plans are $-5/16$ at cap one and $-49/128$ at cap two after mixing the two allowances. Allowing a second purchase increases risk without changing the mean.
+
+The table repeats all 576 price, cap, service and mode settings for each separate error in the [forecast inputs](../hard/H15-quoting-two-client-books-against-a-shared-future-disposal-limit.md#10-limits-and-failure-modes). A changed opening means that the pair changes under at least one allowance. A worse score compares the new controls at physical truth with the optimum at that truth. Count an opening as idle only if both reports lead to abstention.
+
+| Forecast relative to truth | Changed opening | Worse score | Idle | Negative expected gain |
+|---|---:|---:|---:|---:|
+| Reach slope × .5 | 89 | 89 | 12 | 0 |
+| Reach slope × 1.5 | 68 | 68 | 12 | 0 |
+| News scale × .5 | 128 | 145 | 12 | 0 |
+| News scale × 1.5 | 235 | 259 | 12 | 0 |
+| Markout × .5 | 229 | 229 | 10 | 2 |
+| Markout × 1.5 | 324 | 324 | 32 | 0 |
+
+The news forecasts alone reduce the score in 41 settings without changing either opening. News enters the risk charge on holdings through the first sale. Reach and markout affect the choice of purchases but drop out after the fills are known. Both wallets cover a month on every forecast policy at the original physical inputs. Independent settlement covered 180,640 histories. All 624,960 checks of the forecast optimization conditions agreed.
+
+### How the H15 price sweep was checked
+
+Compare every admission against an independent value calculation at $g_B=1,\ldots,32$, keeping A's concession, the two turnover probabilities and the respective cost schedules fixed. The checks covered 21,504 bid pairs, 7,488 first-sale decisions and 14,976 later sale decisions for 1,152 conditional policies. Combining the two allowance reports gives 576 maps. Of these, 564 earn positive mean cash. The twelve idle maps are Late B turnover taker at either cap and $g_B=1,\ldots,6$. The two ledgers matched on 30,448 histories. Integrating time between the individual acquisitions and each sale reproduced 2,696 joint occupation weights. The four cumulants and the regression on A’s price change agreed with the [hourly calculation](../hard/H15-quoting-two-client-books-against-a-shared-future-disposal-limit.md#8-derivations).
+
+#### Do the H15 distribution checks distinguish a tiny loss probability from zero?
+
+For each of the 480 distinct cash laws use the [integer power calculation](metrics.md#checking-the-shared-sale-limit-distribution) at 1, 4, 24 and 720 visits. Remove the common spacing after shifting the smallest gain to zero. Restore both the spacing and the accumulated shift before comparing any gain to zero. Check nonnegative coefficients, total mass and the first two moments, then compare strict loss, signed lower shortfall and the five quantiles with the calculator. One law is idle. Every other law has a strictly positive chance of losing at all four horizons.
+
+The 1,920 distributions matched on all 9,600 quantiles. Mean cash agreed exactly at calculator precision. The largest relative discrepancies in variance and nonzero expected shortfall were below $2.23\,10^{-16}$ and $6.10\,10^{-11}$ respectively. The absolute log loss error was below $9.10\,10^{-13}$. At 720 visits the calculator needed the logarithm to distinguish 302 positive probabilities from zero. The smallest occurred on Expensive residue mixed at one lot and $g_B=32$, with natural logarithm about $-2813.905$. Including the idle law, 213 daily laws and 437 monthly laws put positive mass on exactly zero.
+
+Across the 192 active-mode comparisons, the highest Sharpe and lowest daily loss have disjoint sets of winners in 13. Daily and monthly strict loss have disjoint winners only in the [seven-tick case](#why-does-h15-keep-changing-the-lowest-loss-mode). A tie can also dissolve. On Expensive residue at cap one, taker and mixed tie on daily loss at $g_B=1,\ldots,5$ and $23,\ldots,32$. Mixed has strictly lower monthly loss throughout those ranges.
+
+**Why the fifteen ties disappear.** On each of 800 matched histories the modes choose the same opening and the same sale quantities. Mixed earns one extra tick per lot sold. In eighths of cash, at $g_B=1,\ldots,5$ the only taker and mixed outcomes are respectively $(-1,-1)$ on a miss and $(38,46)$ on an A purchase. Either mode loses over a day only on 24 misses. Over a month, 16 purchases and 704 misses give taker $16\cdot39-720<0$ and mixed $16\cdot47-720>0$.
+
+At $g_B=23,\ldots,32$, a double miss costs two eighths. An A-only fill gives $(37,45)$, both below the 46 needed to cover 23 double misses. Every other nonempty visit gives at least 52 eighths, and two A-only visits cover 22 double misses. This gives exactly the same daily loss event in both modes. Over a month, 31 A-only visits and 689 double misses give $31\cdot39-1440<0$ in taker and $31\cdot47-1440>0$ in mixed. Both monthly examples have positive probability. Since mixed never earns less on any history, these examples establish the strict ranking.
+
+#### Which extra H15 simulation did not pass?
+
+For the 480 distinct joint laws of cash and A displacement, including the idle law, use the [independent terminal displacement calculation](#how-the-h14-tariff-checks-were-reproduced) with A as reference. Start at par for one hour, at the lower A displacement for four. With zero-based index $k$ in service, cap, mode and increasing B concession order, take the first occurrence of each law. Use seeds $90000000+4k$ and two higher, respectively. Compare the mean and the same eight wealth transforms and four joint transforms. Check strict loss at one hour. Fourteen of the 960 panels needed a fourfold repeat with the next seed. All 8,640 mean and wealth-transform comparisons passed under that rule. Of the 960 full panels, 959 passed, accounting for 12,946 comparisons. The remaining panel failed the additional checks on different quantities on the two draws.
+
+The exceptional panel was Early A sale maker with $K=2,g_B=9$, one hour from par. Seed 90001184 gave 131,072 paths and strict loss .39051056 against $1694816671/4294967296$, a discrepancy of $-3.039$ standard errors. Seed 90001185 gave 524,288 paths. Strict loss passed, but joint tilts $(-.002,.012)$ and $(.002,-.012)$ missed by $-3.089$ and $3.126$ standard errors respectively. Neither measurement is a passing raw panel.
+
+**Independent settlement.** Both bids are far, each with hit probability $\pi=3375/8192$. Bid for two A and either one B or two B according to the allowance. Enumerate the two allowances, four fill patterns, two turnover reports and four sign pairs. Debiting each book in order gave 34 distinct pairs of gain and A displacement from the 64 histories. The joint probability of a loss and at least one fill is $209793375/4294967296$. Add the double miss $(1-\pi)^2$. Each joint transform is the sum of the corresponding exponentials over the 34 pairs weighted by their exact probabilities. The analytical means and transforms across the entire sweep agreed with the kernel to absolute error below $3.56\,10^{-15}$.
+
+**An estimate using the known group probabilities.** The double miss is identifiable by gain $-1/2$ alone on this panel. The first sample has 44,805 such outcomes, a frequency .00392391 below its true probability. In the repeat, only 261,124 of the 524,288 A signs are positive. The two A displacements of $-7$ and $+1$ ticks enter the two failed transforms with opposite signs.
+
+Split each of the two original samples by double miss and A sign. Each double-miss group has mass $(1-\pi)^2/2$, each other group $[1-(1-\pi)^2]/2$. For an observable $Z$ with group means $\bar Z_j$, sample variances $s_j^2$, counts $n_j$ and known probabilities $w_j$, use
+$$
+\widehat Z=\sum_j w_j\bar Z_j,\qquad
+\widehat{\operatorname{Var}}(\widehat Z\mid n)=\sum_j w_j^2s_j^2/n_j.
+$$
+For a fixed partition and a prespecified sample, given all counts, the draws within each group follow its conditional distribution independently. The weighted means therefore have the correct expectation and the independent variances add with squared weights. Use this procedure only with every positive-mass group represented at least twice for the variance estimate. All four groups were populated on both draws.
+
+With the same observations and no new seed, the first strict loss estimate becomes .39409613 at $-.879$ standard errors. The two repeat joint discrepancies become $-.552$ and $.657$ standard errors to outward rounding. The largest absolute discrepancies over the fourteen quantities were below 2.525 and .680 respectively. These discrepancies describe the effect of the group counts on a sample selected after the failure. They do not constitute a fresh test. It leaves the raw failure recorded and the published H15 trial, pricing and tolerance unchanged.
+
 ### How much does H15 need to know about joint fills?
 
 On Expensive residue mixed, if both dealers know how the two sellers arrive together, being able to reassign the last permission is worth at least $6919/65536$ per visit. This holds for **every** joint distribution of their limits with the given marginals. Keep only the separate fill rates and let the rival know the joint law. Even with randomized opening bids, the best guaranteed difference at the illustrative $p=3/4$ falls to about $-0.09132$. The sign change concerns the difference in risk-adjusted proceeds. Both dealers still have profitable opportunities.
