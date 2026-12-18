@@ -1036,6 +1036,15 @@ class Market:
             move = self.news_move
             adverse = move*float(law.active*law.response)
             displacement = self.grid.tick*sqrt(4+5*float(law.far))
+        if product == "spot" and isinstance(self.customer_demand, ParticipationSession):
+            law = self.customer_demand
+            if h != law.at(law.slots):
+                raise ValueError("use a full participation visit")
+            nu = probability = float(law.reach)
+            gross = nu*z*w/h
+            displacement = (law.first+3)*self.grid.tick
+            expected_news = 1.
+            move, adverse = self.news_move, self.informed_move
         if product == "spot" and isinstance(self.customer_demand, RoleSession):
             law = self.customer_demand
             if h != law.at(law.slots):
@@ -6597,7 +6606,9 @@ def _lumped_cash_kernel(k, p):
         for (j, gain), weight in rows[group.index(i)].items():
             if Fraction(float(gain)) != gain or not float(weight):
                 raise ValueError("numerical cash reduction would lose a lattice point or branch")
-            edges.append((i, j, float(weight), float(gain)))
+            # A singleton has independent payments. Keep their rational
+            # masses for the exact finite cumulants, including zero skew.
+            edges.append((i, j, weight if len(classes) == 1 else float(weight), float(gain)))
     start = np.bincount(group, weights=p, minlength=len(classes))
     return AdditiveKernel(len(classes), *zip(*edges), block_seconds=k.block_seconds), start
 
@@ -16003,6 +16014,243 @@ def _redraw_options(rows, held, period):
                    roi_options={days: dict(lump_cash=True, max_enumeration_ops=0,
                                           max_lattice_bins=524288, wrap_tolerance=1.e-14,
                                           lattice_loss_cutoff=.5) for days in (1, 30)})
+
+
+@dataclass(frozen=True)
+class ParticipationSession(_ScheduledFIFO):
+    """A public seller targets cumulative volume excluding its own trades."""
+    first: int
+    second: int
+    disposal: int
+    reach: Fraction
+    transfers: Fraction
+    par = 8192
+    capital = 40*par
+    dates = (600, 1320, 2040, 2880)
+    slot = slots = 60
+
+    def __post_init__(self):
+        if any(type(x) is not int or not 1 <= x <= 16 for x in (self.first, self.second, self.disposal)):
+            raise ValueError("expected integer discounts of 1–16 ticks")
+        for key in ("reach", "transfers"):
+            x = getattr(self, key)
+            if not _band_input(x) or not 0 <= x <= 1:
+                raise ValueError("invalid participation probability")
+            object.__setattr__(self, key, _band_number(x))
+        if not 0 < float(self.reach) < 1:
+            raise ValueError("expected strictly decreasing reach")
+        self._check_clock()
+
+    @staticmethod
+    def due(burst, sold):
+        return min(4, (5+2*burst+sold)//2)-2
+
+    @property
+    def transfers_law(self):
+        return ((0, 1-self.transfers), (1, self.transfers))
+
+    @staticmethod
+    def fills(ticket, reach):
+        distance, n = ticket
+        hit = reach**distance
+        if hit < 1:
+            yield 0, 1-hit
+        yield n, hit
+
+    @lru_cache(maxsize=256, typed=True)
+    def touch(self, step, due, mark):
+        if step == 3:
+            return Touch(mark-1, mark+1, 2, 2)
+        if step == 1:
+            bid = self.par-self.disposal
+            return Touch(bid, bid+6, 2, 2)
+        if not due:
+            return Touch(self.par-3, self.par+3, 2, 2)
+        ask = self.par-(self.first if not step else self.second)
+        return Touch(ask-6, ask, 2, due)
+
+
+def participation_preset(name, *, news, adverse, fee=.125, cost=.125, **inputs):
+    law = ParticipationSession(**inputs)
+    v, a = _count(news), _count(adverse)
+    if (not 1 <= min(v, a) <= max(v, a) <= 16
+            or any(not _reported_number(x) or not 0 <= x <= lim or (8*_band_number(x)) % 1
+                   for x, lim in ((fee, 8), (cost, 1)))):
+        raise ValueError("expected bounded integer moves and charges in eighths")
+    base = _inventory_service_market(maker=fee, taker=fee, message=cost, decision=3600.)
+    return replace(base, name=name, customer_demand=law, capital_mark=law.par, half_spread=3.,
+                   size_benchmark=2., size_at_depth=2, size_law=((2, 1.),),
+                   kappa=-log(float(law.reach)), news_move=v, informed_move=a,
+                   informed_probability=1., signal_rate=0., reversion=0., dislocation=0.,
+                   snapshot_interval=60., message_window=60., observation_delay=12.,
+                   effect_delay=12., max_messages=1, max_orders=1)
+
+
+class ParticipationWindow(NamedTuple):
+    source: int
+    time: int
+    gross: int
+    opening: int
+    sold: int
+    due: int
+    stock: int
+    debit8: int
+    mark: int
+    touch: Touch
+    pending: tuple = ()
+    secured: bool = False
+
+
+class ParticipationVisit(NamedTuple):
+    weight: Fraction
+    opening: int
+    burst: int
+    sold: int
+    later: int
+    stock: int
+    move: int
+    cash: tuple
+    orders: tuple
+
+
+@dataclass(frozen=True)
+class ParticipationRound(_ScheduledRound):
+    """Settle two intakes, a genuine disposal and the final balance."""
+    block_seconds: float = 3600.
+
+    def states(self, env):
+        law = env.customer_demand
+        a, v = env.informed_move, env.news_move
+        if (self.block_seconds != 3600 or not isinstance(law, ParticipationSession)
+                or env != participation_preset(env.name, news=v, adverse=a, fee=env.maker_fee,
+                                               cost=env.new_cost, **vars(law))):
+            raise ValueError("expected a registered participation session")
+        return (0,)+tuple(sorted({sign*v-a*d for sign in (-1, 1) for d in range(1, 4)}-{0}))
+
+    def observe(self, state, env):
+        return env.customer_demand
+
+    @staticmethod
+    def _order(env, mode, step, view, orders):
+        if type(orders) is not tuple or len(orders) > 1:
+            raise ValueError("at most one order per appointment")
+        if not orders:
+            if step == 3 and view.stock:
+                raise ValueError("unrestored stock")
+            return 0, 0
+        intent, = orders
+        side = -1 if step % 2 else 1
+        cap = view.stock if side < 0 else min(view.due, 2-view.stock)
+        if (type(intent) is not QuoteIntent or type(intent.side) is not int or intent.side != side
+                or type(intent.size) is not int or not 1 <= intent.size <= cap
+                or not _band_input(intent.reservation) or intent.reduce_only is not False
+                or type(intent.priority_rate) is not int or intent.priority_rate
+                or intent.expiry_clock != "time" or not _integer(intent.good_through)
+                or intent.good_through != view.source+55 or env.effect_at(view.time) != view.source+24):
+            raise ValueError("invalid participation order")
+        order = mode_order(mode, side, intent.reservation, intent.size, view.touch, env.grid,
+                           env.trading_fee("maker"), env.trading_fee("taker"), good_through=intent.good_through)
+        if order is None or order.lots != intent.size:
+            raise ValueError("order not available in this mode")
+        take = order.kind == "ioc"
+        if step == 3:
+            if (take != (mode == "taker") or order.lots != view.stock
+                    or order.limit != view.mark-int(take)):
+                raise ValueError("failed to close the spot account")
+            return 1-int(take), order.lots
+        contra = view.touch.ask if side > 0 else view.touch.bid
+        i = side*(contra-order.limit)
+        if i not in ((0,) if take else (1, 2)):
+            raise ValueError("invalid participation distance")
+        return i, order.lots
+
+    @lru_cache(maxsize=128)
+    def visits(self, env, mode, decision, trace=None):
+        self.states(env)
+        law = env.customer_demand
+        a, v = env.informed_move, env.news_move
+        f8, c8 = int(8*env.maker_fee), int(8*env.new_cost)
+
+        @lru_cache(None)
+        def send(step, opening, burst, sold, stock, paid, move=0):
+            date = law.dates[step]
+            due = (2, 0, law.due(burst, sold), 0)[step]
+            mark = law.par+move
+            view = ParticipationWindow(date, date+12, 5+2*burst+sold, opening, sold, due,
+                                       stock, paid, mark, law.touch(step, due, mark), secured=True)
+            ticket = self._order(env, mode, step, view, decision(view, env, mode))
+            if trace is not None:
+                trace(view, ticket)
+            return ticket
+
+        def debit(paid, ticket, amount, price, side):
+            paid += c8*bool(ticket[1])+amount*(8*side*price+f8)
+            if paid > law.capital*8:
+                raise ValueError("insufficient cash")
+            return paid
+
+        rows = []
+        first = send(0, 0, 0, 0, 0, 0)
+        for opening, p in law.fills(first, law.reach):
+            spent = debit(0, first, opening, law.par-law.first-first[0], 1)
+            for burst, b in law.transfers_law:
+                if not b:
+                    continue
+                sale = send(1, opening, burst, 0, opening, spent)
+                for sold, s in law.fills(sale, law.reach):
+                    after = debit(spent, sale, sold, law.par-law.disposal+sale[0], -1)
+                    left = opening-sold
+                    second = send(2, opening, burst, sold, left, after)
+                    orders = first, sale, second
+                    pressure = 2-sold+law.due(burst, sold)
+                    for later, k in law.fills(second, law.reach):
+                        paid = debit(after, second, later, law.par-law.second-second[0], 1)
+                        stock = left+later
+                        for news in (-v, v):
+                            move = news-a*pressure
+                            close = send(3, opening, burst, sold, stock, paid, move)
+                            t = int(mode == "taker")
+                            balance = debit(paid, close, close[1], law.par+move-t, -1)
+                            spread = sum(n*(o[0]-3) for n, o in zip((opening, sold, later), orders))-t*stock
+                            basis = opening*(law.first+3)+later*(law.second+3)+sold*(3-law.disposal)
+                            count = sum(bool(n) for _, n in orders)+bool(stock)
+                            cash = (spread, -Fraction(2*f8*(opening+later), 8), basis,
+                                    -a*pressure*stock, news*stock, 0, 0, -Fraction(c8*count, 8))
+                            if balance != -8*sum(cash):
+                                raise ArithmeticError("participation receipts disagree")
+                            rows.append(ParticipationVisit(p*b*s*k/2, opening, burst, sold, later,
+                                                           stock, move, cash, orders))
+        if sum(r.weight for r in rows) != 1:
+            raise ArithmeticError("incomplete participation distribution")
+        return tuple(rows)
+
+    def branches(self, state, env, mode, decision):
+        for row in self.visits(env, mode, decision):
+            yield MarketBranch(row.move, row.weight, row.cash, row.move-state)
+
+    def timing(self, env, mode, algorithm, trace=None):
+        law = env.customer_demand
+        rows = self.visits(env, mode, algorithm(law, env, mode), trace)
+        held = {0: Fraction(1)}
+        for row in rows:
+            clocks = [date+(54 if i else 24) for date, (i, _) in zip(law.dates, row.orders)]
+            clocks.append(law.dates[3]+(24 if mode == "taker" else 54))
+            for start, end, q in zip(clocks, clocks[1:], (row.opening, row.opening-row.sold, row.stock)):
+                if q:
+                    mass = row.weight*(end-start)/3600
+                    held[q] = held.get(q, 0)+mass
+                    held[0] -= mass
+        if held[0] < 0 or sum(held.values()) != 1:
+            raise ArithmeticError("invalid residence law")
+        options = _redraw_options(rows, held, self.block_seconds)
+        # At a fixed transfer count a coarse inferred lattice can put the
+        # strict-loss tilt on its lowest atom. Use the cash settlement grid.
+        for settings in options["roi_options"].values():
+            settings["lattice_tick"] = .125
+        if not any(r.cash[-1] or r.opening or r.later for r in rows):
+            options["tail"] = dict(lower="bounded", upper="bounded", constant_wealth_path=True,
+                                   basis="No paid orders or live stock.")
+        return options
 
 
 @dataclass(frozen=True)

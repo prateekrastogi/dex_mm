@@ -16258,3 +16258,174 @@ Each complete individual check for H19, before and after changing its catalogue 
 Each pass reproduced 33 baseline profiles and the 54 separate forecast changes, checked 383 comparisons in 39 formula groups, and evaluated 864 finite-horizon means and transforms. The latter include a second calculation of each of the nine active controls using the same seed. Every difference was within 1.420 standard errors, with exact agreement for constant accounts. The separate integer and price checks above use the physical probabilities directly.
 
 After clarifying which costs the dealer can observe, a third complete run matched all the same outcomes. It took at most .098458 ms per decision, .086125 ms of thread time and .403713 seconds of preparation, with a process high-water mark of 220,430,336 bytes. Reusing the same closing-mark regression in H18 and H19 preserved all of H18's baseline and robustness tables byte for byte.
+
+## Absorbing a second participation sale
+
+[H20](../hard/H20-absorbing-sales-triggered-by-gross-turnover.md) tests a dealer servicing a public volume mandate. The dealer can dispose of stock between two purchases. An independent transfer report can change the best price for that disposal before the later child exists. Use the [participation calendar](environment.md#a-seller-responding-to-gross-volume) for the experiments below. All values describe synthetic services.
+
+### When do other dealers' transfers change the best mode?
+
+The conditional moments below use a one-hour gain $Y$ in tick-lots, $M_b=E[Y\mid B=b]$ and $U_b=E[Y^2\mid B=b]$. At $u=0$ or one compute the missing conditional law from the same contingent orders with both reports enabled. Compute the first action score for every admissible ticket at each endpoint. On each of the nine lines the indicated opening minimizes the score at both endpoints. The later actions see $B$ already, so every opening score is affine in $u$. The same opening wins throughout. The table rounds six decimals for reading. Use the [companion's](../hard/H20-absorbing-sales-triggered-by-gross-turnover.py) exact visit probabilities and payments for the crossing tests.
+
+| Market | Mode | Opening distance, size | $M_0$ | $M_1$ | $U_0$ | $U_1$ |
+|---|---|---|---:|---:|---:|---:|
+| Deep passive reach | Maker | 2, 2 | 11.288902 | 17.608355 | 237.562264 | 638.811231 |
+| Deep passive reach | Taker | 0, 2 | 5.75 | 4.75 | 114.0625 | 103.5625 |
+| Deep passive reach | Mixed | 2, 2 | 10.203511 | 17.001195 | 189.959031 | 592.562502 |
+| Costly disposal | Maker | 1, 2 | 6.196777 | 8.113940 | 130.254578 | 172.966207 |
+| Costly disposal | Taker | 0, 2 | 9.25 | 20.5 | 185.5625 | 520.25 |
+| Costly disposal | Mixed | 0, 2 | 11.25 | 15.337402 | 226.5625 | 410.482849 |
+| Balanced transfers | Maker | 2, 2 | 7.013765 | 8.894742 | 92.527588 | 140.231896 |
+| Balanced transfers | Taker | 0, 2 | 1.75 | 2.5 | 12.0625 | 42.25 |
+| Balanced transfers | Mixed | 2, 2 | 7.013765 | 8.588470 | 92.527588 | 120.022718 |
+
+For a pair $l,k$, put $M=(1-u)M_0+uM_1$ and similarly for $U$. Form $D_{lk}=M_l^2U_k-M_k^2 U_l$. The means are positive. Both conditional variances are positive in every row, so the unconditional variance is positive too. Isolate the real zeros by splitting at the roots of $D'_{lk}$ and evaluating the sign on each monotone piece. A value zero at an endpoint is a tie there. Retain only pieces intersecting the unit interval and bisect every sign change using the exact coefficients. Independently recomputing the policies on the two sides of the three interior brackets, both endpoints and the midpoint gave the same 81 pair differences over the three markets.
+
+| Market | Maker minus taker | Maker minus mixed | Taker minus mixed |
+|---|---|---|---|
+| Deep passive reach | $+$ | $-,+,-$ across .15566069455 and .83332452015 | $-$ |
+| Costly disposal | $-$ | $-$ | $-,+$ across .28562214219 |
+| Balanced transfers | $+$ | Tie at 0, then $-$ | $-$ |
+
+On Balanced transfers the two passive-capable modes agree when the pair cannot occur. With positive transfer probability the mixed rule gives up the higher mean of a posted disposal in exchange for a lower raw second moment. On Costly disposal, taker changes from keeping its original two shares to selling both and immediately buying two newly offered ones. Thus a constant terminal holding need not imply a constant earnings law.
+
+### What if the disposal instruction never leaves?
+
+This experiment changes a single stage of a known plan on Balanced transfers. Recompile the statements after replacing each instructed action at that stage by silence. Keep every other action for the resulting inventory and transfer history, including the compulsory sale. This grants the operator certification that nothing at that stage was sent and that later service remains possible. No charge or qualifying execution is imputed. Compare with [the normal dispatcher](../hard/H20-absorbing-sales-triggered-by-gross-turnover.md#5-algorithm), which must suspend on uncertainty.
+
+| Mode and omitted decision | $E N$ | $E q$ | $\Pr(q=2)$ | $E Y$ | $E\ell(Y)$ | $\Pr(Y<0)$ |
+|---|---:|---:|---:|---:|---:|---:|
+| Mixed, none | 1.184598 | 1.090830 | .386238 | 7.801118 | .668070 | .183585 |
+| Mixed, opening | .5 | .386238 | 0 | 1.337613 | .930252 | .113762 |
+| Mixed, disposal | .5 | 1.632831 | .772476 | .469017 | 1.029909 | .525884 |
+| Mixed, new child | 1.184598 | .175757 | .087878 | 3.488805 | .821375 | .271463 |
+| Taker, none | 1.5 | 1.5 | .5 | 2.125 | .914024 | .5 |
+| Taker, opening | .5 | .5 | 0 | .25 | .993167 | .25 |
+| Taker, disposal | .5 | 2 | 1 | −5.75 | 1.540344 | .75 |
+| Taker, new child | 1.5 | 0 | 0 | −.75 | 1.048184 | 1 |
+
+A missed disposal leaves $R=0$, so the next child is exactly $B$. If the mixed opening succeeded it leaves no room to buy. Consequently the two-share exposure at close occurs with probability $r^2$. With disposal enabled and $B=0$ a two-lot opening holds two through news only after a failed disposal. With $B=1$ it sells immediately and ends with two only on a successful new post. This gives $r^2[(1-r^2)+r^2]/2=r^2/2$. Taker without the final purchase buys and sells its opening stock for the same price on every path. Two tickets and four execution fees give a certain loss of $3/4$. These effects cannot be reconstructed by subtracting a message charge from the original profile.
+
+### How much does distinguishing a transfer from a sale buy?
+
+On **Balanced transfers** start flat with 327,680 committed per dealer. Hold the two-lot cap and all four appointments fixed. Minimize the expected loss $\mathbb E[(127/128)^{8Y}]$ for paid gain $Y$ on the hour. Allow every dealer both roles and the better close at the new mark. The intermediate guard costs H20 no choice here because $d-i+c/n\le9/8<2\le a(2+B)$ for every positive size. Waive it entirely for the alternatives. [C10 p. 246]
+
+1. [E19](../easy/E19-releasing-acquired-inventory-against-outside-turnover.md#4-policy) controls resale with credit from outside volume. [E14](../easy/E14-quoting-ahead-of-continuing-child-order-flow.md#4-policy) and [E18](../easy/E18-restoring-liquidity-after-an-external-sweep.md#4-policy) each admit one initial lot, then allow only reduction. None schedules another purchase after the first fill on this visit. Grant all three two lots, free submission even on a miss or at the close, full volume information and a new opportunity after any opening miss or abstention. Keep only $K=0$ if $Q>0$, even after a full sale.
+2. Separately permit both purchases, charge ordinary submission costs, and require the same intermediate ticket distribution given $Q$ regardless of $B$. At this release the two observations for each opening receipt agree after removing gross volume. Exclude proxies for $B$. At the next appointment give the dealer the entire record and optimize the new bid afresh. This test measures the value of using gross volume before the child appears. E19 already sees gross outside lots.
+
+At the preset all three dealers choose $(i,n)=(2,2)$ for their first bid. A miss leaves no sale and the right to bid $(2,1)$ if $B=1$. After a fill, H20 posts $(2,2)$ for $B=0$ and sells immediately with $(0,2)$ for $B=1$. At either report the later bid takes distance two and the maximum feasible size, skipping zero. A two-share sale therefore opens capacity to buy one or two according to $B$. The first rival uses $(2,2)$ on both sale opportunities and the second uses $(1,2)$ on both at the preset.
+
+| Dealer | Mean gain | Expected loss | Excess over H20 |
+|---|---:|---:|---:|
+| H20 mixed | 7.80111756 | .668070387192 | 0 |
+| At most one purchase, free submissions | 4.89281827 | .765965409015 | .097895021823 |
+| Common sale, fresh last bid | 7.70058222 | .674077675368 | .006007288176 |
+
+**Exact interval check.** Use $1/4\le u\le3/4$ and $223/256\le r\le227/256$. At each of the three appointments replace the reach of distances zero, one and two by $1,r_{j1},r_{j1}r_{j2}$, each pass probability in the stated reach interval. For fixed orders every loss is affine separately in seven arguments. Each probability enters at most once on any branch. Start with the displayed H20 orders and fix their continuation on every reachable history. Classify a miss that allows a later purchase by the actual number filled. For each corner minimize over all feasible later bids, then over sale actions, then over the initial bid. For the second rival average the two report values for each sale before minimizing. In the first test delete later positive quantities only after an opening fill.
+
+At all 128 corners reoptimization gives the same value for H20 as its fixed plan. The plan for $Q=1$ can vary but the chosen opening fills zero or two. The fixed plan is optimal throughout by interpolation against each complete alternative. Its mean exceeds 7.14495713 and its loss is at most .696339704. The rivals' least excess losses on this expanded rectangle exceed .07983632657 and .00197572591 respectively. These bounds also apply to lotteries since a mixture averages losses.
+
+**Sharp minima at common reach.** Write $z=(256r-223)/4$. For each endpoint of $u$ and each fixed rival plan, average its excess loss over the $\binom{6}{k}$ corners having $k$ high pass probabilities. The interpolation weight on this average at common reach is $\binom{6}{k}z^k(1-z)^{6-k}$. The seven weights are nonnegative and sum to one by expansion. For a lower bound on each average take the best rival separately at each corner. Keep the common-sale rival in four groups before applying this bound. Use one group for each price $i=0,1,2$ with an opening $(2,2)$ and sale $(i,2)$ at $Q=2$, and a fourth group for all other choices. A fixed plan belongs to just one group at every corner.
+
+| Group | Least of seven averages at $u=1/4$ | Least at $u=3/4$ |
+|---|---:|---:|
+| At most one purchase, free submissions | .080052158384 | .110377818215 |
+| Common sale at zero | .013105573533 | .004368524511 |
+| Common sale at one | .004102471351 | .005297159055 |
+| Common sale at two | .004806083323 | .014418249970 |
+| All other common sales or openings | .035187648510 | .037354912031 |
+
+The lower bounds for both rivals are achieved at $u=1/4,\ r=223/256$, where $k=0$ contributes all weight and the best common sale is $(1,2)$. Their exact minimum gaps are the differences of the corresponding paid-plan expectations there, .08005215838408 and .00410247135098 to displayed precision. For instance at $u=3/4,\ r=227/256$ the common-sale dealer earns 8.575218 against H20's 8.431848 but has higher exponential loss, .646804852 against .641507693. A preference on this risk measure does not imply a higher mean at every point.
+
+**Reproduction.** In the [companion](../hard/H20-absorbing-sales-triggered-by-gross-turnover.py) use `_tables` for mixed and clip two. Set `single=True` with `new_cost=0` or `blind=True` with original charges for the respective alternatives. Apply `_choose`, `_bind` and `ParticipationRound.visits`. Using the two endpoints and the midpoint of each coordinate in all nine combinations, the three policies gave 424 settled rows. Recompute each cash amount as proceeds from both sales less both purchases, two fees per acquired share and the charge for each submitted order. For each corner of the expanded comparison, bind the optimized orders there and reweight the resulting rows. Start with the transfer probability or its complement, multiply by one half for the news sign, then by the stated hit or miss probability at each of the three decisions. This checked 6,016 weighted settlements against the independent backward recursion.
+
+### When is a short opening worth more than the turnover schedule?
+
+[H20](../hard/H20-absorbing-sales-triggered-by-gross-turnover.md) starts with cash and can sell only confirmed stock. Both of its purchases can execute in a visit, but it cannot open with a sale. Test that distinction separately on each earlier dealer’s own signed contract. Both accounts start flat on the same book with the same funding, credit, decision dates, fees and position limits. Allow the alternative every reported trade, including signed executions, sizes and gross volume. Allow either role on each ticket and relax H20's sale guard and schedule. The only restrictions retained or partly relaxed below concern opening signed short positions. The comparison is over these enlarged menus, with no penalty for using a policy on an unfamiliar service. All amounts are in tick-lots. [T §2.5] [T §14.1]
+
+**E19 can transfer a block in either direction.** Use [Large opening flow](../easy/E19-releasing-acquired-inventory-against-outside-turnover.md#11-neighbours-and-when-to-choose-it), 40 committed, and minimize $E[(17-Y)^+]$ over one visit, marking any residual. Keep the [three appointment menus](#what-a-disposal-rule-can-learn-from-turnover). Grant all later signed positions, including reversals through zero. Even allow an initial short position of **one** perpetual lot. Exclude just the two-lot opening short. This is a restriction on actual sell orders, before orienting the book by displacement sign $e$.
+
+Use oriented inventory $q=e$ times physical inventory. At the final window the best passive sale is $k(q)=\min(2,2+q)$, giving $3k(q)/8-\mathbf1_{k(q)>0}/16$. At the early window use the minimum expected shortfall over every remaining action **separately** for $V_o=2,4,8$, using conditional news probabilities $a_i=1/8,9/16,1$ in the law $P(X=0,-5,5)=(1/2,a_i/2,(1-a_i)/2)$. The gross pair and opening receipt are already known. Average over the pair and opening size before choosing the first ticket. Both later windows are unrestricted by participation credit.
+
+At $31/32\le r\le1$, the enlarged dealer posts two on the displaced bid and one on the displaced offer, according to the opening direction. For either sign, at $V_o=2$ take $2-q$ more oriented lots immediately, including on a miss. At $V_o=4,8$ post two on the other side. Skip zero size. These choices minimize loss for both distances at both endpoints. Each fixed plan has loss affine in the four-lot opening probability $r$, so the same comparisons hold inside. The excess over E19 maker is
+$$
+ \frac{48693r}{16384}-\frac{35}{16}\ \ge\ \frac{362603}{524288}.
+$$
+At $r=63/64$ E19 gives $5515125/524288$ and the enlarged dealer $11804149/1048576$. With no short at the opening the latter loss is $13045493/1048576$. With both short lots it falls to $5279477/524288$, beating E19. To reproduce the three bounds and E19, settle all 192 positive-mass outcomes at each of $r=31/32,63/64$ and 96 at $r=1$ through `TurnoverRound.settle`. Keep the full paid channel sum. The optimum under the one-lot short allowance is 11.31473732, 11.25731373 and 11.19989014 respectively.
+
+**E14 can sell ahead of continuing sales.** Use [Frequent early service](../easy/E14-quoting-ahead-of-continuing-child-order-flow.md#11-neighbours-and-when-to-choose-it) with 20 committed and vary only $\rho$. Take $a=j=7/8,\ \xi=1/8,\ d=8$ and minimize $E[\exp(-.04Y)]$ over one visit. Grant the rival both signed groups at the opening. Allow it to short even from flat except after **two sell signs**. All other one-lot entry and reduction choices remain available. The position at the end is marked. A late opening from flat is outside the two-window contract for both dealers.
+
+In the [conditional risk calculation](#what-is-the-earlier-signed-volume-worth), replace the alignment probability for an entry of sign $e$ by
+$$
+ p=\tfrac12[1+\rho e(9s_1+s_2)/10].
+$$
+Minimize over abstention and both roles for each permitted sign. At reduction, choose between leaving the position and posting at the new center after seeing the child, before knowing admission. Posting wins precisely on alignment. Average the four conditional minima equally. E14 maker uses a post on the side of the first group and attempts its passive reduction on either child direction.
+
+| $\rho$ | E14 maker | No short after two sells | No initial short | Either sign throughout |
+|---|---:|---:|---:|---:|
+| $7/8$ | .881394142 | .881249485 | .914924139 | .838233153 |
+| $15/16$ | .867773834 | .876367185 | .912710889 | .831310113 |
+| $61/64$ | .864368757 | .875117192 | .912128159 | .829579353 |
+| $31/32$ | .860963679 | .873867198 | .911545428 | .827848593 |
+
+Throughout $15/16\le\rho\le31/32$ the enlarged dealer skips after two sells and crosses in the first sign’s direction otherwise. Its excess loss exceeds .00859335. The endpoints suffice since fixed-order risks are affine in $\rho$ and the maker’s orders remain unchanged. The first row shows why the narrower restriction needs its own threshold. For each $\rho$ use `ContinuationRound.settle` for every pair of signs, both child directions, three early customer sequences, three news moves and both final admissions. Comparing five entry actions and E14’s complete orders gives 864 settlements per row. Use the physical probabilities for the news moves and the paired sign law before averaging.
+
+**E18 can restore either side after a sweep.** Use [Variable follow-up](../easy/E18-restoring-liquidity-after-an-external-sweep.md#11-neighbours-and-when-to-choose-it) with 20 committed and minimize $E[(19/8-Y)^+]$ from flat. Use the two actual `RecoveryRound` callbacks, one after the sweep and a reduction after resolution. Both dealers know the initial sweep’s size and sign. Keep the one-lot limit. Let $r$ be the chance of five follow lots, $H=19/8$, and $p_i=(1,3,7)_i\,7/64$ after 16, 17 or 18 lots.
+
+After a sell sweep, the three attainable minima for skipping, taking now or joining the bid are, by the [exit depth calculation](#value-of-seeing-the-executed-size),
+$$
+ H,\qquad (31/8+r)p_i,\qquad (39/16)(1-r)+(15/4)rp_i.
+$$
+An IOC followed by the deepest available passive exit earns an extra tick when news occurs after the short follow order. A resting purchase needs the five-lot follow. After a buy sweep a new long cannot obtain a passive sale to the final sellers. Even terminal marking after crossing gives mean at most $6(49/64)-4.5-1/4-1/16=-7/32$. A bid misses the continuing buyer. Thus without a short the dealer skips that direction.
+
+For $1/8\le r\le3/8$, buy immediately after 16 or 17 sold and decline after 18. The minimum loss is
+$$
+ \tfrac34 H+(31/8+r)\tfrac{p_0+p_1}{8}
+ =\tfrac{2041}{1024}+\tfrac{7r}{128}.
+$$
+E18 taker earns positive mean $(H-6\cdot7/64)/4$ and has loss $249/128$. Its advantage is at least $7/128$, and is $63/1024$ at $r=1/4$. There the unrestricted dealer with shorts would attain $839/512$.
+
+A stronger test on Thin follow-up grants every passive short too, excluding only an immediate opening sale. Use the smaller of the first and third losses after a buy sweep. On $1/16\le r\le1/8$ that dealer posts after buys of 16 or 17 and skips after 18. The first two sizes still induce immediate purchases after sells. The excess over E18 at $r=1/16,3/32,1/8$ is $341/8192,503/16384,81/4096$. It becomes $-49/2048$ at $1/4$. All fixed choices are affine in $r$. Check each endpoint and use `RecoveryRound.settle` for both directions, three initial sizes, two follow quantities and both news outcomes with abstention, a passive response, a cross and E18’s orders. This gives 96 paid outcomes at each of the five distinct probabilities.
+
+### Verifying participation and settlement
+
+An independent calculation replays the remaining paid history under each candidate ticket. At a decision with $q$ shares, subtract $q(P-f)$ from the future sale proceeds. This accounts for principal and the sale fee already assigned to those shares in the recursion. Each new buy pays principal plus one execution fee at settlement. Each sale credits principal less one execution fee. Charge the message even on a miss. An independent maximum reachable depth of 0, 1 or 2 with masses $1-r,r-r^2,r^2$ generates full or zero fills. Determine the publicly due second quantity from the gross volume before computing overhang. Check the sale guard by comparing the sale's actual net credit with proceeds from selling the same quantity at the expected no-disposal mark, charging the new sale ticket only on the proposed side. This calculation uses the role and size conventions of [C10 pp. 234–235, 244–246], the distinction between gross volume and net absorption in [L2 pp. 179–180] and [LA pp. 261–264], and the feedback idea in [arXiv:1409.2618 pp. 22–26].
+
+Across 486 combinations of market, mode, clip and the 27 forecast triples, all 18,162 rational candidate scores at 7,290 decision nodes agreed. The minimum was always unique. The closest strictly inferior choice differed by more than $4.9628\,10^{-5}$ in conditional expected loss factor. All 5,436 histories agreed on quantities, marks, all eight paid channels and their probabilities. In 407 plans some history bought more than the clip cumulatively without breaching it at any instant. Replaying 9,401 supported statements at hour 720 produced 5,538 orders and 3,863 silences. In 1,570 statements a profitable sale made the running debit negative. Corrupting a field of the report in 112,812 trials produced no releases. Six-hour means and eight log transforms per plan agreed in 4,374 comparisons to absolute error below $1.127\,10^{-14}$.
+
+The 31-key receipt bound is attainable. With $(g,j,d,r,u,a,v)=(1,4,1,121/256,1/2,1,5)$ and the stated charges, maker posts one opening lot two ticks back. The first purchase can fill or miss. A miss allows one later outcome at $B=0$ and two at $B=1$. After an opening fill with no intermediate sale the counts are also one and two, since one slot remains. After the intermediate sale each value of $B$ allows two final purchase quantities. The ten resulting histories each admit both news signs. Including the earlier statements gives $1+4+6+20=31$.
+
+Across the full-cap controls and separate errors, direct pairing of independent successive closing marks gave 53 negative, seven zero and three positive curvatures. For a second calculation put $D_c=D-E D$, $V=v^2+a^2E D_c^2$ and $M_4=v^4+6v^2a^2 E D_c^2+a^4 E D_c^4$. The centered closing move is $v\xi-aD_c$. Only $qv\xi$ in wealth uses the fresh sign. The second moment of the successive difference is $2V$, the third vanishes, and the square has variance $2(M_4+V^2)$. Therefore
+$$
+\beta=\frac{v^2E q-a\operatorname{Cov}(Y,D)}{2V},\qquad
+\Gamma=\frac{a^2\operatorname{Cov}(Y,D_c^2)-2av^2 E(qD_c)}{M_4+V^2}.
+$$
+Both direct and expanded calculations agreed exactly as fractions. The shared timing calculation gave the same rounded values and all 1,151 calendar probabilities over the 486 plans.
+
+### Verifying the funded clip
+
+For a fixed plan, reserve the complete buy principal, the ticket and execution fee before a buy. On a sale require the stock, ticket and execution fee before crediting proceeds. The maximum reservation within a visit plus 719 times the largest nonnegative final debit funds the month. The largest requirement on the 486 selected plans was 29,950. A separate stress test allows every admissible action. At $g=j=1,d=a=v=16,c=1,f=8$, buys are most expensive and a negative sign gives the least sale proceeds. All sale choices satisfy the guard. Both values of $B$ and all passive fills or misses remain possible. At clip two there were 238, 22 and 542 negative-sign histories for maker, taker and mixed. Maximum required reservations were 16,474, 16,480 and 16,480. Largest visit debits were 189, 195 and 193. Adding the separate maxima gives safe bounds of 152,365, 156,685 and 155,247 for 720 visits.
+
+A fixed policy must issue the same ticket at common decision nodes. Pair a worst-debit path with a reservation path only if their actions agree at every shared node. Each compatible pair extends to a deterministic policy by choosing any permissible action elsewhere. Maximizing over such pairs tightens the bounds to 152,336, 156,654 and 155,216. Each is attained by repeating a history with $Q=2,B=1,R=1,K=1$ and a negative closing sign. The tight one-lot amounts were 88,048, 90,927 and 90,208.
+
+### Verifying the participation return distribution
+
+The controls and separate errors at clip two produced 28 distinct hourly laws over 63 labels. Both clips together gave 47 laws over 126 labels. In the [integer power calculation](#checking-the-competition-return-distribution) divide the differences of the gains in eighths from the least gain by their greatest common divisor. Check nonnegative integral coefficients, total mass and the first four cumulants after raising the resulting polynomial to powers 24 and 720. Both clips together required 194,376 divisions at one day and 5,831,280 at one month. Direct convolution matched every daily coefficient. All 1,260 generalized quantiles matched the calculator. The nearest probability boundary was more than $3.4800\,10^{-7}$ from its target. Of 252 distributions, 227 assigned positive probability to exactly zero cash. Compute strict losses separately, and split the fifth-percentile atom in every signed shortfall.
+
+On Balanced transfers taker at clip two under a high volatility or adverse estimate, gains in eighths are $-18,-10,30,38$ with equal weights. They are symmetric around 10. The analogous active one-lot law is symmetric about four with gains $-24,-16,24,32$. Casting probabilities to floating point in the one-state reduction initially left apparent finite skew of magnitude up to $1.37\,10^{-17}$. Retaining the rational weights makes all 14 exact skew zeros report zero. The largest relative discrepancy on a nonzero finite-horizon moment was below $4.486\,10^{-16}$. Absolute signed shortfall discrepancies were below $6.270\,10^{-14}$ of capital.
+
+The positive monthly loss probabilities underflowed in nine full-cap and six one-lot calculations. All retained finite log probabilities. The smallest was about $2.184826280\,10^{-509}$ on Deep passive reach mixed under high volatility. Log probabilities agreed to absolute error below $3.956\,10^{-13}$. Positive representable probabilities agreed to relative error below $2.494\,10^{-13}$. Four laws had strictly positive support and one was identically zero. Check their infinite exponents directly. For the other laws bracket the signs at denominator $2^{96}$, sum increasing and decreasing terms with outward rounding at $2^{112}$, then apply the [negative logarithm bound](#checking-the-competition-return-distribution) with 40 terms. Relative bracket widths stayed below $2.189\,10^{-26}$ for the loss exponent and $9.307\,10^{-28}$ for the drawdown root. Corresponding calculator errors were below $9.767\,10^{-17}$ and $4.606\,10^{-13}$.
+
+All 1,575 active profile and robustness cells matched independent reconstruction at printed precision, including the 1,386 return entries. The sensitivity and capacity checks included 2,383 fixed-policy changes in the arrival of transfers, the adverse shift, the news amplitude or charges.
+
+### Checking the participation dispatcher
+
+The dealer consumes a private release right even when the trace authorizes silence. Check presence of a signed, complete account record before calling the policy. The policy verifies its contents against the precomputed legal histories. The caller must separately enforce once-only use and confirm the matching outcome before moving to the next stage.
+
+A supplementary run used 4,984 cases repeated sixteen times, including last-month timestamps. One negative-stock report at the new child in Costly disposal taker took 11.705292 ms elapsed, .034 ms of processor time. It returned no order. The second run peaked at 1.993292 ms. Adding a direct position check gave a maximum of 4.039167 ms in the next 79,744 calls.
+
+In a subsequent forecast panel on the same market and mode with halved reach slope, a report at 1320 claimed three shares sold from a two-share opening before the disposal opportunity. That invalid report took 14.018875 ms elapsed and .030125 ms of processor time. It also returned no order. Both slow cases must freeze further releases on that account. Checking the individual integer domains and $0\le R\le Q\le m$ ahead of the receipt lookup removes the need to hash malformed counters. A process can still be descheduled. Reject any late release before transmission even on a valid history.
+
+The first complete individual verification with these checks used Python 3.9.6 on arm64. The three baseline groups made 19,808, 6,608 and 14,768 decisions. Including the control and changed-estimate groups gives 329,008 timed calls. Maximum elapsed time was .065375 ms and maximum processor time .062375 ms. Preparation of the timed inputs and plans took at most .396149 s. Recorded per-process peak memory was at most 238,485,504 bytes. The verification run checked 468 formula comparisons in 38 groups, 33 profile cases and 54 separate forecast changes with all 1,350 metric values. Of the 864 finite-horizon tests the largest standardized discrepancy was below 1.574. These measurements cover the Python policy, excluding transport, signing and customer availability.
+
+**Numerical checks.** At $u=0$ on Costly disposal, taker gains either $-3/4$ or $77/4$. The coarsest cash lattice has step 20. After 24 visits the only point strictly below zero is the support minimum $-18$. A finite exponential tilt cannot move the conditional mean onto that endpoint. Using the actual eighth-tick grid allows a finite tilt near zero, retaining the exact occupied atoms in the inversion. Strict loss on that day is $2^{-24}$. All 18 full-cap endpoint profiles ran with the settlement grid. Exact one-class reduction also preserves rational cash masses for the finite moment calculation. Regenerating both complete tables for H05 through H19 left all 30 blocks unchanged.
