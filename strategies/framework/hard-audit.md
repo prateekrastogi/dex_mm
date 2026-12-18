@@ -6488,6 +6488,142 @@ Form the complete cash distribution with both tolls before applying the [integer
 
 H18 passed 273,216 timed decisions with a maximum of 0.284 ms rounded up, 474 formula comparisons and 864 fixed-start comparisons. The largest discrepancy was below 1.857 standard errors. All 24 changed generated rows were memory or preparation costs. The 356 tested decisions also agreed at 712 shifted appointment times.
 
+### Why can H19 earn more without losing less often?
+
+In [the seller service](../hard/H19-pricing-customer-choice-between-waiting-and-crossing.md#4-policy) write $ink$ for the three digits of a plan. The dealer bids for $n$ lots at $P-g-i$ and requests $k$ on a surviving ask. Write the low report first, then the high, as in $111/122$. The cost of waiting and the value of crossing are measured relative to $P-g$. Changing the opening concession $g$ preserves the seller’s decision at a fixed plan. For each public report, let $q$ be the purchase and $Y_0=Y-gq$ its remaining gain. With $t=(127/128)^{8g}$ the expected exponential loss is
+$$
+ L_0+L_1t+L_2t^2,\qquad L_j=E[\mathbf1_{q=j}(127/128)^{8Y_0}].
+$$
+Use the smallest polynomial and take the smallest triple at equality. There is no trading at fractional tick prices. The continuous variable locates switches between authorized values.
+
+**When a second share changes the role of the seller.** On Patient sellers mixed with cap two the relevant coefficients near 17 ticks are rounded below.
+
+| Report | Action | $L_0$ | $L_1$ | $L_2$ |
+|---|---|---:|---:|---:|
+| $13/16$ | 111 | .258045484841 | 1.189221152112 | 0 |
+| | 112 | .258045484841 | .043745447646 | 3.350879786480 |
+| | 122 | .233663814984 | 0 | 3.766736384983 |
+| $7/8$ | 111 | .202637717775 | 1.277334667840 | 0 |
+| | 122 | .185182018802 | 0 | 3.821212042264 |
+
+At the low report change from 111 to 112 at $g\simeq17.10727136$, then to 122 at $19.16805434$. At the high report go directly from 111 to 122 at $16.84922095$. The lexicographically smaller triple wins each equality. Averaging over the reports, moving from 16 to 17 raises mean cash from 9.35764 to 15.49681 and lowers the loss factor from .68226114 to .65254331. Early fills rise from .02930 to .08606, late fills fall from .74235 to .69423 and expected shares rise from .77165 to 1.18851. The variance grows from 90.7182 to 271.8875. Squared hourly Sharpe falls from .965245 to .883273.
+
+Strict hourly cash loss is **constant from eight through 22 ticks**. Clean sellers cross if costly and otherwise wait. A clean purchase earns money. Every adverse purchase and every failure to buy loses money. Thus
+$$
+ \Pr(Y<0)=1-x(1-p)[b+(1-b)(27/32)s]=1362349/4194304.
+$$
+On this interval daily loss falls from .03702862 to $3.56937\cdot10^{-10}$. From 20 ticks both reports choose 122. An adverse purchase pays $2g-50.75\pm6$. At 23 and 29 each news sign in turn stops losing, removing $xp/2=15/256$ from the hourly loss probability.
+
+**A policy the grid skips.** On Changing access mixed with cap two at $H=7/8$, 220 gives way to 221 at $g\simeq3.15693275$, which gives way to 122 at $3.31364910$. At three the double bid two ticks back attracts either type with probability $225/2048$ conditional on that type. At four the near double attracts all adverse sellers, leaving a clean ask when one survives. Its probability falls from .723982 to .358887. The dealer takes both shares if offered. Strict hourly loss falls from .922752 to .550018.
+
+**Checking all switches.** For three schedules, two caps, three modes and two reports compare every pair of polynomials. Clear denominators, divide out the coefficient gcd and orient by positive leading coefficient. Of 1,614 pairs, 17 agree identically. For the rest, use the rational root or enclose the square root of discriminant $D$ with adjacent multiples of $2^{-160}$ by taking the integer square root of $2^{320}D$. Identify a shared irrational root by its primitive quadratic and choice of sign. This separated 971 distinct interior roots across settings from 1,180 pair crossings. Compare at one rational interior point of each of 1,007 intervals. At the boundaries test for a common root with the adjacent winner. Of 63 optimal changes, 47 are rational in $t$ and 16 quadratic irrational. Six intermediate optimal intervals contain no integer concession. On the 1,116 adjacent whole-tick comparisons, 34 change the opening and 23 change only the late order. All 57 raise mean and expected volume. Strict loss rises in 28, falls in 24 and ties in five. All 143 ties among 1,152 whole-tick decisions vary only the size at an unreachable ask.
+
+### When can a cheaper H19 purchase require more capital?
+
+Reserve both fees and the opening and closing tickets. At each reachable report take the maximum $R$ over the following positive orders and zero. For an early bid use $n(P-g-i+2f)+2c$. For a reachable late attempt use $c\mathbf1_{n>0}+k(P-g+2f)+2c$. The original bid has expired without a fill. Only its ticket remains payable. Let $D=\max(0,-\min Y)$ over settled visits. An initial $R+719D$ covers the last purchase after any 719 losses. Independent reports and seller arrivals allow repetition of the worst path followed by the largest reservation, so a smaller balance fails on some path whenever orders are possible.
+
+On Patient sellers at 17, policy $111/122$ needs $130807/8+719(91/4)=261665/8$. The worst outcome is an early adverse double on the high report followed by negative news. Its probability is $15/512$. At 18, policy $112/122$ reduces $R$ by two but increases $D$ to $183/8$. A low report can now produce a **late adverse double**, with probability $187395/8388608$ including priority and negative news. Buy at 8174, sell at 8163, pay four fees and three tickets. Required capital rises by $703/8$ to 32,796. Retaining the old orders at 18 would have reduced the requirement by 1,440.
+
+The low-report near single leaves the adverse share at $p$ on a live ask. With [the conditional sale factors](../hard/H19-pricing-customer-choice-between-waiting-and-crossing.md#4-policy), put $A=R_0(0,1)-R_0(0,2)$ and $B=R_1(0,2)-R_1(0,1)$. Both are positive. Doubling improves on a single when $p<A/(A+B)$, since the opening and IOC charges are common and the priority factor is positive. This cutoff rises from .12300969 to .14302800, crossing $p=1/8$.
+
+At 17, $u=0$ requires only 17,253, while **any** $u>0$ admits the first extreme. At 18, $u=1$ requires only $250145/8$, while every $u<1$ admits the second. Tested at zero, $2^{-40}$, one half, $1-2^{-40}$ and one. A small positive probability can be immaterial to a rounded average and decisive for a guaranteed reserve.
+
+Across all 576 concession settings, the maximum selected requirement was 32,796. Across another 576 with $g$ restored and $a=1,\ldots,32$, it was 32,798. Allowing the entire menu raised the two maxima to 58,624 and 62,932 respectively. Test the actual purchase tickets against the remaining balance after 719 worst visits. At the selected requirement 1,202 and 716 tickets passed respectively. One eighth below, 904 and 507 failed the funding check, covering all 504 and 280 trading cases.
+
+### What if the most impatient H19 sellers also predict a fall?
+
+Hold fixed the adverse share $p$ and probability $b$ of high waiting cost among attendees. Vary $z=\Pr(Z=1,d=3\mid\text{attendance})$ in $[\max(0,p+b-1),\min(p,b)]$. The lower endpoint is zero on the schedules here. The four masses for clean low, clean high, adverse low, adverse high are
+$$
+ 1-p-b+z,\quad b-z,\quad p-z,\quad z.
+$$
+Keep this law common across both public reports. At $z=pb$ recover the published independence model. Evaluate each fixed plan at the four certain type and cost combinations, keeping absence in each. Their weighted average is affine in $z$. Absence has the same cash in all four combinations and gets its original weight exactly once.
+
+**Loss of edge.** On Patient sellers maker at 17, the single near bid draws precisely the costly sellers. The mean of 110 is
+$$
+ -1/8+x[b(g+5/8)-26z].
+$$
+The $5/8$ is the extra tick less both execution fees and the closing ticket. The unconditional opening ticket is already paid. Increasing $z$ from $1/256$ to $1/32$ takes mean from $1213/4096$ to $-1517/4096$. The break-even point is $1603/99840$. The risk criterion rejects the bid earlier. For $\ell(y)=(127/128)^{8y}$ let $R_j$ average $\ell(g+5/8-26j\pm3)$ over the two signs. Loss is
+$$
+ \ell(-1/8)\{1+x[(b-z)(R_0-1)+z(R_1-1)]\}
+ \simeq .988291246823+1.308233987429z.
+$$
+At $z\simeq.00895004509$ the value reaches one. Silence wins equality and remains optimal through $1/32$, by comparing every bid at both ends. Over the whole grid the independence orders can give a factor above one in 36 settings and negative mean in 32. All negative means occur on Patient sellers maker, at $g=12,\ldots,29$ with cap one and $12,\ldots,25$ with cap two.
+
+**A guarantee without knowing the association.** Suppose the desk must choose a rule before learning $z$ and can randomize privately. Nature chooses a single $z$ before the report and the random draw. For each report intersect each line’s inequalities against all others to retain its optimal interval. Weight the two lower envelopes by their report probabilities and maximize the sum over their breakpoints and endpoints. Call the maximum $V$ and an attaining probability $z_*$. Every policy has worst loss at least $V$ because it cannot beat the conditional minima at $z_*$. For an interior peak take tied complete plans with slopes $s_+\ge0\ge s_-$. With a zero slope take the flat plan. Otherwise mix the positive-slope plan with probability $-s_-/(s_+-s_-)$ and the other with the remainder. Expected loss is then constant at $V$. At the left endpoint take a minimizing plan of nonpositive slope, at the right one of nonnegative slope. These choices attain the lower bound.
+
+On Patient sellers mixed at 17, cap two, the relevant lines for the full hour are
+$$
+ \begin{aligned}
+ 111/122&:\quad .651871654608+.171944091739z,\\
+ 112/122&:\quad .655899710435-.518458099658z.
+ \end{aligned}
+$$
+They are optimal at their crossing $.005834361300$. Choose the first with probability $.750950831441$. Only the late quantity after the low report needs a private draw. The guaranteed factor is .652874838563. The best deterministic pair among $21^2$ is $112/122$ at .655899710435 in its worst case. The independence policy $111/122$ can reach .657244907475. This comparison keeps funding for either order and changes no quote in the published policy.
+
+If the joint probability may instead differ by report, retain the same conditional marginals and maximize separately. The low report peaks at the previous crossing with actions 111 and 112. The high report peaks at $.008764496531$ with actions 112 and 122. The two minima there are .667709996582 and .638451924262. Balancing separately now guarantees only .653080960422. This difference is the value of requiring one common association.
+
+The optimizing plan varies in 151 of 576 settings. The best guarantee improves on the independence policy’s worst loss in 111. In 66 no deterministic rule attains the bound. To check the calculations independently, keep the original adverse probability and replay each fixed plan with high delay cost forced first off and then on. On adverse histories weight the latter by $z/p$, on clean histories by $(b-z)/(1-p)$ and use complementary weights on the former. Absences occur identically in both and cancel in the difference. All 172,416 receipts reproduced the 8,640 nominal conditional scores and the selected means, strict loss, quantities and adverse quantities. For each of the 66 mixtures verify conditional optimality at the crossing and the same loss at both endpoints.
+
+### When is an H19 rival better off buying information late?
+
+On [the common funded seller hour](metrics.md#what-does-learning-the-sellers-chance-of-a-later-sale-buy) restore independence. Against mixed H19 allow a rival one initial lot, either late size through two and the same charges. Give it a private binary report of type, independently reversed with probability $\epsilon\in[0,1/2]$. Absence counts as type zero. Compare disclosure before the bid with disclosure only at an eligible ask. The report cannot change the seller’s rule or the priority lottery.
+
+Let $C_{hj}(A)$ denote the unconditional contribution to exponential loss from public report $h$, type $j$ and action triple $A$, including the probability of the public report and type. With the two signal responses $A_0,A_1$ the contribution at $h$ is
+$$
+ (1-\epsilon)[C_{h0}(A_0)+C_{h1}(A_1)]
+ +\epsilon[C_{h0}(A_1)+C_{h1}(A_0)].
+$$
+Minimize over $12^2=144$ pairs for advance disclosure or 36 with the same initial bid for late disclosure. Off the eligible branch the latter orders coincide, so summing both labels gives the unsignalled cost there. The minimum is nondecreasing in error. For any noisier signal the dealer could reproduce its error by an extra independent flip, and randomization cannot improve the minimum at a known law.
+
+On Patient sellers the rival wins below the following error, ties at it and loses above. The two timings agree from 17 through 24 because the two responses at break-even are 112 on the clean label and 111 on the adverse label under both public reports.
+
+| Opening gap | 17 | 18 | 19 | 20 | 21 | 22 | 23 | 24 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Error | .488020 | .443798 | .393182 | .333497 | .269682 | .203023 | .133438 | .060845 |
+
+At 17 the relevant line is $.505262608641+(.807055220666-.505262608641)\epsilon$ against .652543311217. With error $61/125$, the adverse probabilities after a live ask are $61/509$ and $64/491$. Both favor a clean classification. They lie on opposite sides of the .12300969 cutoff for buying the second lot. The report reduces the rival’s loss below H19 by .000005908. At 25 the advance and late cutoffs separate to .01552222 and .01421143. At error .015, advance disclosure allows silence on an adverse label. A bid already sent cannot be withdrawn under the late rule.
+
+On Brief opportunity even perfect advance disclosure loses throughout $g=1,\ldots,32$. On Changing access only advance disclosure can win at two and three, for errors below .18015445 and .01638561 respectively. At four and higher H19 wins even against perfect advance disclosure. The same holds for Patient sellers from 26. At one on Changing access and through 16 on Patient sellers the rival can at least match H19 by ignoring the signal.
+
+**Charging for the report.** Permit the rival to decline the query at each public report. A query costing $d/8$ multiplies the affected contributions by $(128/127)^d$. Apply this to every history for an advance query. For a late query apply it only to eligible asks, including declined and unsuccessful orders. At 17 and error $1/4$, paying two tick-lots in advance leaves the rival behind by .0016288278 even with the choice to decline. Paying two only on a live ask puts it ahead by .0237470358. The last winning charges in eighths are 15 in advance and 23 late. At zero error they are 59 and 94. Price was tested at every integer $d=0,\ldots,128$ for nine combinations of concession, market and error. Even allowing the maximum query price, 719 losses bounded by 73 and a final reserve of $16449+16$ fit within 163,840.
+
+For the 96 mixed settings, replaying 2,016 fixed plans and 96 optimized plans gave 55,552 and 1,964 histories. Direct seller choices and signed settlements checked 48,384 comparisons, 8,064 conditional loss contributions and 34,560 response pairs. The 735 error checks include 53 cutoffs at equality and at offsets of $10^{-9}$.
+
+### How does zero change the H19 loss ranking?
+
+Of 192 settings, 17 are entirely idle, two have one active mode, 17 have two and 156 have three. Exclude idle policies from the rankings. Hourly and daily strict loss select disjoint sets of winners in 160 settings. Sharpe and daily loss do so in four. Counting a flat day as a loss changes the daily winner just once.
+
+At $g=31$ on Patient sellers with cap one, the daily probabilities are as follows.
+
+| Mode | Negative | Zero | Nonpositive |
+|---|---:|---:|---:|
+| Maker | .51203946 | 0 | .51203946 |
+| Taker | $6.51910\cdot10^{-15}$ | $3.20893\cdot10^{-15}$ | $9.72804\cdot10^{-15}$ |
+| Mixed | $6.65569\cdot10^{-15}$ | $4.02581\cdot10^{-16}$ | $7.05827\cdot10^{-15}$ |
+
+For taker, hourly gains in eighths are $-1,0,4,52,212,260$. In 24 visits a gain of 52 or more cannot be offset. Retain only $-1,0,4$ with original probabilities $(100845,967264,200880)/4194304$. A flat day requires four misses per small gain and otherwise zero increments. Mixed has losses of one or two eighths. Only gains of 11 and 20 can participate in a flat or losing day. In the same order $-2,-1,11,20$ the masses have numerators $200880,1714688,389205,15360$ over $8388608$. Convolve without renormalizing. Drop a partial sum only if even the worst remaining debits cannot reach zero.
+
+For the same two active competitors, compare strict losses by exact integer powers at every whole hour. Taker wins at 1–6, 12–14 and 24. Mixed wins at 7–11, 15–23 and 25–720. The monthly probabilities are $1.41539\cdot10^{-404}$ and $3.87232\cdot10^{-412}$ respectively. Both round to zero in ordinary double precision.
+
+**A different change in the worst 5%.** On Brief opportunity at two ticks and cap two, maker chooses $220/120$ and mixed $220/222$. Their hourly means are 2.765747 and 2.738850, and their variances are 33.92567 and 30.90835. Mixed has higher mean cash in the worst 5% of days, 11.85881 against 9.12275. Maker leads on the same measure over 30 days, 1670.31464 against 1666.28788, despite a higher monthly probability of a loss. Fourier convolution over the entire support at every whole hour located a switch between 461 and 462 hours. Integer powers and the calculator confirmed maker less mixed of $-.00941664$ and $+.00478729$ respectively, including the appropriate fraction of each atom at the 5% quantile.
+
+#### Additional checks on H19 forecasts and paid histories
+
+For each of the 576 plans change one of the three beliefs by 50% and settle at the original probabilities and sale prices. A change of action always caused strictly positive regret in the exponential loss. Counts include silence when it is optimal.
+
+| Outcome | $\kappa/2$ | $3\kappa/2$ | $v/2$ | $3v/2$ | $a/2$ | $3a/2$ |
+|---|---:|---:|---:|---:|---:|---:|
+| Plan changed | 32 | 13 | 26 | 26 | 86 | 110 |
+| Factor above one | 0 | 0 | 10 | 0 | 59 | 0 |
+| Negative cash mean | 0 | 0 | 0 | 0 | 11 | 0 |
+| Zero cash mean | 72 | 72 | 62 | 74 | 36 | 122 |
+
+All eleven negative means come from understating the adverse response. Nine occur on Patient sellers maker at cap two from 13 through 21. The near double attracts an adverse fraction $32/39$ with crossing probability $585/4096$. The [mean at 17](../hard/H19-pricing-customer-choice-between-waiting-and-crossing.md#10-limits-and-failure-modes) changes by $585/2048$ per tick holding those orders fixed. At 21 it remains $-781/32768$. At 22 it reaches $8579/32768$, but the factor is still 1.05735. The other two losses occur at one tick on Changing access, cap one in maker and mixed. The largest regret is .925571 on Patient sellers mixed with cap two at six ticks. The mistaken plan $112/122$ has positive mean $55645753/16777216$ but a factor of 1.925571 against silence. The forecast checks used 58,752 optimality residuals and 81,000 histories.
+
+Independent settlement of 47,946 physical outcomes matched all eight paid components on 13,500 calculator histories. Repeat with adverse response varied instead of concession for 48,500 outcomes and 13,532 histories. For the concession sweep, integrate the actual time from a purchase at 654 or 1584 to sale at 2724 or 2754. The resulting inventory law, all four cumulants and stationary regressions agreed. The 439 distinct joint laws of gain and mark yield 437 marginal gain laws. Simulate 131,072 paths per joint law at one hour from par and four hours from $-a-v$. Use eight wealth tilts $\pm(1,2,3,4)/1024$, four combinations of $\pm.002$ on gain and $\pm.012$ on displacement, mean gain and one-hour strict loss. Start at seed $94000000+4j$ for the zero-based first occurrence in market, cap, mode and increasing concession order and add two at four hours. Initial seeds 94000202, 94001354, 94001598 and 94002296 missed, by at most 3.367 standard errors. Repeating each once at the next seed with four times the paths gave 878 accepted trials and 11,853 passing comparisons, none beyond 2.963 standard errors.
+
+Integer powers of the hourly payment polynomial at 1, 4, 24 and 720 hours gave 1,756 distributions and 8,780 matching quantiles. As in the [routed seller calculation](#why-does-the-h18-loss-ranking-change-after-a-day), compare small positive probabilities by logarithms. The maximum absolute log error was below $2.28\cdot10^{-12}$. Of the monthly checks, 149 positive probabilities rounded to zero. The smallest was about $10^{-682.11}$. The maximum absolute shortfall discrepancy as a fraction of capital was below $3.58\cdot10^{-13}$. Among the active settings only the two comparisons above changed the set of winners to a disjoint set between 24 and 720 hours, one for strict loss and the other for the mean of the worst 5%.
+
 ### Would H19 actually buy the quantity it promised?
 
 On Brief opportunity, a dealer facing a seller who has already waited wants both shares. Yet promising **less** can give it a better opening. The distinction arises when nobody guarantees to buy the shares the dealer leaves behind.
