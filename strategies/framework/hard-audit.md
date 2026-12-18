@@ -4275,6 +4275,48 @@ Suppress just this signed opening whenever it occurs. Combining the altered stre
 
 **Check the inputs before using a stored plan.** In Python, the Boolean true and the numbers one and 1.0 can identify the same cache key. Previously, a limit of true failed on an empty cache but could authorize this order after a one-lot plan had been computed. An estimate of true could also match a one-tick estimate. Enforce the declared integer limit and the numerical forecast types before consulting the cache or comparing with an already bound plan. Testing both sizes, all three markets and modes, and all 27 combinations of estimates preserved the decisions on 392,688 calls, including 338,304 with orders. All 2,430 invalid size reports and 324 Boolean estimates that previously authorized a ticket now withhold it.
 
+### Can a cached H09 forecast authorize the wrong quantity?
+
+Yes. On Shallow retreat, consider a taker who sees history $(1,0)$ and cue zero at 1452. The two public records encode the cue and result as $2b+y$. The [forecast update](../hard/H09-online-insurance-against-a-changing-exit-depth-predictor.md#forecast-before-acting) gives $\rho=121/296$. The mass of this report including a buy direction is $37/4096$. The immediate order buys at 8186 with a fee-inclusive ceiling of 8186.125 and expiry 1482. Both sizes beat withdrawal near the following boundary.
+
+With selection forecast one and the ordinary slope, the per-lot margin before the fixed opening cost is $6-1-2/8-1/8-1=29/8$. The second lot executes with probability $(45/64)(3/4)$. On that event the innovation charge increases by $3\hat v^2/64$. Thus two lots beat one precisely when
+$$
+\frac{29}{8}-8\frac{121}{296}-\frac{3\hat v^2}{64}>0,
+\qquad \hat v^2<\frac{280}{37}.
+$$
+Equality selects one. The published decimal of the binary32 report is 2.7509212. Converting to binary64 first gives a decimal of 2.7509212493896484. Squaring the two decimal reports puts them on opposite sides of this boundary. The numbers compare equal as binary inputs. Looking up the unconverted tuple previously let the first plan supply the second order. Normalize each report according to the feed convention **before** looking up or comparing any plan. The corrected orders in short, widened, short order have sizes two, one, two. A feed that widens before publication has already changed the input.
+
+**What does the extra lot earn?** Under physical volatility four the conditional difference in cash is $(45/64)(3/4)(29/8-8\rho)=14175/75776$. Deducting $(45/64)(3/4)(3\cdot16/64)$ changes this to a score difference of $-15795/75776$. The two forecasts disagree on six funded reports. Each has the same retreat probability.
+
+| Completed history length | History and next cue | Total probability per stream, either direction |
+|---|---|---:|
+| Two | $(1,0),0$ and $(3,2),1$ | $37/1024$ |
+| Three | $(0,3,2),1$, $(1,3,2),1$, $(2,1,0),0$ and $(3,1,0),0$ | $37/2048$ |
+
+None of the four longer histories starts with either shorter one. A stream therefore changes once with probability $111/2048$ and otherwise never. Two independent streams give probability $1-(1937/2048)^2=442335/4194304$ of a change and expected count $111/1024$. Multiply the conditional differences by that count. Using the shorter report throughout adds $42525/2097152$ to hourly cash and subtracts $47385/2097152$ from the physical score. For loss, price each of the 256 complete words in a stream under each policy, retain the joint payments on its two funded dates and convolve the two streams. The [shared hourly law](profile.py) gives an increase of $142498177054357882725/37778931862957161709568$, about .00377190, in strict loss probability.
+
+**Authority to reduce.** Checking all 27 forecast triples, both caps, three markets and three modes gave identical choices on 77,760 ordinary signals before and after the change. The revised plan computes its own lines. A caller cannot submit an alternative score table. A separate test constructed 62,208 disposal views with both mark signs, directions, labels, appointments and all positions allowed by the phase cap. The 31,104 flat views sent nothing. Of the rest, 26,272 fit a selected opening size on that date and 4,832 exceeded the largest such size while remaining within the signed service limit. Each positive holding led to just one reduce-only lot. The latter reports test emergency handling after independent reconciliation. They carry no mass in the priced model.
+
+### Can a frequently losing last bid reduce the chance of a losing hour?
+
+For Noisy disposal maker, halving the markout estimate produced two late responses in an individual check of the revised dispatcher. Both callbacks were at 2532 for a purchase, with par 8192 and no unresolved orders. Times below are in milliseconds. The probabilities include direction.
+
+| Input, repetition | History, cue | Probability | Retreat probability | Elapsed | Thread |
+|---|---|---:|---:|---:|---:|
+| 411, 1 | $(1,1,3),0$ | $91/16384$ | $289/416$ | 19.248833 | .160667 |
+| 491, 7 | $(1,3,2),1$ | $37/16384$ | $121/296$ | 20.748291 | .068125 |
+
+The 14,976 calls in the affected group subsequently took at most .069125 ms each. Both original decisions exceeded the 10 ms elapsed limit. The full H09 retry covered 1,078,656 timed decisions with a maximum below 7.829 ms, 297 formula comparisons and 864 simulation comparisons. The probabilities describe invitations. These checks do not measure the frequency of late responses.
+
+Both calls should post one at 8185, cap 8185.125, expiring at 2562. On a fill at 2550, sell the lot at the new mark of 8185 or 8195 at 2610. No second exit is due. The [one-lot payment law](#which-opening-did-the-depth-predictor-lose) has gains $-1/8,-1/2,19/2$ with weights $(20618,6075,6075)/32768$. Its strict loss probability is $26693/32768$. Expected cash is $208391/131072$. The expected physical risk charge is $(6075/16384)(25/64)$, leaving a score of $1515253/1048576$. A confirmed omission has zero cash, charge and ticket loss. The public label is still due at 3000. If transmission is uncertain, keep the possible fill reserved until the private journal establishes whether a sale is required.
+
+**Conditional hour.** Condition on either public report before using private cash information. Let $B$ be accumulated gain on dates five through seven. The earlier funded date of this stream, date six, also selected a one-lot far post in both histories. Its different reported labels cannot alter that payment. Convolve this one-lot law with the other stream's joint two-date law. Of the 38 possible balances, the smallest nonnegative one is $15/4$. Neither loss on the final bid can move such an hour below zero. A gain of $19/2$ instead eliminates a loss with probability
+$$
+\frac{6075}{32768}\Pr(-19/2\le B<0)
+=\frac{6075}{32768}\frac{157666678039612057081}{2^{68}}.
+$$
+With the bid, mean hourly cash is 6.46925771 and loss probability .44630083. With confirmed omission they are 4.87936055 and .54533762. Given a known balance, replace the interval probability by its indicator. A separate enumeration of the account entries matched all 107 unconditional hourly cash masses under this forecast.
+
 ### Does missing a mixed opening reduce the probability of a loss?
 
 The loss probability rose in all three [H09](../hard/H09-online-insurance-against-a-changing-exit-depth-predictor.md#5-algorithm) cases. Each call used cue zero and a reconciled flat account. The last used a 50% overestimate of markout. The first two used the physical inputs. Each separate replay covered the whole timing group. All times are milliseconds.
