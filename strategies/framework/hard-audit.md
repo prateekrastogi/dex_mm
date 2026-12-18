@@ -2586,6 +2586,87 @@ The negative linear coefficient alone dominates the positive derivative term on 
 
 **Checks and identification.** An independent solution with both marked positions reproduced all 720 baseline actions. Comparing each selected polynomial with its alternatives on 116 pieces gave 39,144 nonnegative gaps, counting the two sides of zero separately. Across 108 policy and law evaluations, reweighting [calculator](profile.py) visits by the lengths of the intersecting uniform intervals gave 211,552 positive histories. Their mean, second moment and charged score matched a separate calculation from holdings. Eight more paid replays checked the crossing including $z=.9$. To detect the problem, retain the paired receipts on **both** hits and misses at each date, side pair and price pair. With both orders submitted, compare the fraction of joint fills with the product of the two observed hit fractions in that cell. Pooling the directions can conceal the dependence. A withheld order supplies no such observation. Where joint outcomes are unidentified, the endpoint bound requires only the marginal hit probabilities and the unchanged conditional news law.
 
+### What if a second H08 lot predicts a worse mark?
+
+On [Rare second buyer](environment.md#two-orders-exposed-to-the-same-selection-law), the two-lot taker's guaranteed score can fall from 1.253235 to .167786 tick-lots per hour without changing the frequency of any fill quantity or even the probability of losing money. A dealer testing markout only per contact can miss the deterioration. A single lot still guarantees .703369.
+
+Keep the [H08 selection game](../hard/H08-two-sided-quotes-against-one-adverse-joint-law.md#3-formal-problem). At endpoint A change the available size on the primary customer only. At B change it on the secondary only. A bad sign means $j=-1$ for primary and $j=1$ for secondary. Keep the other customer independent of both sign and size conditional on activity, and keep independent news unchanged. The law is fixed before the private draw.
+
+**A feasible stress for the whole menu.** Conditional on activity, the selected customer's contact of probability $p$ coincides with a bad sign with probability $p-p^2/2$ by averaging over the two signs. Split passive reach into disjoint intervals $(l,r]$ with endpoints $0,p_{\rm deep},p_{\rm near}$. Treat the separate immediate opportunity as $(0,u]$. Draw the two opportunities independently conditional on the sign. A passive customer in the first interval can reach either affirmative price and has the same available size at both.
+
+In a band with mass $H=r-l$ and bad mass $B=H[1-(l+r)/2]$, the mass $J$ of two available lots and a bad sign must satisfy
+$$
+ \max(0,B-H/4)\le J\le\min(B,3H/4).
+$$
+Indeed the remaining three masses are $B-J,3H/4-J,H/4-B+J$. Dividing each sign's masses by $1/2$ and including its miss probability supplies a conditional generator. Preserve these totals and interpolate from $3B/4$ to the upper endpoint with weight $\xi\in[0,1]$ in every band. The lower endpoint gives a separate favourable check. Both extremes preserve the joint fill quantities, both sides' contact rates conditional on the mark, and the unconditional mark distribution. A one-lot order cannot distinguish these laws.
+
+For a price code $i$, sum $\min(B,3H/4)-3B/4$ over all bands reaching it and call the result $D_i$, indexed by the appropriate side. In the [two score columns](../hard/H08-two-sided-quotes-against-one-adverse-joint-law.md#4-policy), subtract
+$$
+ 2ax\xi D_i\,\mathbf1_{\{\text{selected side requests two lots}\}}
+$$
+from that endpoint. Moving one extra unit from good to bad replaces $+a$ by $-a$ on that unit. Neither the opening and closing bills nor the charge for squared net inventory changes in expectation. The bound is sharp even allowing a different adverse assignment in every band. Every coefficient of $J$ in every row is nonpositive, and the upper endpoints are attainable simultaneously. If the adverse fraction is known only to be at most $\xi$, solving at that upper limit gives the best guarantee.
+
+**What to measure.** On a submitted two-lot order let $I$ indicate contact, $K$ a double fill, $Z$ the signed price move in the order's direction and $t_i=t$ on primary or $1-t$ on secondary. Averaging over active hours and misses gives
+$$
+ E[ZI]=-ax t_i p(1-p),\qquad E[Z(K-3I/4)]=-2ax t_i \xi D_i.
+$$
+For the first equation the size does not enter. In the second, subtracting three quarters of the contact contribution cancels the original independent size law. Average those products by submitted price and side. When the first expectation is nonzero, dividing the second by the first identifies $2\xi D_i/[p(1-p)]$. A missing second lot on a one-lot submission supplies no information about $K$. The calculation requires complete receipts, clipping at two and the same conditional law on the submitted orders. [Calibration limits](../hard/H08-two-sided-quotes-against-one-adverse-joint-law.md#9-calibration-interface)
+
+#### Which tickets still earn their risk charge?
+
+The scores below take the worse of A and B **after** weighting the private tickets. The last two columns use $\xi=1$. A fresh solution there protects against all the adverse assignments just described.
+
+| Market | Mode | Original score | Original orders under stress | Repriced under stress |
+|---|---|---:|---:|---:|
+| Competing exposures | Maker | 7.567937 | 7.164006 | 7.222944 |
+| | Taker | 1.392578 | .654297 | 1.269531 |
+| | Mixed | 7.632461 | 7.293103 | 7.294356 |
+| Rare second buyer | Maker | 3.791360 | 3.683808 | 3.694459 |
+| | Taker | 1.253235 | .167786 | .703369 |
+| | Mixed | 3.812859 | 3.270134 | 3.694459 |
+| Deep discount | Maker | 15.247468 | 15.066560 | 15.066560 |
+| | Taker | 12.843628 | 12.659058 | 12.659058 |
+| | Mixed | 15.254776 | 15.072881 | 15.090011 |
+
+Use the strategy's notation $i{:}z/l{:}y$ for the two price codes and offered lots. For every two-row support use the [equalizing weights](../hard/H08-two-sided-quotes-against-one-adverse-joint-law.md#4-policy) with the revised columns.
+
+* **Taker.** Competing and Rare switch from two to one at $1/6$ and $77/152$, respectively, including equality. Compare $(713-378\xi)/512$ with $325/256$ on Competing and $(20533-17784\xi)/16384$ with $2881/4096$ on Rare. Deep keeps two.
+* **Maker** keeps the original support in all three markets. So does **mixed** on Competing.
+* **Rare mixed** starts with $0{:}1/1{:}2$ and $0{:}2/1{:}1$. Just above the positive root of $660252708\xi^2+32644801147\xi-123072327=0$, about .0037697563, replace the second row by $2{:}2/1{:}1$. Above $721558311881/5785266342877\simeq.12472344$ also replace the first by $2{:}1/1{:}2$. The resulting policy equals maker. At each tie the earlier pair wins.
+* **Deep mixed** increases the probability of $0{:}2/2{:}1$ against $1{:}2/2{:}1$ from $69/256$ to one. The first weight is $(63232\xi+5313)/[256(77-5\xi)]$ until $2057/9216$, then one.
+
+For a certificate write $d_i=A_i-B_i$ for each complete row. On a segment with two rows, order them so that $d_i>0>d_j$, put $D=d_i-d_j$ and $N=B_j-B_i$. The probability on $i$ is $-d_j/D$ and the adverse weight on A is $N/D$. Check $0\le N\le D$ and $(B_i-B_k)D+(d_i-d_k)N\ge0$ for every eligible $k$. These inequalities make the selected value an upper bound against every alternative. For a pure row check its worse column against every row in that column, using A for the pure optima above. The expressions are at most quadratic. Testing endpoints and any interior minimum gives the stated pieces. The two Rare mixed thresholds come from equality for the entering row. On Deep the first weight reaches one.
+
+#### Can loss counts or Sharpe reveal the problem?
+
+Holding the original lottery fixed, **strict hourly loss probability is unchanged** on all nine illustrative services and roles. For example, Rare taker loses in 71.673584% of hours both before and after the stress. Its mean cash at $t=3/8$ falls from 2.281555 to 1.874512. To check this on a row with a two-lot order, condition on the other fill (zero or one). Let $L_{u,-}$ and $L_{u,+}$ count how many of the two independent news signs give negative [paid cash](../hard/H08-two-sided-quotes-against-one-adverse-joint-law.md#8-derivations) with $u$ selected lots, given bad and good signs respectively. Reassigning one unit of probability from the independent allocation to bad double and good single changes the conditional loss rate by
+$$
+ \tfrac12(L_{2,-}-L_{2,+}-L_{1,-}+L_{1,+}).
+$$
+For Rare taker both pairs are $(2,0)$. The difference vanishes in all 150 comparisons over the entire three-market menu. This cancellation depends on the prices, fees and news support. It need not survive a new lottery. The amount lost can change even with the same number of negative outcomes.
+
+With the installed orders and $t=3/8$, mixed, maker and taker respectively maintain the highest Sharpe on Competing, Rare and Deep throughout $0\le\xi\le1$. **After repricing**, mixed still wins on Competing. Maker leads on Rare, tied with mixed only above the second support change. On Deep the leader changes from taker to mixed at $\xi\simeq.01208862517$. The early change comes from moving probability toward the immediate primary purchase or sale while keeping the passive restoration. At $\xi=1$ the mixed Sharpe rises from .01923399 with the old weights to .02033517 with the new ones. Taker gives .01934503 per square-root second.
+
+Here is a way to reproduce the small crossing. For a policy with common positive weight denominator $D$, write its first and second raw cash moments as $M/D,R/D$. Obtain the two numerators by multiplying each ticket's affine moment by its affine weight numerator and summing. Use the two-lot Deep taker with $D=1$, $M=(108407-567\xi)/8192$, $R=(1256515-19845\xi)/4096$. Until the mixed lottery ends use
+$$
+\begin{aligned}
+ D&=77-5\xi,\\
+ M&=(319362137479-21937689856\xi)/268435456,\\
+ R&=(24065374814208\xi^2-2440469306543264\xi+8872519036282979)/274877906944.
+\end{aligned}
+$$
+Compare $M_i^2 R_jD_j-M_j^2R_iD_i$ after checking $M>0$ and $RD>M^2$. For taker less mixed this polynomial has negative derivative and opposite signs at .0120886251667 and .0120886251668. On the remaining piece it is negative. For a sign certificate on $[0,1]$, write a degree $n$ polynomial with ascending coefficients $a_k$ in the basis $\binom nj \xi^j(1-\xi)^{n-j}$. Its coefficients are $\sum_{k\le j}a_k\binom jk/\binom nk$ by multiplying each $\xi^k$ by $(\xi+1-\xi)^{n-k}$. These give strict signs for all 69 denominator and moment checks, 28 further comparisons and the crossing derivative. The last Rare maker and mixed expressions are identical.
+
+#### Does hiding both orders still help?
+
+Give the [neighbours](../hard/H08-two-sided-quotes-against-one-adverse-joint-law.md#11-neighbours-and-when-to-choose-it) the same size risk, full repricing and their enlarged permissions on Competing exposures. Even the original, unchanged H08 lotteries beat all three over $5/8\le x\le7/8$, $0\le\xi\le1$. The least maker lead is .00789957 tick-lots at $(5/8,1)$. The least mixed lead is .11139086 at $(5/8,0)$. These compare guarantees on 4,096 committed units each.
+
+* H02's best one-sided lottery uses the two-lot secondary at code 2 and the two-lot primary at code 2 as alternatives. For H09's four fixed-size menus, price every row under B when the primary size limit is one and A when it is two. The largest resulting bound is attained by the single row $0{:}1/1{:}2$ under B.
+* M02 sets the highest rival bound. It fixes both prices, randomizing sizes between $(1,2)$ and $(2,1)$. At first use codes $(2,2)$ with probability $(65904\xi+56372)/(134375\xi+95925)$ on the first size pair. Above .6499696841 approximately use codes $(0,1)$ and probability $(252\xi+40)/(499\xi+201)$. For the exact tie equate the scores and remove their positive denominators. The resulting polynomial $13281020408448\xi^3-16764617363633\xi^2-6161937193974\xi+7440672593367$ has one zero in the interval. Its derivative is negative at both ends and convex.
+* To verify the fixed-price bound, use the two-row test for each of the six price pairs. If $N<0$, choose B and the first size pair alone. This occurs for $(0,1)$ below $18/247$ and $(0,2)$ below $1384297/5135325$. Testing the resulting row inequalities and comparing each alternative with $(2,2)$ leaves only $(0,1)$ capable of beating it. In the H08 comparison the worse original column is B for $\xi>0$. At $x=3/4$, subtract each candidate M02 score from that column. The maker gap at $(0,1),\xi=1$ is .00947947807, the mixed gap at $(2,2),\xi=0$ is .13366903215. Subtract the respective exact endpoint gaps from each of the two differences and clear positive denominators. The four residual quadratics are nonnegative by endpoint and interior-minimum checks. The winning supports pay the same two opening charges. Their gaps therefore scale by $x/(3/4)$. The dual inequalities against all other rows also hold at both activity endpoints and interpolate at fixed $\xi$.
+
+**Settlement checks.** For each of the 159 menu rows across modes and markets, take each endpoint law, the independent sizes, both extremes and the halfway adverse assignment. Reweight [PairRound](profile.py) visits by the new conditional allocation mass divided by the original one. Recomputing signed principal, fees, messages, net close and news charge on 39,832 positive histories matched all 1,272 scores. At the physical mixture, 960 contact products and 360 double-fill contrasts matched the identification equations. Another 42 evaluations of original and repriced policies around the switches used 3,056 positive records across 80 row and law evaluations, counting reuse across parameter points.
+
 ## Individual checks before the tier audit
 
 The following historical counts cover one completed draft check for each of H01–H10, including the last wording review when available. These are historical results. The tier check below tests the edited implementations. The draft checks covered 338 distinct formula families within entries at 2,908 parameter points under the $10^{-6}$ relative test with exact agreement required at zero. The 5,420 additional certificate comparisons tested such details as optimal actions, probability mass and the derivatives of the cash transform. The H08 wording review repeated an identical list of formula checks. Count its 37 families and 291 points once.
