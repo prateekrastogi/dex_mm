@@ -4429,6 +4429,52 @@ For each possible sign $e$, filled quantity $k$ and news sign $Z$, subtract the 
 
 Withholding both orders leaves the dealer short one, gives up $3205/4096$ in expected gain and increases the probability of finishing down by $147/1024$ compared with timely dispatch. It also avoids the deeper drawdown. Neither order had been required for service. Positions, applied charges and the stop on further releases still need reconciliation at the boundary.
 
+### Which delayed decisions would change a position in the third run?
+
+The third run reproduced the 180 Common results. Among H01–H07 it found four elapsed times above 10 ms. The final column is the maximum on a separate replay of the same group. Each index starts at zero. Replays retain the original deadline. None of the elapsed misses can be dismissed on the strength of the thread measurement.
+
+| Strategy and market | Forecast | Input / repetition | Elapsed / thread ms | Calls in group | Replay maximum ms |
+|---|---|---:|---:|---:|---:|
+| H01 taker, Thin passive follow-up | Ordinary | 229 / 12 | 19.545417 / .136500 | 7,328 | .144792 |
+| H03 taker, Busy second queue | Reach slope ×.5 | 93 / 4 | 13.373334 / .044333 | 7,360 | .103458 |
+| H04 mixed, Thin immediate depth | News ×1.5 | 236 / 2 | 13.629625 / .063833 | 9,824 | .054041 |
+| H07 mixed, Overlapping risks | News ×.5 | 7 / 2 | 12.649875 / .052583 | 16,080 | .081875 |
+
+The probabilities below refer to the specified customer histories. No timing frequency enters the profile. On a late response suppress new tickets, keep accounting for prior submissions and latch the applicable stop. A confirmed omission and an order awaiting acknowledgement have different consequences.
+
+#### How much does the last H03 purchase protect?
+
+[H03](../hard/H03-completing-a-client-inventory-across-independent-fifo-queues.md#10-limits-and-failure-modes) received a release dated 144 at time 162. Its six-second lag matters. A zero-lag replay would deliver the same quantities at 156 and miss the input. The dealer sold two at 106 on A1. Both books then received an immediate buy for one. Only A2 bought, leaving stocks $(0,3)$ and one lot due. Outside depths two and three require no early sweep and no intervening race on either book. Multiply the direction, intake, two immediate outcomes, two early survivals and two race survivals under the [physical law](environment.md#illustrative-split-markets) to get
+$$
+p=\tfrac12\tfrac34\tfrac12\tfrac14\tfrac7{16}\tfrac{23}{32}\left(\tfrac12\right)^2
+=\frac{483}{131072}.
+$$
+The planning reach is $3/4$. The physical one remains $9/16$.
+
+The timely order buys one on A1 at 100 with fee-inclusive limit $801/8$, effect at 174 and expiry 180. It fills with probability $1/2$. For a confirmed omission, assume the subsequent accounts have been reconciled and both funded restoration orders remain authorized. Let $100+X$ be the new mark with $X=-1,7$ equally likely. At 222 buy the indicated A1 quantity at $101+X$. At 228 sell one A2 at $99+X$. The A2 gain is $X-2$ throughout, after two execution fees and two submissions of $1/4$ each. A1 has four executed lots at $1/8$ each, and four tickets if timely or three if suppressed. For example a timely fill gives $212-100-(101+X)-4/8-4/8=10-X$ on A1.
+
+| Last buy outcome | Unfinished at deadline | A1 closing buy | A1 cash gain | Combined cash gain $G$ |
+|---|---:|---:|---:|---:|
+| Filled | 0 | 1 | $10-X$ | $8$ |
+| Sent, no fill | 1 | 2 | $9-2X$ | $7-X$ |
+| Confirmed unsent | 1 | 2 | $9+1/8-2X$ | $7+1/8-X$ |
+
+The timely assignment completes with probability $1/2$ and earns 6 in expectation. A suppressed order precludes completion and earns $33/8$. From par, marking the four endowed shares adds $4X$ to either balance. The residual charge is $(4R)^2/16$ for unfinished quantity $R$, giving mean scores $11/2$ and $25/8$. Suppressing this input every time it occurs at lag six would reduce completion by $p/2$ and cash by $15p/8$ per visit. The [calculator](profile.py) reproduced the changes in both local balances, fees, messages and holdings by withholding only this particular ticket. If transmission is uncertain, keep one lot reserved until the final notice. Buying two to restore A1 while the earlier purchase might still execute risks buying one too many.
+
+#### Why did the other three calls issue no order?
+
+**H01.** Start two short with equity 500. A buy invitation, one lot available and positive news have probability $(1/2)(3/4)(7/16)(1/2)=21/256$. At the next statement the dealer is short one with mark 103, equity $7981/16$ and prior service satisfied. The decision at 360 declines the sale. A taker cannot cross the anonymous closing book. Write the two remaining mark moves as $4j+I$ and $4k+B$, where $j,k$ are independent fair signs, $I$ is one with probability $3/4$ and zero otherwise, and $B$ has masses $(3/8,1/4,3/8)$ at $-1,0,1$. The signed terminal gain is $-19/16-4(j+k)-I-B$. It averages $-31/16$ and finishes negative with probability $3/4$. A dated drawdown beyond nine requires both positive news signs and $I+B\ge0$, with probability $(1-3/32)/4=29/128$. The dated account gave the same twelve terminal gain masses. Withholding leaves the dealer exposed to both moves.
+
+An earlier group replay took 19.466875 ms at input 181, repetition zero, with .026167 ms on the thread. That closing input had an unresolved ticket, so it must refuse. The original input 229 also took 11.472083 ms at repetition 437 in a separate 4,096-call single-input test on a revised version, with .113792 ms on the thread. Its full 7,328-call group on that version peaked at .127208 ms.
+
+**H04.** The [price reports](../hard/H04-inferring-a-hidden-temporary-component-of-a-spot-price.md#the-posterior-and-the-fair-price) have centres 100 throughout and prints $-1,+1$. The first order was silent. With the two original shares intact, each latent direction contributes $9/256$ of busy mass and $45/4096$ of quiet mass. The input probability is $189/2048$ and the busy posterior is $16/21$. The directions remain equally likely even after conditioning on a fill. An immediate order gives up one tick. A passive order gains at most one tick before a conditional adverse move of two. All three order types also pay fees and messages. Their expected incremental gain is strictly negative, so convexity of the decreasing exponential loss makes silence strictly better. All fifteen reachable closing reports after this release also require no order.
+
+**H07.** The [two customer books](environment.md#customers-in-two-correlated-assets) report marks $(8184,8196)$ and holdings $(0,2)$ at second 132. The displacements $(-8,4)$ force negative dealer directions at both dates on both books, two negative news signs on A and opposite news signs on B. Neither inventory can return to its original count after a fill with those directions. All four near passive orders missed. Their ticket cost was $1/2$. The two endowed shares gained eight before reset. Over the 4,096 histories, the customer directions, holdings and B move alone account for mass $625/2097152$. Requiring the A signs too gives
+$$
+(1/4)^2(5/16)^4\,2(15/32)(1/32)=9375/536870912.
+$$
+There is no closing ticket on either book.
+
 ## Pairs
 
 The final column links to each dealer's preferred region in §11. A dash means neither lists the other among its three nearest neighbours. A link in just one direction gives no claim about the reverse market.
