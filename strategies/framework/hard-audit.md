@@ -2515,6 +2515,77 @@ The two exact endpoints solve the equality against that rival at $(u_1,e)=(125/1
 
 **Checks.** Reweighting 3,872 [calculator](profile.py) histories across the eighteen installed plans reproduced the original losses at zero, the mean slopes and the unchanged one-lot cash histograms. A second solve assigning quantity before clipping agreed with the contingent losses, including the actions at the exact breakpoints. For the Exposed comparison, replaying debits, funding, collateral and both leg settlements for 287 plan evaluations gave the same endpoint losses across 91,952 weighted paths. The 5,104 distinct account calculations included 864 with a hedge larger than spot. The quantity restrictions and paid exits used another 50 evaluations on 19,072 paths, counting reuse. The smallest uncommitted spot cash across the two tests was 49,151.5. Initial margin slack exceeded 62,178 and final maintenance slack exceeded 63,822.
 
+### Can H07 depend on both customers filling together?
+
+A dealer can get each hit probability right and price the pair incorrectly. On [Reliable immediate depth](environment.md#customers-in-two-correlated-assets) the first one-lot mixed decision to sell A and buy B can move from two immediate orders to a deep B bid and back to two immediate orders. Neither the displayed prices nor the covariance of price news change.
+
+Keep the [H07 appointments](../hard/H07-internalizing-one-clients-risk-with-another-assets-customer.md#3-formal-problem) and vary only the dependence of the two hits in one window. Conditional on its history and directions, let the individual probabilities at the chosen prices be $p,q$. For $-1\le x\le1$ take
+$$
+ w=(1-|x|)pq+\max(x,0)\min(p,q)+\max(-x,0)\max(0,p+q-1).
+$$
+Both hit with probability $w$, only A with $p-w$, only B with $q-w$ and neither with $1-p-q+w$. Nonnegativity gives exactly the two endpoint bounds. At zero use independent uniforms. At $+1$ test both thresholds on one uniform, at $-1$ test B on its reflection about $1/2$. Draw afresh each date and use the same thresholds for all possible tickets, with narrower reach nested inside wider reach. This specifies the law before the dealer chooses prices. Keep direction pairs independent and fair and news independent of execution given directions. Neither ticket can depend on the other receipt.
+
+In the [joint quote equation](../hard/H07-internalizing-one-clients-risk-with-another-assets-customer.md#4-policy), replace $pqD_{AB}$ by $wD_{AB}$. Against silence the conditional hit probability of the other book in A's reservation calculation becomes $w/p$ when $p>0$. Keep the charge on **all** shares and contracts at both innovations and pay for restoring each actual deviation. These are stresses of the published independent-arrival policy.
+
+#### Which orders change when both dates have the same dependence?
+
+With one known $x$, the last decisions compare affine scores on each side of zero. Split at intersections attaining the maximum. Average the winning lines over directions for each holding. On one such piece a first-date score is at most quadratic since the four weights are affine and so are the continuations. Split again at the winning intersections. At equality choose the smaller A code then the smaller B code. The [price codes](../hard/H07-internalizing-one-clients-risk-with-another-assets-customer.md#3-formal-problem) below give A first, with 1 and 2 for posts and 3 for immediate.
+
+* **Reliable, one-lot mixed.** At initial directions $(-1,1)$ use $(3,2)$ on $[x_-,x_+]$ and $(3,3)$ outside. The thresholds are about $-.75272760$ and $.80095235$. On the pieces adjacent to $-1$ and $1$, respectively, the score of $(3,2)$ less that of $(3,3)$ is
+$$
+ \frac{82148651+107696830x-1910125x^2}{2^{28}},
+ \qquad
+ \frac{1349278509-1686122650x+1910125x^2}{2^{32}}.
+$$
+Each has one zero on its piece. The opening order on A stays immediate. The continuation after the B purchase changes even though its separate hit probability at either price stays fixed.
+* **Patient, two-lot mixed.** Only one decision changes. At the second date, holding two contracts and two shares with directions $(-1,1)$, the advantage of $(3,1)$ over $(3,2)$ is $(3465|x|-2409)/65536$. Use the nearer B bid for $|x|\ge73/105$. The state including its direction pair has probability $(171-5x)/4096$ below zero and $(171-11x)/4096$ above. To obtain it, sum the first-date A-only fill weights with positive A direction and divide by 16 for the two direction draws. Multiply this probability by the positive part of the advantage to get the entire expected loss from ignoring the dependence. The largest is $363/524288$ tick-lots at $-1$.
+
+Across the three markets, two clips and three modes there were 18 opening changes, all in maker or mixed, and 62 second-date changes. Four of the latter require holdings of zero probability under the opening decisions on either side and at equality. They concern Overlapping maker at $(1,3)$ twice for one lot and $(0,4)$ once for two lots, and Reliable maker at $(1,3)$ once for one lot. To bound the cost of keeping the original plan, evaluate it on the same pieces and subtract its quadratic score from the optimum. Check endpoints and any interior stationary point. The largest loss across the eighteen cases is $77667/131072$ tick-lots on Reliable two-lot maker at $-1$.
+
+#### What if the dealer cannot identify the dependence?
+
+Allow any conditional coupling with the same marginals at every decision. The continuation includes the worst future coupling. The cross difference does not depend on price for a given holding, direction and enrolled clip. Thus a positive $D_{AB}$ makes the lower endpoint worst for **every** ticket pair, a negative one the upper endpoint. Silence is immune. Take this endpoint first, then maximize over prices. Backward induction gives both a guaranteed score and a single feasible law attaining it against every alternative at each step. Private randomization cannot improve this bound. For a preselected policy use the same procedure without the maximization.
+
+In all eighteen cases, both for the installed plan and the guaranteed optimum, $d_A d_B D_{AB}<0$ wherever both tickets are feasible. At the last date the product is $-2\eta v^2\rho n^2$. At the first date adding the cross difference of the four continuations gives at most $-5131/4096$. Thus the worst law uses the same uniform for directions alike and reflected uniforms for directions opposed. It concentrates joint fills when exposures reinforce each other and separates them when they would offset. Even the restriction to a law depending only on the two current directions permits this outcome.
+
+The table gives **mixed** scores in tick-lots per hour. Both plans pay for restoration. The last column maximizes a rival's score even over favourable dependence.
+
+| Market | Lots | Original at independence | Original worst | Best guarantee | Guaranteed plan at independence | Best rival bound |
+|---|---:|---:|---:|---:|---:|---:|
+| Overlapping | 1 | 4.460388 | 4.220768 | 4.237500 | 4.444176 | 4.078125 |
+| Overlapping | 2 | 9.280436 | 8.529815 | 8.628912 | 9.061102 | 5.758443 |
+| Reliable | 1 | 26.118632 | 25.561010 | 25.583121 | 26.036665 | 21.851563 |
+| Reliable | 2 | 46.125130 | 44.734589 | 44.971735 | 45.915279 | 30.609050 |
+| Patient | 1 | 10.058918 | 10.003729 | 10.003729 | 10.058918 | 9.765625 |
+| Patient | 2 | 17.698001 | 17.560754 | 17.561446 | 17.696466 | 13.314453 |
+
+Use the [same funded rivals](metrics.md#when-does-a-second-paying-customer-justify-joint-pricing) and their free terminal mark. M11 and H06 have a single executable book. Only M10 can benefit from choosing a favourable endpoint, and only at date two following a confirmed B fill. For that decision reverse the endpoint test, taking the maximum across sizes as well. For one lot the enlarged H06 score still bounds both other rivals. At two lots grant M10 the larger B clip and also allow unrestricted P1 trading alone. M10 then sets the bound on Overlapping and Reliable, P1 alone on Patient. Even the installed mixed rule clears these bounds. On Overlapping with two lots the guaranteed plan changes the opening sale pair from $(1,1)$ to $(1,3)$. It sacrifices about .21933 at independence to gain .09910 in the worst case.
+
+#### Can the highest Sharpe change without repricing?
+
+Keep all six original mode and size policies. Let each date and direction pair have its own mixture of independent, common and reflected uniforms. Hold those probabilities fixed across hours and draw independently at each appointment. This tests a common market for all plans. Use the [recurring gain](metrics.md#which-customer-mode-leads-as-the-two-marks-become-more-correlated) with the endowed stock's telescoping term removed. Write $m$ and $r$ for its first and raw second moments. Conditional on directions and allocations, add the variance of news on deviations to the square of the remaining cash gain to compute $r$.
+
+There are $3^8=6561$ assignments choosing a pure law for each of eight date and direction cells. The pair $(m,r)$ for arbitrary mixtures is a weighted average of these points with the same weights for all policies. Each history uses each cell at most once. All vertex means and variances are positive, so mixtures have positive means and variances too. To certify a candidate $i$ over $j$, check
+$$
+  \left(\min_{\rm vertices}m_i/m_j\right)^2 >
+  \max_{\rm vertices}r_i/r_j .
+$$
+Each ratio stays between its vertex extremes by positive denominators. Cross multiplication then gives $m_i^2(r_j-m_j^2)>m_j^2(r_i-m_i^2)$.
+
+* On Reliable one-lot taker wins throughout. On Patient one-lot mixed wins throughout. The left side divided by the right exceeds 1.00319 and 1.05001 respectively against every competitor.
+* On Overlapping two-lot maker clears that test against all except two-lot mixed. For this pair, direct comparison favours mixed at 15 assignments and maker at the other 6,546. These counts describe the constructed vertices. They assign no probability to a change of leader.
+
+For a crossing on Overlapping, start at independence. At each appointment with probability $z$ use the common uniform if the dealer can sell both assets and the reflected pair otherwise. At $z=1$ the two-lot maker still earns more, 14.02230 against 13.62859, but has variance 420.86684 against 396.68324. Its Sharpe per square-root second is .01139189 against .01140454. Each mean here is affine and each second moment quadratic in $z$. Interpolate them at $0,1/2,1$. After removing a positive factor, $m_{\rm maker}^2r_{\rm mixed}-m_{\rm mixed}^2r_{\rm maker}$ has coefficients in ascending order
+$$
+\begin{aligned}
+&564401060681149014015818733351,\quad -586940482585975013268432703068,\\
+&-4193127335390353091019298262,\quad -98927381995635026040243676,\quad 577288602104726298448615 .
+\end{aligned}
+$$
+The negative linear coefficient alone dominates the positive derivative term on $[0,1]$. The sign changes from positive to negative between $199391779/208800802$ and $201101598/210591305$. Maker leads below the unique tie at about .9549378024, mixed above.
+
+**Checks and identification.** An independent solution with both marked positions reproduced all 720 baseline actions. Comparing each selected polynomial with its alternatives on 116 pieces gave 39,144 nonnegative gaps, counting the two sides of zero separately. Across 108 policy and law evaluations, reweighting [calculator](profile.py) visits by the lengths of the intersecting uniform intervals gave 211,552 positive histories. Their mean, second moment and charged score matched a separate calculation from holdings. Eight more paid replays checked the crossing including $z=.9$. To detect the problem, retain the paired receipts on **both** hits and misses at each date, side pair and price pair. With both orders submitted, compare the fraction of joint fills with the product of the two observed hit fractions in that cell. Pooling the directions can conceal the dependence. A withheld order supplies no such observation. Where joint outcomes are unidentified, the endpoint bound requires only the marginal hit probabilities and the unchanged conditional news law.
+
 ## Individual checks before the tier audit
 
 The following historical counts cover one completed draft check for each of H01–H10, including the last wording review when available. These are historical results. The tier check below tests the edited implementations. The draft checks covered 338 distinct formula families within entries at 2,908 parameter points under the $10^{-6}$ relative test with exact agreement required at zero. The 5,420 additional certificate comparisons tested such details as optimal actions, probability mass and the derivatives of the cash transform. The H08 wording review repeated an identical list of formula checks. Count its 37 families and 291 points once.
