@@ -1036,6 +1036,17 @@ class Market:
             move = self.news_move
             adverse = move*float(law.active*law.response)
             displacement = self.grid.tick*sqrt(4+5*float(law.far))
+        if product == "spot" and isinstance(self.customer_demand, RoleSession):
+            law = self.customer_demand
+            if h != law.at(law.slots):
+                raise ValueError("use a full customer choice visit")
+            hits = sum(ph*p for h0, ph in law.levels
+                       for _, cross, _, p in law.outcomes(h0, (1, 1), law.reach) if cross)
+            nu = probability = float(hits)
+            gross = nu*z*w/h
+            displacement = (law.gap+2)*self.grid.tick
+            expected_news = 1.
+            move, adverse = self.news_move, self.informed_move
         if product == "spot" and isinstance(self.customer_demand, ParentSession):
             law = self.customer_demand
             if h != law.at(law.slots):
@@ -15974,6 +15985,262 @@ class RaceRound:
                                  for days in (1,30)})
 
 
+def _redraw_options(rows, held, period):
+    """Independent closing marks, exact inventory times and eighth-tick cash."""
+    def fit(seconds):
+        if seconds != period:
+            raise ValueError("use one full visit")
+        # Successive displacements are iid. Their difference has zero third moment.
+        center = sum(r.weight*r.move for r in rows)
+        mean = sum(r.weight*sum(r.cash) for r in rows)
+        variance, fourth = (sum(r.weight*(r.move-center)**n for r in rows) for n in (2, 4))
+        cross, square = (sum(r.weight*(sum(r.cash)-mean)*(r.move-center)**n
+                             for r in rows) for n in (1, 2))
+        return dict(beta=float(cross/(2*variance)), gamma=float(square/(fourth+variance**2)),
+                    status="exact")
+
+    return dict(calendar_inventory=held, inventory_extrema=max(held), convexity_at=fit,
+                   roi_options={days: dict(lump_cash=True, max_enumeration_ops=0,
+                                          max_lattice_bins=524288, wrap_tolerance=1.e-14,
+                                          lattice_loss_cutoff=.5) for days in (1, 30)})
+
+
+@dataclass(frozen=True)
+class RoleSession(_ScheduledFIFO):
+    """A seller may cross one bid, wait for a buyer or keep both shares."""
+    gap: int
+    activity: Fraction
+    toxic: Fraction
+    costly: Fraction
+    reach: Fraction
+    priority: Fraction
+    high: Fraction
+    low_access: Fraction
+    high_access: Fraction
+    par = 8192
+    capital = 20*par
+    dates = (600, 1560, 2700)
+    slot = slots = 60
+
+    def __post_init__(self):
+        if type(self.gap) is not int or not 1 <= self.gap <= 32:
+            raise ValueError("expected a concession in whole ticks from 1 to 32")
+        for key in ("activity", "toxic", "costly", "reach", "priority", "high",
+                    "low_access", "high_access"):
+            x = getattr(self, key)
+            if not _band_input(x) or not 0 <= x <= 1:
+                raise ValueError("invalid seller probability")
+            object.__setattr__(self, key, _band_number(x))
+        if not (self.low_access < self.high_access and 0 < float(self.reach) < 1):
+            raise ValueError("expected ordered appointment levels and decreasing reach")
+        self._check_clock()
+
+    @property
+    def levels(self):
+        return ((self.low_access, 1-self.high), (self.high_access, self.high))
+
+    @lru_cache(maxsize=256, typed=True)
+    def touch(self, date, mark):
+        if date == self.dates[2]:
+            return Touch(mark-1, mark+1, 2, 2)
+        base = self.par-self.gap
+        return Touch(base-6, base+2*(date == self.dates[0]), 2, 2)
+
+    @lru_cache(maxsize=2048)
+    def choices(self, access, bid, reach):
+        """Conditional on attendance and type. Ties go to refusal, then crossing."""
+        i, n = bid
+        result = []
+        for z, prior in ((0, 1-self.toxic), (1, self.toxic)):
+            value = Fraction(5+4*z, 2)
+            now = n*(value-i)
+            cross = wait = Fraction(0)
+            for cost, prob in ((Fraction(1, 2), 1-self.costly), (3, self.costly)):
+                later = 2*(access*value-cost)
+                hit = reach**(i-1) if now > 0 and now >= later else 0
+                cross += prob*hit
+                if later > 0:
+                    wait += prob*(1-hit)
+            result.append((z, prior, cross, wait))
+        return tuple(result)
+
+    def outcomes(self, access, bid, reach):
+        """Return adverse type, early sale, eligible customer ask and probability."""
+        if self.activity < 1:
+            yield 0, False, False, 1-self.activity
+        for z, prior, cross, wait in self.choices(access, bid, reach):
+            live = access*wait
+            for hit, post, p in ((True, False, cross), (False, True, live),
+                                 (False, False, 1-cross-live)):
+                w = self.activity*prior*p
+                if w:
+                    yield z, hit, post, w
+
+
+def role_preset(name, *, news, adverse, fee=.125, cost=.125, **inputs):
+    law = RoleSession(**inputs)
+    v, a = _count(news), _count(adverse)
+    if (not 1 <= min(v, a) <= max(v, a) <= 32
+            or any(not _reported_number(t) or not 0 <= t <= lim or (8*_band_number(t)) % 1
+                   for t, lim in ((fee, 16), (cost, 1)))):
+        raise ValueError("expected bounded integer moves and charges in eighths")
+    base = _inventory_service_market(maker=fee, taker=fee, message=cost, decision=3600.)
+    return replace(base, name=name, customer_demand=law, capital_mark=law.par,
+                   half_spread=4., size_benchmark=2., size_at_depth=2, size_law=((2, 1.),),
+                   kappa=-log(float(law.reach)), news_move=v, informed_move=a,
+                   informed_probability=float(law.toxic), signal_rate=0., reversion=0.,
+                   dislocation=0., snapshot_interval=60., message_window=60., observation_delay=12.,
+                   effect_delay=12., max_messages=1, max_orders=1)
+
+
+class RoleWindow(NamedTuple):
+    source: int
+    time: int
+    access: Fraction
+    mark: int
+    touch: Touch
+    stock: int
+    debit8: int
+    pending: tuple = ()
+    secured: bool = False
+
+
+class RoleVisit(NamedTuple):
+    weight: Fraction
+    access: Fraction
+    opening: tuple
+    toxic: int
+    early: bool
+    eligible: bool
+    stock: int
+    move: int
+    cash: tuple
+
+
+@dataclass(frozen=True)
+class RoleRound(_ScheduledRound):
+    """Reconcile a firm bid and a later IOC against mutually exclusive seller choices."""
+    block_seconds: float = 3600.
+
+    def states(self, env):
+        law = env.customer_demand
+        a, v = env.informed_move, env.news_move
+        if (self.block_seconds != 3600 or not isinstance(law, RoleSession)
+                or env != role_preset(env.name, news=v, adverse=a, fee=env.maker_fee,
+                                      cost=env.new_cost, **vars(law))):
+            raise ValueError("expected the waiting seller schedule")
+        return (0,)+tuple(sorted({-a-v, -a+v, -v, v}-{0}))
+
+    def observe(self, state, env):
+        return env.customer_demand
+
+    @staticmethod
+    def _order(env, mode, step, view, orders):
+        sell = step == 2
+        if type(orders) is not tuple or len(orders) > 1:
+            raise ValueError("at most one order per release")
+        if not orders:
+            if sell and view.stock:
+                raise ValueError("missing close")
+            return 0, 0
+        intent, = orders
+        side = -1 if sell else 1
+        if (type(intent) is not QuoteIntent or type(intent.side) is not int or intent.side != side
+                or type(intent.size) is not int or not 1 <= intent.size <= 2
+                or not _band_input(intent.reservation) or intent.reduce_only is not False
+                or type(intent.priority_rate) is not int or intent.priority_rate
+                or intent.expiry_clock != "time" or not _integer(intent.good_through)
+                or intent.good_through != view.source+55 or env.effect_at(view.time) != view.source+24):
+            raise ValueError("invalid seller service ticket")
+        order = mode_order(mode, side, intent.reservation, intent.size, view.touch, env.grid,
+                           env.trading_fee("maker"), env.trading_fee("taker"), good_through=intent.good_through)
+        take = step == 1 or (sell and mode == "taker")
+        if order is None or (order.kind == "ioc") != take or order.lots != intent.size:
+            raise ValueError("order role or size unavailable")
+        if sell:
+            if order.lots != view.stock or order.limit != view.mark-int(take):
+                raise ValueError("failed to restore the spot wallet")
+        else:
+            law = env.customer_demand
+            i = law.par-law.gap-order.limit
+            if i not in ((0,) if take else (1, 2, 3)):
+                raise ValueError("outside the seller menu")
+            if order.lots*(order.limit+2*env.maker_fee)+2*env.new_cost+view.debit8/8 > law.capital:
+                raise ValueError("unfunded customer order")
+        return order.limit, order.lots
+
+    @lru_cache(maxsize=64)
+    def visits(self, env, mode, decision, trace=None):
+        self.states(env)
+        law = env.customer_demand
+        a, v = env.informed_move, env.news_move
+        f8, c8 = int(8*env.maker_fee), int(8*env.new_cost)
+        base = law.par-law.gap
+
+        @lru_cache(None)
+        def send(step, access, mark, q, paid):
+            src = law.dates[step]
+            view = RoleWindow(src, src+12, access, mark, law.touch(src, mark), q, paid, secured=True)
+            order = self._order(env, mode, step, view, decision(view, env, mode))
+            if trace is not None:
+                trace(view, order)
+            return order
+
+        rows = []
+        for h, ph in law.levels:
+            if not ph:
+                continue
+            price, n = send(0, h, law.par, 0, 0)
+            i = base-price if n else 0
+            cost = c8*bool(n)
+            branches = tuple(law.outcomes(h, (i, n), law.reach))
+            # One identical public statement for all eligible posts at this bid.
+            k = send(1, h, law.par, 0, cost)[1] if any(b[2] for b in branches) else 0
+            for z, early, live, p in branches:
+                attempted = live and k > 0
+                fills = ((0, 1-law.priority), (k, law.priority)) if attempted else ((n*early, 1),)
+                for q, chance in fills:
+                    if not chance:
+                        continue
+                    paid = cost+c8*attempted+q*(8*(price if early else base)+f8)
+                    messages = bool(n)+attempted+bool(q)
+                    for news in (-v, v):
+                        move = news-a*z
+                        mark = law.par+move
+                        limit, sold = send(2, h, mark, q, paid)
+                        sale = sold*(8*limit-f8)-c8*bool(sold)
+                        spread = q*(i*early-2-int(mode == "taker"))
+                        cash = (spread, -Fraction(2*f8*q, 8), (law.gap+2)*q, -a*z*q,
+                                news*q, 0, 0, -Fraction(c8*messages, 8))
+                        if sale-paid != 8*sum(cash):
+                            raise ArithmeticError("seller cash or fees disagree with the two receipts")
+                        rows.append(RoleVisit(ph*p*chance/2, h, ((i, n), k), z, early, live, q, move, cash))
+        if sum(r.weight for r in rows) != 1:
+            raise ArithmeticError("incomplete customer choice law")
+        return tuple(rows)
+
+    def branches(self, state, env, mode, decision):
+        for row in self.visits(env, mode, decision):
+            yield MarketBranch(row.move, row.weight, row.cash, row.move-state)
+
+    def timing(self, env, mode, algorithm, trace=None):
+        rows = self.visits(env, mode, algorithm(env.customer_demand, env, mode), trace)
+        close = 2724 if mode == "taker" else 2754
+        held = {0: Fraction(1)}
+        for row in rows:
+            if row.stock:
+                mass = row.weight*(close-(654 if row.early else 1584))/3600
+                held[row.stock] = held.get(row.stock, 0)+mass
+                held[0] -= mass
+        if held[0] < 0 or sum(held.values()) != 1:
+            raise ArithmeticError("invalid seller inventory clock")
+        options = _redraw_options(rows, held, self.block_seconds)
+        if not any(r.cash[-1] or r.stock for r in rows):
+            options["tail"] = dict(lower="bounded", upper="bounded", constant_wealth_path=True,
+                                   basis="No purchase or paid instruction.")
+        return options
+
+
 @dataclass(frozen=True)
 class ParentSession(_ScheduledFIFO):
     """Two local sell limits from one parent, then a single residual routing decision."""
@@ -16211,22 +16478,7 @@ class ParentRound(_ScheduledRound):
         if held[0] < 0 or sum(held.values()) != 1:
             raise ArithmeticError("invalid aggregate inventory clock")
 
-        def fit(seconds):
-            if seconds != self.block_seconds:
-                raise ValueError("use one full routed visit")
-            # Successive displacements are iid. Their difference has zero third moment.
-            center = sum(r.weight*r.move for r in rows)
-            mean = sum(r.weight*sum(r.cash) for r in rows)
-            variance, fourth = (sum(r.weight*(r.move-center)**n for r in rows) for n in (2, 4))
-            cross, square = (sum(r.weight*(sum(r.cash)-mean)*(r.move-center)**n
-                                 for r in rows) for n in (1, 2))
-            return dict(beta=float(cross/(2*variance)), gamma=float(square/(fourth+variance**2)),
-                        status="exact")
-
-        options = dict(calendar_inventory=held, inventory_extrema=max(held), convexity_at=fit,
-                       roi_options={days: dict(lump_cash=True, max_enumeration_ops=0,
-                                              max_lattice_bins=524288, wrap_tolerance=1.e-14,
-                                              lattice_loss_cutoff=.5) for days in (1, 30)})
+        options = _redraw_options(rows, held, self.block_seconds)
         if not any(n for r in rows for _, n in r.opening):
             options["tail"] = dict(lower="bounded", upper="bounded", constant_wealth_path=True,
                                    basis="No opening or closing order on either book.")

@@ -16073,3 +16073,188 @@ A late first submission need not lose just its own expected profit. Consider Dur
 For a confirmed lost **sale** leave the corresponding quantity on the book. At the unchanged closing mark the marked balance exceeds the scheduled close by $y_k(f+t)+c\mathbf1_{y_k>0}$ for a missed send with no submission charge. This saves the fee, any cost of crossing and the ticket. It also leaves the dealer exposed to the next price change. The expected unresolved shares on Durable limits mixed are $59339/65536$ after a lost A sale or $83405/131072$ after a lost B sale. The return to par in the next hour was assumed to occur while flat. It cannot be used as a liquidation price. Suspend both books and settle actual obligations before any new enrollment. A missing report alone does not permit deleting a ticket.
 
 The individual H18 checks before and after the status change each timed 272,960 calls on Darwin arm64, Python 3.9.6. The largest elapsed times were .12575 and 1.42704 ms respectively. Peak measured thread time was .117291 ms. The reported preparation bound was .58734 s and high-water memory was 183,926,784 bytes. Scheduling delays can exceed the measurements. Each pass reproduced 33 baseline profiles and 54 separate input changes, checked 420 formula comparisons and made 864 fixed-start comparisons of means and transforms. The largest standardized difference was below 1.857. Both passes used the same seeds, including a repeated control check on each active market.
+
+## Pricing the choice to cross or wait
+
+### How does customer choice change the value of a quote?
+
+In [H19](../hard/H19-pricing-customer-choice-between-waiting-and-crossing.md), distinguish the seller's expected surplus, the number of shares sold and the dealer's gain. A customer can accept less certain execution to improve expected proceeds. A dealer can gain from a change in the mix of customers even when the number of arrivals is fixed. [T §4.7] [T §9.5] [C2 pp. 42–45] [H4 pp. 75–77] [H14 pp. 308–309]
+
+Take an opening bid $i$ ticks below $P-g$ for $n$ shares. Use $n=0$ for silence. Given attendance, let $D$ be net surplus per share at $P-g$, $d$ the cost per share of waiting and $J$ the seller's price guard. The public probability of a funded appointment is $H$. Set
+$$
+ B=\max\{0,n(D-i)\mathbf1_{J\ge i}\},\qquad
+ h_*=\frac{d+B/2}{D},\qquad
+ V(H)=\max\{B,2HD-2d\}.
+$$
+A seller waits exactly when $H>h_*$. Below or at the threshold a positive $B$ selects immediate sale. Zero selects refusal. In a wait the two outcomes give $2(D-d)$ and $-2d$. Both incur the agreed delay cost. The backup buys all shares left by the dealer on success, so the seller sells two then even when the dealer loses priority or abstains. Dealer priority affects the identity of the buyer. Charging the seller the delay only upon execution, or replacing $H$ with the probability of a dealer fill, would change the threshold. These are specific service assumptions. [T §3.3] [H14 p. 309]
+
+For the seven opening choices, two values of $D$, two delays and three guards, the thresholds inside $[0,1]$ together with the endpoints are
+$$
+ 0,\ 1/9,\ 1/5,\ 5/18,\ 3/10,\ 7/18,\ 2/5,\ 4/9,\ 1/2,\ 2/3,\ 4/5,\ 5/6,\ 8/9,\ 17/18,\ 1.
+$$
+At these points and one point in each open interval, direct maximization agreed in all 2,436 cases. The difference between waiting and the best immediate alternative is affine on every interval. The same comparison covers its interior. Within the immediate sale alternative, a positive per-share gain favors the largest feasible order. Offering smaller sizes to the customer in the check leaves the selected size unchanged. The external bid six ticks below $P-g$ yields a loss even for $D=9/2$.
+
+The surplus $V$ is continuous and nondecreasing in $H$. At a switch from crossing to waiting, expected shares sold jump from $n$ to $2h_*$ on the right, a change of $(2d-ni)/D$. For the patient seller with $D=5/2$ and $J\ge2$ at $i=n=2$, the change just above $2/5$ is $-6/5$ shares. In **Brief opportunity**, hold that bid fixed and raise $H$ from $3/8$ to $5/8$. Averaged over arrivals, expected surplus rises by $15615/32768$ tick-lots while expected sales fall by $1005/16384$ shares. The latter calculation counts $n$ times the probability of crossing plus $2H$ times the probability of waiting. Unfilled shares earn zero proceeds.
+
+The same switch changes the conditional mark. Let $p$ be the probability of the adverse type $D=9/2$ given attendance, $b$ the probability of high delay cost and $r=\Pr(J\ge2)$. Initially both types cross when the guard permits. Otherwise patient customers wait and costly ones decline. Both the crossing and waiting populations therefore have adverse share $p=5/8$. At the higher $H$ all patient sellers of type $D=5/2$ wait. Only this group's response changes. The new adverse shares are
+$$
+ \Pr(D=9/2\mid\text{cross})=\frac{p}{p+(1-p)b}=\frac{40}{49},\qquad
+ \Pr(D=9/2\mid\text{wait})=\frac{p(1-r)}{1-pr}=\frac{25}{89}.
+$$
+Independent appointment success and dealer priority preserve the latter fraction on late purchases of positive probability. For adverse share $z$ the conditional expected closing mark is $P-az$. A zero-probability purchase has no conditional quote value. Counting $az$ again as a cash cost would charge twice for the change in mark. [T §9.1] [T §9.5] [C2 pp. 42–45]
+
+**Does selection change the decision?** At the higher $H$ solve the mixed problem again, using the lower $H$ only for customer choices at each candidate bid. Retain the higher probability of appointment success for those predicted to wait. Separately, use the correct $H$ but forecast both bid sizes with the response to one share at the same price. Keep actual sizes in the dealer cash flows. In both tests evaluate the selected policy with true customer choices, contractual costs and the physical priority lottery. Denote a plan by $(i,n,k)$ with $k$ the contingent late quantity. For each public state compare $L=\mathbb E[(127/128)^{8Y}\mid H]$ for the same initial cash, with $Y$ in tick-lots. Positive excess $L$ means a worse dealer objective. [C2 p. 32]
+
+| Illustrative market at higher $H$ | Optimal plan | Lower-$H$ response | Excess $L$ | One-share response | Excess $L$ |
+|---|---|---|---:|---|---:|
+| Brief opportunity | $(1,2,0)$ | $(2,2,2)$ | .0364647300 | $(1,2,2)$ | 0 |
+| Patient sellers | $(1,2,2)$ | $(1,2,2)$ | 0 | $(1,2,1)$ | .1550514880 |
+| Changing access | $(1,2,2)$ | $(2,2,2)$ | .0522697953 | $(2,2,2)$ | .0522697953 |
+
+For these checks sum over the two types, two delays, three guards, successful and missed appointments, both priority outcomes and both signs of closing news. Include no attendance and pay for each actual instruction. In Brief opportunity at $(1,2)$ every attending customer crosses, so the forecast error in the last column changes an unreachable instruction. In Changing access the correct response improves seller surplus per attendee by $11007/32768$ tick-lots relative to either erroneous plan.
+
+In **Patient sellers** the one-tick bid for a single share attracts only high-delay customers at both public probabilities. The adverse share is $1/8$ among both crossers and waiters. Offering a second share attracts patient adverse sellers too. The adverse shares become $32/39$ among crossers and zero among waiters. A maker using the one-share response for both sizes selects two instead of one. Its mean gain per visit falls from $1213/4096$ to $-38221/32768$ tick-lots. At the higher $H$ the seller gains $143/2048$ tick-lots on average given attendance. The dealer's preference for the smaller quote and the customers' preference for the larger quote are consistent. Their objectives differ.
+
+### What does learning the seller’s chance of a later sale buy?
+
+On one [H19](../hard/H19-pricing-customer-choice-between-waiting-and-crossing.md) hour, fund each dealer with 163,840 and no stock. Give everyone the same seller, queue, dates, priority lottery and final buyer. Evaluate paid gain $Y$ in tick-lots by minimizing $\mathbb E[\ell(Y)]$, where $\ell(y)=(127/128)^{8y}$. Grant the complete mixed menu. Selling at the new mark dominates taking one tick less at the same fee because the reduction is certain in either case. No opening order can be revised after the customer chooses. [T §9.8] [T §10.4] [C10 p. 246]
+
+**Separate size from information.** Each of the following policies can commit at most one lot on the only authorized intake side from flat.
+
+* [E03](../easy/E03-competing-quotes-when-the-inside-midpoint-selects-order-side.md#4-policy) can bid and offer when the midpoint determines which side a customer must trade. Each ticket is one grid lot. Here the customer is already a seller.
+* [M02](../medium/M02-pricing-the-mix-of-forced-and-informed-hits.md#4-policy) prices a forced and ordinary mixture by rank and pressure. Its bid size is at most $\min(\text{clip},1-q)$ with $q=0$ here. The two-lot reversal from a short position is unavailable.
+* [H02](../hard/H02-buying-information-with-a-small-firm-quote.md#4-policy) may pay for evidence about the first order and then buy up to two lots from fresh supply. Its initial test is one lot even when its late clip is two. Here the customer who crosses cannot return as a seller at the next release.
+
+First grant all three the access report $h$ and every price, keeping only the one-lot opening cap. Separately grant both sizes but require the **distribution** of the opening order to agree at the two report levels. This second test prices information alone. All other pricing inputs, including past observations and any public proxy used to price the first order, must then be uninformative about the new report and the seller’s private draws. The initial images agree after removing $h$. In both tests reveal $h$ by the second appointment and optimize the IOC from scratch for each initial order and report. Everyone can use both lots then. A dealer allowed both the report at opening and both sizes can tie.
+
+Let $A=(i,n)$ be a bid for $n$ at $P-g-i$, with $(0,0)$ for silence. Let $k$ be the IOC size on an eligible customer ask. Conditional on type $z$, average over the two costs $d$ and three guards $J$ to get crossing and waiting probabilities $C_z,W_z$. Compare $n(D_z-i)$ when allowed, $2(hD_z-d)$ and zero. Refusal wins at zero, crossing wins a positive tie. Multiply $W_z$ by $h$ for an eligible post. The backup buyer completes the sale even if our IOC fails. Its purchase prevents the dealer's eventual size from changing the seller's valuation of waiting.
+
+For $f=c=1/8$ and fair independent sign $\xi$, define
+$$
+ G_z(i,j)=\mathbb E_\xi\ell\big(j(g+i-2f-az+v\xi)-c\big),\qquad
+ T_z(k)=\ell(-c)[1-s+sG_z(0,k)]\quad(k>0),\qquad T_z(0)=1.
+$$
+$G$ pays for the close and $T$ adds the IOC even on a miss. With $\pi_1=p,\ \pi_0=1-p$, the loss for a fixed choice and its optimized value are
+$$
+ L_h(A,k)=\ell(-c\mathbf1_{n>0})\left[1+x\sum_z\pi_z\{C_z(G_z(i,n)-1)+hW_z(T_z(k)-1)\}\right],
+ \qquad V_h(A)=\min_k L_h(A,k).
+$$
+The initial ticket is paid even in an empty hour. The two trading terms are disjoint. With $u=\Pr(h=R)$ the unrestricted solution averages the two separate minima of $V_L,V_R$. For the first test keep $n\le1$ in each minimum. For the second minimize $(1-u)V_L(A)+uV_R(A)$ over all seven openings. Private lotteries average the losses of the deterministic plans.
+
+| Market | Optimal $(i,n,k)$ at $L$, then $R$ | H19 mixed | One opening lot with report | Common opening, both sizes |
+|---|---|---:|---:|---:|
+| Brief opportunity | $(2,2,2),(1,2,0)$ | .74285296493 | .86978542046 | .74439779725 |
+| Patient sellers | $(1,1,1),(1,2,2)$ | .65254331122 | .65477654345 | .65477654345 |
+| Changing access | $(2,2,2),(1,2,2)$ | .69423087539 | .80643093301 | .70994796515 |
+
+**A price change with everything else held fixed.** On Changing access write $N=(1,2)$ and $F=(2,2)$. At $L=3/8$ all attending sellers cross $N$. At $R=7/8$ a low-cost seller of type zero can get $27/8$ by waiting versus $3$ now. Type one can get $55/8$ versus $7$ now. Thus the fraction of type one among those crossing $N$ changes from $p=1/2$ to $p/[p+(1-p)b]=8/9$. All eligible asks after $N$ at $R$ have type zero. At $F$ the crossing probabilities are $(r,r)$ at $L$ and $(br,br)$ at $R$. The waiting probabilities are both $(1-b)(1-r)$ at $L$ and are $(1-b,1-br)$ at $R$. The customer direction, distribution of values, two-share endowment and initial outside prices did not move.
+
+| Opening | $V_L$ | $V_R$ | Loss at $u=1/2$ |
+|---|---:|---:|---:|
+| Silence | .93000039418 | .83314909238 | .88157474328 |
+| $(1,1)$ | .79800385171 | .81702174966 | .80751280068 |
+| $N$ | .67394243997 | .74595349033 | .70994796515 |
+| $(2,1)$ | .85395359913 | .81485801431 | .83440580672 |
+| $F$ | .64250826045 | .79822328562 | .72036577303 |
+| $(3,1)$ | .92691315467 | .83970932145 | .88331123806 |
+| $(3,2)$ | .80932223378 | .82542129299 | .81737176339 |
+
+Put $d_L=V_L(N)-V_L(F)$ and $d_R=V_R(F)-V_R(N)$. The other five openings lose to both at both reports. The best common opening switches from $F$ to $N$ at $u=d_L/(d_L+d_R)=.37553986643$ to displayed precision. Its exact excess loss is
+$$
+ \min\{(1-u)d_L,\ u d_R\}.
+$$
+More generally let $\alpha_L,\alpha_R$ be the two distributions on opening actions. Their overlap is $\omega=\sum_A\min(\alpha_L(A),\alpha_R(A))$. The common mass contributes at least $\omega$ times the displayed excess. The rest contributes nonnegative excess since each separate minimum is attainable. Equality is possible by using the best common action on that mass and the respective optimum elsewhere. This bounds a partially informative public signal when it adds no private type or future order information conditional on the report.
+
+**How far does the preference extend?** Hold $g=6$, $a=v=4$ and the fee fixed. Use
+$$
+ 7/8\le x\le1,\quad 7/16\le p\le9/16,\quad 1/16\le b\le3/16,\quad
+ 13/16\le s\le15/16,\quad 7/8\le r\le57/64,
+$$
+$$
+ 11/32\le L\le3/8,\qquad 27/32\le R\le7/8.
+$$
+For each opening, type, cost and guard the seller's choice agrees at the two endpoints of each access interval. The winning comparisons are affine in access, so the same choices persist throughout each interval. Now split the guard into two independent passes with respective probabilities $r_1,r_2$ in the stated reach interval. Its masses are $1-r_1,r_1(1-r_2),r_1r_2$. This makes each fixed-plan loss affine separately in all nine variables including $u$. Check differences of fixed plans at the corners before taking any minimum. The bounds survive setting $r_1=r_2=r$.
+
+At every eligible ask, even if the dealer learns $z$ before submitting, two lots minimize $T_z$. For example, at $s=13/16$ the one- and two-lot losses on type one are .95190805 and .93683700. At $s=15/16$ they are .94329790 and .92590823. Direct substitution on both types at both endpoints, for $c=1/8$ and also $c=0$, gives $T_z(2)<T_z(1)<1$. With the paid tickets, at the corners $d_L>.02294235$, $d_R>.03598756$. Each of the other five openings loses to both by more than .00743292 at either report. H19's conditional losses are less than one, implying positive mean by convexity. Thus the common-opening comparison is strict on the entire open interval $0<u<1$.
+
+For $3/8\le u\le1/2$, grant the alternatives **all submission charges refunded**, including on the reduction. They also receive the private type on a live ask. Keep H19's charges and information unchanged. Each difference remains separately affine for fixed orders. Compare all 512 corners with H19's $F,N$ and their two-lot continuation.
+
+| Restriction on the alternative | Loss with free messages at the preset | Least excess loss with paid messages on the box | Least excess loss with free messages on the box |
+|---|---:|---:|---:|
+| One opening lot with report | .79298190632 | .10082693499 | .08786772278 |
+| Same opening distribution | .69890877714 | .01147117904 | .00084238913 |
+
+The refund comparison is local. On Brief opportunity a common near bid with free messages already gets .73378857860, beating paid H19. On Patient sellers, disclosing the type before taking alone can lower the best paid common-opening loss to .42600098735.
+
+**Calculator checks.** In the [companion](../hard/H19-pricing-customer-choice-between-waiting-and-crossing.py) pass each fixed bid and IOC pair at both reports to `_bind`. Reprice its `RoleRound.visits` outcomes by multiplying share count by sale price less purchase price and two fees, then subtract actual ticket charges. Divide each report's weighted loss by its prior and compare with `_tables` and the six cost-and-guard choices per type above. At both clips across the three modes and markets this reconciled 270 conditional losses in 3,988 rows, including replays of the optimizers. Removing the submission charge in mixed mode at clip two added 126 losses in 1,820 rows. At all 256 physical corners with equal guard probabilities, the paid and free mixed runs covered 21,504 conditional losses in 282,624 rows and recovered the four minima in the last table.
+
+**Where do the three peers win?** Keep the original funding and customer laws within each comparison. These reverse tests retain a distinct restriction of H19 while enlarging its other choices.
+
+* On [E03’s first revelation](../easy/E03-competing-quotes-when-the-inside-midpoint-selects-order-side.md#11-neighbours-and-when-to-choose-it) with 500 committed, allow either side and every inside tick on each book, with a free ticket. Retain a single direction before the customer chooses. An immediate outside price loses on every mark atom. Extra same-side depth cannot improve the price of the first executed lot on this one-lot branch. At a cash hurdle of 3.75, `rival_quote_shortfalls` gives 1.801875 missing against E03’s 1.6475. Its unilateral entry is labeled `M18`. The difference is .154375 also at 3.74 and 3.76. At 3.75 grant zero rival shortfall on the extra sweep branch, where E03 loses .095 relative to the hurdle in expectation. E03 leads for sweep probability $\eta<.154375/(.154375+.095)=13/21$. Divide all shortfalls by the same 500.
+* On [M02’s forced-flow visit](#how-much-does-knowing-the-forced-side-before-pricing-buy) with 500, give the rival the pressure sign before choosing its one direction, either role, any tick and free messages. In that section’s notation at $\gamma=.1$, $x=.001$, $y=.5$, $c=1/1024$ and $.75\le r\le.875$, improving on the indicated side costs $F+B$ in expected exponential loss. Joining either touch costs $F+A+B$ with $A>0$. Improving on the other side is worse than skipping it. The indicated improvement wins. Even granting zero loss on displacement, $(1-x)(F+B)-[(1-x)R+xD]>.00161137$ by checking the two endpoints of the affine difference. At $r=.8$, `forced_mix_service` gives paid M02 .944478825 against .948467247 including the rival’s best displaced trade. The latter improves to 94 or 106 on its favorable side.
+* On [H02’s Selective demand](../hard/H02-buying-information-with-a-small-firm-quote.md#11-neighbours-and-when-to-choose-it) with 100, maximize $\mathbb E[Y-9Q^2/32]$. Here $p$ denotes late willingness. H19 can take an eligible ask but has no second passive intake after its initial passive submission. Relax that restriction everywhere except after **denial** of the first passive order. Grant every initial test and all later IOCs, including two lots. Of 595 complete mixed plans generated by taking the product over the report menus in `_rows`, 371 qualify. At $p=1/2,3/4,7/8$ the best restricted plan posts at $d=2$, takes two after an admitted miss and stops on either other report. Its score is $37072399/16777216$. H02 also posts one at $a=1$ after denial. On this branch the extra ticket costs $1/8$, execution has probability $15p/16$ and a fill adds $1-1/4-1/8-9/32=11/32$ after fees, reduction and risk. Weight by the denial probability $1/4$ to get the advantage $(165p-64)/2048$. Replaying all 595 plans at each of the three probabilities through `ProbeRound.visits` reproduces all their scores across 112,344 settled outcomes. H02 scores 2.21872038, 2.23886198 and 2.24893278. The two endpoint checks suffice for all $1/2\le p\le7/8$ because each fixed-plan score is affine in $p$. Permitting a passive retry on denial closes this gap.
+
+### Checking who waits and who crosses
+
+In an independent enumeration the customer compares cash from selling the permitted quantity, closing both lots at the appointment or keeping both. Waiting pays the delay cost even on failure. For each possible public probability, enumerate both private motives, both delay costs and all three private price guards. Keep absence separately. Draw a successful appointment only for a waiting customer and decide precedence only on a live dealer attempt. Buy and resell at the actual ticket prices, charge the two execution fees on the shares that move and charge a message even on a miss. Reconcile the result with the eight cash channels. Exponentiating the signed integer gain in eighths with base $127/128$ gives a rational score for every admissible dealer action. This check uses the finite lotteries of [T §11.1], the role choice of [T §9.8] and [T §10.4], and the size and wealth conventions of [C10 pp. 234–235, 244–246].
+
+At the three markets, three modes, two size limits and 27 forecast triples, 486 plans require 972 conditional decisions and 7,290 action scores. There were 93 ties at the minimum, all between continuations where a surviving customer post had probability zero. The smallest gap to a strictly inferior score exceeded $1.3692\,10^{-5}$. No customer tied on these inputs. The preliminary optimizer and independent enumeration agreed on all 38,880 conditional cash atom weights. The companion matched each rational score and selected plan. Check $H=d/D$ and $H=[n(D-i)+2d]/(2D)$ where feasible, each intervening interval and both endpoints. Testing each guard separately at three reach settings gave 1,368 hidden responses and 456 exact comparisons to the choice law, including 28 distinct ties after pooling guards and reach settings. Enumerating 41,606 physical histories showed that 453 plans earned positive edge, 24 remained silent and nine lost money. The counts give each input label one vote. They are not probabilities of the outcomes.
+
+After combining records with the same public probability, plan, markout type, early fill, eligibility, stock, price change and cash channels, the 41,606 histories and 12,336 calculator rows gave the same 10,776 payments with identical probabilities. Replaying 11,634 distinct statements within their plans at hour 720 reproduced 5,649 priced orders and 5,985 silences. Corrupting the clock, funding, outstanding status, quote, balance or observation one field at a time led to 118,872 refusals. The six-hour mean and eight log transforms across all plans agreed in 4,374 comparisons to absolute error below $1.349\,10^{-15}$.
+
+For either access level there is one initial key and at most one eligible-post key. At the close, silence after the opening decision, an IOC miss, an early fill or an IOC purchase determine at most four stock and debit pairs. Each admits at most four marks. The resulting $2(1+1+4\times4)=36$ keys are attainable. Change only the Brief opportunity access levels to $1/4$ and $3/8$. Mixed uniquely selects $((2,2),2)$ at both levels. A low-cost seller of either type waits behind an inadequate price guard and can receive or miss an appointment. Every closing combination occurs. Replaying the compiled policy gave all 36 distinct keys.
+
+Pair every endpoint change with the independent change from the previous visit, including changes without a deal. Write $Z$ for attendance times toxic type, $q$ for shares bought, $Y$ for net wealth, $p_Z=E Z$, $V=v^2+a^2p_Z(1-p_Z)$ and $D=p_Z(1-p_Z)[a^4(1-2p_Z)^2+4a^2v^2]$. The difference of successive marks has second moment $2V$ and zero third moment. Its squared value has variance $2D+4V^2$. Since only $qv\xi$ in $Y$ uses the closing sign, the direct regression reproduces
+$$
+\beta=\frac{v^2E q-a\operatorname{Cov}(Y,Z)}{2V},\qquad
+\Gamma=\frac{a^2(1-2p_Z)\operatorname{Cov}(Y,Z)-2av^2\operatorname{Cov}(q,Z)}{D+2V^2}.
+$$
+All 462 trading plans had positive slope and negative curvature. Timing the actual fills and exits gave 2,100 seconds for an early purchase, 1,140 for a late taker purchase and 1,170 for a late mixed purchase. Across these plans the largest amount required for 720 visits was 35,584. For each fixed plan take its own largest intravisit reservation, including the sale fee before applying proceeds, plus 719 times its largest nonnegative final debit. Flat restoration makes those earlier worst losses repeatable before the largest reservation.
+
+The full parameter box has a separate guarantee. At $g=1$, $a=v=32$, $c=1$ and $f=16$, reserve the buy principal, fees on both legs and both remaining messages, plus any spent ticket. Two shares maximize both the reservation and the largest possible debit. The early bid with $i=1$ gives the largest maker payment. For the other modes the late purchase has the highest price, and mixed can also pay an expired opening ticket. Across all $49+9+441=499$ pairs of actions by public level, maker, taker and mixed required at most 16,446, 16,448 and 16,449 at entry and lost at most 190, 194 and 193 per visit. These maxima give thirty-day requirements 153,056, 155,934 and 155,216, inside 163,840. The adverse sign and a toxic seller can recur before a maximum reservation. Positive probabilities of all relevant events make the bounds attainable at that corner. Replaying all 31 single-level menus at the corner produced 704 statements and 688 distinct payments.
+
+### Checking hourly payments over one and thirty days
+
+Controls and separate errors at the regular two-lot limit give 63 plans and 19 distinct hourly cash laws. Adding their one-lot counterparts gives 126 plans and 26 laws. In the [integer power calculation](#checking-the-competition-return-distribution) divide the differences from the least gain in eighths by their greatest common divisor. Raise the resulting polynomial to powers 24 and 720. For the full cap, 117,408 and 3,522,240 divisions had nonnegative integer quotients with no remainder. Direct convolution agreed coefficient by coefficient over the day. Both powers gave the required total probability and first four cumulants exactly. Every one of the 630 full-cap quantiles had a probability margin above $1.6444\,10^{-7}$. All 126 signed fifth-percentile shortfalls took a fraction of the last atom, from .00628768 to .99633094.
+
+Only one full-cap distribution among the 126 lacked an exact zero. On Patient sellers, halving the adverse estimate switches maker to two lots with mean $-38221/32768$ per visit. For $N$ visits write $n$ for fills, $l$ for clean fills and $h$ for favorable signs among fills. Total gain in eighths is $-N-181n+416l+96h$. At $N=24$ a zero requires $n=8$ by reduction modulo 32, then $13l+3h=46$. No pair in the allowed square $[0,8]^2$ works. At $N=720$ the feasible counts $(16,8,3)$ give exactly zero. Strict loss probabilities were .77460418 and .99987753. Setting the adverse estimate to 150% instead suppresses all tickets and keeps wealth constant. The smallest positive monthly losing probability at the full cap was about $6.078114994\,10^{-208}$ on Brief opportunity maker. The positive baseline Patient sellers maker still had daily loss probability .53678374, with the median at the accumulated placement bill for 24 misses.
+
+A second independent check used the signs of the weighted Laurent polynomial minus one and its logarithmic derivative numerator on a grid of denominator $2^{96}$. Bound the minimum by evaluating the increasing and decreasing terms at opposite endpoints and rounding outwards on denominator $2^{112}$. After reduction to $[1/2,1]$, integrate the geometric series for $2/(1-t^2)$ over $0\le t\le(1-y)/(1+y)$ through 40 terms. The remaining integral is at most $2t^{81}/[81(1-t^2)]$ at that endpoint. Relative bracket widths over both caps were below $5.266\,10^{-27}$ on the loss exponent and $1.145\,10^{-27}$ on the drawdown root. Handle the losing and silent plans directly from the signs and support.
+
+Both the companion and an independently assembled paid kernel passed to the shared calculator matched all 1,260 quantiles at both limits. Absolute signed shortfall errors were below $2.786\,10^{-13}$ of capital. Relative discrepancies were below $5.145\,10^{-12}$ for the four finite-horizon moment entries where defined, $3.066\,10^{-13}$ for positive losing probabilities, $7.121\,10^{-17}$ for positive finite loss rates and $3.117\,10^{-13}$ for positive finite drawdown roots. Zeros and infinities were checked separately.
+
+Independent reconstruction of the pricing and robustness panels matched all 1,575 active metric cells, including 1,386 ROI values. Holding the plan fixed, 2,457 checks changed the news, adverse move, execution fees, ticket cost or arrival chance. These tested the stated signs and positivity limits by resettling the original orders at the boundaries.
+
+### What does an unsent H19 order cost?
+
+For each baseline policy suppress one stage whenever it would send. Assume the failure is confirmed before submission. No ticket is charged for that instruction. Revoke `secured` after a failed send for the rest of the visit. A missing acknowledgement alone cannot establish that nothing was sent.
+
+For an omitted opening, recompute the seller's best response to silence. An intended opening that failed prevents a later purchase. A planned silence preserves the late decision. For an omitted late IOC, the seller's choice stands and the backup buys both shares on success. Direct enumeration of the two delays, three guards and both seller types matched the shared visit law for all nine controls and both purchase omissions.
+
+The first two columns of results give the expected reduction in dealer gain per visit in tick-lots. The sale column gives the **increase** in marked wealth at the unchanged closing mark from the unspent sale ticket, fee and any concession. With $q$ shares purchased this increase is $c\mathbf1_{q>0}+q(f+\mathbf1_{\rm taker})$. The last column is expected unresolved inventory in shares. Freeze the account when stock remains. The next return to par cannot be used as a sale price.
+
+| Illustrative market | Mode | Opening cost | Late cost | Sale saving at mark | Stock left after missed sale |
+|---|---|---:|---:|---:|---:|
+| Brief opportunity | maker | 377/64 | 0 | 21/64 | 7/4 |
+| Brief opportunity | taker | 0 | 11515/16384 | 9975/16384 | 525/1024 |
+| Brief opportunity | mixed | 50016431/8388608 | 896175/8388608 | 2500827/8388608 | 833609/524288 |
+| Patient sellers | maker | 1213/4096 | 0 | 15/2048 | 15/512 |
+| Patient sellers | taker | 0 | 303981255/33554432 | 15630975/16777216 | 3126195/4194304 |
+| Patient sellers | mixed | 259993273/16777216 | 267293625/16777216 | 4128885/16777216 | 1246245/1048576 |
+| Changing access | maker | 407173/65536 | 0 | 16605/65536 | 5535/4096 |
+| Changing access | taker | 0 | 622545/262144 | 293265/262144 | 15435/16384 |
+| Changing access | mixed | 271603721/33554432 | 63131145/33554432 | 10682505/33554432 | 3560835/2097152 |
+
+Patient sellers mixed earns $-28517/65536$ in expectation if the late send fails. The opening bid selects the sellers the dealer then faces, so the late opportunity can pay for an otherwise costly first stage.
+
+In Brief opportunity mixed at $H=3/8$, loss of the two-share opening bid raises the chance of a live seller ask from $1575/32768$ to $105/512$. The late receipt requires one eighth of prior debit in this preset. A zero balance of charges fails that check. Change just $c$ to zero and solve again. The same opening is planned, but an incorrectly authorized late report with no debit now produces a two-share IOC with reservation $8188+1/8$. The revoked authorization blocks it. The handler relies on an external record of acknowledged sends.
+
+Across the 126 control and forecast cases at both size caps, shifting each of 3,079 distinct reports within its plan forward 719 hours preserved the orders and shifted their expiries equally. The dispatcher withheld on 73,896 altered reports covering authorization, pending orders, clock, access, mark, balances and book, plus 6,158 wrong market or mode bindings. On 1,514 valid instructions the shared verifier rejected 13,626 changes to side, size, expiry time or clock, priority, reduction flag, reservation outside the price menu, order count or container type. It also rejected all 1,206 missing mandatory sales. The marked sale calculation above therefore uses a separate stopped account.
+
+### Checking the seller orders
+
+Each complete individual check for H19, before and after changing its catalogue status, exercised 313,648 decisions on Darwin arm64 with Python 3.9.6. Maximum times were .10325 and 1.58683 ms respectively, with at most .095083 ms of measured thread time. Preparation was bounded by .386356 seconds in these runs. High-water process memory was 237,764,608 bytes. These are local observations. A missed deadline still requires the [unsent order rule](#what-does-an-unsent-h19-order-cost).
+
+Each pass reproduced 33 baseline profiles and the 54 separate forecast changes, checked 383 comparisons in 39 formula groups, and evaluated 864 finite-horizon means and transforms. The latter include a second calculation of each of the nine active controls using the same seed. Every difference was within 1.420 standard errors, with exact agreement for constant accounts. The separate integer and price checks above use the physical probabilities directly.
+
+After clarifying which costs the dealer can observe, a third complete run matched all the same outcomes. It took at most .098458 ms per decision, .086125 ms of thread time and .403713 seconds of preparation, with a process high-water mark of 220,430,336 bytes. Reusing the same closing-mark regression in H18 and H19 preserved all of H18's baseline and robustness tables byte for byte.
