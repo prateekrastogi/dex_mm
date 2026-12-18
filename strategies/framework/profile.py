@@ -17322,8 +17322,21 @@ class ResidualRound(_ScheduledRound):
         return options
 
 
+class _TwoLevelSeller(_ScheduledFIFO):
+    """Whole customer fills at the ask or one or two ticks below it."""
+
+    def hit(self, level, reach):
+        return self.activity*(1, self.contact, self.contact*reach)[level]
+
+    def fills(self, bid):
+        """Physical probabilities by confirmed quantity, omitting impossible reports."""
+        level, size = bid[:2]
+        p = self.hit(level, self.reach) if size else 0
+        return {q: mass for q, mass in ((0, 1-p), (size, p)) if mass}
+
+
 @dataclass(frozen=True)
-class SaleLimitSession(_ScheduledFIFO):
+class SaleLimitSession(_TwoLevelSeller):
     """Two client books, a desk-wide program allowance, and separate closing orders."""
     first_gap: int
     second_gap: int
@@ -17337,6 +17350,7 @@ class SaleLimitSession(_ScheduledFIFO):
     dates = (60, 960, 1860, 2760)
     early = (3, 4)
     outside = (6, 8)
+    volumes = ((4, 1), (1, 4))
     par = 8192
     capital = 131072
 
@@ -17365,8 +17379,11 @@ class SaleLimitSession(_ScheduledFIFO):
     def capacity(turnover):
         return tuple(min(2, x//2) for x in turnover)
 
-    def hit(self, level, reach):
-        return self.activity*(1, self.contact, self.contact*reach)[level]
+    def budgets(self):
+        return {b: p for b, p in ((1, 1-self.extra), (2, self.extra)) if p}
+
+    def turnovers(self):
+        return {v: p for v, p in zip(self.volumes, (self.late_a, 1-self.late_a)) if p}
 
 
 def sale_limit_preset(name, *, news, adverse, fee=.5, cost=.125, **inputs):
@@ -17448,7 +17465,8 @@ class SaleLimitRound(_ScheduledRound):
             if (type(intent) is not QuoteIntent or type(intent.side) is not int or intent.side != side
                     or type(intent.size) is not int or not 1 <= intent.size <= 2
                     or not _band_input(intent.reservation) or intent.reduce_only is not False
-                    or intent.expiry_clock != "time" or intent.priority_rate
+                    or intent.expiry_clock != "time"
+                    or type(intent.priority_rate) is not int or intent.priority_rate != 0
                     or not _integer(intent.good_through) or intent.good_through != view.source+55):
                 raise ValueError("invalid order on the scheduled book")
             book = view.books[i]
@@ -17495,28 +17513,16 @@ class SaleLimitRound(_ScheduledRound):
                 trace(view, action)
             return action
 
-        def fills(order):
-            level, lots = order
-            p = law.hit(level, law.reach) if lots else 0
-            if p < 1:
-                yield 0, 1-p
-            if p:
-                yield lots, p
-
         rows = []
-        for budget, frequency in ((1, 1-law.extra), (2, law.extra)):
-            if not frequency:
-                continue
+        for budget, frequency in law.budgets().items():
             opening = send(0, budget)
             ia, ib = (o[0] for o in opening)
-            for y, py in fills(opening[0]):
-                for z, pz in fills(opening[1]):
+            for y, py in law.fills(opening[0]).items():
+                for z, pz in law.fills(opening[1]).items():
                     q = (y, z)
                     first = send(1, budget, q, turnover=(2, 2), moves=(-a, -a))
                     residual = (y-first[0], z-first[1])
-                    for volume, prob in (((4, 1), law.late_a), ((1, 4), 1-law.late_a)):
-                        if not prob:
-                            continue
+                    for volume, prob in law.turnovers().items():
                         for da, db in ((-v, -v), (-v, v), (v, -v), (v, v)):
                             moves = (da-a, db-a)
                             late = send(2, budget, q, first, volume, moves=moves)
@@ -17590,7 +17596,7 @@ class SaleLimitRound(_ScheduledRound):
 
 
 @dataclass(frozen=True)
-class FeeWalletSession(_ScheduledFIFO):
+class FeeWalletSession(_TwoLevelSeller):
     """Two customers pay for a stock bid. A separate order can replace a spent fee unit."""
     first_gap: int
     last_gap: int
@@ -17635,15 +17641,6 @@ class FeeWalletSession(_ScheduledFIFO):
         if token:
             return 4  # mark of the unit surrendered, not a second cash debit
         return _band_number(env.maker_fee)*(1 if stage == 0 else Fraction(3, 2))
-
-    def hit(self, i, reach):
-        return self.activity*(self.contact*reach**(i-1) if i else 1)
-
-    def fills(self, bid):
-        """Physical probabilities by confirmed quantity, omitting impossible reports."""
-        i, size, _ = bid
-        p = self.hit(i, self.reach) if size else 0
-        return {q: mass for q, mass in ((0, 1-p), (size, p)) if mass}
 
     def conversion(self, role):
         return (0, self.refill, 1)[role]

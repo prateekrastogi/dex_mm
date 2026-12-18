@@ -22,7 +22,6 @@ num = fw._band_number
 PERIOD = 3600
 RISK = Fraction(1, 32)
 ZERO = (0, 0)
-VOLUMES = ((4, 1), (1, 4))
 
 
 def additional_markets():
@@ -144,30 +143,32 @@ def _dispatch(state, env, mode, *, expected, estimates, clip, partition, opening
         return ()
     stage = law.dates.index(state.source % PERIOD)
     b, q, y, z = state.budget, state.purchases, state.first, state.second
-    bids = opening[b]
     for pair in (q, y, z, state.turnover, state.marks, state.stock):
         if type(pair) is not tuple or len(pair) != 2 or any(type(n) is not int or n.bit_length() > 53 for n in pair):
             return ()
+    left = _difference(q, y)
+    if (_difference(left, z) != state.stock or state.remaining != b-sum(y)-sum(z)
+            or b not in law.budgets()):
+        return ()
     a = env.informed_move
     for i, mark in enumerate(state.marks):
         move = mark-law.par
         if (stage < 2 and move != -stage*a or stage >= 2 and abs(move+a) != env.news_move
                 or state.books[i] != law.touch(stage, i, mark)):
             return ()
+    bids = opening[b]
     if (stage < 2 and state.turnover != (2*stage, 2*stage)
-            or stage >= 2 and state.turnover not in VOLUMES
+            or stage >= 2 and state.turnover not in law.turnovers()
             or stage == 0 and q != ZERO
-            or any(n not in (0, order[1]) for n, order in zip(q, bids))):
+            or stage and any(n not in law.fills(order) for n, order in zip(q, bids))):
         return ()
     first, da, db = early[b, q]
     if y != (first if stage >= 2 else ZERO):
         return ()
-    left = _difference(q, y)
     if stage >= 2:
-        w = VOLUMES.index(state.turnover)
+        w = law.volumes.index(state.turnover)
         second = late[(da, db)[w], left, w]
-    if (z != (second if stage == 3 else ZERO) or _difference(left, z) != state.stock
-            or state.remaining != b-sum(y)-sum(z)):
+    if z != (second if stage == 3 else ZERO):
         return ()
     sizes = (tuple(n for _, n in bids) if stage == 0 else
              first if stage == 1 else second if stage == 2 else state.stock)
@@ -287,15 +288,17 @@ def _funded_news(env, mode, rows):
 
 
 def supplement(env, mode, algorithm, profile):
-    cells = {"Time per event": "≤3 plan lookups, ≤2 tickets",
-             "Memory": "2 opening pairs, ≤18 first choices, ≤54 second choices, ≤2 pending",
-             "Offline cost": "≤98 bid pairs, ≤72 first allocations, ≤162 second allocations"}
     law = env.customer_demand
     if not isinstance(law, fw.SaleLimitSession):
+        cells = {"Time per event": "1 eligibility check, 0 orders",
+                 "Memory": "0 program tables or live orders", "Offline cost": "0 program solves"}
         cells.update({k: "No sale program, zero edge, undefined elasticity"
                       for k in fw.PROFILE_METRICS[15:21]})
         cells["Latency class"] = "none"
         return cells
+    cells = {"Time per event": "≤4 support checks, ≤3 plan lookups, ≤2 tickets",
+             "Memory": "2 opening pairs, ≤18 first choices, ≤54 second choices, ≤2 pending",
+             "Offline cost": "≤98 bid pairs, ≤72 first allocations, ≤162 second allocations"}
     plan = algorithm(law, env, mode)
     small = policy(law, env, mode, clip=1, estimates=plan.keywords["estimates"])
     one = _summary(_rows(env, mode, small))[0]
@@ -518,6 +521,22 @@ def claims():
 
 def verification_cases():
     extra = additional_markets()
+    base = extra["Expensive residue"]
+    law = base.customer_demand
+    # Each statement releases a real order at the interior probabilities.
+    # Move just one physical probability to an endpoint that excludes it.
+    for stage, q, y, volume, change in (
+            (0, ZERO, ZERO, ZERO, dict(extra=0)),
+            (1, (0, 1), ZERO, (2, 2), dict(activity=1)),
+            (2, (2, 1), (1, 0), (1, 4), dict(late_a=1))):
+        src = law.dates[stage]
+        mark = law.par-(base.informed_move if stage else 0)+(base.news_move if stage == 2 else 0)
+        books = tuple(law.touch(stage, i, mark) for i in (0, 1))
+        report = fw.SaleWindow(src, src+12, 2, 2-sum(y), (mark, mark), books, volume,
+                               q, y, ZERO, _difference(q, y), secured=True)
+        boundary = replace(base, customer_demand=replace(law, **change))
+        if not any(policy(report, base, "mixed")) or policy(report, boundary, "mixed"):
+            raise ArithmeticError("incorrect support for a sale program report")
     evaluations = {m: {} for m in fw.MODE_NAMES}
     timing = {m: [] for m in fw.MODE_NAMES}
     for name, env in fw.profile_markets(extra).items():
@@ -598,7 +617,8 @@ def definitions():
                                      "E zero between jumps, +Θ(M/Δ) at long spacing.", "exact"),
             "Latency class": ("Largest profitable spacing with same service.",
                               "Unbounded when M>0, min.", "exact"),
-            "Time per event": ("Reconcile a pair of statements, read three tables.", "Positive Θ(1).", "exact"),
+            "Time per event": ("Check authority, fills and turnover against physical terms, read the plan.",
+                               "Positive Θ(1).", "exact"),
             "Memory": ("Two opening pairs, 2(K+1)² first and 6(K+1)² later choices.",
                        "Positive Θ(1) on the admitted grid.", "exact"),
             "Offline cost": ("Maximize late, early and simultaneous intake values in reverse order.",
