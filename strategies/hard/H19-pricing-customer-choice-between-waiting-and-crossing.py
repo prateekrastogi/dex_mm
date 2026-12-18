@@ -89,12 +89,13 @@ def _tables(env, mode, estimates, clip):
 
     menu = _menu(mode, clip)
     return MappingProxyType({h: MappingProxyType({a: score(h, *a) for a in menu})
-                             for h, _ in law.levels})
+                             for h in (law.low_access, law.high_access)})
 
 
 def _bind(env, mode, estimates, clip, chosen):
     law = env.customer_demand
     f8, c8 = int(8*env.maker_fee), int(8*env.new_cost)
+    chosen = {h: chosen[h] for h, _ in law.levels}
     receipts = {}
     for h, ((i, n), k) in chosen.items():
         receipts[law.dates[0], h, PAR, 0, 0] = (1, 8*(PAR-law.gap-i)+f8, n)
@@ -102,16 +103,13 @@ def _bind(env, mode, estimates, clip, chosen):
         for z, early, live, _ in law.outcomes(h, (i, n), law.reach):
             if live:
                 receipts[law.dates[1], h, PAR, 0, start] = (1, 8*(PAR-law.gap)+f8, k)
-            sizes = (n,) if early else (0,)
-            if live and k:
-                sizes = tuple(q for q, w in ((0, 1-law.priority), (k, law.priority)) if w)
-            for q in sizes:
+            for q, _ in law.purchases(n if early else 0, k if live else 0):
                 paid = start+c8*bool(live and k)+q*(8*(PAR-law.gap-i*early)+f8)
                 for news in (-env.news_move, env.news_move):
                     mark = PAR+news-z*env.informed_move
                     receipts[law.dates[2], h, mark, q, paid] = (-1, 8*(mark-int(mode == "taker"))-f8, q)
     return fw.bind_policy(_dispatch, expected=(env, mode), estimates=estimates, clip=clip,
-                          opening=MappingProxyType(dict(chosen)), receipts=MappingProxyType(receipts))
+                          opening=MappingProxyType(chosen), receipts=MappingProxyType(receipts))
 
 
 @lru_cache(maxsize=256)
@@ -228,16 +226,18 @@ def _loadings(rows):
 
 
 def supplement(env, mode, algorithm, profile):
-    count = {"maker": 7, "taker": 3, "mixed": 21}[mode]
-    cells = {"Time per event": "1 receipt lookup, ≤1 order",
-             "Memory": "2 plans, ≤36 receipt keys, 1 pending",
-             "Offline cost": f"2 access levels × {count} plans × 2 types × 2 waiting costs"}
     law = env.customer_demand
     if not isinstance(law, fw.RoleSession):
+        cells = {"Time per event": "1 eligibility check, 0 orders",
+                 "Memory": "0 appointment tables or live orders", "Offline cost": "0 appointment solves"}
         cells.update({k: "No appointment, zero edge, undefined elasticity"
                       for k in fw.PROFILE_METRICS[15:21]})
         cells["Latency class"] = "none"
         return cells
+    count = {"maker": 7, "taker": 3, "mixed": 21}[mode]
+    cells = {"Time per event": "1 receipt lookup, ≤1 order",
+             "Memory": "≤2 plans, ≤36 receipt keys, ≤1 pending",
+             "Offline cost": f"2 access levels × {count} plans × 2 types × 2 waiting costs, bind supported reports"}
     plan = algorithm(law, env, mode)
     one = policy(law, env, mode, clip=1, estimates=plan.keywords["estimates"])
     small = _summary(_rows(env, mode, one))[0]
@@ -281,6 +281,9 @@ def _residuals(env, mode, estimates, clip, chosen):
     r, v, a = _forecast(env, estimates)
     fee, cost = num(env.maker_fee), num(env.new_cost)
     table = _tables(env, mode, estimates, clip)
+    possible = {h for h, p in ((law.low_access, 1-law.high), (law.high_access, law.high)) if p}
+    if set(chosen) != possible:
+        raise ArithmeticError("opening plan contradicts the access distribution")
     for h, scores in table.items():
         if len(scores) != (1+3*clip*(mode != "taker"))*(1+clip*(mode != "maker")):
             raise ArithmeticError("incomplete seller menu")
@@ -297,6 +300,8 @@ def _residuals(env, mode, estimates, clip, chosen):
                         sale = q*(PAR-a*z+news-int(mode == "taker")-fee)-cost*bool(q)
                         total += p*w*_loss(sale-buy)/2
             yield abs(value-total)
+        if h not in chosen:
+            continue
         optimum = min(scores, key=lambda pair: (scores[pair], pair))
         if optimum != chosen[h]:
             raise ArithmeticError("incorrect price, size or tie rule")
@@ -473,6 +478,47 @@ def _frontier(name, numerator):
             "taker_mixed": compare("taker", "mixed")}
 
 
+@lru_cache(maxsize=6)
+def _access_switch(name, offset):
+    """Compare the mixed plans on either side of each within-region tie."""
+    env = additional_markets()[name]
+    law = env.customer_demand
+    p, b, r = law.toxic, law.costly, law.reach
+    c, d = num(env.new_cost), law.gap-2*num(env.maker_fee)
+
+    def early(z, i, n):
+        return sum(_loss(n*(d+i-env.informed_move*z+v)-c)
+                   for v in (-env.news_move, env.news_move))/2-1
+
+    def late(z, k):
+        return _loss(-c)*(1+law.priority*early(z, 0, k))-1
+
+    def avg(fn, *args):
+        return (1-p)*fn(0, *args)+p*fn(1, *args)
+
+    if name == "Brief opportunity":
+        first, second = ((1, 2), 0), ((2, 2), 2)
+        intercept = avg(early, 1, 2)-r*avg(early, 2, 2)
+        slope = -(1-b)*(1-r)*avg(late, 2)
+    else:
+        first, second = ((1, 1), 1), ((1, 2), 2)
+        intercept = b*avg(early, 1, 1)-b*(1-p)*early(0, 1, 2)-p*early(1, 1, 2)
+        slope = (1-b)*(avg(late, 1)-(1-p)*late(0, 2))
+    access = -intercept/slope+Fraction(offset, 10**6)
+    trial = replace(env, customer_demand=replace(law, low_access=access, high_access=1, high=0))
+    settings = trial.customer_demand
+    expected = _loss(-c)*law.activity*(intercept+slope*access)
+    selected = policy(settings, trial, "mixed").keywords["opening"]
+    if selected != {access: first if offset <= 0 else second}:
+        raise ArithmeticError("mixed access switch or tie order changed")
+
+    def paid(choice):
+        fixed = _bind(trial, "mixed", truth(trial), 2, {access: choice})
+        return _risk(_rows(trial, "mixed", fixed))
+
+    return {"access_switch": (expected, paid(first)-paid(second))}
+
+
 def claims():
     def entry(key, fn, points):
         return dict(points=points, formula=lambda p: fn(**p)[key][0],
@@ -483,12 +529,23 @@ def claims():
     box.append(dict(x16=15, p16=8, u8=4))
     frontiers = [dict(name=name, numerator=d) for name in additional_markets()
                  for d in (0, 13731981, 13731982, 50000000, 55841271, 55841272, 10**8)]
-    checks = ((_verify, cases), (_selection, pairs), (_preference, box), (_frontier, frontiers))
+    switches = [dict(name=n, offset=j) for n in ("Brief opportunity", "Patient sellers")
+                for j in (-1, 0, 1)]
+    checks = ((_verify, cases), (_selection, pairs), (_preference, box), (_frontier, frontiers),
+              (_access_switch, switches))
     return {k: entry(k, fn, points) for fn, points in checks for k in fn(**points[0])}
 
 
 def verification_cases():
     extra = additional_markets()
+    for market in extra.values():
+        for u in (0, 1):
+            law = replace(market.customer_demand, low_access=0, high_access=1, high=u)
+            trial = replace(market, customer_demand=law)
+            keys = policy(law, trial, "mixed").keywords
+            if (set(keys["opening"]) != {u} or (600, u, PAR, 0, 0) not in keys["receipts"]
+                    or any(row[1] != u or (not u and row[0] == 1560) for row in keys["receipts"])):
+                raise ArithmeticError("unreachable access or missing opening in the live plan")
     evaluations = {m: {} for m in fw.MODE_NAMES}
     timing = {m: [] for m in fw.MODE_NAMES}
     for name, env in fw.profile_markets(extra).items():

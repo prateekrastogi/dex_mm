@@ -16293,7 +16293,17 @@ class RoleSession(_ScheduledFIFO):
 
     @property
     def levels(self):
-        return ((self.low_access, 1-self.high), (self.high_access, self.high))
+        """Access reports with positive probability, including a certain zero-access report."""
+        levels = ((self.low_access, 1-self.high), (self.high_access, self.high))
+        return tuple((h, p) for h, p in levels if p)
+
+    def purchases(self, early, late):
+        """Physical fills after an early execution or an attempted late purchase."""
+        if not late:
+            return ((early, 1),)
+        if early:
+            raise ValueError("the same seller cannot both cross and wait")
+        return tuple((q, p) for q, p in ((0, 1-self.priority), (late, self.priority)) if p)
 
     @lru_cache(maxsize=256, typed=True)
     def touch(self, date, mark):
@@ -16444,8 +16454,6 @@ class RoleRound(_ScheduledRound):
 
         rows = []
         for h, ph in law.levels:
-            if not ph:
-                continue
             price, n = send(0, h, law.par, 0, 0)
             i = base-price if n else 0
             cost = c8*bool(n)
@@ -16454,10 +16462,7 @@ class RoleRound(_ScheduledRound):
             k = send(1, h, law.par, 0, cost)[1] if any(b[2] for b in branches) else 0
             for z, early, live, p in branches:
                 attempted = live and k > 0
-                fills = ((0, 1-law.priority), (k, law.priority)) if attempted else ((n*early, 1),)
-                for q, chance in fills:
-                    if not chance:
-                        continue
+                for q, chance in law.purchases(n if early else 0, k if live else 0):
                     paid = cost+c8*attempted+q*(8*(price if early else base)+f8)
                     messages = bool(n)+attempted+bool(q)
                     for news in (-v, v):
