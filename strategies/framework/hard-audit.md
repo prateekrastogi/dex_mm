@@ -3130,6 +3130,91 @@ $$
 $$
 was $1315931376375/35184372088832>0$. Multiply by the products of the two corner interpolation weights and sum. This gives the desired inequality at any interior point, including the products that a single interpolation would miss. Interpolate in $\delta$ up to the meeting of $T$ and $B$, then use $Q\ge0$ thereafter. The four corners required 488 calculator evaluations on 8,896 histories. The ratio defining the boundary is a weighted mean of its corner values with weights proportional to the original corner weights times $L_j$. Its range is $[4661/397950,6973/52290]$. The lower endpoint is the sharp cutoff for a strict advantage everywhere in this rectangle.
 
+### How much does H15 need to know about joint fills?
+
+On Expensive residue mixed, if both dealers know how the two sellers arrive together, being able to reassign the last permission is worth at least $6919/65536$ per visit. This holds for **every** joint distribution of their limits with the given marginals. Keep only the separate fill rates and let the rival know the joint law. Even with randomized opening bids, the best guaranteed difference at the illustrative $p=3/4$ falls to about $-0.09132$. The sign change concerns the difference in risk-adjusted proceeds. Both dealers still have profitable opportunities.
+
+#### A single change in the seller law
+
+Keep the [two-book service](environment.md#two-spot-books-with-a-shared-sale-limit), including independent turnover, allowance, news and separate cash accounts. Replace independence of the two customer limits by a fixed joint law, with independent visits. Use the same pair of potential limits across all bids considered by either dealer. Reaching a price fills the whole submitted size. Neither seller conditions on that size. The dealers know the allowance before bidding and learn both purchases before selling.
+
+At any pair of bids let $a_1,a_2$ denote the two fill probabilities, zero for an omitted order. Let $t$ denote the probability of both. The four masses for neither, A alone, B alone and both are
+$$
+ (1-a_1-a_2+t,\ a_1-t,\ a_2-t,\ t).
+$$
+Their nonnegativity gives $\max(0,a_1+a_2-1)\le t\le\min(a_1,a_2)$. A single uniform draw $U$ attains all upper endpoints at once by filling each bid if $U<a_i$. Replacing $U$ by $1-U$ on B attains all lower endpoints. The same tests at $x,xh,xhr$ produce the required nested seller limits.
+
+Write $V$ for the [optimal continuation](../hard/H15-quoting-two-client-books-against-a-shared-future-disposal-limit.md#4-policy) at the given allowance. Use either the pooled desk or the [binding split](../hard/H15-quoting-two-client-books-against-a-shared-future-disposal-limit.md#cost-of-assigning-the-remaining-units-before-the-next-report), which assigns the remaining units before the qualifying name is reported. For opening sizes $n,m$ define
+$$
+ \Delta_b=V(n,0)+V(0,m)-V(n,m)-V(0,0).
+$$
+Then $\Delta_b\ge0$. Take the optimal sales after a joint fill and retain only the A orders. The single-book problem has the entire allowance and can copy those orders, including any assignment to A before the report. The same holds separately for B. The two contributions add because prices, ticket bills and the two conditional variance charges add. Each single-book optimum is at least its retained contribution and $V(0,0)=0$.
+
+The score from the calculator at independence changes by $-\Delta_b(t-a_1a_2)$. All opening receipts and messages have unchanged expectations. Thus the common draw gives the lowest score for every opening. Optimizing at that draw gives the best guaranteed **own** score, even among lotteries. This statement assumes optimal continuations under the physical inputs.
+
+Cash can move the other way. With one permission and purchases $(2,1)$ on Expensive residue, the pooled desk waits after the double fill. Alone it sells one A early on an A fill or one B early on a B fill. The difference in squared exposure is $5-1-0=4$. The extra charge per unit increase of $t$ is $4\cdot36/32=9/2$. Here $\Delta_b=71/16$, so mean cash actually rises at rate $1/16$. Of 996 conditional bid pairs priced at cap two, the 14 with increasing cash all had these sizes, this schedule and one pooled permission.
+
+**Receipt check.** When the joint law is part of the contract, require positive mass for the recorded pair after intake, including a double miss. Keep both original price codes, sizes and any private random choice in the journal. The published dispatcher checks marginal support under the independent law. On the common draw, Expensive residue mixed with one permission posts far on both books. Either seller alone is impossible. With two permissions it takes A and posts far on B, ruling out B alone. Across the three later dates these exclusions remove 51 statements that otherwise pass, including 11 proposed tickets. Under the reflected draw a double miss is impossible on those same bids. When dependence is unspecified, retain any pair possible under some allowed law. An inconsistency requires reconciliation of actual holdings and all earlier reservations before further dispatch.
+
+The [calculator](profile.py) supplied the separate wallet debits and complete cash histories. Replace only the probability of the purchase pair, preserving each turnover and news outcome. Across both caps, all modes, schedules, allowances and both authority rules, 1,344 conditional openings gave 34,368 positive histories at independence, 27,648 under reflection and 24,768 under the common draw. A separate check of the optimal plans tested 11,776 statements. Imposing joint support excluded 1,649 of them with 504 proposed tickets.
+
+#### The sharp comparison when both dealers know the law
+
+Keep Expensive residue mixed with cap two. The dealer can choose any of 49 opening pairs at either allowance. The marginal probabilities at the ask, near bid and far bid are $x=7/8$, $h_0=21/32$ and $s=4725/8192$. For reproduction, these are the continuation penalties $\Delta_b$ in order of sizes $(1,1),(1,2),(2,1),(2,2)$. A skipped bid has zero penalty.
+
+| Allowance | Pooled | Split |
+|---|---|---|
+| One | $9/4,33/8,71/16,25/4$ | $33/8,33/8,41/8,25/4$ |
+| Two | $0,9/8,9/8,101/16$ | $0,4,3,7$ |
+
+For each allowance the best pooled opening under the common draw guarantees respectively $879157/131072$ and $367323/32768$. Compare these guarantees against each rival's **highest** score, obtained by reflection. For 40 of the 49 openings with one permission and 47 with two, the difference is already at least $G=6919/65536$. The least differences in those groups are $16691/131072$ and $20181/65536$.
+
+For the remaining nine and two openings, copy the two rival prices and submit sizes $(2,b)$ with the pooled sales. Both orders are positive. The same sellers reach the same levels. Evaluate the difference at both endpoints of $t$ and interpolate. All eleven differences are at least $G$. The reflected law attains the bound for both allowances. Both dealers then post far on both books with sizes $(2,b)$. The gain on a double fill is $11/16$ from the table and its probability is $2s-1=629/4096$. The proof applies separately at each allowance and hence at every $p$. It allows the opening to adapt to the specified joint distribution.
+
+#### If only the rival knows the dependence
+
+Consider a single visit. Require H15 to choose a distribution over opening pairs conditional on the allowance but without knowing the seller dependence. An independent private draw selects the actual pair. Give the rival the joint law before choosing its own bids. Neither sees future fills. The same unknown law applies under both allowances. Compare the expected scores at equal capital, allowing all later optimal sales. Here the objective is the largest guaranteed **difference** against the informed split dealer.
+
+Use these three openings. $F$ posts two A and one B far. $D$ posts two of each far. $I$ takes two A and posts one B far. Use $F$ at one permission. At two, choose $I$ with probability $m/p$ when $p>0$ and $D$ otherwise. With $p=0$ the choice at two permissions is irrelevant. The table gives the score of each opening less the best split score at that allowance. The shifted law uses $U$ for A and $(U-x)\bmod 1$ for B. Since every positive B fill probability exceeds $1-x$, its fill interval wraps around zero. The shifted law has the same marginals as the other two. Counting the 8,192 equiprobable ranks gave 4,768 positive paid histories over the additional 196 opening, allowance and authority choices.
+
+| Seller draws | One, $F$ | Two, $D$ | Two, $I$ |
+|---|---:|---:|---:|
+| Reflected | $6919/65536$ | $6919/65536$ | $-12039/16384$ |
+| Common | $16691/131072$ | $-79835/131072$ | $70875/65536$ |
+| Shifted | $40711/131072$ | $-72199/131072$ | $32197/65536$ |
+
+Weight each row by $(1-p,p-m,m)$. The reflected row gives $G-55075m/65536$. It decreases with $m$. Equating it to each of the other rows gives two affine requirements for those rows to do at least as well. Take
+$$
+ m=\max\left(0,\frac{96526p-2853}{331735},\frac{16130p-3839}{35249}\right).
+$$
+These branches meet at $p_0=2853/96526$ and $p_1=293241317/487110144$. The resulting $m$ lies in $[0,p]$ by checking $0,p_0,p_1,1$.
+
+**Why no other dependence can do worse.** Let $z$ be the far–far joint fill probability and $w$ the probability at the A ask and far B bid. Inclusion of the far A event in the ask event gives
+$$
+ 2s-1\le z\le s,\quad x+s-1\le w\le s,\quad 0\le w-z\le x-s.
+$$
+For $F,D,I$ start from their respective reflected **own** scores $562657/65536,798937/65536,371931/32768$. Subtract $(71/16)(z-2s+1)$, $(101/16)(z-2s+1)$ and $(9/8)(w-x-s+1)$ respectively. Every rival submitting both bids has joint mass at least
+$$
+ t_{\min}=\max(0,a_1+a_2-1,z,\mathbf1_{a_1=x} w).
+$$
+Both bids reach at least as often as far bids, and an A taker facing any B bid includes the event used for $w$. Bound the rival's score above by its independent score plus $\Delta_b(a_1a_2-t_{\min})$. On a skipped book keep the independent score.
+
+For a reproducible finite check, intersect the displayed polygon with the lines $z=a_1+a_2-1$ and $w=a_1+a_2-1$ over $a_i\in\{s,h_0,x\}$. Keep every pairwise intersection satisfying the polygon, including its own vertices. This gives 13 distinct points. At each point maximize the rival bound over 49 bids for each allowance. Subtract those two maxima from the corresponding pooled scores and average using the stated weights. At $0,p_0,p_1,1$ the minima are respectively
+$$
+ G,\quad G,\quad -549127975807/15961625198592,\quad -216519497/1155039232.
+$$
+All equal $G-55075m/65536$ at the respective inputs. On each polygon piece every fixed rival bound is affine, so every fixed difference is bounded below by its vertex minimum. This remains true after choosing the best rival. At each vertex use linear interpolation in $p$ on each branch for the result throughout.
+
+**Why another opening lottery cannot improve the bound.** For the first branch use reflection alone. For the second average the reflected and common rows with weight $44317/66347$ on reflection. For the third average the reflected and shifted rows with weight $136593/246743$ on reflection. These weights equalize $D$ and $I$ in the last two comparisons. For each law let the rival optimize knowing that law, even when evaluating an average. Comparing all 49 opening pairs under each allowance gives the following maxima for the uninformed dealer's difference.
+
+| Average used | One permission | Two permissions |
+|---|---:|---:|
+| Reflected only | $G$ | $G$ |
+| Reflected and common | $30655043/271757312$ | $-286376601/2174058496$ |
+| Reflected and shifted | $326161/1654784$ | $-216519497/1155039232$ |
+
+Weight these by $1-p,p$. Each result equals the claimed guarantee on its branch. A lottery averages fixed scores and its worst law can do no better than the displayed average. This proves optimality. The guaranteed difference is positive precisely for $p<245240344/531616945$. At $p=3/4$ take $I$ with conditional probability $33034/105747$ on receiving both permissions. The guaranteed difference is $-421898113/4620156928$. This is the cost of conceding the information advantage under this comparison. The published H15 bids and profiles still assume independent sellers.
+
 ## Individual checks before the tier audit
 
 The following historical counts cover one completed draft check for each of H01–H10, including the last wording review when available. These are historical results. The tier check below tests the edited implementations. The draft checks covered 338 distinct formula families within entries at 2,908 parameter points under the $10^{-6}$ relative test with exact agreement required at zero. The 5,420 additional certificate comparisons tested such details as optimal actions, probability mass and the derivatives of the cash transform. The H08 wording review repeated an identical list of formula checks. Count its 37 families and 291 points once.
