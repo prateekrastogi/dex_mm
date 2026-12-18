@@ -2188,6 +2188,90 @@ For a given path the greatest of these requirements is the maximum of affine fun
 
 **Verification.** A separate forward sum carried signed position, integer mark, wealth and dated statement history through all six appointments. It agreed within $2\cdot10^{-15}$ at 40 and on both sides of each coverage threshold. The [account methods](profile.py) matched the maximum over subsets in 3,643 nonempty order tests. Charging in submission order, every cohort passed at the first multiple of $1/1024$ covering its requirement and failed one unit of that grid lower. After each possible one-sided fill and residual release, the test applied all six mark changes. All 66,162 maintenance comparisons matched, with equality admitted.
 
+### Can H02 lose money at the right fill rates?
+
+All three [Occasional contact policies](../hard/H02-buying-information-with-a-small-firm-quote.md#6-modes) decline the first trade. Their late quotes lose money if enough of the available lots arrive before adverse revisions. This can happen even when the frequencies of zero, one and two available lots are exactly right. The value of buying information then depends on **which frequencies the dealer can verify**.
+
+Use one [diagnostic visit](environment.md#illustrative-diagnostic-presets) with 100 funded units, nominal forecasts and the original first report, news, fee and closing laws. Keep the adverse sign $z$ drawn at inception. Test two different failures of independence in the [late customer law](environment.md#customer-and-depth-law).
+
+* **By report.** After each actual first order and report $y$, keep the full distribution of available depth at each late price. Allow its association with $z$ to vary by order and report. This describes a joint distribution and requires no disclosure of private notices to the next customer.
+* **By type.** Keep the same distribution at each late price before conditioning on any first report. Conditional on $z$, the late supplies are independent of the first choice and its outcome. The first report can now predict depth through the common type. This test allows a change of fill frequency after a particular first report.
+
+For each test let $\alpha$ be the probability of drawing late supplies from an unknown law in that class, using the original independent draw otherwise. The mixture choice is hidden and independent. All prices and sizes must face the same joint law within a test. The table uses $\alpha=1$. Each cell gives **expected cash gain / expected score** in tick-lots. “Original” keeps the orders selected by the [published policy](../hard/H02-buying-information-with-a-small-firm-quote.md#4-policy). “Replanned” chooses the complete plan with the largest guaranteed score. The cash column for that plan uses the same adverse law. The [profile](../hard/H02-buying-information-with-a-small-firm-quote.md#7-profile) remains at $\alpha=0$.
+
+| Market | Mode | Baseline | By report, original | By report, replanned | By type, original | By type, replanned |
+|---|---|---:|---:|---:|---:|---:|
+| Selective | Maker | 1.688577 / 1.302056 | 0.365091 / −0.021431 | 1.177103 / 0.840019 | −2.587994 / −2.828802 | 0.000000 / 0.000000 |
+| Selective | Taker | 1.246959 / 0.835109 | 1.044811 / 0.632960 | 1.044811 / 0.632960 | −0.120019 / −0.450880 | 0.000000 / 0.000000 |
+| Selective | Mixed | 2.700151 / 2.238862 | 1.607378 / 1.146089 | 2.419389 / 2.007539 | 0.333972 / −0.046328 | 1.145984 / 0.815122 |
+| Occasional | Maker | 1.632812 / 1.290039 | −0.992188 / −1.334961 | 0.000000 / 0.000000 | −0.992188 / −1.334961 | 0.000000 / 0.000000 |
+| Occasional | Taker | 0.314453 / 0.116699 | −0.873047 / −1.070801 | 0.000000 / 0.000000 | −0.873047 / −1.070801 | 0.000000 / 0.000000 |
+| Occasional | Mixed | 1.940430 / 1.297729 | −1.137695 / −1.780396 | 0.458232 / 0.084914 | −1.137695 / −1.780396 | 0.000000 / 0.000000 |
+| Deep | Maker | 9.462402 / 9.129150 | 8.897949 / 8.564697 | 8.897949 / 8.564697 | 8.897949 / 8.564697 | 8.897949 / 8.564697 |
+| Deep | Taker | 7.550781 / 7.169922 | 7.191406 / 6.810547 | 7.191406 / 6.810547 | 7.191406 / 6.810547 | 7.191406 / 6.810547 |
+| Deep | Mixed | 9.462402 / 9.129150 | 8.897949 / 8.564697 | 8.897949 / 8.564697 | 8.897949 / 8.564697 | 8.897949 / 8.564697 |
+
+On Occasional contact, only mixed can secure a positive score in the first test. It tries one immediate lot and seeks two by IOC only after an admitted miss. The exact guaranteed score is $22793863/268435456$. Under the second test every mode optimally abstains. On Selective demand, the original mixed approach still earns cash in the second test but fails its risk objective. Declining the late trade after denial raises its guaranteed score to $6837743/8388608$. The mixed dealer still takes two after a confirmed miss. All three Deep concession plans remain optimal.
+
+**Why the first bound is sharp.** At late index $a$, the first and second depth tails have probabilities $r_1=v_a$ and $r_2=3v_a/4$. For a request of size $n$, sum the first $n$ tail indicators to obtain the fill. Given report $y$, at most $\min(\pi_y,r_i)$ of the probability can belong both to the adverse sign and to tail $i$. Under independence this mass is $\pi_y r_i$. By the [paid gain identity](../hard/H02-buying-information-with-a-small-firm-quote.md#what-changes-when-the-first-order-trades), moving probability from favorable to adverse on one additional lot changes its gain by $-2A$. Quantities, ticket probabilities and squared position keep their distributions. Subtract from the baseline cash and score, conditional on the report,
+$$
+2A\alpha\sum_{i=1}^{n}\big[\min(\pi_y,r_i)-\pi_y r_i\big].
+$$
+For an attaining draw use a fresh uniform number on $[0,\pi_y]$ if adverse and on $[\pi_y,1]$ otherwise. Its conditional distribution given the report is uniform on the whole unit interval. Supply lot $i$ at each price if the number falls below its $r_i$. The distant post never gets more size than the nearer one. All tail intersections simultaneously attain their upper bounds. A private lottery over late choices cannot improve this guarantee.
+
+**Why the second bound differs.** Conditional on the adverse and favorable signs, write the two tail probabilities $r_i+t_i$ and $r_i-t_i$. Their fair mixture preserves $r_i$ and $|t_i|\le b_i=\min(r_i,1-r_i)$. For the $i$th additional lot let
+$$
+G_i=D+a-2f-b-c\mathbf1_{\{q=0,i=1\}}
+-\rho J^2[2(q+i)-1].
+$$
+Here $b$ is the taker closing concession from H02. The incremental score on the lot is $G_i-Az$. The late submission charge is independent of depth. The first execution after a flat report also triggers the exit charge, and the last term is the increase of the inventory penalty. Averaging the two signs at posterior $\pi_y$, the conditional score changes by
+$$
+\alpha\sum_{i=1}^n t_i\big[(2\pi_y-1)G_i-A\big].
+$$
+For cash remove the penalty from $G_i$. In the second test the risk charge can change because the distribution of late size at a given price now depends on the report.
+
+On Selective and Occasional, $|G_i|\le A$ throughout the menu for both versions. Thus $t_i=b_i$ minimizes every action's score and cash. Use the preceding uniform construction with cut $1/2$ regardless of the first order or report. It achieves every bound while preserving conditional independence from the first experiment given type. On Deep the inequality can fail. Under that same common law, comparison with every plan still selects no probe followed by the published late order. With no probe the posterior is $1/2$, so this law minimizes that plan's score. It therefore gives both a lower bound attained by the plan and an upper bound for any competitor, including a randomized one.
+
+One diagnostic separates these cases. Under the second assumption the conditional probability of reaching lot $i$ is $r_i+\alpha(2\pi_y-1)t_i$. If an informative report leaves this probability unchanged, it forces $\alpha t_i=0$ for that tail. An order capped at one lot cannot establish that conclusion for the second lot. On a denied test $\pi_y=1/2$, so even observing the full size there cannot reveal this dependence.
+
+#### When does the private size advantage disappear?
+
+Use the [Selective demand neighbour comparison](../hard/H02-buying-information-with-a-small-firm-quote.md#11-neighbours-and-when-to-choose-it) with $1/2\le p\le7/8$, and put $v=xp=15p/16$. For **both** tests throughout $0\le\alpha\le1$, the best mixed plan starts by posting at distance two. A hit ends opening activity. A confirmed miss calls for two immediate lots. Only the action on denial changes. Compare its conditional incremental scores for one near lot, two distant lots and a pass,
+$$
+N=11v/32-1/8-12\alpha\min(v,1-v),\qquad
+D_f=259Rv/128-1/8-21\alpha Rv,\qquad 0.
+$$
+Indeed denial leaves the prior unchanged. The nearer first lot earns $1-1/4-1/8-9/32=11/32$ before the submission fee, and a second would earn $-3/32$ before any extra selection. The distant bid adds one tick per lot, hence $43/32+(3/4)(29/32)=259/128$. Its two tail probabilities sum to $7Rv/4$, each below half. Taking after denial has negative incremental value even before adding dependence. One distant lot loses to two for $\alpha<29/384$. Thereafter the single distant lot already loses against passing since $(43/32-12\alpha)Rv\le(14/32)Rv<1/8$.
+
+The enlarged H09 control can veto either trade, but must choose one common positive size. Its score falls short precisely when $N>\max(D_f,0)$. Otherwise it can choose two lots or pass after denial. The pooled M02 and single-lot M16 restrictions still cost strictly throughout, because the only optimal continuation on a miss is the two-lot IOC and that order never maximizes on denial. These statements compare the permissions in §11.
+
+The near and distant scores start positive, with the near one larger. They reach zero at
+$$
+\alpha_N=\frac{11v-4}{384\min(v,1-v)},\qquad
+\alpha_D=\frac{2331v-1024}{24192v}.
+$$
+A distinct two-lot interval occurs only for $\alpha_N<\alpha_D$. Below $v=1/2$ the sign of $\alpha_D-\alpha_N$ is the sign of $819v-386$. Above it the sign is that of $-3024v^2+3607v-1024$. Thus the two-lot interval exists exactly for
+$$
+\frac{386}{819}<v<\frac{3607+\sqrt{624145}}{6048}.
+$$
+Inside, switch from one lot to two at $N=D_f$, and from two to silence at $\alpha_D$. Outside, switch directly to silence at $\alpha_N$. At equal scores keep all maximizing actions for the comparison. At a triple tie even the pass is optimal.
+
+| Late passive reach $p$ | End of strict private size advantage | First optimal pass on denial |
+|---|---:|---:|
+| $1/2$ | $37/5760$ | $37/5760$ |
+| $3/4$ | $7275/259712$ | $39359/1088640$ |
+| $7/8$ | $643/8832$ | $643/8832$ |
+
+At $p=3/4$ only about 2.80% weight on the adverse coupling is needed to erase the private size advantage. This probability concerns the dependence of late supply on the coming mark. The [report reversal test](metrics.md#how-accurate-must-a-final-report-be) instead corrupts the early evidence.
+
+**Checking the entire range.** Fix a plan. Between changes in the minimum formulas its score is affine in either $v$ or $\alpha$ when the other input is fixed. Each difference is a weighted average of its four corner values. Split the $v$ interval at each interior solution of $r_i=\pi_y$ or $r_i=1/2$ for the late menu. Including endpoints gives
+$$
+15/32,\quad4096/8577,\quad1/2,\quad14565376/23474139,\quad16384/25731,\quad2/3,\quad105/128.
+$$
+At each of these values check both $\alpha$ endpoints and both laws. The 203 plans that skip the test or use distance three trail the proposed plan even with a pass forced after denial, by at least .81512. Each of 196 plans at distance one gains $3285/8192$ by switching to distance two with identical continuations, since the response laws coincide and each hit earns one extra tick. Among the 196 plans starting at distance two, hold each denial decision fixed. The 189 alternatives that change the action on hit or miss lose by at least .18211 against the corresponding proposed actions. These 16,464 comparisons leave only the denial choice above. The switches also agreed with direct maximization at eight values of $p$, including .77549 and .77550 on opposite sides of the upper boundary.
+
+**Checking the settlement.** For each of 309 report and action cases across the nine baseline menus, enumerate the possible depth columns and both nominations, adverse states and news signs. The [shared matcher and funded account](profile.py) charged and settled 6,408 paths back to flat. To check the first bound independently, put the adverse mass in the three depth columns subject to each column capacity and their fixed total. If two columns are strictly inside their bounds, move mass between them in whichever direction does not raise the linear objective until one reaches a bound. Hence checking assignments with at most one interior column suffices. All 1,027 such allocations, counting the separate menus, confirmed the minima. For the second bound use prior mass one half and then multiply by each report likelihood. The 749 extreme allocations for Selective, Occasional and the Deep no-test actions confirmed those minima. Compare all 2,313 complete plans under both constructions. Across the 44 intervals of optimality in $\alpha$ at the ordinary presets, 43,242 score comparisons at endpoints and midpoints confirmed the winning plans and ties.
+
 ## Individual checks before the tier audit
 
 The following historical counts cover one completed draft check for each of H01–H10, including the last wording review when available. These are historical results. The tier check below tests the edited implementations. The draft checks covered 338 distinct formula families within entries at 2,908 parameter points under the $10^{-6}$ relative test with exact agreement required at zero. The 5,420 additional certificate comparisons tested such details as optimal actions, probability mass and the derivatives of the cash transform. The H08 wording review repeated an identical list of formula checks. Count its 37 families and 291 points once.
