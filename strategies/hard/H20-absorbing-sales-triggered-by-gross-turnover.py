@@ -38,17 +38,12 @@ def truth(env):
 
 
 def _forecast(env, estimates):
-    slope, v, a = estimates
-    r = env.customer_demand.reach
-    if slope != env.kappa:
-        root = Fraction(math.isqrt(r.numerator), math.isqrt(r.denominator))
-        if root**2 != r or slope not in (env.kappa/2, env.kappa*1.5):
-            raise ValueError("expected half or three-halves of the physical slope")
-        r = root if slope < env.kappa else root*r
+    slope, v, a = fw.execution_estimates(estimates)
+    r = fw.forecast_reach(env.customer_demand.reach, env.kappa, slope)
     if v not in (env.news_move/2, env.news_move, 1.5*env.news_move) or a not in (
             env.informed_move/2, env.informed_move, 1.5*env.informed_move):
         raise ValueError("unsupported price forecast")
-    return r, num(v), num(a)
+    return r, v, a
 
 
 def _menu(mode, cap):
@@ -65,7 +60,6 @@ def _loss(y):
     return BASE**int(power)
 
 
-@lru_cache(maxsize=256)
 def _tables(env, mode, estimates, clip, *, single=False, blind=False):
     """Work backward. The last two switches give enlarged peer menus for §11."""
     law = env.customer_demand
@@ -97,7 +91,7 @@ def _tables(env, mode, estimates, clip, *, single=False, blind=False):
             tail = {}
             for sold in range(opening+1):
                 due = law.due(burst, sold)
-                pressure = 2-sold+due
+                pressure = law.pressure(burst, sold)
                 cap = 0 if single and opening else min(due, clip-opening+sold)
                 tail[sold] = price((opening, burst, sold), _menu(mode, cap), late)
             allowed = ((i, n) for i, n in _menu(mode, opening)
@@ -156,14 +150,18 @@ def _solve(env, mode, estimates, clip):
 
 
 def policy(state, env, mode, *, clip=2, estimates=None):
-    law = env.customer_demand
-    if (not isinstance(law, fw.ParticipationSession) or mode not in fw.MODE_NAMES
-            or type(clip) is not int or clip not in (1, 2)):
+    if not isinstance(env, fw.Market):
         return ()
-    belief = truth(env) if estimates is None else tuple(estimates)
-    if len(belief) != 3 or any(not fw._band_input(v) or v <= 0 for v in belief):
-        raise ValueError("expected positive reach slope, news and adverse forecasts")
-    plan = _solve(env, mode, belief, clip)
+    law = env.customer_demand
+    if (not isinstance(law, fw.ParticipationSession) or not isinstance(mode, str)
+            or mode not in fw.MODE_NAMES or type(clip) is not int or clip not in (1, 2)):
+        return ()
+    try:
+        # Physical moves are already whole ticks on the market. Normalize outside forecasts.
+        belief = truth(env) if estimates is None else fw.execution_estimates(estimates)
+        plan = _solve(env, mode, belief, clip)
+    except ValueError:
+        return ()
     return plan if state is law else plan(state, env, mode)
 
 
@@ -181,16 +179,23 @@ def _dispatch(state, env, mode, *, expected, estimates, clip, actions, receipts)
             or type(state.sold) is not int or not 0 <= state.sold <= state.opening
             or type(state.stock) is not int or not 0 <= state.stock <= clip
             or type(state.gross) is not int or not 5 <= state.gross <= 9
+            or type(state.omitted) is not int or not 0 <= state.omitted <= 2
             or type(state.due) is not int or not 0 <= state.due <= 2
             or type(state.debit8) is not int or abs(state.debit8) > 8*env.customer_demand.capital
             or type(state.mark) is not int or not 0 < state.mark < 2*PAR):
         return ()
     when = state.source % PERIOD
     key = state if when == state.source else state._replace(source=when, time=when+12)
+    if state.omitted:
+        # Only a fresh, certified final sale is allowed after a confirmed failure.
+        key = env.customer_demand.before_omission(key, env)
     ticket = receipts.get(key)
     if not ticket or not ticket[2]:
         return ()
-    side, price, n = ticket
+    if state.omitted:
+        side, price, n = -1, state.mark-int(mode == "taker")-env.maker_fee, state.stock
+    else:
+        side, price, n = ticket
     return (fw.QuoteIntent(side, price, n, good_through=state.source+55),)
 
 

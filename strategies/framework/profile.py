@@ -174,7 +174,7 @@ class Grid:
     def fee_bound(self, side, reservation, fee):
         side = _side(side)
         base, step = self._all_in_grid(side, fee)
-        value = reservation if isinstance(reservation, Fraction) else Fraction(_decimal(reservation))
+        value = _native_ratio(reservation) if isinstance(reservation, Fraction) else Fraction(_decimal(reservation))
         index = (value - base) / step
         return math.floor(index) if side == 1 else math.ceil(index)
 
@@ -852,7 +852,8 @@ class Market:
         if isinstance(self.customer_demand, (DeliverySession, CarrySession, ClientSession,
                                              PairSession, ExitScoreSession, ImpactSession,
                                              CompetitionSession, RaceSession, PremiumSession,
-                                             _TwoLevelCustomer, InterestSession, ParentSession, RoleSession)):
+                                             _TwoLevelCustomer, InterestSession, ParentSession,
+                                             RoleSession, ParticipationSession)):
             # A replacement market is a cache key too. Enforce the physical grid
             # before a Boolean or float can compare equal to an admitted count.
             news, adverse = _count(self.news_move), _count(self.informed_move)
@@ -860,9 +861,11 @@ class Market:
                 if news % 2 or 3*news+2*adverse > 32:
                     raise ValueError("the repurchase mark must be on the bounded tick grid")
             elif isinstance(self.customer_demand, (ImpactSession, RaceSession, PremiumSession,
-                                                   _TwoLevelCustomer, InterestSession, ParentSession, RoleSession)):
-                if not 1 <= news <= 32 or not 1 <= adverse <= 32:
-                    raise ValueError("expected whole-tick revisions between one and 32")
+                                                   _TwoLevelCustomer, InterestSession, ParentSession,
+                                                   RoleSession, ParticipationSession)):
+                cap = 16 if isinstance(self.customer_demand, ParticipationSession) else 32
+                if not 1 <= news <= cap or not 1 <= adverse <= cap:
+                    raise ValueError(f"expected whole-tick revisions between one and {cap}")
             elif isinstance(self.customer_demand, (PairSession, ExitScoreSession, CompetitionSession)):
                 cap = 256 if isinstance(self.customer_demand, PairSession) else 64
                 if not 1 <= news <= 64 or not 1 <= adverse <= cap:
@@ -16148,6 +16151,25 @@ class ParticipationSession(_ScheduledFIFO):
     def due(burst, sold):
         return min(4, (5+2*burst+sold)//2)-2
 
+    def pressure(self, burst, sold):
+        return 2-sold+self.due(burst, sold)
+
+    def before_omission(self, close, env):
+        """Recover the prior release when no later trading took place."""
+        stage = close.omitted
+        if (stage not in (1, 2) or close.source != self.dates[3] or close.due or not close.stock
+                or close.touch != self.touch(3, 0, close.mark)):
+            return None
+        burst = (close.gross-5-close.sold)//2
+        if abs(close.mark-self.par+env.informed_move*self.pressure(burst, close.sold)) != env.news_move:
+            return None
+        # Matching the complete earlier receipt also verifies the fixed counter,
+        # actual opening, disposal, stock, charges and admissible transfer report.
+        when = self.dates[stage]
+        due = self.due(burst, close.sold) if stage == 2 else 0
+        return close._replace(source=when, time=when+12, due=due, mark=self.par,
+                              touch=self.touch(stage, due, self.par), omitted=0)
+
     @property
     def transfers_law(self):
         return ((0, 1-self.transfers), (1, self.transfers))
@@ -16175,15 +16197,13 @@ class ParticipationSession(_ScheduledFIFO):
 
 def participation_preset(name, *, news, adverse, fee=.125, cost=.125, **inputs):
     law = ParticipationSession(**inputs)
-    v, a = _count(news), _count(adverse)
-    if (not 1 <= min(v, a) <= max(v, a) <= 16
-            or any(not _reported_number(x) or not 0 <= x <= lim or (8*_band_number(x)) % 1
-                   for x, lim in ((fee, 8), (cost, 1)))):
-        raise ValueError("expected bounded integer moves and charges in eighths")
+    if any(not _reported_number(x) or not 0 <= x <= lim or (8*_band_number(x)) % 1
+           for x, lim in ((fee, 8), (cost, 1))):
+        raise ValueError("expected bounded charges in eighths")
     base = _inventory_service_market(maker=fee, taker=fee, message=cost, decision=3600.)
     return replace(base, name=name, customer_demand=law, capital_mark=law.par, half_spread=3.,
                    size_benchmark=2., size_at_depth=2, size_law=((2, 1.),),
-                   kappa=-log(float(law.reach)), news_move=v, informed_move=a,
+                   kappa=-log(float(law.reach)), news_move=news, informed_move=adverse,
                    informed_probability=1., signal_rate=0., reversion=0., dislocation=0.,
                    snapshot_interval=60., message_window=60., observation_delay=12.,
                    effect_delay=12., max_messages=1, max_orders=1)
@@ -16202,6 +16222,7 @@ class ParticipationWindow(NamedTuple):
     touch: Touch
     pending: tuple = ()
     secured: bool = False
+    omitted: int = 0  # Final release only. Confirmed unsent disposal (1) or second purchase (2).
 
 
 class ParticipationVisit(NamedTuple):
@@ -16309,7 +16330,7 @@ class ParticipationRound(_ScheduledRound):
                     left = opening-sold
                     second = send(2, opening, burst, sold, left, after)
                     orders = first, sale, second
-                    pressure = 2-sold+law.due(burst, sold)
+                    pressure = law.pressure(burst, sold)
                     for later, k in law.fills(second, law.reach):
                         paid = debit(after, second, later, law.par-law.second-second[0], 1)
                         stock = left+later

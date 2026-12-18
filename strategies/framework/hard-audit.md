@@ -4584,6 +4584,71 @@ At zero inclusion the best free plan bids and sells two at distance two for eith
 
 The [calculator](profile.py) replayed 1,424 settlements for 90 endpoint policies. A separate calculation checked six points on the reporting triangle using 180 histories, weighting each branch by its chosen disposal role. The overhang check caught a test that had counted a sale of two as two new releases. Replacing the quantity by the indicator in the release identity reconciled all marks and payments. The original service requires a complete counter. To apply a changed rule, record both volume totals, the inclusion evidence and the settled debit, reserve all confirmed purchases and use the actual pressure at closing. An unexplained missing print still requires suspension.
 
+### How can H20 close after a missed order?
+
+A confirmed omission and an unfilled order both leave stock unchanged. Only a submitted order consumes its charge. This distinction can block the last sale. On Balanced transfers taker suppose the initial purchase succeeds, the two transfers occur and the instructed disposal never leaves the sender. The dealer still has two shares at a debit of 131,059 eighths. Gross volume is seven. The newly released share goes to a backup dealer since the two-lot limit is full. At 8186 the closing IOC has a net floor of 8184.875. Subtracting the closing ticket and opening debit gives $-51/4$. The original dispatcher lacked this closing receipt.
+
+A lost second purchase can matter too. On Costly disposal taker, multiply the news forecast by $3/2$ and the pressure forecast by $1/2$. At any of the three slope settings the dealer buys one, keeps it after the two transfers and tries to buy one more. If that instruction never leaves, the debit stays at 65,458 eighths. The marks 8181 and 8191 give $-5/2$ and $15/2$ on a one-share sale. Each event has probability $5/16$ before observing the transfers, conditional on suppressing that later instruction.
+
+**Reconstruction.** Stop taking new stock from the first confirmed failure. Only a separately authorized last sale can proceed. The [sender](../hard/H20-absorbing-sales-triggered-by-gross-turnover.md#5-algorithm) identifies the missed date. After an unsent disposal, $R=K=0$ and $N=B$. After an unsent new bid, $K=0$ with the actual $R$ and $N$. In either case the remaining quantity, opening, signed debit and final gross count identify the earlier release. Restore its date, due quantity, pre-news mark and outside touch, then require an exact match to a positive instruction in the original table. Independently require the closing book, zero due and
+$$
+ |S-P+a(2-R+N)|=v.
+$$
+This reuses the legal pre-submission records. It adds no receipt keys. An unacknowledged transmission, partial fill or omitted final sale still freezes the account. The [experiment with continued intake](metrics.md#what-if-the-disposal-instruction-never-leaves) grants a separate right to trade after the failure.
+
+Use three markets, modes and submission costs $0,1/8,1$, both caps and 27 joint forecasts. For these 1,458 plans the ordinary law had 15,982 rows and 27,764 distinct statements within plans. An unsent opening always left the account flat. Of 5,832 unsent second purchases only 14 left stock. All 4,328 missed positive disposals required a sale. The earlier lookup recognized 880 of the 4,342 sales, all with free messages. With the missed date certified every required sale passed, also on 8,684 shifted reports. All 96,318 combinations of statement and omission code matched independent support. The handler refused 288,954 malformed codes and 43,420 damaged closing statements.
+
+For an additional test on Balanced transfers, include every feasible positive opening fill and each possible missed disposal or missed second bid with stock left, even off the optimal path. Vary the fee over $0,1/8,8$ and ticket cost over $0,1/8,1$. Test both news signs. The 3,528 final releases include 1,296 after a completed sale of one share out of two. Every sale agreed, 17,640 changes to debit, gross, due or mark were refused, and 56,448 repeated calls took at most .115584 ms each.
+
+### Does it matter if H20 loses two appointments together?
+
+In Balanced transfers taker, keep the opening and final sale available. At the two intervening dates suppose a positive ticket can fail before submission. Learn of a failure only on attempting the order. A confirmed failure costs nothing, ends further intake and leaves only independent authority to close. A silent decision discloses no information about availability. Let the probabilities of no failure in the two slots, only the later slot unavailable, only the disposal slot unavailable and both unavailable be $w_0,w_L,w_D,w_{DL}$. This joint law is independent of transfers and news.
+
+Compare opening with two, disposing of both and buying $1+B$ against waiting to buy $B$. The [cash equation](../hard/H20-absorbing-sales-triggered-by-gross-turnover.md#cash-channels-and-growth) gives the following gains. Where four gains appear use equal weights, one for each transfer report and news sign.
+
+| Plan and service | Gain per visit | Expected loss factor |
+|---|---|---:|
+| Two, both slots work | $-5/4,19/4,-7/2,17/2$ | $\ell_0\simeq .914023710970$ |
+| Two, late slot alone fails | $-3/4$ | $\ell_L\simeq 1.048183917989$ |
+| Two, disposal fails | $-43/4,5/4,-51/4,-3/4$ | $\ell_D\simeq 1.540344087127$ |
+| Wait, late slot works | $0,0,-5/2,7/2$ | $\ell_W\simeq .993167161776$ |
+| Wait, late slot fails | $0$ | $1$ |
+
+Use the exact average of $(127/128)^{8Y}$ before comparing. Buy two at the opening precisely if
+$$
+ \ell_0 w_0+\ell_L w_L+\ell_D(w_D+w_{DL}) < \ell_W(w_0+w_D)+w_L+w_{DL}.
+$$
+At equality waiting has the earlier opening ticket. With no chance of a later submission, simply keep cash.
+
+**Verification.** For each opening $Q=0,1,2$ and report $B$, enumerate disposal sizes $R=0,\ldots,Q$ and subsequent purchases $K=0,\ldots,\min(B+\mathbf1_{R>0},2-Q+R)$. The sale guard always admits positive sizes here. Taker fills are certain on submission, so after each report a complete continuation needs only one such pair. Failure of a positive disposal cancels the later decision. For $B=0,1$ the counts are $(1,2),(3,5),(5,6)$ respectively, giving $2+15+30=47$ plans. The calculator reproduced 188 conditional cash laws on 752 histories. The comparison plane cuts three edges of the probability simplex. Starting at $w_0=1$ and moving toward failure only at the late slot, only at disposal or at both, the respective failure fractions at equality are .621574540925, .126362567496 and .127756324317. At the four pure laws and three cuts, all 329 comparisons put the stated winner at or below its competitor. Each loss is affine in the weights, proving the comparison on both sides. A lottery cannot improve it. The second cut recovers the [disposal availability threshold](../hard/H20-absorbing-sales-triggered-by-gross-turnover.md#how-reliable-must-the-disposal-appointment-be) of .87363743 when the last intake is protected.
+
+**Identical marginal reliability.** Give each slot failure probability $p$ with overlap $z$. Substitute weights $(1-2p+z,p-z,p-z,z)$. For $p=1/8$ the two-share plan wins above $z\simeq .112272615311$. Independent failures give it loss 1.006987530632, simultaneous failures .992313757990. Waiting gives .994021266554 in either case. A failure of the later slot does no additional damage after an unsent disposal. As failures coincide more often, the dealer gets more opportunities to complete both orders.
+
+Even the sign of mean gain can depend on the overlap. For two shares the three conditional means are $17/8,-3/4,-23/4$. Thus the mean is $(17-86p+23z)/8$. At $p=1/4$ it turns positive above $z=9/46$, with mean $-49/128$ under independence and $5/32$ under common failure. Waiting still minimizes expected loss for every feasible overlap at that failure rate.
+
+### Can better reach worsen H20 shortfall?
+
+On Balanced transfers in mixed mode take the physical $r$ from .81 to .82 and use correct forecasts. Post for two at distance two. A miss gives another bid only with transfers, for one at distance two. After a fill and transfers sell both immediately, then post for two at distance two. The choice that changes is the sale after a fill **without** transfers. Sell both immediately through a threshold $r_*$, then offer both at distance one. After either successful sale on this branch bid for one at distance one.
+
+With an immediate sale the visit earns $25/8$ on a late miss, $38/8$ or $86/8$ on a late fill. A successful post adds two ticks. A missed post leaves both shares, no further supply and gains $-39/8$ or $57/8$. Set $b=127/128$. Conditional on this branch, subtract expected loss for the immediate sale from that for the post to obtain
+$$
+ \Delta(r)=(rb^{16}-1)\left[(1-r)b^{25}+r(b^{38}+b^{86})/2\right]
+                 +(1-r)(b^{-39}+b^{57})/2.
+$$
+The endpoints give .000412937350 and $-.003182109179$. The affine derivative is negative at both. The unique zero satisfies $.811153538823<r_*<.811153538824$. The initial loss difference is $r^2\Delta(r)/2$. The smaller distance takes equality.
+
+To prove the other actions remain optimal, freeze each proposed continuation and price all alternatives at every node. At most three fill decisions contribute factors of degree at most two in $r$. Recover each gap from seven equally spaced evaluations including the endpoints. With $t=100r-81$ solve the seven linear equations for coefficients of $\binom6k t^k(1-t)^{6-k}$, $0\le k\le6$. Dividing by $(1-t)^6$ inside the interval gives powers of $t/(1-t)$, so the basis is independent. Its weights are nonnegative and sum to one. Outside the contested comparison all 742 coefficients of the 106 gaps exceed .00215884. Backward induction proves the stated policies throughout. This used 1,022 prices. A further 438 comparisons and 180 paid histories agreed at the endpoints, .811, .812 and the two bounds after 90 bisections.
+
+Before the switch the worst gain is $-1/4$ with mass $(1-r^2)^2/2>.05$ from missing both bids. Above it, holding both shares through bad news after the missed disposal creates a worse outcome of $-39/8$ with mass $p=r^2(1-r)/4$. This is the only new losing outcome. The worst five percent contain that entire mass and take the balance from $-1/4$. The signed hourly shortfall becomes $-1/4-20p(37/8)$. As the sale changes, mean rises from about 5.66347 to 5.83985, probability of loss rises from .229507 to .260571 and shortfall falls from $-.25$ to $-3.12340$. The loss objective is continuous at the switch.
+
+At the two decimal bounds for $r_*$, daily probability of loss changes from about $9.994\cdot10^{-14}$ to $1.353\cdot10^{-8}$. The signed daily shortfall in tick-lots falls from 82.47430 to 81.23551. Integer convolution at these bounds, .811 and .812, for both fixed policies at each whole hour through 24 gave 192 distributions. The passive sale had higher probability of losing and worse shortfall in each paired comparison. The calculator reproduced the selected daily values with returns normalized by 327,680.
+
+**Input precision.** The much tighter bisection bounds round to the same float and give the same reported slope .20929792241089448. On a two-share holding with debit 131,027 eighths and gross five, the exact rational reaches still select different net sale prices, 8190.875 and 8191.875, in either order of preparation. Each dispatcher rejected the other market. Store the actual reach in the market even if the reporting interface only prints the slope.
+
+A different problem affected forecast inputs. The high slope of Balanced transfers is about .193615563413. Its half-precision representation expands to .193603515625. The expansion failed on its own and could issue a bid after the low-precision input primed the cache. Across 108 pairs from three markets, modes and slopes, two caps and two short precisions, the revised procedure refused 432 unsupported calls in both input orders and admitted the subsequent 216 prescribed forecasts. Direct cash enumeration matched 18,162 scores at 7,290 nodes and 5,436 histories.
+
+The shared fee grid now converts fixed-width integer components of fractions before division. Otherwise an unsigned buy limit one tick below the ask can wrap when computing its distance from that ask. In 856 submissions of 214 tickets using four integer representations the earlier verifier failed on 344. All now passed, and all 428 changes by a sixteenth of a tick were refused. The two sides, three prices, 65 possible fees, three offsets and four representations gave 4,680 further grid checks. After this correction the individual run passed 329,008 timed decisions with maximum elapsed time below .080 ms, 612 formula comparisons and 864 fixed-start comparisons within 1.574 standard errors. Both generated sections reproduced.
+
 ## Individual checks before the tier audit
 
 The following historical counts cover one completed draft check for each of H01–H10, including the last wording review when available. These are historical results. The tier check below tests the edited implementations. The draft checks covered 338 distinct formula families within entries at 2,908 parameter points under the $10^{-6}$ relative test with exact agreement required at zero. The 5,420 additional certificate comparisons tested such details as optimal actions, probability mass and the derivatives of the cash transform. The H08 wording review repeated an identical list of formula checks. Count its 37 families and 291 points once.

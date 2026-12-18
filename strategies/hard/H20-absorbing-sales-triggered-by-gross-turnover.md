@@ -121,6 +121,9 @@ The [reference policy](H20-absorbing-sales-triggered-by-gross-turnover.py) prepa
 
 ~~~text
 prepare before enrollment for each permitted clip and mode
+    require whole physical movements on the declared grid
+    normalize forecasts before matching a saved policy
+    accept each estimate only at its nominal, half or three-halves value
     seed every new-child state with both close outcomes
     evaluate A3 on all affordable tickets and store the minimizing action
     evaluate A2 for each Q and B with the sale guard
@@ -152,11 +155,18 @@ on dated book and account snapshot
     charge c once on submission, even if there is no subsequent trade
 
 on timer or invalid evidence
-    stop on an overdue send, unresolved receipt or broken service
+    stop ordinary orders on an overdue send, unresolved receipt or broken service
+    after proof of a withheld positive disposal or second bid, prohibit further intake
+    only at the last appointment with independent closing authority
+        verify final time, zero due, book, fixed count and one of the two closing marks
+        match the unchanged account to the earlier release and its positive instruction
+        on success sell all remaining stock at the normal closing reservation
     freeze pending reservations until final reconciliation
     mark any open stock and prevent renewal until flat and funded
     at a clean close record all cash and the new endpoint, release enrollment
 ~~~
+
+Set the integer field `omitted` to zero on ordinary releases. Use 1 or 2 only at the close when the journal proves that the intended disposal or second bid respectively never left the sender. Require no subsequent trades by this account, the complete outside count, an empty pending set and fresh certification. Reconstruct the [earlier statement](../framework/hard-audit.md#how-can-h20-close-after-a-missed-order) with its date, touch, due amount and pre-news mark. Match its gross volume, purchases, sales, debit and stock exactly. A missing first bid leaves no stock to close. Missing the final sale freezes the remaining stock. Never infer non-submission from a zero debit or missing acknowledgement.
 
 Use signed debit equal to submission costs plus actual purchase expenditures less actual sale proceeds, including actual fees, in eighths. It may be negative after a profitable sale. Do not floor it at zero. The opening report has $Q=R=0$, due two. At disposal due is zero and $B=(V_o-5)/2$. At the last fixing use $B=(V_o-5-R)/2$. At close due is again zero and the counter remains fixed. Check every field as a whole integer in its stated units, the exact touch and both depth counts. Deduplicate using the original event identifier. A second message with different terms on that identifier suspends service. Repeated snapshots within a minute never grant a new instruction. No other book update, trade, funding event or timer causes an order.
 
@@ -428,13 +438,13 @@ Measure $D$ from signed changes in dealer stock and reconcile it with $2-R+N$. O
 
 A seller can pay for a second intake without paying enough for the risk it leaves. On Balanced transfers taker at the control, both reports induce a two-lot disposal. Buy one more after no transfers and two after transfers. Thus $D=1+B$, $q=1+B$, $E[Dq]=5/2$ and $M=17/8$. Increasing actual pressure from one to two ticks per lot with those orders unchanged gives $M'=-3/8$. Raising the common fee from one eighth to four eighths takes $2(3/8)E[H]=21/8$ from $M$, also making it negative. Stop new service if the recomputed paid edge is nonpositive, the protected position is unavailable, the loss mandate is violated or the required forecast cannot be identified.
 
-**Unsent disposal.** Keeping a sale unfilled can change the next order even if the first purchase has already completed. On Balanced transfers mixed the chance of carrying two into the news is .38623810. In a separate [omission test](../framework/metrics.md#what-if-the-disposal-instruction-never-leaves), suppress just the intermediate sale, certify no order or charge and rebind the final bid to the resulting stock and count. The two-share probability doubles to .77247620. Expected gain falls from 7.80112 to .46902, and expected loss factor rises above one. An uncertain acknowledgement does not establish this counterfactual. Follow the suspension rule in §5.
+**Unsent disposal.** Keeping a sale unfilled can change the next order even if the first purchase has already completed. On Balanced transfers mixed the chance of carrying two into the news is .38623810. In a separate [omission test](../framework/metrics.md#what-if-the-disposal-instruction-never-leaves), suppress just the intermediate sale, certify no order or charge and rebind the final bid to the resulting stock and count. The two-share probability doubles to .77247620. Expected gain falls from 7.80112 to .46902, and expected loss factor rises above one. This test restores the right to buy with a fresh plan. The ordinary recovery rule allows only the final sale. The [joint availability test](../framework/hard-audit.md#does-it-matter-if-h20-loses-two-appointments-together) prices that restriction when either later order can fail. An uncertain acknowledgement does not establish this counterfactual. Follow the suspension rule in §5.
 
 The service assumes firm cutoffs, sufficient independent counterparties, full execution at a reached level, no other qualifying flow, and a closing mark with a stable overhang response. A new participant inside the spread, price-time loss, changed denominator, related parties, counter rollback, partial fill or missing backup breaks at least one identity. Halt on any such discrepancy. If a closing buyer disappears or the venue stops, the two-lot claim may be illiquid. The bounded model cannot price an unbounded suspension. An asset that can be borrowed, a shared hedge or a second venue would alter the feasible actions and costs. This service never assumes the power to force a trade or recycle volume.
 
 **Resources.** A timed check on Python 3.9 used one process and 4,984 inputs including later hours, both valid and rejected records and changed forecasts. An initial run recorded one late rejection at 11.705292 ms for negative stock. After an explicit early position check, 79,744 calls had median .005334 ms and maximum 4.039167 ms. Preparation including imports, cases and forecast plans took 1.099 s or less and peak memory was under 159 MB in that run. A separate check rejected an impossible disposal report in 14.018875 ms. After checking all integer domains before lookup the complete [individual run](../framework/metrics.md#checking-the-participation-dispatcher) took at most .065375 ms over 329,008 calls. The targets are 10 ms per decision, 8 GB working memory and 30 minutes on eight cores for offline work. These observations give no worst-case scheduling guarantee. Require the independent send cutoff. No decision needs sub-millisecond access.
 
-**Forecast errors.** Change one estimate to one half or three halves. For the reach slope take the positive square root of $r$ or its product with $r$. The three presets have rational square roots. For news and response multiply the price input directly. Re-solve the full guard and action table, then use physical reach, volume, marks, quantities and charges for execution. All 63 full-cap control and separate-error cases retain positive mean. An error can raise mean by admitting a riskier set of trades, or alter the role of the order sent. With Costly disposal and a halved adverse response the taker policy loses access to the useful intermediate sale after the transfer pair. It holds the opening stock through pressure and gives up the later purchase. Its edge falls from .0045225694 to .001875 per second. An unchanged ticket still undergoes the same physical evaluation.
+**Forecast errors.** Change one estimate to one half or three halves. For the reach slope take the positive square root of $r$ or its product with $r$. The three presets have rational square roots. For news and response multiply the price input directly. Re-solve the full guard and action table, then use physical reach, volume, marks, quantities and charges for execution. All 63 full-cap control and separate-error cases retain positive mean. An error can raise mean by admitting a riskier set of trades, or alter the role of the order sent. With Costly disposal and a halved adverse response the taker policy loses access to the useful intermediate sale after the transfer pair. It holds the opening stock through pressure and gives up the later purchase. Its edge falls from .0045225694 to .001875 per second. An unchanged ticket still undergoes the same physical evaluation. A [disposal price switch](../framework/hard-audit.md#can-better-reach-worsen-h20-shortfall) can improve the objective while sharply increasing the probability of a daily loss. Keep the physical reach exact even when two inputs give the same displayed slope.
 
 <!-- robustness:begin -->
 
