@@ -3286,6 +3286,145 @@ f(l),\quad f(l)+(h-l)f'(l)/3,\quad f(h)-(h-l)f'(h)/3,\quad f(h).
 $$
 The four weights are nonnegative and sum to one. For each claimed strict ordering all four coefficients had the same strict sign on each piece, apart from the final mixed versus maker comparison, which is affine with the crossing above. At a control switch use the actual tie rule before comparing moments.
 
+### Why can a better spot price make H07 skip both customers?
+
+Take the two-lot dealer on Reliable immediate depth, with sellers on both books. As the spot concession $g=g_B$ rises from six ticks to seven, the maker drops its bid for the A perpetual and sends **neither** opening order. Mixed does the same from twelve to thirteen. No input to the A book has changed. An early A purchase can rule out a more valuable B order at the next appointment through the cost of carrying both positions.
+
+Keep the other [customer inputs](environment.md#customers-in-two-correlated-assets) at each illustrative preset. The [solo cash test](../hard/H07-internalizing-one-clients-risk-with-another-assets-customer.md#3-formal-problem) requires
+$$
+ g>\max_{z>0}\{a+2f+1-e(z)+(c+c/p_B(z))/n\}.
+$$
+The maximum is strictly between three and four in every case. Across both sizes and all modes the 54 tests at one through three ticks rejected admission. Four through 32 give 522 admissible cases. The [wallet calculation](metrics.md#how-long-can-the-customer-books-run-on-the-two-opening-balances) leaves P1 unchanged. On B1 each filled customer lot adds a tick of cash per tick of $g$ and each bid needs less money. At $g=4$ the largest 720-hour need is $16{,}400.625+719(42.75)=47{,}137.875$ in the two-lot Reliable taker case, below 114,688 of opening cash. The worst one-lot need is 38,583.75. All 211,584 local order histories across the grid matched the funding formulas when reserving the whole purchase before a possible miss.
+
+**The quantity that must increase or stay constant.** Let $J(g)$ be the [optimized score](../hard/H07-internalizing-one-clients-risk-with-another-assets-customer.md#4-policy). For a fixed rule on directions and holdings, move every limit with the customer price and keep its code. Allocation probabilities, closing quantities and variance charges stay fixed. Its score is affine with slope equal to the expected number of B **customer** lots, excluding restoration. Write $b(g)$ for that quantity under the chosen rule. Evaluate the old rule one tick higher and the new one one tick lower. Optimality gives
+$$
+ b(g)\le J(g+1)-J(g)\le b(g+1).
+$$
+No such ordering follows for A volume, for the probability of sending an opening order, or for trading gain before the risk charge. Across 504 adjacent steps the score always rose. Expected customer volume on A fell 48 times and rose twice. Mean gain fell three times, all on Reliable immediate depth.
+
+| Mode and lots | Increase in $g$ | First codes when both clients sell | Mean gain before and after | Variance charge before and after |
+|---|---|---|---:|---:|
+| Maker, two | 6 to 7 | $(2,0)$ to $(0,0)$ | 42.01750 to 40.15903 | 15.90741 to 12.99974 |
+| Mixed, two | 12 to 13 | $(2,0)$ to $(0,0)$ | 58.71361 to 58.65152 | 16.84422 to 14.67354 |
+| Maker, one | 22 to 23 | $(2,2)$ to $(0,1)$ | 42.71975 to 41.87402 | 17.03704 to 15.20996 |
+
+In the first two rows the probability of submitting any first order drops from one to $3/4$. On a hit of the two-lot A bid, holdings enter the second date at $(2,2)$ instead of $(0,2)$. Only the next pair of directions $(-1,+1)$ changes expected B quantity between these holdings. Maker would have offered to buy B with probability of execution $49/128$ but now abstains. Mixed moves from taking with probability $27/32$ to posting with probability $49/128$. The respective reductions in expected B lots given the A hit are $2(49/128)/4=49/256$ and $2(27/32-49/128)/4=59/256$. Multiply by the A hit probability $147/256$ to obtain the slope disadvantage of bidding for A.
+
+Substituting the two continuation tables into the first pair's value gives the following conditional differences, bid for A less wait, on the intervals in the first two rows.
+$$
+ \frac{6274817-921984g}{8388608},\qquad
+ \frac{109345015-8881152g}{67108864}.
+$$
+Both select silence at equality. For the one-lot maker the advantage of $(0,1)$ over $(2,2)$ is $[-320377191+503316480(g-22)]/2^{32}$ on $[22,23]$. The smaller A code wins this tie too. Fractional thresholds locate a switch between legal prices.
+
+To check all competitors, intersect each last-date action's affine inequalities against every other feasible pair, at every holding and direction. On the resulting common intervals replace the continuation by its winning line and repeat at the first date. Check boundary choices in A then B code order. The optimized scores have 391 affine pieces across the 18 families. The 350 last-window and 70 first-window ties all fall between whole ticks. At the permitted prices independent pricing matched all 20,880 stored choices, including 2,088 opening pairs.
+
+**Why the Sharpe rate can fall too.** For the old codes let $N_B$ be the realized number of B customer lots and $Y$ the hourly trading gain. Put $m=E[Y]$, $V=\operatorname{Var}(Y)$, $b=E[N_B]$, $U=\operatorname{Var}(N_B)$ and $K=\operatorname{Cov}(Y,N_B)$. Repricing by $x$ changes the gain to $Y+xN_B$. Its variance is $V+2xK+x^2 U$, strictly positive because conditional news remains random on a filled position. Differentiate the ratio of mean to standard deviation. Clearing the positive denominator gives the sign of
+$$
+ bV-mK+x(bK-mU).
+$$
+Sum the first two moments of $N_B$ and its product with the conditional trading gain over the two allocation windows. The news innovations have zero conditional mean given those allocations. In every one-tick step the expression was positive at both endpoints and hence throughout. Directly reevaluating the old rule at the next tick gave the same means and variances.
+
+Against those repriced instructions, optimizing the score improved Sharpe 127 times, preserved it 359 times and reduced it 18 times. Four reductions outweighed the price benefit. Three coincide with the mean declines. In the fourth, the two-lot mixed dealer on Reliable immediate depth from five to six ticks, the rate per square-root second went from .021118 to .021605 on repricing and down to .020788 on reoptimization. Mean hourly trading gain rose from 43.833 after repricing to 44.489 after changing the codes, while variance rose from 1,143.40 to 1,272.30.
+
+#### How much of the advantage comes from trading two lots?
+
+Use the [funded neighbour comparison](metrics.md#when-does-a-second-paying-customer-justify-joint-pricing) from par. At equal opening capital H07 mixed pays to restore its positions. Each comparison dealer receives a free final mark and can optimize its permitted opening holdings. M10 can serve A only after a B fill. M11 has spot access alone. H06 can short A without the usual preceding purchase. In the two-lot comparison grant M10 up to two B lots and replace the short-only alternative by either P1 direction within the two-lot band from flat.
+
+The entries below give the inclusive integer ranges of $g$ where H07's score **strictly exceeds all three upper bounds**. Outside a range, a more permissive comparison dealer can score higher. This alone cannot establish that the original neighbour can do so.
+
+| Market | One-lot H07, M11 allowed two | One-lot H07, M11 limited to one | Two-lot H07, expanded alternatives |
+|---|---:|---:|---:|
+| Overlapping risks | 5–7 | 5–32 | 4–32 |
+| Reliable immediate depth | 11–29 | 11–32 | 6–32 |
+| Patient spot customers | 6–12 | 6–32 | 4–32 |
+
+Every lower cutoff inside the grid comes from A alone. Each upper cutoff inside the grid comes from M11's extra B size. For large $g$, put $p=\max(x_B,u_B)$, equal to $7/8,27/32,11/16$ respectively. The one-lot dealer can fill both windows in either direction, earning a slope $2p$. Starting with two shares and trading two lots, a first hit blocks a second order in the same direction, an event of probability $p/2$. This gives $2p+2p(1-p/2)=4p-p^2$. That is also H07's eventual two-lot slope. For example, on Patient the one-lot score minus the two-lot M11 bound is $23861/2048-(231/256)g$ from 11 through 32. The gap changes from $1685/2048$ at 12 to $-163/2048$ at 13.
+
+Recompute the two backward maxima for each grant and take the best permissible initial portfolio. Check the charge independently by squaring the expected positions, including their covariance term, then adding the two conditional allocation variances before multiplying by $v^2/64$. This works since the two allocations are independent given the orders and directions. The two calculations agreed on all 174 H07 scores. At each of 87 market and price settings, the original menus allow 19 rival starting portfolios across the three comparisons. The variations add 17 more, one for M10, fifteen for the one-lot M11 and one for the unrestricted A dealer. All maxima and maximizing portfolios agreed across these 3,132 starts.
+
+**A comparison with actual closing bills.** Keep H07's two endowed shares, both spot directions, fees and mandatory restoration. Suppress A entirely. Optimize the B order from each permitted holding with the same recursion, setting the A hit probability to zero. At equal size H07 always wins, by at least 4.17382 for one lot and 6.39062 for two. Against one-lot H07, two-lot B alone wins from 8, 30 and 14 ticks respectively. On Patient at 13 it scores 19.04126 against 19.21143, although the free-exit bound already exceeds H07 there. The shared dispatcher and matcher reproduced these constrained choices and scores in 156,544 histories. Even if B alone may choose one or two lots separately at each appointment, the three cutoffs against one-lot H07 stay unchanged. Against two-lot H07 this flexible B alternative still trails by at least 6.36683.
+
+#### When does the choice of holding period change the mode?
+
+Start with two shares marked at par. A dealer minimizing the chance of a loss chooses **three different modes** at one hour, two hours and one day in six of the 174 market, size and price settings. All six involve one lot. On Reliable immediate depth at $g=4$ the differences are as follows.
+
+| Mode | One hour | Two hours | One day | Mean cash in the worst 5% of days |
+|---|---:|---:|---:|---:|
+| Maker | .206736 | .093739 | $4.956\cdot10^{-10}$ | 375.31 |
+| Taker | .164514 | .087072 | $8.138\cdot10^{-9}$ | 367.47 |
+| Mixed | .173535 | .074492 | $1.118\cdot10^{-9}$ | 389.89 |
+
+Taker minimizes the one-hour risk. Mixed takes the lead after two hours. Maker has the lowest daily loss probability, even though mixed earns more in its worst 5% of days. The last column takes a fraction of the probability at the cutoff to make exactly 5%. Positive values mean the average in that tail is still a gain.
+
+Across the full grid use mixed except at the listed ticks. Rank the continuing Sharpe using squared hourly means divided by hourly trading variances, since all means are positive and the time units agree. The other two columns use the marked distribution from par.
+
+| Market and lots | Highest Sharpe | Lowest daily loss | Highest daily lower 5% mean |
+|---|---|---|---|
+| Overlapping risks, one | Maker 4–8 | Maker 4–9 | Maker 4–7 |
+| Overlapping risks, two | Maker 5–6 | Maker 5–6 and 8 | Maker 5–6 |
+| Reliable immediate depth, one | Maker 4–5, taker 14 and 19 | Maker 4–8 | Taker 14 |
+| Reliable immediate depth, two | Always mixed | Always mixed | Always mixed |
+| Patient spot customers, either | Always mixed | Always mixed | Always mixed |
+
+The mode with the smallest daily loss probability differs from the Sharpe winner seven times and from the winner on lower-tail mean nine times. The largest penalized score selects mixed throughout. Comparing modes on that score alone misses fourteen changes of preference under daily strict loss.
+
+To compute losses, let $D(z)=E[z^{8Y}]$ for trading gain $Y$ and $B(z)=E[z^{8Y+16X}]$ for the last hour, using the **same** trades and terminal spot displacement $X$. The endowed shares carry through each intervening reset. For opening displacement $X'$ the [marked distribution](metrics.md#endowment-and-terminal-loss) after $N$ hours in eighths is
+$$
+ z^{-16X'}D(z)^{N-1} B(z).
+$$
+Sum coefficients at strictly negative powers. The terminal mark enters only once, while trading gains accumulate. Counting the endowment in every independent hourly factor changes both the exposure and the ranking problem.
+
+In the six settings with three different winners, check every whole hour through 24. Taker wins the first hour and mixed wins from the second until maker takes over. In Overlapping risks at $g=8$ maker first wins at hour 8. In Reliable immediate depth at $g=4,5,6,7,8$ the first maker wins occur at hours 10, 8, 12, 20 and 21 respectively. In the last case maker and mixed at hour 21 have strict loss probabilities $1.0316090\cdot10^{-10}$ and $1.0316542\cdot10^{-10}$. Adding the zero masses gives $1.0425234\cdot10^{-10}$ for maker and $1.0408256\cdot10^{-10}$ for mixed. Counting break-even as a loss would delay the switch to hour 22. The calculator reproduced all 432 strict probabilities for these six cases, three modes and 24 horizons to relative error below $1.16\cdot10^{-14}$.
+
+#### Which order causes a higher chance of losing money?
+
+Hold the instructions fixed and couple the same directions, allocations and news at each price. Each filled B customer lot adds the increase in $g$ to terminal wealth. Loss can only fall or stay fixed, and the average of the worst 5% cannot decrease. With reoptimization, strict loss from par rises on 13 of the 504 one-tick steps at one hour, twice at two hours and twice at one day. The worst 5% daily mean declines on precisely the three steps where the hourly mean fell.
+
+Both daily loss increases occur on Reliable immediate depth at two lots. To isolate each change, move the customer limits to the new prices. Use either the old or new code at **each** point where they differ. Rebuild the list of reachable states and the closing instructions after each change. Reusing the old callback would carry the wrong price checks. Every combination below stays inside the position and funding limits.
+
+| Mode and change | Old daily loss | At new price with old opening | At new price with new opening | Fully optimized daily loss |
+|---|---:|---:|---:|---:|
+| Maker 6 to 7 | 3.8492 | 1.3979–1.6066 | 5.0675–5.8122 | 5.8122 |
+| Mixed 5 to 6 | .90485 | .20924–.36333 | 1.8591–3.0008 | 2.2700 |
+
+Multiply the four probability columns by $10^{-10}$. The ranges include every combination of the later changes. For these two sets of alternatives the opening switch alone determines whether loss exceeds the old value.
+
+* **Maker.** The later change is from $(0,2)$ to $(0,1)$ when holding $(-2,2)$ with two customers buying. Repricing alone raises the lower-tail mean from 658.24 to 681.70. Canceling the opening A bid alone after repricing takes it down to 619.62. Changing both decisions leaves 619.33. The optimized score still increases from 27.15268 under the repriced old instructions to 27.15928.
+* **Mixed.** When both customers buy, $(3,2)$ becomes $(1,3)$. The dealer posts on A and sells immediately on B. Changing this opening alone at six ticks raises the loss probability from $2.727\cdot10^{-11}$ to $2.467\cdot10^{-10}$. With all three later changes too, the worst 5% daily mean **improves** from 683.47 at five ticks to 708.83 at six. An increase in the chance of a negative day can coexist with a higher average over a much larger tail.
+
+The exact daily calculation used at most 48,593 groups of at most 304 decimal digits, with each base larger than the total integer weight. A second check on the four maker and sixteen mixed combinations moved the lowest exponent of $D$ to zero. With $Q=D^{23}$, differentiating gives $D Q'=23 D' Q$. Equating coefficients gives $Q_0=D_0^{23}$ and
+$$
+ jD_0 Q_j=\sum_{r=1}^j(24r-j)D_r Q_{j-r}.
+$$
+Restore the shift and combine cumulative counts and first moments of $Q$ with the jointly marked final hour. The two methods agreed on strict loss and the lower mean. Across these two price changes, the other two mean declines and the taker example below, the shared order and settlement rules reproduced both cash laws for all 32 combinations, covering 74,064 histories.
+
+To separate A from B, also test $(3,3)$ and $(1,2)$ as the mixed opening against all eight combinations of later orders. Changing B alone gives a daily loss probability of $3.4575$–$5.4992$ in the table's units. Changing A alone gives $.11841$–$.21820$. All 16 combinations with an **immediate spot sale** exceed the old loss probability. All 16 with a passive spot sale stay below it. Changing A to a passive sale dampens the increase. Optimize the continuation before ranking the two A instructions. The difference in score between $(1,3)$ and $(3,3)$ is $-88797/2^{29}$ with all old continuations and $242943/2^{30}$ with all new ones.
+
+#### How can one new B purchase reverse a two-hour loss comparison?
+
+On Reliable immediate depth, take two lots in taker mode. Raising $g$ from 22 to 23 changes a single entry. When both customers sell at the first appointment, the dealer switches from silence to $(0,3)$. The extra expected gain conditional on the pair is $523619/32768$. The extra variance charge is $508275/32768$. The dealer earns a net improvement of $959/2048$ on that pair. For each starting mark, reprice first and then update the rule in both hours.
+
+| Previous displacement $X'$ | 22 ticks | 23 with old rule | 23 with new rule |
+|---:|---:|---:|---:|
+| $-24$ | .00030596 | .00028805 | .00096748 |
+| 0 | .00517985 | .00478718 | .00608604 |
+| $+24$ | .03961432 | .03656381 | .03434240 |
+
+From par, using the new rule only in the first hour lowers the loss probability to .00415431. Changing the last hour too raises it to .00608604. One event accounts for 92.84% of that net increase. In hour two both direction pairs are $(+1,+1)$, the new opening B buy fills and both B innovations are negative. Its probability is
+$$
+ (1/4)^2(27/32)(1/2)^2=27/2048.
+$$
+Holdings are now $(0,4)$, which prevents another buy in B. No A trade occurs. Each B move is $-12$. The two purchased units earn $2(23-24-1-2f)-2c=-19/4$ after restoration. The two original shares lose another 48 from par. The last hour therefore contributes $-211/4$ to the two-hour sum after canceling the intermediate marks.
+
+The first hour's trading gain is below $211/4$ with probability $3635101591/2^{34}$. Multiplying by the event probability gives .00278953. To price the same event under the old rule, still draw the potential B allocation at the first appointment but leave the order unsent. Sum the first-hour probabilities below the negative of each resulting final payment, weighted by the same event branches. This gives .00099603, accounting for .00179350 of the .00193173 increase. With a previous displacement of $+24$, resetting the initial two shares costs 48 and moves the cutoff. The net direction of the comparison changes. Across the nine possible opening marks, 83 of the 504 steps show both signs of the one-hour change in loss probability. At two hours the count is 22.
+
+**Checks for the concession grid.** An independent principal ledger matched the shared matcher on 1,610,832 weighted histories, including directions, orders, holdings, final B displacement and all eight cash channels. Independent convolution agreed on the strict-loss and zero masses for 9,396 combinations of plan, starting mark and horizon. The four continuing cumulant rates matched the exact fractions rounded to binary64. From par at one hour and the largest positive opening displacement at two hours, the fixed-start mean and transforms differed from direct sums by less than $1.56\cdot10^{-15}$ in absolute value. Test wealth tilts $\pm .0008,\pm .0016,\pm .0024,\pm .0032$, all four signed pairs $(\pm .002,\pm .0045)$ for wealth and price, the mean and strict loss.
+
+Number market, size, mode and concession combinations from zero in table order by market, then size one before two, maker before taker before mixed, and 1 through 32 ticks including rejected entries. Use $85700000+4i$ and $85700002+4i$ for plan index $i$. At 131,072 paths, nine of 1,044 experiments exceeded three standard errors. The largest deviation was 3.624. Repeating those with seed increased by one and 524,288 paths put them within 2.524. All 14,616 accepted comparisons were within 2.949 standard errors.
+
+All 522 daily laws assign positive probability to zero. Strict loss ranges from $8.116\cdot10^{-46}$ to .103064. The shared calculator agreed with the exact coefficients within $3.99\cdot10^{-14}$ relative error in loss probability and $1.14\cdot10^{-10}$ tick-lots of absolute error in the lower 5% mean. The small probabilities here come from the distribution calculation. The short simulation trials cannot resolve such rare days.
+
 ### Can H07 depend on both customers filling together?
 
 A dealer can get each hit probability right and price the pair incorrectly. On [Reliable immediate depth](environment.md#customers-in-two-correlated-assets) the first one-lot mixed decision to sell A and buy B can move from two immediate orders to a deep B bid and back to two immediate orders. Neither the displayed prices nor the covariance of price news change.
