@@ -851,14 +851,14 @@ class Market:
             object.__setattr__(self, "size_at_depth", _count(self.size_at_depth))
         if isinstance(self.customer_demand, (DeliverySession, CarrySession, ClientSession,
                                              PairSession, ExitScoreSession, ImpactSession,
-                                             CompetitionSession, RaceSession)):
+                                             CompetitionSession, RaceSession, PremiumSession)):
             # A replacement market is a cache key too. Enforce the physical grid
             # before a Boolean or float can compare equal to an admitted count.
             news, adverse = _count(self.news_move), _count(self.informed_move)
             if isinstance(self.customer_demand, DeliverySession):
                 if news % 2 or 3*news+2*adverse > 32:
                     raise ValueError("the repurchase mark must be on the bounded tick grid")
-            elif isinstance(self.customer_demand, (ImpactSession, RaceSession)):
+            elif isinstance(self.customer_demand, (ImpactSession, RaceSession, PremiumSession)):
                 if not 1 <= news <= 32 or not 1 <= adverse <= 32:
                     raise ValueError("expected whole-tick revisions between one and 32")
             elif isinstance(self.customer_demand, (PairSession, ExitScoreSession, CompetitionSession)):
@@ -18020,11 +18020,9 @@ class PremiumSession(_ScheduledFIFO):
 
 def premium_preset(name, *, news, adverse, fee=.125, cost=.125, **inputs):
     law = PremiumSession(**inputs)
-    news, adverse = _count(news), _count(adverse)
-    if (not 1 <= min(news, adverse) <= max(news, adverse) <= 32 or
-            any(not _reported_number(x) or not 0 <= x <= 16 or (8*_band_number(x)) % 1
-                for x in (fee, cost)) or cost > .75):
-        raise ValueError("expected integer shocks and charges in eighths within the margin reserve")
+    if (any(not _reported_number(x) or not 0 <= x <= 16 or (8*_band_number(x)) % 1
+            for x in (fee, cost)) or cost > .75):
+        raise ValueError("expected charges in eighths within the margin reserve")
     base = _inventory_service_market(maker=fee, taker=fee, message=cost, decision=7200.)
     return replace(base, name=name, customer_demand=law, half_spread=1.5, size_benchmark=2.,
                    kappa=-log(float(law.reach)), informed_move=adverse, news_move=news,

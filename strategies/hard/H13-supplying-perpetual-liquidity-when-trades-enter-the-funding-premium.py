@@ -38,14 +38,10 @@ def truth(env):
 
 
 def _forecast(env, estimates):
-    slope, v, a = estimates
-    r = env.customer_demand.reach
-    if slope != env.kappa:
-        root = Fraction(math.isqrt(r.numerator), math.isqrt(r.denominator))
-        if root**2 != r or slope not in (env.kappa/2, env.kappa*1.5):
-            raise ValueError("require exact half or three-halves slope")
-        r = root if slope < env.kappa else root*r
-    return r, num(v), num(a)
+    slope, v, a = fw.execution_estimates(estimates)
+    if min(slope, v, a) <= 0:
+        raise ValueError("positive slope, innovation and selection estimates required")
+    return fw.forecast_reach(env.customer_demand.reach, env.kappa, slope), v, a
 
 
 def _continuation(env, mode, forecast, key, j):
@@ -91,13 +87,14 @@ def _solve(env, mode, estimates, clip):
 
 def policy(state, env, mode, *, clip=2, estimates=None):
     law = env.customer_demand
-    if (not isinstance(law, fw.PremiumSession) or mode not in fw.MODE_NAMES
-            or type(clip) is not int or clip not in (1, 2)):
+    if (not isinstance(law, fw.PremiumSession) or not isinstance(mode, str)
+            or mode not in fw.MODE_NAMES or type(clip) is not int or clip not in (1, 2)):
         return ()
-    belief = truth(env) if estimates is None else tuple(estimates)
-    if len(belief) != 3 or any(not fw._band_input(v) or v <= 0 for v in belief):
-        raise ValueError("expected positive reach slope, volatility and markout")
-    plan = _solve(env, mode, belief, clip)
+    try:
+        belief = fw.execution_estimates(truth(env) if estimates is None else estimates)
+        plan = _solve(env, mode, belief, clip)
+    except ValueError:
+        return ()
     return plan if state is law else plan(state, env, mode)
 
 
@@ -522,6 +519,36 @@ def verification_cases():
             obj = evaluations[mode][name] = experiment(env, mode, trace=record)
             if name not in extra:
                 timing[mode].append((obj["model"].observe(0, env), env))
+    env = extra["Wide concession"]
+    law = env.customer_demand
+    # A near two-lot fill gives an immediate-versus-wait threshold of 3v²=221.
+    view = fw.PremiumWindow(2340, 2352, 1, PAR, law.touch(1, 1, PAR), 2, 3, 78, secured=True)
+    mark = PAR+6
+    close = fw.PremiumWindow(3660, 3672, 1, mark, law.touch(2, 1, mark),
+                             1, 0, 0, secured=True, settlement=(1, 1, 11))
+    omitted = close._replace(position=2, settlement=(1, -1, 35))
+    short = np.float32(8.582929)
+    for v, code in ((short, 1), (float(short), -1), (short, 1)):
+        bound = policy(law, env, "mixed", estimates=(env.kappa, v, 1))
+        if (fw.PremiumRound._order(env, "mixed", 1, view, bound(view, env, "mixed")) != code
+                or bool(bound(close, env, "mixed")) != (code == 1)
+                or fw.PremiumRound._order(env, "mixed", 2, omitted, bound(omitted, env, "mixed")) != 0):
+            raise ArithmeticError("forecast changed a premium ticket or authorized a stale receipt")
+    for step in (-1, 0, 1):
+        a = Fraction(61, 32)+Fraction(step, 1024)
+        action = policy(view, env, "mixed", estimates=(env.kappa, 8, a))
+        if fw.PremiumRound._order(env, "mixed", 1, view, action) != (1 if step > 0 else -1):
+            raise ArithmeticError("incorrect premium decision at an exact tie")
+    for invalid in (True, 0, -1, math.inf, "7", None):
+        if policy(law, env, "mixed", estimates=(env.kappa, invalid, 1)):
+            raise ArithmeticError("invalid forecast admitted")
+    for field in ("news_move", "informed_move"):
+        for invalid in (True, float(getattr(env, field)), 0, 33):
+            try:
+                replace(env, **{field: invalid})
+            except ValueError:
+                continue
+            raise ArithmeticError("invalid premium movement admitted")
     return dict(definitions=definitions(), additional_markets=extra, unavailable={},
                 evaluations=evaluations, timing=timing, claims=claims(), prepare=gc.collect)
 

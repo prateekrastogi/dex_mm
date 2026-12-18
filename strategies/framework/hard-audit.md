@@ -3651,6 +3651,45 @@ Both denominators are positive. The derivative numerators are $2480$ and $2866$,
 
 At the illustrative Thin sample inputs these thresholds are $234/379$ and $1015/1753$. For example at cap two, comparing every common order with separate reductions after each report gives a score advantage of $106491/262144$ at zero and $506891/1540096$ at $13/94$, falling to zero at $1015/1753$. Divide by the common capital of 73,728 to compare mandates. Even though mixed continues to lead the three modes, sufficiently frequent outside trading removes the reason to pay for earlier volume on this service.
 
+### When does H13 sell before funding?
+
+In [H13 §4](../hard/H13-supplying-perpetual-liquidity-when-trades-enter-the-funding-premium.md#4-policy) take Wide concession, mixed, two lots permitted and the physical reach forecast. After one prior lot and a near two-lot fill the first average is $(96-2\cdot9)/3=26$. Waiting funds two contracts at $35/32$ each. Selling one immediately at a concession of nine funds the other at $11/32$. The sale costs another message and removes one adverse move and three units of squared exposure. Write $T=\hat v^2$. Its conditional advantage over waiting is
+
+$$
+ -9-\frac34+\frac{70-11}{32}+\hat a+\frac{3T}{32}
+ =\frac{3T+32\hat a-253}{32}.
+$$
+
+At $\hat a=1$ this changes sign at $221/3$. Using the unrounded bills $26/24$ and $17/48$ would put the switch at 74. A passive reduction at the true switch trails waiting by $41/128$. To include the competing openings, score each of the six positive price and size choices with each of the three reductions, and include silence. Each score is affine in $T$ with slope $-p\,E[(z-e)^2]/32$ for opening probability $p$. Comparing the 19 lines at $460/7$, $221/3$ and $691/7$ verifies the following on the two intervening open intervals by interpolation.
+
+| Prior volume | Below the switch | Above the switch | Best score at the switch |
+|---:|---|---|---:|
+| 1 | Near two, wait | Near two, sell one immediately | $10043/6144$ |
+| 8 | Far two, sell one immediately | Far two, sell one immediately | $64143/65536$ |
+
+At equality wait wins the tie after the near fill. A test using exact rational inputs takes $\hat v=8$, $\hat a=61/32$. The two near plans score $617/512$ each. Moving $\hat a$ by $1/1024$ either way moves the conditional advantage by exactly that amount.
+
+A short float printed as 8.582929 and its widened value printed as 8.582928657531738 compare equal as binary numbers. Squaring the two published decimals puts the first above $221/3$ and the second below it. Before normalizing the forecast, whichever plan was prepared first determined both responses. Both preparation orders now give the intended sale and wait. Keep the chosen map through settlement. The waiting map rejects a legitimate one-lot close with receipt $(1,1,11)$. Both maps accept $(1,-1,35)$ on two lots as the sale might have been withheld locally.
+
+Under the physical move of seven the affected branch has mass $(1/4)(13/16)(7/8)=91/512$. Conditional cash takes two equally likely values, $-35/16,413/16$ with waiting and $-67/32,381/32$ with the immediate sale. The other paths pay $-3/4$ with mass $4279/8192$ and $-9/8,103/8$ with mass $2457/16384$ each. These masses agree with the shared calculator. The sale lowers mean cash by $20111/16384$ and physical score by $3367/8192$ per visit. Its smaller adverse outcome lowers the expected negative part by $273/32768$. Strict loss probability stays at $12471/16384$ for one visit. Convolving the five atoms twelve times on the $1/32$ grid gives a one-day loss probability of 4.8831072% for waiting and 5.6675900% for selling. Neither sum has a zero atom. Smaller losses on the affected visits come with smaller gains available to cover the many missed openings.
+
+### What does an H13 closing receipt prove?
+
+For a positive residual $q$, the receipt and position determine how many lots filled and how many left early. Two remaining require $(z,e)=(2,0)$. For one remaining, apply the monotone cap and rounding in §4 at the extreme concessions $5\le g+i\le10$ and $1\le b+j\le9$.
+
+| Prior volume | One opened and none sold, unit debit in 32nds | Two opened and one sold, unit debit in 32nds |
+|---:|---:|---:|
+| 1 | 57–61 | 11–18 |
+| 8 | 96 | 44–50 |
+
+The ranges are disjoint. The opening **price** remains ambiguous. For fixed gaps, mode, side, mark, position and receipt, two compatible histories differ in cash by $(i-i')z$, at most four ticks. To check sharpness, enumerate both prior volumes, each positive opening and each allowed early order and supported fill leaving $q>0$. Group by gaps, mode, $n,j,q,32F_e$. Across the 32 gap pairs and three modes, 1,984 histories give 1,268 distinct records. Of these, 256 admit multiple prices at the cap and 272 do so below the cap through rounding. The full four ticks occur in 124 groups. These counts cover legal tickets before optimization.
+
+For example, on Thin sample mixed with $n=8$ and signed mark change $-3$, take two at five and wait under forecast multipliers $(3/2,1/2,1/2)$ for slope, volatility and markout. Cash is $10-6-6-1/2-1/4=-11/4$. The ordinary plan posts two at seven. After a fill and a confirmed omission of its early post, cash is $5/4$. Both plans close two on $(8,-1,96)$. A transmitted early post that expired unfilled instead gives $(8,0,96)$ and $9/8$. The debit alone cannot recover the execution ledger.
+
+Finally take each of the 54 single forecast changes with the two-lot limit and present its actual statements to the nominal plan. Count a statement once per changed plan and stage. Of 194 post-fill statements, 38 lose an order, eight gain one and four change the order. Of 396 nonflat final statements, 84 lose the required close. Another 32 produce the same close despite different opening prices. With a confirmed local omission of a planned reduction, 56 of 208 final statements lose the close. These are counts of distinct inputs, without probability weighting. Retain the original execution records and the prepared plan even when a recalibration appears to leave the ending inventory unchanged.
+
+The full individual check passed 379,872 timed decisions with a maximum of 6.910 ms rounded up, 405 formula comparisons and 864 simulation comparisons. The baseline and robustness tables reproduced unchanged.
+
 ### What if H14 owns a fee unit it cannot spend yet?
 
 Separate **owned D** from **spendable D**. On Scarce refill mixed, if just over $37/1200$ of successful interim purchases are locked through the next customer, the preferred opening changes from taking one for D to posting two for cash. The extra unit can still save a terminal purchase. Its invoice and ownership survive the lock.

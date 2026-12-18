@@ -115,6 +115,9 @@ The [Python policy](H13-supplying-perpetual-liquidity-when-trades-enter-the-fund
 ```text
 prepare(environment, role, K, forecasts):
     validate role, funding rule, quote grid, service clock, wallet and K
+    require both physical revisions to be integer ticks in 1,...,32
+    read positive forecast moves as exact ratios or their published decimals
+    resolve the nominal, half or three-halves slope before preparing decisions
     for n in (1,8):
         record silence with score 0
         for each legal i in order, then z = 1,...,K:
@@ -122,7 +125,8 @@ prepare(environment, role, K, forecasts):
             compute the allowed V_j at key, keeping first maximizer early[key]
             add (i,z) with score A(i,z)
         opening[n] = first maximizer
-    bind immutable plan to environment, role, forecasts and K
+    bind immutable plan to environment, role, normalized forecasts and K
+    retain that plan and its fill journal through final reconciliation
 
 at the new visit after the flat settlement:
     verify fresh reset, available reserve, calendar, zero exposure and no orders
@@ -178,7 +182,7 @@ on validation failure:
 
 **Closing receipt.** Before the last statement the field `settlement` is empty. At closure it holds three integers $(n,j,32F_e)$ from the completed period. The live sample fields are both zero. The earlier volume has positive mass only for $n=1$ when $u>0$ or $n=8$ when $u<1$. A positive opening fill requires $x>0$ and, at a passive price, $h>0$ since $r>0$. For $q>0$ the selected opening must have filled in full. Recover $y=z$ from the original $n$ and the bound plan. A reduction executed exactly $z-q$ lots. Check the corresponding unit bill from §4, in the original orientation even for a short. The same live book and residual can arise from different original samples with different funding debits.
 
-Use $j=-1$ for a deliberate wait or a confirmed local failure to submit the selected reduction. Both leave $q=z$ and the second sample empty. An expired post still has $j=0$ and incurs a message. A submitted immediate reduction has $j=1$ and must have removed one contract under this law. Missing confirmation cannot certify a local failure. The account adapter must reconcile order identifiers, the original $n$ and the actual debit before securing the statement. The callback tests compatibility with that record. It cannot authenticate a substitution of another possible history.
+Use $j=-1$ for a deliberate wait or a confirmed local failure to submit the selected reduction. Both leave $q=z$ and the second sample empty. An expired post still has $j=0$ and incurs a message. A submitted immediate reduction has $j=1$ and must have removed one contract under this law. Missing confirmation cannot certify a local failure. The account adapter must reconcile order identifiers, the original $n$ and the actual debit before securing the statement. The callback tests compatibility with that record. A [closing receipt](../framework/hard-audit.md#what-does-an-h13-closing-receipt-prove) identifies the traded quantities once the residual is known. Two supported histories with the same receipt can differ by four ticks in cash. Book the opening at the actual execution price. It cannot authenticate a substitution of another possible history.
 
 A dealer order cannot appear twice at once. Opening has no predecessor and each next release follows confirmed completion or expiry of the previous ticket. The only paths to a positive $y$ involve an executed customer trade. A successful early reduction decreases it by one and no subsequent execution can reverse it. If $y=1$ and that trade succeeds, the fixing can still change, but the dealer has zero eligible units. The next order quantity is zero. On the supported clock the final customer or protected immediate order fills the entire residual. Signed quantity returns to zero before reset. These invariants allow evaluation by independent visits even though the bill itself has memory within a visit.
 
@@ -415,6 +419,8 @@ Read $g,b$ on the delivered ladder relative to the simultaneous mark. Estimate $
 ## 10. Limits and failure modes
 
 A frozen service loses money if $xH<cB$. When $R>0$, an increase in markout greater than $M/R$ at fixed activity and fees is enough on its own. If every unit closes early, $R=0$ and this particular exposure disappears. The dealer can still lose through missed openings and an unavailable second bid. In [the missed reduction experiment](../framework/metrics.md#what-if-the-early-reduction-is-missed) an independent lost second release with probability above $166/273$ makes the Early buyer taker map lose cash. Its baseline score advantage over silence does not insure its callback.
+
+Prepare a revised forecast for the next flat visit. Even a [change in reported precision](../framework/hard-audit.md#when-does-h13-sell-before-funding) can switch an immediate reduction to a wait and invalidate the resulting one-lot close under the new plan. If the original plan is unavailable, reconstruct it only from the recorded settings and independently confirmed fills. Keep the account locked while verification is incomplete.
 
 On an unexplained quantity, late order, duplicate statement, funding discrepancy, unsupported mark or unresolved margin event, lock the account against further openings. Keep the maximum pending fill and fee exposure reserved. Seek authoritative confirmation and cancel any still-live unexecuted risk-increasing order. Require the cancellation acknowledgment or confirmed expiry. A delivered reduction must agree with the selected first price, quantity and signed amount. If an actual residual survives and its funded final appointment remains valid, reduce only that confirmed quantity under the existing mandate. A maker cannot silently substitute an immediate exit. If final service fails, retain the position, continue marking and paying funding, and transfer responsibility to the account's exception procedure. The renewal calculation ends there. The profiles make no valuation claim for liquidation or further trades after this failure.
 
