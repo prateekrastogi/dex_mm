@@ -3921,6 +3921,144 @@ For each word pair, use the [ticket mean](../hard/H09-online-insurance-against-a
 
 **Checks.** On Shallow mixed, an independent sum over 65,536 word pairs matched the stopped laws. The [order reader](profile.py) checked 640 openings and 5,120 signed reductions, including both exits after a full fill. All those reductions were withheld on removing genuine clearance. The baseline matched 1,390 hourly outcomes. At $s=1/2,1/3,1/4$, direct enumeration of first failures with the actually observable weights matched the paid moments and both inverse probability calculations for all nine policies. The current ladder and the previous stream's validation retained separate identities throughout.
 
+### When does a better second customer make H10 buy more spot?
+
+Vary the [later P1 discount](environment.md#a-hedge-supplier-that-reprices-the-next-offer) $b$ over every whole tick from 1 to 32. Keep the other inputs of Slow refill, Narrow response and Costly delay respectively. Start with mixed at cap two and $x=3/4$. The second customer can supply **one** contract. An initial sale of two therefore gives the first spot purchase a different purpose from an initial sale of one.
+
+Fix the codes and sizes at each stage, short position, spot holding and supplier premium. The P1 limit follows the customer discount. The extra cash for one more tick is exactly the internal fill $w$. Risk charges stay fixed. Thus every fixed policy gives an affine score of slope $Ew$. The optimum is a maximum of these lines. In particular the optimal expected internal fill cannot decrease. To verify this without differentiating, take two discounts $b_1<b_2$ and add the two optimality inequalities, each comparing with the other ticket map. The result is $(b_2-b_1)(E_2w-E_1w)\ge0$. There is no corresponding monotonicity rule for first spot volume.
+
+**First purchase after two sales.** Consider mixed at cap two near its change from a two-lot to a one-lot first spot post at code 1. A one-lot contact always leaves one short uncovered. Two lots leave it uncovered on one quarter of contacts. At that inventory, using the [last hedge value](metrics.md#what-is-a-second-hedge-date-worth), write
+$$
+\bar G=G(0)-[G(0)-G(H)]\,(1-\rho)^2 .
+$$
+The internal IOC wins around each switch, with contact probability $U_2$. One fewer share saves one tick and two fees, costs $R$ on each of the two news dates if left unhedged and opens the internal opportunity at cost $c$. An internal fill earns $b$ and releases the second $R$. A miss retains the last spot opportunity. The difference in score between asking for one and asking for two is therefore
+$$
+\frac{3p_A}{4}\,[1+2f-2R+U_2(b+R)-c+(1-U_2)\bar G].
+$$
+For the rival limited to one successful date, set $\bar G=0$. The right to top up after a miss moves the change to a smaller discount by $(1-U_2)\bar G/U_2$. At equality request one.
+
+| Market | Switch with the late right | Switch without it | First whole tick with no first spot bid after selling just one | Smallest hourly score lead over the one-date dealer |
+|---|---:|---:|---:|---:|
+| Slow refill | $242837/40960$ | $1043/160$ | 7 | $9789255/268435456$ |
+| Narrow response | $130133/24576$ | $6$ | 6 | $3274047/67108864$ |
+| Costly delay | $3608859/425984$ | $3699/416$ | 9 | $101445939/8589934592$ |
+
+After one sale the first bid moves from code 1 to code 2 strictly above $51217/17920,\ 29831/7488,\ 302305/46592$. Code 1 wins the first tie. Code 2 gives way to silence at equality with the next threshold, respectively $2120593/345600,\ 190991/33600,\ 3638249/419328$. The last figure in each row bounds the [three enlarged rivals](../hard/H10-internalizing-client-inventory-versus-paying-transient-hedge-impact.md#11-neighbours-and-when-to-choose-it) since a new primary fill can authorize a later spot purchase only if no first purchase succeeded. Yet **paid income** is lower than the one-date dealer's in 95 of 96 settings. Only Slow refill at six ticks has higher cash, by $11424645/8388608$ tick-lots. Each dealer's paid income equals its score plus its own expected exposure charge.
+
+To obtain the switches and verify competing tickets, start with the last spot values, which do not depend on $b$. At the internal order store intercept and slope for every candidate. Intersect $[1,32]$ with each pairwise inequality for a candidate to attain the maximum. Split the interval at the endpoints of all winning sets. On each resulting interval the first spot scores are again affine by the [backward equations](../hard/H10-internalizing-client-inventory-versus-paying-transient-hedge-impact.md#continue-from-actual-inventory). Repeat the intersections there and then at entry. Check differences at both ends of the common partition for the two dealers. Noninteger boundaries locate changes between legal ticks. At Narrow response the one-date and fresh-fill rivals tie between the two first sizes at six ticks and select one. The shared implementation confirmed all 384 values for the four permissions, with 21,408 full and 30,176 restricted settlement histories. All four submit the first ticket throughout $5/8\le x\le7/8$. The score gaps scale with $x/(3/4)$.
+
+#### The initial sale can change first
+
+On Costly delay mixed, at $552844135/75505664$ ticks the optimal **sale** changes from code 1 to code 0, with code 0 winning equality. The spot decisions conditional on selling one or two are unchanged from seven to eight ticks. More contracts sell because opening contact rises from $27/64$ to $30/64$. Expected initial sales rise by $21/256$ lots. First spot purchases rise by $1953/65536$ and internal purchases by $27651/1048576$. The conditional probability of an hourly cash loss given opening contact stays $8427819/134217728$. Every opening miss loses its ticket charge. Hence unconditional loss falls from .604615436 to .560683818.
+
+At nine ticks the first spot post after selling two drops to one. Counterintuitively, the expected **surcharge** for paying the supplier's residual premium quadruples. A positive $mD_3$ requires two sales, exactly one early spot share, a missed internal cover, a surviving premium and a successful second purchase. The probability of exactly one share given early contact rises from $1/4$ to one. The remaining conditional decisions on this branch stay fixed. There are four such quadruplings, on Narrow response maker at 6 to 7 and mixed at 5 to 6, and on Costly delay maker at 13 to 14 and mixed at 8 to 9, all at cap two. The only other increase is the $10/9$ opening frequency effect at seven to eight above.
+
+| Costly delay mixed, cap two | Mean cash | Expected surcharge | Probability down at one hour | Probability down at one day | Worst 5% mean daily cash |
+|---|---:|---:|---:|---:|---:|
+| 7 | 14.20182 | .00239528 | .60461544 | .0000449001 | 128.0132 |
+| 8 | 15.23708 | .00266142 | .56068382 | .0000216772 | 148.0954 |
+| 9 | 16.68595 | .01064569 | .56424624 | .0000195943 | 163.8487 |
+
+#### How much money belongs in each account?
+
+Use [separate funding tests](metrics.md#can-both-hedge-wallets-survive-the-month). Let $B_P,B_A$ denote the largest within-hour reservations measured from the opening balances and $D_P,D_A$ the largest completed hourly losses. For requested opening size $n$ (which may be below the cap), price code $i$ and $T=a+2v$, the binding P1 path sells all $n$, sees all three adverse signs, misses the internal bid and must cover. At the last decision and after the cover respectively the requirements are
+$$
+ B_P=n[(8192+T)/5+T-18-i+f]+3c,\qquad
+ D_P=n[T-18-i+\tau+2f]+3c .
+$$
+Here the three messages are sale, internal bid and cover. In this grid both larger adverse movements and more unclosed units raise the reservation. Verify the maximum against the earlier submissions as well as final settlement.
+
+For A1 the largest reservation occurs with zero first spot fills (silence or a miss), a missed internal cover and a full second spot fill. The account must still submit the sale before it can collect the proceeds. If $L_1$ is the requested early quantity after selling $n$ and $i_3$ the late code on this path, the balance is
+$$
+ B_A=n(8192+a+v+2-i_3+f)+(2+\mathbf1_{L_1>0})c .
+$$
+For the largest loss use the two negative news signs. Given $\ell$ early fills at code $i_1$, a missed offset, surviving premium $d$ and late allocation $m$ at the corresponding code $i_3(d,\ell)$, maximize
+$$
+ \ell(2-i_1+2v+\tau+2f)+m(d+2-i_3(d,\ell)+v+\tau+2f)
+ +c(\mathbf1_{L_1>0}+\mathbf1_{\text{late bid sent}}+\mathbf1_{\ell+m>0})
+$$
+over $\ell=0,\ldots,L_1$, $d\in\{0,H\ell\}$ and the permitted late allocations. Take the full late fill when offered since its cost is positive. An exhaustive comparison with every partial sale, internal allocation and news path confirmed all four maxima in each plan.
+
+On Costly delay mixed the seven-to-eight switch lowers the sale price by one on both lots. This adds two to **each** of $B_P$ and $D_P$, increasing the 720-hour requirement by 1,440. At eight ticks $B_P=3320.625,D_P=30.875$. For spot, two purchases at 8211 and the fees and messages through the sale require $B_A=16422.625$. On the worst completed path both shares cost 8190 and sell at 8159. With .75 in charges $D_A=62.75$. At nine ticks one costs 8190 and the other can cost 8180 after the first adverse revision and six ticks of residual premium. Including the extra request gives $D_A=52.875$. The largest reservation is unchanged, saving 7100.125 over 720 hours.
+
+All 576 plans have negative expected A1 cash and positive combined cash. The same eight-tick plan attains the largest $B$ and $D$ on **each** book over this grid. Thus the least fixed opening allocation guaranteeing 720 hours for any of the plans is 25,519.75 on P1 and 61,539.875 on A1. Each wallet passed a replay of the binding prefix after 719 worst losses at its own first safe eighth. One eighth less caused refusal at second 252 in all 1,152 tests.
+
+With 65,536 on each book the common guarantee is 783 hours. If the same total can be assigned freely **before** the service, allocate 40,031 to 40,039.625 on P1 and the remainder on A1. This guarantees 1,190 hours. Indeed both balances must exceed or equal their respective $B+1189D$. The next hour needs a combined 131,157, more than 131,072. No transfer during the service enters either test. The catalogue profiles retain their original equal allocations.
+
+### Which H10 mode benefits from a larger discount?
+
+For each of the 192 combinations of market, cap and discount use the [activity quadratic](metrics.md#how-customer-activity-selects-the-mode). From the exact cash mean $M$, variance $V$ and optimized score $W$ at $x_0=3/4$ obtain $p=(M+c)/x_0$, $a'=(V+(M+c)^2)/x_0$, $d=(W+c)/x_0$. Until $x>c/d$ that mode stays silent. Above it compare $(xp-c)^2/(a'-xp^2)$ between active modes. This removes the common positive factor $1/x$ from squared hourly Sharpe. Each mean is then positive since $p\ge d$. Variance is positive even at full activity.
+
+All 81 pairwise roots within joint activity lie below $5/8$. On the entire comparison interval $5/8\le x\le7/8$ the winners are as follows.
+
+| Market | Cap one | Cap two |
+|---|---|---|
+| Slow refill | Mixed | Mixed |
+| Narrow response | Maker at 4, 6 and 7, mixed elsewhere | Maker at 6, mixed elsewhere |
+| Costly delay | Mixed | Taker |
+
+**Sparse openings.** Split the interval through activity one at all three entry thresholds and at the roots of the cross-multiplied quadratics. Bisect sign changes separately on either side of an interior vertex and check each vertex for equality. Compare all active modes between successive boundaries. Of 192 settings, 146 select mixed whenever anyone enters. The 32 Costly delay two-lot cases and four Narrow response exceptions in the table switch once from mixed to the indicated winner. At the other ten settings mixed leads, a new entrant starts with a higher Sharpe, then mixed retakes the lead.
+
+* These ten are Slow refill cap one at 2 and 4–6 ticks and Costly delay cap one at 5–8 ticks, with taker entering, and Narrow response with either cap at one tick, with maker entering.
+* For example, at Slow refill cap one with six ticks, mixed starts above .010117692316 approximately. Taker wins immediately above its own threshold .010912016539 until a crossing near .017391937247. The first change is discontinuous in the list of active choices. At the exact entry threshold taker still sends nothing. At the later crossing both dealers trade and tie.
+* At Costly delay cap two, the switch from mixed to taker moves from .060092204 to .149644949 to .182510103 as $b$ runs from seven to nine. At activity .10, taker leads at seven and mixed leads at eight and nine. At .16, taker still leads at eight and mixed takes over at nine.
+
+The 56 changes of leader comprise ten admissions and 46 equalities. The calculator checked 3,792 decisions including entry equalities, both endpoints of the comparison interval, full activity and the enclosing multiples of $10^{-11}$ for each leadership change. In 2,604 active decisions both paid moments matched exactly.
+
+**Loss over different holding periods.** At $x=3/4$ on Costly delay with cap two, taker has the lowest hourly and three-hour loss probabilities through 16 ticks and mixed for larger discounts. At a day taker leads at 1–4 and 7 ticks, mixed at 5–6 and 8–32. Mixed has the highest signed lower five-percent daily mean throughout. In particular a preference for taker by Sharpe can coexist with a preference for mixed on both daily criteria.
+
+Over both caps, all markets and modes, the 558 one-tick improvements raise both cash mean and SD. Hourly Sharpe falls 125 times, 103 with unchanged decisions on all reachable paths. For a fixed policy $Y$ becomes $Y+w$, hence the variance change is $2\operatorname{Cov}(Y,w)+Ew(1-Ew)$. Even the smallest covariance here is positive, $79888893/536870912$. There are 38 changes to the decision tables. One is unreachable, a first spot instruction after two sales on Costly delay taker from five to six ticks when only one sale is authorized by the chosen ticket.
+
+| Horizon | Strict loss decreases | Unchanged | Increases | Lower tail mean improves |
+|---|---:|---:|---:|---:|
+| Hour | 9 | 520 | 29 | 38 |
+| Three hours | 239 | 288 | 31 | 386 |
+| Day | 530 | 0 | 28 | 557 |
+
+On every unchanged path an extra tick can only improve cash. All 28 increases in daily loss are among the 37 reachable policy changes. The largest ratio occurs on Narrow response taker, cap one, when $b$ rises from one to two. The dealer skips its first spot purchase. The mean gain rises from 6.93784 to 8.88937. Daily loss rises from $3.36959\cdot10^{-7}$ to $6.67753\cdot10^{-6}$.
+
+To trace the hourly difference, condition on a sale, which occurs with probability $33/64$. The internal order must miss, with probability $1/4$. If the late spot order fills, a loss requires positive pressure and positive first news. On a late miss both news signs must be positive. Thus the new conditional loss is
+$$
+ \tfrac14[(11/16)(5/8)(1/2)+(5/16)(1/4)]=75/1024.
+$$
+The earlier policy requires in addition a first spot miss, giving $(5/16)(75/1024)$. Opening misses cost the same under either policy. The hourly loss probability rises by $27225/1048576$.
+
+**Cash versus the score at the new price.** In 36 of the 37 changes, reoptimizing adds cash relative to the repriced old tickets. The exception is Slow refill mixed, cap two, from one to two ticks. After two sales and a first spot miss, mass $27/1024$, the dealer switches the internal order from posting one at code 1 to taking one. Conditional expected cover proceeds change by $2(5/8)-3(1/2)=-1/4$. The later spot post at code 1 becomes smaller on additional successful covers, reducing expected volume by $(1/8)(15/16)(3/4)=45/512$. This saves $5/4$ per share and leaves the expected number of messages unchanged. Net conditional cash falls by $287/2048$. The conditional final mean square on an internal miss is $31/64$ against $1/16$ on a fill. The risk charge falls by $(121/32)(1/8)(27/64)=3267/16384$, so score rises by $971/16384$ on this branch.
+
+#### What did the extra H10 simulations miss?
+
+**Cash checks.** At $x=3/4$ the 576 selected plans produced 70,912 visits and 33,848 distinct joint cash and final mark atoms counted across plans. Reconstruct the two account payments, the eight channels, the holding clocks and four cumulants. Compute the stationary regression on the closed class, keeping the transient par state available as a finite start. Raise the [cash polynomial](metrics.md#bounding-the-hedge-service-return-distribution) to powers 1, 3 and 24, using integer coefficients with a common denominator and verifying the mass, mean and second moment after each power. The shared calculator agreed on all 8,640 quantiles. Across 1,728 distributions the largest relative strict-loss error was below $1.35\cdot10^{-13}$ and the largest absolute lower tail mean error below $3.59\cdot10^{-11}$ tick-lots.
+
+Start at par for one hour and at displacement $-a-2v$ for three. Use the mean and cash tilts $\pm\{1,2,3,4\}/2048$ at both starts, plus strict loss at an hour. Add four joint checks with cash and price tilts $(\pm.002,\pm.008)$. Use 131,072 paths and seed $86600000+4j+2k$ for zero-based plan $j$ in market, cap, maker/taker/mixed and increasing discount order, $k=0,1$ for one and three hours. Retry a missed group once at the next seed with 524,288 paths. Eight of 1,152 groups required this repeat. On the final attempts all 10,944 cash comparisons passed within 2.907 standard errors. Of 4,608 additional joint comparisons 4,607 passed. The **raw joint test failed** on one group.
+
+**Reconstruction of the failure.** Narrow response maker, one lot, seven ticks, three hours from $-27$. Use $X=3o+12(j+k)$ for a single hour's ending displacement with the three signs in [H10](../hard/H10-internalizing-client-inventory-versus-paying-transient-hedge-impact.md#3-formal-problem). For each of the eight equiprobable sign triples set $r_0=9(4+o)$. Conditional opening contact is $r_0/64$. The first spot post at code 2, subsequent internal post at code 1 and last spot post at code 1 have respective contact probabilities $175/512,\ 9/16,\ 7/8$. A successful purchase removes the need for another. Counting each fee and submitted message gives the following conditional law.
+
+| Outcome | Weight out of $2^{22}$ given signs | Gain in eighths |
+|---|---:|---:|
+| Opening miss | $(64-r_0)512\cdot16\cdot8$ | $-1$ |
+| First spot fill | $175r_0\cdot16\cdot8$ | $8(19-3o)-8$ |
+| Internal fill | $337r_0\cdot9\cdot8$ | $8(27-3o-12j)-5$ |
+| Second spot fill | $337r_0\cdot7\cdot7$ | $8(18-3o-12j)-10$ |
+| All three purchases miss | $337r_0\cdot7$ | $8(19-X)-7$ |
+
+Sum the first two hours over displacement and keep $X_3+27$ on the last. The 34 hourly joint atoms give 1,723 three-hour atoms with denominator $2^{75}$. The mean is $282309639/8388608$. Summing all thirteen targets at 78-digit precision reproduced the calculator within $3.15\cdot10^{-15}$. For both seeds, replaying the 48 ordered hourly branches per state with integer thresholds reproduced all 655,360 simulated cash and price pairs. The branch checks included both ends of every interval on the uniform draw grid.
+
+| Seed | Failed cash tilt | Price tilt | Target | Sample mean | Standard errors from target |
+|---|---:|---:|---:|---:|---:|
+| 86600794 | −.002 | .008 | 1.17354191052 | 1.17503799836 | +3.06344 |
+| 86600795 | .002 | .008 | 1.34040625026 | 1.33962303946 | −3.04694 |
+
+The first statistic was within 2.726 standard errors on the repeat. The second was within 2.036 on the first draw. Even using population standard errors gives +3.06777 and −3.04478 on the respective misses. No third draw was taken.
+
+**Where the differences arose.** The six possible price changes $0,6,24,30,48,54$ have weights $(1,1,2,2,1,1)/8$. Keep the exact conditional transform given price change, but weight it by observed frequencies. In the original units of standard error this explains +2.60026 and −2.85599 of the deviations. The remaining differences within the price groups are +.46318 and −.19095. This decomposition preserves both failures.
+
+The predictable part can instead be evaluated exactly for every plan. For starting displacement $s$, accumulated cash $Y$, price change $D$ and tilts $(u,w)$, split the joint moment as
+$$
+ E[e^{uY+wD}]=e^{-ws}\cosh(aw)\cosh(vw)^2
+       +E[(e^{uY}-1)e^{wD}] .
+$$
+The first term averages each fair sign in the last mark separately. Earlier marks cancel. Only the second term needs sampling. It still includes the dependence of cash on price. Use its own sample standard error and the same three-error rule. Repeat the calculation over **all** plans with the original initial seeds and path counts. Only Narrow response mixed at two lots and 29 ticks over three hours needed the prescribed fourfold repeat. All 4,608 comparisons of the split moment passed within 2.976 standard errors. This checks the same targets with a different estimator and leaves the original raw result on record.
+
 ### What if displaying the first H10 bid changes the next offer?
 
 On **Slow refill**, after selling one contract the dealer can bid for a share at the index. The mixed controller does so even though it will get another chance to buy. The value of showing the bid depends on what the supplier learns from it. If an unexpected offer stops further discretionary trades, the optimal first bid disappears at a display response probability of about **1.84%**. A dealer authorized to keep trading on the new information can keep bidding until about **21.09%**. The difference is the value of retaining the other client's order and the second hedge opportunity.
