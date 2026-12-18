@@ -851,16 +851,16 @@ class Market:
             object.__setattr__(self, "size_at_depth", _count(self.size_at_depth))
         if isinstance(self.customer_demand, (DeliverySession, CarrySession, ClientSession,
                                              PairSession, ExitScoreSession, ImpactSession,
-                                             CompetitionSession)):
+                                             CompetitionSession, RaceSession)):
             # A replacement market is a cache key too. Enforce the physical grid
             # before a Boolean or float can compare equal to an admitted count.
             news, adverse = _count(self.news_move), _count(self.informed_move)
             if isinstance(self.customer_demand, DeliverySession):
                 if news % 2 or 3*news+2*adverse > 32:
                     raise ValueError("the repurchase mark must be on the bounded tick grid")
-            elif isinstance(self.customer_demand, ImpactSession):
+            elif isinstance(self.customer_demand, (ImpactSession, RaceSession)):
                 if not 1 <= news <= 32 or not 1 <= adverse <= 32:
-                    raise ValueError("expected whole-tick hedge and selection moves")
+                    raise ValueError("expected whole-tick revisions between one and 32")
             elif isinstance(self.customer_demand, (PairSession, ExitScoreSession, CompetitionSession)):
                 cap = 256 if isinstance(self.customer_demand, PairSession) else 64
                 if not 1 <= news <= 64 or not 1 <= adverse <= cap:
@@ -15899,11 +15899,9 @@ class RaceSession(_ScheduledFIFO):
 
 def race_preset(name, *, news, adverse, fee=.125, cost=.125, **inputs):
     law = RaceSession(**inputs)
-    news, adverse = _count(news), _count(adverse)
-    if (not 1 <= news <= 32 or not 1 <= adverse <= 32 or
-            any(not _reported_number(x) or not 0 <= x <= 16 or (8*_band_number(x)) % 1
-                for x in (fee, cost))):
-        raise ValueError("need integral spot revisions and nonnegative charges in eighths")
+    if any(not _reported_number(x) or not 0 <= x <= 16 or (8*_band_number(x)) % 1
+           for x in (fee, cost)):
+        raise ValueError("need nonnegative charges in bounded eighths")
     base = _inventory_service_market(maker=fee, taker=fee, message=cost, decision=3600.)
     return replace(base, name=name, customer_demand=law, half_spread=.5, size_benchmark=2.,
                    kappa=-log(float(law.reach)), informed_move=adverse, news_move=news,
@@ -15926,6 +15924,7 @@ class RaceWindow(NamedTuple):
     pending: tuple = ()
     secured: bool = False
     entered: int = 0  # Confirmed opening fills carried into the last release.
+    early_omitted: bool = False  # Journal proves a planned order never left the dealer.
 
 
 class RaceVisit(NamedTuple):

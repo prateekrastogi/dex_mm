@@ -3512,6 +3512,55 @@ The five conditional coefficients by mark count have signs $+,-,-,-,-$. Using $t
 
 **Verification at the boundary.** A separate backward calculation at each removal minimized and maximized the next score over a head trade and all available outside cancellations before averaging over later proposals. It recovered the mixed bounds. For the seven nonempty depth and ticket combinations, the original 33 positive-fill reports and 88 dated reports remain possible for $0\le\xi<1$. At one, two reports disappear. A full passive fill with $b=1,z=-1,U=1$ is impossible for either posted size. The last dealer lot can trade only when no outside lot remains on its side, so that trade itself stops the race. Tightening the receipt set rejected exactly those four directional views among 66 early checks. On Opposite depth mixed those four hypothetical states already called for full early disposal, leaving all 76 terminal checks unchanged. Preserve the verified contract and reconcile any conflicting report before placing another order. To identify cancellations later, require tagged events and order identities. Aggregate depth and the time and direction of every depletion cannot distinguish these laws.
 
+### What if the H12 early sale was never transmitted?
+
+A confirmed local omission leaves the whole opening to restore. An IOC that actually reached the guaranteed book leaves a smaller residual. The old receipt test used the second case for both. The [restoration rule](../hard/H12-quoting-through-a-race-to-empty-either-touch.md#5-algorithm) now consumes separate journal evidence at the final statement. Require a planned positive early size, confirmation that no submission occurred and the full opening deviation still present. If the dealer cannot rule out transmission, retain the original reservation and reconcile. A planned wait uses the ordinary receipt test.
+
+For each plan, collect every distinct tuple of opening sign, opposite depth, first request sign, offset, opening fill count and final revision for which an early order is due. Hold the entire opening until the final release. Deduplicate within each plan. A rejected ordinary report in this test means that zero reduction was impossible for the planned ticket **if sent**. All such reports in these presets concern immediate orders.
+
+| Panel | Plans | Full residuals after omission | Rejected without proof | Plans affected |
+|---|---:|---:|---:|---:|
+| Baselines, both caps | 18 | 352 | 184 | 10 |
+| Baselines and six separate shocks, cap two | 63 | 1,468 | 644 | 35 |
+| Baselines and six separate shocks, both caps | 126 | 2,516 | 1,180 | 69 |
+| All 27 forecast triples, both caps | 486 | 9,612 | 4,256 | 252 |
+
+These panels overlap. With proof, all 9,612 final tickets have the correct side, price, size and expiry. The ordinary branch still rejects the 4,256 impossible receipts. All 76,896 invalid variations withheld the ticket. These change the proof to one or null, increase the entered quantity to three, introduce a pending order, remove clearance, decrease the residual, or attach the proof at the opening or early release.
+
+**Firm exit taker.** Buy two at 8189 at depth three. For negative pressure and offset $-1$ the early IOC sells one at 8190. Suppose it never leaves. At 132 the delivered mark is 8185 or 8197. Sell both at the corresponding bid of 8184 or 8196 through 175. Each signed path has mass $(1/2)(1/2)(7/8)(3/8)(1/4)(1/2)=21/2048$. With a timely early order the two cash gains are $-45/8,51/8$. With omission they are $-45/4,51/4$. The latter case charges two submissions and four executions in lot units. The first case pays an additional submission and avoids the last price move on one share.
+
+All 32 affected final statements in this plan needed separate proof. Their total probability is $7/8$ if the dealer withholds every early send. Trading cash then changes from $7137/4096$ to $123/64$ per hour. Score falls from $1737/1024$ to $-69/128$ and the probability of negative trading cash rises from $149/1024$ to $9/16$. Starting at par, the loss probability including revaluation of the two endowed shares falls from $1/2$ to $25/64$. To check the [omitted-order identity](metrics.md#what-if-the-early-reduction-never-leaves-the-dealer) on both caps, replace the early send by silence, set the proof only where that send was due and run the final dispatcher. The remaining trades and revaluations on 1,720 resulting histories reproduced the sums over the 2,516 original histories after grouping by the unchanged signs, executions at opening, offset and mark.
+
+**A different problem arises if a plan changes.** Retain the opening and early actions under a changed estimate, then mistakenly use the ordinary plan to decide which receipts are possible. At cap two, 272 of 1,720 distinct required final statements lose their order across 17 of the 54 single-forecast shocks. Across both caps and all 468 nonbaseline plans this affects 2,204 of 11,692 statements. On Firm exit taker, a high markout or low volatility estimate leaves one lot on $z=1,U=0$, mass $(7/8)(5/8)(3/4)=105/256$. The selected plan waits after one opening fill or sells one after two. The ordinary plan expects a complete early exit. Reuse the originally bound rule through settlement. Neither a deliberate wait nor a completed partial reduction qualifies as an omitted order.
+
+### Why can an immediate H12 sale increase the chance of a wealth loss?
+
+In Firm exit mixed both plans buy one at depth one and two at depth three, with the reflected orders for a sale. Use the ordinary slope and markout, varying only forecast variance $T=\hat v^2$. Consider $b=3,y=2,z=1,U=1$. The report has mass $(1/2)(7/8)(5/8)(1/4)=35/512$ over both directions. At 72 after a purchase the dealer holds four shares. It can offer two at 8193 or sell immediately at 8192. The respective fee-inclusive floors are 8192.875 and 8191.875 through 115.
+
+On the post the number $e$ of early fills has weights $(64,39,25)/128$ for zero, one and two. The first and second fill tails are $1/2$ and $(1/2)(25/64)$. The expected squared residual is $295/128$. Each sold share earns one relative to par, and each residual share has expected mark increment one. Charge $3/8$ now and again if $e<2$. The two continuation scores are therefore
+$$
+V_{\rm post}=1355/1024-295T/4096,
+\qquad V_{\rm immediate}=-3/8.
+$$
+They meet at $6956/295$. The post wins equality, with the next alternative, a single immediate sale, at $-1149/2360$.
+
+To check the entire plan, write each early value as $A+BT$. Intersect the inequalities against every other ticket for each of the 18 reports. Substitute the selected affine values into each opening recursion and intersect again. The post wins from $170572/8463$ through $6956/295$, then the immediate order wins up to and including $4396/167$. Only the specified report changes in this interval. At the left endpoint the improving post on $(2,1,0)$ ties the joined pair. At the right the improving post on $(2,-1,-1)$ ties the single IOC. At the central switch the two opening scores in depth order are $196433/120832$ and $98431/32768$, both strict winners.
+
+The decimal from the binary32 forecast 4.8558893 and its widened report 4.855889320373535 square to opposite sides of the switch. Looking up the original values as equal cache keys previously let the first call decide both. Converting the published movement estimates before lookup preserves both choices in either order.
+
+**Starting with two shares.** Under physical news size six, a post pays trading cash $51/8+6j(2-e)$ for $e<2$, and $27/4$ for $e=2$. Immediate sale pays $19/4$. A trading loss on the post requires $e=0,j=-1$, mass $1/4$. For wealth from a par start add $2d(1+6j)$ for the two endowed shares. With $e=0$ the post loses on one of the four direction and news pairs, with $e=1,2$ on two pairs each. The resulting wealth loss probability is $3/8$. The immediate sale leaves no trading loss but loses wealth on two of the four pairs.
+
+| Immediate less post | Trading cash | Risk charge | Score | Probability of trading loss | Probability of wealth loss |
+|---|---:|---:|---:|---:|---:|
+| Conditional on this report | $-1739/1024$ | $-2655/1024$ | $229/256$ | $-1/4$ | $1/8$ |
+| Full hour from par | $-60865/524288$ | $-92925/524288$ | $8015/131072$ | $-35/2048$ | $35/4096$ |
+
+Both directions, all 76 post histories and 68 immediate histories matched the [shared payments](profile.py). The hourly differences equal the conditional ones times $35/512$. In a sequence of hours the previous mark also enters the wealth change.
+
+**Market and time checks.** The 802 distinct ordinary views gave the same orders at four hour starts with both exact integer and binary64 delivery times. These included the largest admissible hour for each source. All 19,152 wrong source records and 19,152 adjacent or mistyped deliveries withheld orders. The touch checks preserved 4,010 integer conversions and rejected 19,248 malformed records. Requiring positive physical moves of one through 32 whole ticks before cache lookup rejected 5,472 invalid market replacements, retaining all 1,368 valid 16-bit integer controls.
+
+The full individual check passed 491,280 timed decisions with a maximum of 3.098 ms rounded up, 279 formula comparisons and 864 simulation comparisons. The baseline and robustness tables reproduced unchanged.
+
 ### What if an unrelated H13 trade prints at the mark?
 
 A print at the mark can **reduce** the payment when the second pricing window would have been empty and **increase** it when the dealer traded in that window. The same event can eliminate the benefit of knowing how many contracts traded before the dealer entered.

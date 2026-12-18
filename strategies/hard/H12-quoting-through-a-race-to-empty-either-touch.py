@@ -40,14 +40,10 @@ def truth(env):
 
 
 def _forecast(env, estimates):
-    slope, v, a = estimates
-    r = env.customer_demand.reach
-    if slope != env.kappa:
-        root = Fraction(math.isqrt(r.numerator), math.isqrt(r.denominator))
-        if root**2 != r or slope not in (env.kappa/2, env.kappa*1.5):
-            raise ValueError("require exact half or three-halves slope")
-        r = root if slope < env.kappa else root*r
-    return r, num(v), num(a)
+    slope, v, a = fw.execution_estimates(estimates)
+    if min(slope, v, a) <= 0:
+        raise ValueError("positive slope, innovation and selection estimates required")
+    return fw.forecast_reach(env.customer_demand.reach, env.kappa, slope), v, a
 
 
 def _early(env, mode, forecast, report, ticket):
@@ -124,7 +120,7 @@ def _valid(view, env, clip, opening, early, receipts):
             or law.shallow == (0 if b == 1 else 1)):
         return False
     stage = view.source%3600//60
-    if stage < 2 and view.entered:
+    if type(view.early_omitted) is not bool or stage < 2 and (view.entered or view.early_omitted):
         return False
     if not stage:
         if z or u or view.shares != 2:
@@ -135,8 +131,14 @@ def _valid(view, env, clip, opening, early, receipts):
         fills,exits = receipts
         if not 0 < left <= y <= clip or (b,opening[b],z,u,y) not in fills:
             return False
-        if stage == 2 and (early[y,z,u],y-left) not in exits:
-            return False
+        if stage == 2:
+            ticket = early[y,z,u]
+            if view.early_omitted:
+                # A proved local omission incurred neither a fill nor a fee.
+                if not ticket[1] or left != y:
+                    return False
+            elif (ticket, y-left) not in exits:
+                return False
     if stage == 2:
         if abs(view.mark-PAR-d*z*env.informed_move) != env.news_move:
             return False
@@ -147,13 +149,14 @@ def _valid(view, env, clip, opening, early, receipts):
 
 def policy(state, env, mode, *, estimates=None, clip=2):
     law = env.customer_demand
-    if (not isinstance(law, fw.RaceSession) or mode not in fw.MODE_NAMES
-            or type(clip) is not int or clip not in (1,2)):
+    if (not isinstance(law, fw.RaceSession) or not isinstance(mode, str)
+            or mode not in fw.MODE_NAMES or type(clip) is not int or clip not in (1,2)):
         return ()
-    belief = truth(env) if estimates is None else tuple(estimates)
-    if len(belief) != 3 or any(not fw._band_input(v) or v <= 0 for v in belief):
-        raise ValueError("expected three positive queue estimates")
-    plan = _solve(env,mode,belief,clip)
+    try:
+        belief = fw.execution_estimates(truth(env) if estimates is None else estimates)
+        plan = _solve(env,mode,belief,clip)
+    except ValueError:
+        return ()
     return plan if state is law else plan(state,env,mode)
 
 
@@ -517,6 +520,26 @@ def verification_cases():
             obj = evaluations[mode][name] = experiment(env,mode,trace=record)
             if name not in extra:
                 timing[mode].append((obj["model"].observe(obj["states"][0],env),env))
+    env = extra["Firm exit"]
+    law = env.customer_demand
+    early = fw.RaceWindow(60,72,1,3,1,1,8192,4,law.touch(1,1,3,1,8192),secured=True)
+    short = np.float32(4.8558893)
+    for v, code in ((short, 0), (float(short), -1), (short, 0)):
+        plan = policy(law, env, "mixed", estimates=(env.kappa, v, 1))
+        if fw.RaceRound._read(early, plan(early, env, "mixed"), env, "mixed") != (code,2):
+            raise ArithmeticError("forecast precision changed the restoration")
+    final = fw.RaceWindow(120,132,1,3,1,1,8199,4,law.touch(2,1,3,1,8199),
+                          secured=True,entered=2,early_omitted=True)
+    normal = policy(law, env, "mixed")
+    if fw.RaceRound._read(final, normal(final, env, "mixed"), env, "mixed") != (0,2):
+        raise ArithmeticError("omitted reduction still needs both shares restored")
+    for bad in (early._replace(early_omitted=True), final._replace(early_omitted=1),
+                final._replace(shares=3), final._replace(pending=(1,)),
+                final._replace(secured=False), final._replace(early_omitted=False)):
+        if normal(bad, env, "mixed"):
+            raise ArithmeticError("unconfirmed or inconsistent restoration")
+        timing["mixed"].append((bad,env))
+    timing["mixed"].append((final,env))
     return dict(definitions=definitions(),additional_markets=extra,unavailable={},
                 evaluations=evaluations,timing=timing,claims=claims(),prepare=gc.collect)
 

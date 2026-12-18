@@ -108,7 +108,7 @@ Give silence value zero. The factor $x$ leaves the first message at risk on inte
 
 ## 5. Algorithm
 
-Prepare the two opening answers and 18 early answers for the authorized environment, mode, forecasts and clip before accepting a visit. Bind those settings to the table. The zero-deviation reports merely store silence. The separate receipt checks below explain what it means for a statement to be secured. The policy consumes that assertion from the account adapter. A public book alone cannot establish it.
+Prepare the two opening answers and 18 early answers for the authorized environment, mode, forecasts and clip before accepting a visit. Bind those settings to the table until both the inventory and all instructions reconcile. Convert movement forecasts from their published decimal values or exact ratios before comparing plans. Reject Boolean estimates, unsupported slopes and nonpositive inputs. A [change in forecast precision](../framework/hard-audit.md#why-can-an-immediate-h12-sale-increase-the-chance-of-a-wealth-loss) can change which early order is due. Prepare any later forecast for the next visit. The zero-deviation reports merely store silence. The separate receipt checks below explain what it means for a statement to be secured. The policy consumes that assertion from the account adapter. A public book alone cannot establish it.
 
 ~~~
 initialize cash 24576, shares 2, no holds, last reference P
@@ -137,7 +137,10 @@ on delivery of statement s at time s+12 within this visit:
         R ← d(shares−2)
         require R equals y less confirmed reductions
         if R>0 check the retained opening receipt again
-        if R>0 require (early[y,z,U], y−R) in the reduction receipt set
+        if the journal proves that a planned early order never left
+            require a positive planned size and R=y, set early_omitted=True
+        otherwise require confirmed disposition, set early_omitted=False
+            if R>0 require (early[y,z,U], y−R) in the reduction receipt set
         if R>0 submit side −d at observed reference minus d times t for R
 submit:
     if requested size is zero return
@@ -157,7 +160,9 @@ There is no funding callback for spot. Timers do not introduce new decision righ
 
 **Possible receipts.** At preparation, for each supported depth, legal nonempty opening and supported first request, use the physical recursion in §4. Keep $(b,(i,n),z,U,y)$ for positive fills on positive-probability paths when $x>0$. Separately, for every early ticket keep the pairs $((h,m),e)$ with positive mass from the tail differences, including zero for silence. Membership uses possible executions under the service contract. The ranking of tickets uses the forecast. A positive but very unlikely path is still possible.
 
-The field `entered` is zero before the final release. At the final release it carries the number of shares confirmed at the first expiry, before the early reduction. Use the original direction, depth, pressure and offset recorded for that visit. A claim of one share still to restore after an early IOC for the entire deviation fails even when one share is within the position limit. These tests do not authenticate private reports or detect every change to a different possible history. The account adapter must still verify identities, message order and actual quantities. When the deviation is zero no callback is needed for a new trade.
+The field `entered` is zero before the final release. At the final release it carries the number of shares confirmed at the first expiry, before the early reduction. Use the original direction, depth, pressure and offset recorded for that visit. A claim of one share still to restore after a completed early IOC for the entire deviation fails even when one share is within the position limit. These tests do not authenticate private reports or detect every change to a different possible history. The account adapter must still verify identities, message order and actual quantities. When the deviation is zero no callback is needed for a new trade.
+
+**Confirmed local omission.** The Boolean field `early_omitted` defaults to false. Set it only at the final release, with a reconciled journal proving that a positive early instruction was withheld before transmission. There is no submission fee or early execution on that branch. Require the entire opening deviation and valid original receipt, mark, credit and closing rights. Apply the original final role and limit. A planned wait uses the ordinary branch. A missing acknowledgment cannot prove omission. Withhold on uncertainty and follow §10. The [failure calculation](../framework/hard-audit.md#what-if-the-h12-early-sale-was-never-transmitted) uses the same last appointment even after a missed IOC.
 
 The operator never commits more than $K$ deviations. Before expiry a live remainder counts toward that bound. At 60 at most $y$ can be reduced, and at 120 only the surviving amount can be sent. All releases after the first reverse its side. This proves the bounds $0\le q\le4$ even on split fills. The final outside commitment and matching rights restore $q=2$. An unexpected rejection of the final order invalidates renewal. It does not convert an unfilled close into cash.
 
