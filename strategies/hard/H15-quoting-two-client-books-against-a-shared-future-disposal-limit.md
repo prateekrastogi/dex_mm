@@ -109,6 +109,9 @@ Prepare every table before service. Process book changes in source order. A newl
 
 ~~~text
 prepare(terms, mode, estimates, K):
+    require physical revisions in whole ticks from 1 through 32
+    normalize positive forecast movements from exact ratios or published decimals
+    require the nominal slope or a supported half or three-halves estimate
     for all j, holdings s and eligible names store the best second sale T
     for each b in {1,2} and possible purchases q store the best first sale V
     for each b price all legal opening pairs using the four fill outcomes
@@ -122,10 +125,13 @@ on statement for either asset:
     require remaining authority = initial allowance minus both program sales
     require the initial allowance b to have positive probability
     at entry require zero stock, purchases, sales and turnover
-    later require a possible settled purchase on each book for its bid
+    on a confirmed local omission accept only a fallback report
+        verify the interrupted window and the exact subset of positive tickets withheld
+        remove that subset and all later program orders from the receipt checks
+    later require a possible settled purchase on each book for its actual bid
     at the first sale require outside counts (2,2)
     from the second sale require a possible pair of new outside counts
-    after first sale verify its confirmed pair against the first table
+    after first sale verify its confirmed pair against the first table and transmission log
     after second sale verify the actual eligible book and its confirmed quantity
     at opening choose both bids from the row for b
     at first sale use the row for b and purchases
@@ -143,10 +149,13 @@ on fill, rejection or expiry:
     keep all unconfirmed remainders reserved
     release unused reservations only after definitive closure
     do not replace an order during its window
+    after an interruption freeze both books and reconcile before any outside sale
     after fallback require both flat accounts and no outstanding claims
 ~~~
 
 **Which statements can release orders?** An initial allowance of one requires $p<1$ and two requires $p>0$. A skipped bid admits only a zero fill. For a submitted bid accept zero only if the physical fill probability is below one and the entire size only if it is positive. Use the actual level and physical $r$, even when the bidder used a different forecast. The two sellers are independent. Check these receipts after the intake window, never against the zero placeholders on the opening statement. A turnover report of $(4,1)$ requires $u>0$ and $(1,4)$ requires $u<1$. Retain that pair and the two realized news marks through the outside sale. Check reported program sales only once their dates have passed. Their fields must be zero until then.
+
+**Interrupted pair.** An ordinary statement has `omitted=()`. When an order is proved unsent, record `omitted=(window, mask)` for the fallback statement only. Both components are integers. Window 0 is intake, 1 the first sale and 2 the second. Mask 1 identifies A, 2 identifies B and 3 identifies both. Every indicated order must have had positive planned size and no transmission, charge or execution. Reconcile the other order in the pair normally. No later program order may leave. An intake omission therefore leaves both program sales at zero. A first-sale omission leaves the second at zero. A second-sale omission requires the actual first sale and the qualifying book to support the planned second order. The outside authorization covers the resulting stock after all prior receipts clear. Neither an unknown transmission status nor an unfilled live order can establish omission. [Cash and authority after an interruption](../framework/hard-audit.md#which-h15-orders-can-survive-a-partial-transmission)
 
 The deployment wrapper owns the history of sent orders and the account lock. The reference dispatcher checks one authenticated, reconciled statement at a time. The wrapper must bind both books to the original allowance and preserve the actual turnover and marks. Compatibility with a possible path cannot detect substitution of a different possible path. Its secured flag represents that lock and the separate funding checks. Deduplicate by venue execution identity and visit before dispatch, including a late report for a preceding hour. Replaying the same statement to a stateless function reproduces the same proposed instructions. It gives no right to send them twice. A book update between appointments records evidence only. No funding event exists for spot. A contradictory or partial report suspends the service with custody of any real fills maintained.
 
@@ -411,6 +420,8 @@ The desk sets $\lambda$, $C$, the participation fraction and $K$. They are choic
 ## 10. Limits and failure modes
 
 **Funding and execution.** A fixed plan loses for $x<x_*$ or when the adverse and fee increase exceeds its cash cushion, $(\Delta a+2\Delta f)\mathbb E Q>M$. Increased physical news can invalidate a month of service without changing a single expected cash receipt. On Late B turnover, taker pays for two B when authorized. An unfavorable innovation and only A qualifying for cheap disposal can leave a loss of 74.25 at $v=32$. Repeating that outcome for 719 visits and reserving the next debit of 16371.25 requires 69757 in the B wallet. The nominal 65536 covers through $v=29$. Spare A cash is inaccessible.
+
+Keep the original plan and its forecast precision until both books settle. A [change in the reported volatility](../framework/hard-audit.md#when-does-h15-spend-the-second-permission-before-news) can alter the pair of first sales even when both opening bids agree. A [change in opening price](../framework/hard-audit.md#can-a-safer-h15-news-position-increase-total-variance) can also reduce conditional news exposure while raising total variance.
 
 If the desk allocation arrives late, refuse both bids. If one bid has left before the system fails, freeze both accounts, reconcile all executed and potentially live orders and retain the closing commitments. A missing sale receipt must never restore a unit of permission. On Expensive residue mixed, one initial unit and both customer fills occur with probability $22325625/268435456$. Separate processes could each submit one eligible early sale, violating the cap even though neither violates its own turnover limit. Reject the entire proposed pair before either instruction leaves.
 

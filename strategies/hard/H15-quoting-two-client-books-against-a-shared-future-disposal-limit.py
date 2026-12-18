@@ -38,14 +38,10 @@ def truth(env):
 
 
 def _forecast(env, estimates):
-    slope, v, a = estimates
-    r = env.customer_demand.reach
-    if slope != env.kappa:
-        root = Fraction(math.isqrt(r.numerator), math.isqrt(r.denominator))
-        if root**2 != r or slope not in (env.kappa/2, env.kappa*1.5):
-            raise ValueError("require exact half or three-halves slope")
-        r = root if slope < env.kappa else root*r
-    return r, num(v), num(a)
+    slope, v, a = fw.execution_estimates(estimates)
+    if min(slope, v, a) <= 0:
+        raise ValueError("positive slope, innovation and selection estimates required")
+    return fw.forecast_reach(env.customer_demand.reach, env.kappa, slope), v, a
 
 
 def _difference(q, y):
@@ -117,14 +113,22 @@ def _solve(env, mode, estimates, clip, partition=False):
 
 def policy(state, env, mode, *, clip=2, estimates=None):
     law = env.customer_demand
-    if (not isinstance(law, fw.SaleLimitSession) or mode not in fw.MODE_NAMES
-            or type(clip) is not int or clip not in (1, 2)):
+    if (not isinstance(law, fw.SaleLimitSession) or not isinstance(mode, str)
+            or mode not in fw.MODE_NAMES or type(clip) is not int or clip not in (1, 2)):
         return ()
-    estimates = truth(env) if estimates is None else tuple(estimates)
-    if len(estimates) != 3 or any(not fw._band_input(x) or x <= 0 for x in estimates):
-        raise ValueError("invalid slope, news or adverse estimate")
-    plan = _solve(env, mode, estimates, clip)
+    try:
+        belief = fw.execution_estimates(truth(env) if estimates is None else estimates)
+        plan = _solve(env, mode, belief, clip)
+    except ValueError:
+        return ()
     return plan if state is law else plan(state, env, mode)
+
+
+def _sent(pair, mask):
+    """Remove whole positive instructions only. Bits 1 and 2 identify A and B."""
+    if (mask & 1 and not pair[0]) or (mask & 2 and not pair[1]):
+        return None
+    return 0 if mask & 1 else pair[0], 0 if mask & 2 else pair[1]
 
 
 def _dispatch(state, env, mode, *, expected, estimates, clip, partition, opening, early, late):
@@ -156,18 +160,40 @@ def _dispatch(state, env, mode, *, expected, estimates, clip, partition, opening
         if (stage < 2 and move != -stage*a or stage >= 2 and abs(move+a) != env.news_move
                 or state.books[i] != law.touch(stage, i, mark)):
             return ()
+    # A verified local omission stops both programs. Only the independently
+    # authorized outside buyers may receive orders after reconciliation.
+    stop, mask = 3, 0
+    if type(state.omitted) is not tuple:
+        return ()
+    if state.omitted:
+        if (stage != 3 or len(state.omitted) != 2
+                or any(type(n) is not int for n in state.omitted)):
+            return ()
+        stop, mask = state.omitted
+        if stop not in (0, 1, 2) or mask not in (1, 2, 3):
+            return ()
     bids = opening[b]
+    if stop == 0:
+        sent = _sent(tuple(n for _, n in bids), mask)
+        if sent is None:
+            return ()
+        bids = tuple((i, n) for (i, _), n in zip(bids, sent))
     if (stage < 2 and state.turnover != (2*stage, 2*stage)
             or stage >= 2 and state.turnover not in law.turnovers()
             or stage == 0 and q != ZERO
             or stage and any(n not in law.fills(order) for n, order in zip(q, bids))):
         return ()
     first, da, db = early[b, q]
-    if y != (first if stage >= 2 else ZERO):
+    if stop == 1:
+        first = _sent(first, mask)
+    if y != (first if stage >= 2 and stop >= 1 else ZERO):
         return ()
-    if stage >= 2:
+    second = ZERO
+    if stage >= 2 and stop >= 2:
         w = law.volumes.index(state.turnover)
         second = late[(da, db)[w], left, w]
+        if stop == 2:
+            second = _sent(second, mask)
     if z != (second if stage == 3 else ZERO):
         return ()
     sizes = (tuple(n for _, n in bids) if stage == 0 else
@@ -562,6 +588,44 @@ def verification_cases():
             obj = evaluations[mode][name] = experiment(env, mode, trace=record)
             if name not in extra:
                 timing[mode].append((obj["model"].observe(0, env), env))
+    # A small precision change can move a sale across the news date.
+    books = tuple(law.touch(1, i, 8190) for i in (0, 1))
+    sale = fw.SaleWindow(960, 972, 2, 2, (8190, 8190), books, (2, 2),
+                         (2, 1), ZERO, ZERO, (2, 1), secured=True)
+    short = np.float16(9.8)
+    for v, wanted in ((short, (1, 1)), (float(short), (1, 0)), (short, (1, 1))):
+        plan = policy(law, base, "mixed", estimates=(base.kappa, v, 2))
+        orders = plan(sale, base, "mixed")
+        if fw.SaleLimitRound._orders(base, "mixed", 1, sale, orders) != wanted:
+            raise ArithmeticError("incorrect sale at the inventory risk switch")
+    if plan(sale._replace(omitted=(1, 2)), base, "mixed"):
+        raise ArithmeticError("premature interruption receipt")
+    marks = (8196, 8184)
+    books = tuple(law.touch(3, i, mark) for i, mark in enumerate(marks))
+    for mask, sent in ((1, (0, 1)), (2, (1, 0)), (3, ZERO)):
+        left = _difference((2, 1), sent)
+        report = fw.SaleWindow(2760, 2772, 2, 2-sum(sent), marks, books, (1, 4),
+                               (2, 1), sent, ZERO, left, secured=True, omitted=(1, mask))
+        orders = plan(report, base, "mixed")
+        if fw.SaleLimitRound._orders(base, "mixed", 3, report, orders) != left:
+            raise ArithmeticError("incorrect residual after interrupted first sale")
+        if plan(report._replace(omitted=()), base, "mixed"):
+            raise ArithmeticError("unreported partial sale")
+    env = extra["Early A sale"]
+    law = env.customer_demand
+    marks = (8193, 8185)
+    books = tuple(law.touch(3, i, mark) for i, mark in enumerate(marks))
+    report = fw.SaleWindow(2760, 2772, 1, 1, marks, books, (1, 4), (2, 1),
+                           ZERO, ZERO, (2, 1), secured=True, omitted=(2, 2))
+    orders = policy(report, env, "mixed")
+    if fw.SaleLimitRound._orders(env, "mixed", 3, report, orders) != report.stock:
+        raise ArithmeticError("missing outside sale after withheld B order")
+    timing["mixed"].append((report, env))
+    for omission in ((), (2, 1), (2, 3), (1, 2), (0, 2), (2, True), (False, 1), (2, 2.)):
+        bad = report._replace(omitted=omission)
+        if policy(bad, env, "mixed"):
+            raise ArithmeticError("unauthorized fallback after an inconsistent receipt")
+        timing["mixed"].append((bad, env))
     return dict(definitions=definitions(), additional_markets=extra, unavailable={},
                 evaluations=evaluations, timing=timing, claims=claims(), prepare=gc.collect)
 

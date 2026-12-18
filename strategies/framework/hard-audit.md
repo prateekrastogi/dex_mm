@@ -3904,6 +3904,60 @@ All equal $G-55075m/65536$ at the respective inputs. On each polygon piece every
 
 Weight these by $1-p,p$. Each result equals the claimed guarantee on its branch. A lottery averages fixed scores and its worst law can do no better than the displayed average. This proves optimality. The guaranteed difference is positive precisely for $p<245240344/531616945$. At $p=3/4$ take $I$ with conditional probability $33034/105747$ on receiving both permissions. The guaranteed difference is $-421898113/4620156928$. This is the cost of conceding the information advantage under this comparison. The published H15 bids and profiles still assume independent sellers.
 
+### Which H15 orders can survive a partial transmission?
+
+Only the two separately authorized outside sales remain available after a confirmed interruption. Each uses the actual stock in its book. This requires a journal proving exactly which instructions left, final receipts for those that did and release of all remaining reservations. An unexplained missing receipt freezes both books.
+
+On [H15](../hard/H15-quoting-two-client-books-against-a-shared-future-disposal-limit.md#5-algorithm), use Expensive residue mixed with ordinary estimates. Two permissions and purchases $(2,1)$ have probability $(3/4)(7/8)(4725/8192)=99225/262144$. Each acquired unit earns $12-2-1=9$ before sale discounts, news and messages. In the absence of interruption sell one A first, then the qualifying name and finally the other. The last discount $H$ is eight if A qualifies and six if B qualifies. The two signs below are independent and fair.
+
+| Transmission history | Gain through the outside sales | Mean | Score | Loss probability |
+|---|---|---:|---:|---:|
+| All sent | $27-3-H-5/8+6(\xi_A+\xi_B)$ | $131/8$ | $113/8$ | 0 |
+| First sale never sent | $27-20-4/8+6(2\xi_A+\xi_B)$ | $13/2$ | $7/8$ | $1/4$ |
+| Qualifying second sale never sent | $27-3-14-5/8+6(\xi_A+\xi_B)$ | $75/8$ | $57/8$ | $1/4$ |
+
+Losing the first sale leaves two A exposed to the same sign. With both signs adverse the dealer loses $23/2$, compared with $21/8$ after losing only the second sale. The risk charge is $36/32$ times five in the former case and times two in the latter. If the original B **bid** was instead withheld, two A and no B arrive with probability $(3/4)(7/8)=21/32$ under that intervention, including the initial allowance. Both A exit outside. The gain is $18-12-2/8+12\xi_A$, giving score $5/4$ and probability of loss $1/2$. No frequency of transmission failures is assumed.
+
+For each of 126 plans, repeat the test after making customer survival certain and solving again. Withhold each nonempty subset of intended positive tickets on one date, suppress later program orders and compare with a separate ledger of each book's cash requirement and realized gain. The [calculator](profile.py) agreed on 87,696 histories including unaffected branches. The following counts cover the 23,176 interrupted histories only. A fully reconciled flat pair returns two empty instructions.
+
+| First interrupted date | Histories | With stock | Nonflat pairs refused without the journal | Individual closing orders due |
+|---|---:|---:|---:|---:|
+| Intake | 13,888 | 5,312 | 4,612 | 5,312 |
+| First program | 5,896 | 5,896 | 5,896 | 7,096 |
+| Second program | 3,392 | 3,392 | 3,392 | 5,216 |
+
+The revised dispatcher returned all 17,624 closing orders and rejected 324,464 malformed omission records and 231,760 other corruptions. For a separate negative test, fix both news signs at minus one and cross the nine window and subset combinations with budgets, purchases, sales and qualifying books satisfying the balance and size bounds. Of 308,448 balanced statements, 5,794 were supported, including 3,650 with stock. All were classified correctly. All 121,824 attempts to supply a recovery label before fallback failed. The journal can also resolve the [earlier late B sale](#what-happened-at-the-missed-deadlines-in-the-expanded-tier) when both customers remain committed.
+
+### When does H15 spend the second permission before news?
+
+Keep Expensive residue mixed and write $T=\hat v^2$ with the ordinary slope and markout. On $90\le T\le100$ bid far for two A and one B at either allowance. Conditional on two permissions and both fills, [the sale recursion](../hard/H15-quoting-two-client-books-against-a-shared-future-disposal-limit.md#4-policy) gives the following values.
+
+| First sale | Expected continuation |
+|---|---:|
+| Neither | $-41/4-5T/32$ |
+| B | $-213/16-T/8$ |
+| A | $-83/8-T/16$ |
+| Both | $-107/8-T/32$ |
+
+For example, selling A first costs three and leaves one lot on each book. The later qualifying book sells at the mark. The other costs seven on average. Three sale instructions cost $3/8$. Selling both early instead spends the last permission on B, saving the exposure of one lot but forcing the remaining A through the outside book. The advantage of adding B is $(T-96)/32$. A alone wins the tie. For each of the adjacent intervals compare every first sale at both endpoints for all 18 rows. Substitute the maximizing continuations into the 49 opening pairs at each allowance. Affinity in $T$ proves the comparisons between endpoints. The minimum opening margin was $134836667/1073741824$.
+
+The short report 9.8 gives $T=96.04$. The same binary16 number widened before publication reads 9.796875, below the switch in volatility. Preparing either plan first now preserves both decisions. The affected mass is $p_s=(3/4)(4725/8192)^2$. Changing the prepared plan after the first sale invalidates every required outside instruction on that branch. That inconsistency cannot be recoded as a local omission.
+
+**Why a day can hide the difference.** Under physical volatility six, the conditional gains in eighths after selling only A are $59,75,155,171,251,267$ with weights $(1,1,2,2,1,1)/8$. Selling both gives $91,187$ equally often. The mean and score then change by $-3p_s$ and $-15p_s/8$ per visit. Both plans lose only on double misses of mass $m=12020089/67108864$ costing $1/4$. A single changed visit still covers 29 such misses, so strict loss probabilities agree through 30 hours. At 31 hours the additional losses for A alone require exactly one $59/8$ gain and 30 misses. Their probability is $31(p_s/8)m^{30}$. To verify this exactly, convolve the masses of $8Y+2$, retaining sums up to 62 since subsequent terms are nonnegative. Sum below $2N$ at each hour $N$. Both plans lose with probability $5.15651116\cdot10^{-17}$ at one day. The difference at hour 31 is $3.79481484\cdot10^{-23}$.
+
+### Can a safer H15 news position increase total variance?
+
+On Early A sale mixed keep the physical reach forecast and markout three. On $24\le T\le112/3$ one permission calls for taking one A alone. With two permissions post far for one B. The competing two-lot A orders have scores
+$$
+ J_{\rm take}=\frac{143621}{32768}-\frac{11055T}{262144},
+ \qquad J_{\rm far}=\frac{128741}{32768}-\frac{3375T}{131072}.
+$$
+The first sale removes one A whenever purchased, so the slopes charge the probabilities of carrying each name through news. Compare the 18 first-sale rows and the 49 opening pairs per allowance at both endpoints and the crossing $T=7936/287$. The first-sale choices persist. The tie goes to immediate purchase. Squaring 5.258476 and its widened decimal 5.2584757804870605 gives opposite decisions. A rational tie test takes $\hat v=5,\hat a=55865/18368$. Moving the latter by $1/1024$ in either direction changes the score difference by $4305/4194304$ with the same sign.
+
+Pricing both plans under the original physical volatility of four gives these effects. Moving A from the touch to the far bid lowers mean conditional news variance by $12915/2048$ but raises total variance by $1226765115/268435456$. The between-history variance of conditional mean cash therefore increases by the sum of those magnitudes. On the two-permission branch A fills with probability $3375/8192$ instead of $15/16$. More visits end with two wasted submissions or only B to sell. Mean gain falls by $1395/4096$, score falls by $9405/65536$, and loss probability rises by $52809525/2147483648$ even as the expected negative part falls by $1405631565/8589934592$. Grouping the 48 calculator histories per plan by $4Y$ and taking 24 convolutions gives strict day loss probabilities $4.43888159\cdot10^{-6}$ at the touch and $7.71933612\cdot10^{-5}$ farther away.
+
+The full individual check passed 308,896 timed decisions with a maximum of 2.570 ms rounded up, 291 formula comparisons and 864 simulation comparisons. The baseline and robustness tables reproduced unchanged.
+
 ### What if H16 opens at the previous spread?
 
 Restoring both stocks does not erase the closing prices. On Costly deadline taker, if the closing spread becomes the next opening half the time, daily skew is positive and monthly skew is negative. The same strategy keeps its original drawdown exponent. These results use the same orders and the same one-hour gain distribution.
@@ -4443,7 +4497,7 @@ Summing the seven paid outcomes gives expected cash $35315209/9699328$ and score
 
 **H15 loses the last authorized sale.** The [two purchased quantities](../hard/H15-quoting-two-client-books-against-a-shared-future-disposal-limit.md#5-algorithm) are $(2,1)$, both first sales are zero, turnover is $(1,4)$ and one sale remains. The allowance, two order fills, turnover and signs give probability $(1/4)(3375/8192)^2(3/4)(1/4)=34171875/4294967296$. At second 1872 post one B at 8185 with net floor 8184.5 and expiry 1915. The ordinary last step then sells two A at 8187. Settled wallet gains are $(23/2,1/2)$.
 
-If the B order never went out, the last statement at 2772 still has one permission and three shares. The callback rejects that history even with clearance. Freeze, preserve commitments and reconcile both accounts. The marked gain is 26 with both holdings still open. As a separate recovery test, grant authority to sell to both fallback buyers after confirming omission, at prices 8187 and 8177. This gives gains $(23/2,-15/2)$. The settled scores after the same $5/2$ news charge are $19/2$ timely and $3/2$ under that recovery. The two 64-outcome calculations differ only on this event, giving an unconditional difference of $34171875/536870912$ in both cash and score. The frozen account has no such settlement.
+If the B order never went out, the last statement at 2772 still has one permission and three shares. The callback tested in this run rejected that history even with clearance. The [revised controller](#which-h15-orders-can-survive-a-partial-transmission) requires the additional confirmed omission record `(2, 2)` and both outside commitments. Freeze, preserve commitments and reconcile both accounts. The marked gain is 26 with both holdings still open. As a separate recovery test, grant authority to sell to both fallback buyers after confirming omission, at prices 8187 and 8177. This gives gains $(23/2,-15/2)$. The settled scores after the same $5/2$ news charge are $19/2$ timely and $3/2$ under that recovery. The two 64-outcome calculations differ only on this event, giving an unconditional difference of $34171875/536870912$ in both cash and score. The frozen account has no such settlement.
 
 ### Second run across the twenty Hard strategies
 

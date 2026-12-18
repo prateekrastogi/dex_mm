@@ -851,14 +851,16 @@ class Market:
             object.__setattr__(self, "size_at_depth", _count(self.size_at_depth))
         if isinstance(self.customer_demand, (DeliverySession, CarrySession, ClientSession,
                                              PairSession, ExitScoreSession, ImpactSession,
-                                             CompetitionSession, RaceSession, PremiumSession, FeeWalletSession)):
+                                             CompetitionSession, RaceSession, PremiumSession,
+                                             FeeWalletSession, SaleLimitSession)):
             # A replacement market is a cache key too. Enforce the physical grid
             # before a Boolean or float can compare equal to an admitted count.
             news, adverse = _count(self.news_move), _count(self.informed_move)
             if isinstance(self.customer_demand, DeliverySession):
                 if news % 2 or 3*news+2*adverse > 32:
                     raise ValueError("the repurchase mark must be on the bounded tick grid")
-            elif isinstance(self.customer_demand, (ImpactSession, RaceSession, PremiumSession, FeeWalletSession)):
+            elif isinstance(self.customer_demand, (ImpactSession, RaceSession, PremiumSession,
+                                                   FeeWalletSession, SaleLimitSession)):
                 if not 1 <= news <= 32 or not 1 <= adverse <= 32:
                     raise ValueError("expected whole-tick revisions between one and 32")
             elif isinstance(self.customer_demand, (PairSession, ExitScoreSession, CompetitionSession)):
@@ -17488,11 +17490,9 @@ class SaleLimitSession(_TwoLevelCustomer):
 
 def sale_limit_preset(name, *, news, adverse, fee=.5, cost=.125, **inputs):
     law = SaleLimitSession(**inputs)
-    news, adverse = _count(news), _count(adverse)
-    if (not 1 <= min(news, adverse) <= max(news, adverse) <= 32
-            or not _reported_number(fee) or not 0 <= fee <= 16 or (8*_band_number(fee)) % 1
+    if (not _reported_number(fee) or not 0 <= fee <= 16 or (8*_band_number(fee)) % 1
             or not _reported_number(cost) or not 0 < cost <= 1 or (8*_band_number(cost)) % 1):
-        raise ValueError("unsupported price move or charge")
+        raise ValueError("unsupported sale program charge")
     base = _inventory_service_market(maker=fee, taker=fee, message=cost, decision=3600.)
     return replace(base, name=name, customer_demand=law, capital_mark=float(law.par),
                    half_spread=1.5, size_benchmark=2., size_at_depth=2, size_law=((2, 1.),),
@@ -17516,6 +17516,7 @@ class SaleWindow(NamedTuple):
     stock: tuple
     pending: tuple = ()
     secured: bool = False
+    omitted: tuple = ()  # At fallback only, (window, mask of confirmed unsent orders).
 
 
 class SaleVisit(NamedTuple):
