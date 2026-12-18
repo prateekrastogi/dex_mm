@@ -3496,6 +3496,150 @@ The negative linear coefficient alone dominates the positive derivative term on 
 
 **Checks and identification.** An independent solution with both marked positions reproduced all 720 baseline actions. Comparing each selected polynomial with its alternatives on 116 pieces gave 39,144 nonnegative gaps, counting the two sides of zero separately. Across 108 policy and law evaluations, reweighting [calculator](profile.py) visits by the lengths of the intersecting uniform intervals gave 211,552 positive histories. Their mean, second moment and charged score matched a separate calculation from holdings. Eight more paid replays checked the crossing including $z=.9$. To detect the problem, retain the paired receipts on **both** hits and misses at each date, side pair and price pair. With both orders submitted, compare the fraction of joint fills with the product of the two observed hit fractions in that cell. Pooling the directions can conceal the dependence. A withheld order supplies no such observation. Where joint outcomes are unidentified, the endpoint bound requires only the marginal hit probabilities and the unchanged conditional news law.
 
+### Can higher submission charges make H08 safer to fund?
+
+Yes, if the dealer changes which orders it sends. On Deep discount with a two-lot cap, the maker drops its secondary quote when the per-ticket charge goes from $11/8$ to $12/8$. The number of visits it can guarantee from 4,096 increases from 191 to 557. The probability of losing money in one hour **rises** from .359726 to .390625. Over a day it **falls** from $5.0632\cdot10^{-7}$ to $4.1251\cdot10^{-8}$. A desk deciding how long to commit its balance, how often it can lose and how much it could lose needs three different tests.
+
+Use the [two-order service](environment.md#two-orders-exposed-to-the-same-selection-law) at the three illustrative markets. Keep the share fee at $1/8$, the activity probability at $3/4$ and the physical probability of law A at $3/8$. Vary only $c=J/8$ tick-lots per submission, $J=0,\ldots,512$. Recompute the [private order lottery](../hard/H08-two-sided-quotes-against-one-adverse-joint-law.md#4-policy) before each comparison. The dealer pays for both opening tickets if sent, even on a miss, and for one closing ticket whenever the two fills leave a net holding.
+
+#### Which orders are still worth sending?
+
+Let $L$ be the number of opening tickets plus the indicator of a net fill. Its expectation for a given row is the same in both laws. Averaging over the selection sign restores the same first and second contact probabilities and their product, since only one contact probability depends on that sign in each law. Conditional sizes agree. Thus both scores lose $c E[L]$ from their zero-charge values. The difference between columns is unchanged and every equalizing lottery retains its weight while its two rows remain optimal.
+
+Write $G(c)$ for the best guaranteed score and $\ell(c)$ for expected messages under the selected rule, including the close. Taking the maximum over the pure and equalizing candidates gives a convex, nonincreasing function. Evaluate each winner at the other's price. For $c'>c$,
+$$
+ \ell(c')\ \le\ \frac{G(c)-G(c')}{c'-c}\ \le\ \ell(c).
+$$
+The number of messages on a particular history need not follow this ordering. Silence wins at zero guaranteed score. Each nonempty ticket costs at least one message, so once the score reaches zero it cannot become positive again.
+
+The entries give the **last active $J$**, starting from zero. Divide by eight to get the maximum legal charge. Larger charges in that column select withdrawal even when another role can still earn a positive score.
+
+| Service | Cap | Maker | Taker | Mixed |
+|---|---:|---:|---:|---:|
+| Competing exposures | 1 | 21 | 7 | 22 |
+| Competing exposures | 2 | 24 | 7 | 24 |
+| Rare second buyer | 1 | 10 | 4 | 10 |
+| Rare second buyer | 2 | 16 | 7 | 16 |
+| Deep discount | 1 | 40 | 36 | 40 |
+| Deep discount | 2 | 70 | 63 | 70 |
+
+To obtain the cutoffs, intersect each candidate line with the half intervals where it equals or beats each alternative. For an independent upper bound at a proposed score $g_*$, find an adverse probability $\lambda\in[0,1]$ satisfying $B_r+\lambda(A_r-B_r)\le g_*$ for every pure row $r$ at that cost. Each nonzero difference gives an upper or lower limit for $\lambda$. A zero difference requires just $B_r\le g_*$. Check both endpoints of each proposed interval. Interpolate the two adverse probabilities inside it. Each inequality stays affine since $A_r-B_r$ is constant. The dealer's line attains the bound. The 18 games have 228 pure candidates and 946 equalizing pairs. All 1,660 row inequalities held at the 112 ends of the 56 winning pieces.
+
+One winning piece contains **no legal price**. Write $i{:}z/l{:}y$ for primary and secondary price codes and quantities. On Deep discount with cap two, mixed can use $0{:}2/2{:}1$ and $1{:}2/{-}$ with first weight $9984/12041$ on the interpolated interval
+$$
+ \frac{15246949275}{10932925664}\le c<
+ \frac{2974011}{2130656}.
+$$
+The lower tie goes to that pair in menu order. At the upper tie a pure $1{:}2/{-}$ has priority. The interval lies between 1.3945 and 1.3959, strictly between $11/8$ and $12/8$. Intersecting just the two grid winners would miss this change.
+
+#### When does keeping both prices and quantities private pay?
+
+Use the [three enlarged rival menus](../hard/H08-two-sided-quotes-against-one-adverse-joint-law.md#11-neighbours-and-when-to-choose-it) at cap two. H02 may randomize any one-sided instruction. M02 fixes affirmative prices before varying sizes. H09 fixes affirmative sizes before varying prices. Both can omit a side. All three may take on entry and post on exit.
+
+* **Competing exposures.** Maker and mixed each beat all three rivals at every $J$ through 24. At $c=3$ the guaranteed scores are .097764 for maker, .155821 for mixed and .056392 for the strongest rival with fixed prices. All withdraw at the next eighth.
+* **Rare second buyer.** Only mixed at $c=1/4$ beats all three. The first probability on $0{:}1/1{:}2$ is $5953403/8509307$. The alternative is $2{:}2/1{:}1$. The resulting score is 3.490568 against $457043/131072$ for the best fixed prices, a lead of $502879545/139416485888$. At the original $1/8$ a dealer fixing both prices can reproduce the optimal lottery.
+* **Deep discount.** The fixed-size alternative can reproduce the mixed guarantee throughout. Even the short interpolated interval above needs no private change of affirmative size. The dealer may withhold the secondary order.
+
+The Rare advantage comes from a change of both the primary price and size at the same time. The two fixed-price competitors bounding the interval have intercepts and expected ticket counts
+$$
+ (542475/131072,\ 10679/4096),\qquad
+ (301357600470297/73460483096576,\ 2608433/1048576).
+$$
+The H08 lottery has intercept $4610094121233/1115331887104$ and expected ticket count $89618985709/34854121472$. Subtract cost times count in each case. Comparing the three lines gives strict advantage exactly for
+$$
+ \frac{11889273}{79485952}<c<
+ \frac{1087581829965}{2928188144672}.
+$$
+Checking every compatible row pair rules out a higher result for a different price commitment, a fixed size or a single side. The interval runs from about .14958 to .37142. The sole legal charge inside it is $2/8$.
+
+#### Can the lowest hourly loss switch modes without a change in orders?
+
+On Competing exposures with cap two, maker leads on physical mean at every active charge. Mixed leads on continuing Sharpe, six-hour and daily strict loss, and the mean in the lowest 5% of days. For the **first hour** select mixed at $J=0$ through 12, maker at 13 through 20 and mixed again at 21 through 24. The two crossings occur inside regions with unchanged orders and weights.
+
+At the first crossing, the mixed row $0{:}1/1{:}2$ fills one primary and two secondary lots. Both price signs are positive. Before messages the gain is $5+2(5+1)-12-4/8=4.5$. After the three messages it is $36-3J$ in eighths. The event has mass .06473800. It contributes nothing to strict loss at 12. At 13 mixed loss jumps from .396654 to .461392, above maker's .439214.
+
+At 20 the maker's $1{:}1/2{:}2$ fills the same quantities with the same signs, giving $6+2(5+2)-12-4/8=7.5$ before messages. The row $2{:}2/1{:}1$ shared by both roles gives the same result with fills reversed and both signs negative. The two maker masses total .07939888, compared with .03006601 on the shared row for mixed. Moving from 20 to 21 changes $60-3J$ from zero to negative. Maker loss rises from .449785 to .529184, passing mixed at .493960. For each mass multiply the private ticket probability by activity, the two sign probabilities, the physical mixture of the [conditional contacts](environment.md#two-orders-exposed-to-the-same-selection-law) and the size probabilities. Sum over both primary directions.
+
+Across the 487 one-eighth increases with trading at both ends, mean gain fell every time. Sharpe rose eight times. Keeping the same lottery charges an extra $L/8$ on every path, so lower loss probability or a higher lower-tail mean requires a policy change. There were 19 changes on this grid.
+
+| Horizon | Strict loss fell | Stayed equal | Rose | Mean of the lowest 5% improved |
+|---|---:|---:|---:|---:|
+| One hour | 5 | 406 | 76 | 11 |
+| Six hours | 8 | 70 | 409 | 14 |
+| One day | 9 | 2 | 476 | 7 |
+
+One change improves both measures at all three horizons. On Rare second buyer with cap one, mixed switches from $0{:}1/1{:}1$ to $2{:}1/1{:}1$ between $J=5$ and 6. At the higher price an isolated primary fill earns $1.5+6j+3k$ with the old order and $3.5+6j+3k$ with the new one. The branch $j=-1,k=1$ turns profitable. The primary contact probability conditional on activity drops from $13/16$ to $2475/4096$. The contribution of primary-only fills to hourly loss falls from .293976 to .116502. Extra misses and secondary-only losses absorb most of that improvement. Total loss goes from .670181 to .631795 at an hour and .116760 to .115160 at a day. Holding the old orders fixed leaves hourly loss unchanged on this step.
+
+#### How long can the dealer commit without fresh credit?
+
+Use the [per-visit funding test](metrics.md#funding-a-private-quote-pair). For a nonempty row write $K$ for the number of opening orders, $n_i$ for each offered size, $G_i$ for its gross concession and $M=a+v$. Take $\chi=1$ for taker and zero otherwise. For each account start let $H$ be the least equity that can cover every order and $D$ the largest complete loss. The row bounds are
+$$
+\begin{aligned}
+ H &= (K+1)c+\max_{i:n_i>0} n_i[(P_0+M)/5+M-G_i+f],\\
+ D &= Kc+\max\left(0,\ \max_{i,\,1\le b\le n_i}\{c+b(M-G_i+2f+\chi)\}\right).
+\end{aligned}
+$$
+Take each maximum separately over the support of the lottery. For a wholly silent plan set both to zero. Round the required opening cash up to the next eighth if necessary.
+
+To see the first bound, reserve both opening tickets. A primary fill of $b$ requires $b(P_0/5-G_1+f)$ beyond those charges at par. At closing reserve the extra ticket if the net is nonzero. For primary and secondary fills $b,s_2$, the remaining requirement is at most
+$$
+ |b-s_2|[(P_0+M)/5+M]-b(G_1-f)-s_2(G_2-f).
+$$
+Each matched lot earns two positive concessions net of fees and removes the exposure. The worst remaining side can fill alone as a short before the maximum rise. The full clip binds there, covering the earlier primary test as well. For the loss bound, matched lots again improve wealth. An isolated residual fill attains the worst adverse move and pays both fees plus the closing spread if applicable. Compare every attainable size with the loss of just the opening charges when neither side trades. A smaller fill can cost more than a larger one once the per-share receipt exceeds the worst mark and exit costs. Both signs and every required fill subset have positive probability in these examples.
+
+Starting from $C=4096$, the guaranteed visit count for $D>0$ is $1+\lfloor(C-H)/D\rfloor$. Repeating a worst loss before the next funding test attains the bound. For $D=0$ and $C\ge H$ the guarantee is unlimited. All 505 active plans can cover a day. The smallest guarantee is 37 visits. Only 91 plans guarantee 720. On eight adjacent increases the guarantee improves, seven of them with a higher hourly loss probability.
+
+* In the two-lot Deep discount example, removing the secondary order lowers $H$ from 3262.775 to 3261.65 and $D$ from 4.375 to 1.50. The maker would guarantee only 176 visits at the higher charge with its previous orders.
+* With one lot on that market, maker and mixed guarantee the month for $J=0$ through 8 and again for 14 through 27. Through 13 the secondary order can still trade on some draw. The required capital is $1639.325+3c+719(.25+3c)$. From 14 through 40 only the primary post at a concession of 14 remains. The requirement becomes $1629.325+2c+719c$. At 13 and 14 these give 5329.075 and 2891.075 respectively.
+* Competing exposures mixed with two lots illustrates the reverse. From $J=3$ to 4 the secondary quote in the first row moves one tick closer. Strict hourly loss falls from .401330 to .376394. The largest loss rises from 11.625 to 14 and the guaranteed count drops from 70 to 58.
+
+#### What is the chance that the account actually has to stop?
+
+Now remove operating credit and leave confirmed gains in the account. Require the full amount $H$ before every fresh draw. Stop permanently the first time the account cannot cover that amount. The dealer is then flat. The [renewal profile](../hard/H08-two-sided-quotes-against-one-adverse-joint-law.md#10-limits-and-failure-modes) still describes the funded service. This additional calculation measures the probability of having to refuse an appointment under the stricter financing rule.
+
+Take the greatest common divisor of the possible net cash increments in eighths as the unit. Let $b$ be the integer part of the initial excess $C-H$ in these units, and $p_y$ the probability of a gain of $y$ units. Gains are integer multiples of the unit, so discarding the fractional part of the excess leaves every admission decision unchanged. For a funded start, missing any of 720 openings requires going below the threshold within the first **719** gains. With $h$ gains still to test, the probability of refusal satisfies
+$$
+ F_h(s)=
+ \begin{cases}
+ 1 & s<0,\\
+ 0 & s\ge0,\ h=0,\\
+ \sum_y p_y F_{h-1}(s+y)&s\ge0,\ h>0.
+ \end{cases}
+$$
+This follows by conditioning on the next settled gain. The same plan is submitted at every funded opening. If even $h$ worst losses leave nonnegative spare cash, omit that state. In particular 91 of the 505 answers vanish exactly. All other values are positive.
+
+| Service, two lots | Mode | $c$ | Guaranteed visits | Probability of refusing at least one of 720 |
+|---|---|---:|---:|---:|
+| Competing exposures | Maker | 3 | 41 | $6.45954\cdot10^{-7}$ |
+| Competing exposures | Mixed | 3 | 37 | $1.64210\cdot10^{-7}$ |
+| Rare second buyer | Maker or mixed | 2 | 77 | $2.79776\cdot10^{-7}$ |
+| Deep discount | Taker | 63/8 | 103 | $1.31275\cdot10^{-6}$ |
+| Deep discount | Maker or mixed | 70/8 | 94 | $6.55505\cdot10^{-6}$ |
+
+The first two rows reverse the ranking by guaranteed visits. The last row has the highest refusal probability on the entire grid. These low probabilities depend on independent renewals, fixed rules, no withdrawals from the account and no loss outside the enumerated support.
+
+**Checking very small probabilities.** In 19 cases direct binary64 recursion returned zero despite an attainable refusal. For an independent forward calculation start with unit mass at $b$. Choose $r\ge1$ and $A\ge\max(1,\sum_y p_y r^{-y})$. Advance only surviving balances, using weights $p_y r^{-y}/A$. If $u_t(s)$ first reaches $s<0$ on step $t$, add $u_t(s)r^s$ to an accumulator after dividing the previous accumulator by $A$. Remove these states from further steps. With $T=719$, the final accumulator $Z$ satisfies
+$$
+ \log F_T(b)=\log Z+T\log A-b\log r.
+$$
+Indeed a stopped path has acquired weight $r^{b-s}/A^t$ relative to its probability. The boundary factor and the remaining $T-t$ divisions leave $r^b/A^T$, independent of its time and overshoot. No cancellation of two near-unit probabilities is involved.
+
+For reproducibility search upward from one in steps of $2^{-20}$, using doubling and bisection on the step index. Seek the first $r$ for which $\sum p_y r^{-y}\ge1$ and the normalized mean under those weights is at most $-(b+1)/T$. The weighted mean decreases with $\log r$ since its derivative by the quotient rule is minus the weighted variance. The sum therefore increases once that mean is negative. Cap $r$ at two to keep even remote positive jumps representable in the short checks. All 719-step choices were below 1.924. Round $A$ upward to a multiple of $2^{-42}$ using rational arithmetic. The scaling identity works for every such choice. The smallest positive $Z$ exceeded .00134.
+
+For 390 cases with direct probabilities above $10^{-295}$ compare logs directly. For the other 24 positive cases repeat the backward calculation on $r^s F_h(s)/A^h$ using $r$ multiplied by $1+2^{-15}$ and $A$ rounded upward on a $2^{-37}$ grid. This gives the same transition weights with the new constants and boundary $r^s/A^h$ for $s<0$. All 414 log differences were below $1.14\cdot10^{-13}$. The smallest log probability was about $-2046.3941$. Use the first two table rows above, Rare mixed at $c=1/4$ with cap two, the last two rows with maker in the last row and Deep discount mixed at $c=13/8$ with cap one. On these six cases direct integer path counts checked both recursions after three, eight and sixteen steps with zero initial excess, half the worst cumulative loss rounded down, and two units less than that worst sum. The largest of the 54 absolute log or relative probability discrepancies was below $3.56\cdot10^{-15}$.
+
+#### Verification across the H08 message grid
+
+Enumerate service in the active table's order, cap one then two, maker then taker then mixed, and $J=0$ through 512. Each of the 9,234 plans matched the independent solution on the chosen rows, their probabilities and the guaranteed value. There were 123 active lotteries, 382 active pure orders and 8,729 withdrawals. Checking the three enlarged rival solutions on each service, cap and charge gave 9,234 matching rival optima. On the active cases the shared dispatcher and matcher reproduced 1,010 endpoint scores on 38,880 weighted histories. A separate principal ledger reproduced the physical law on 89,272 histories including withdrawal, and the 487 comparisons holding old decisions fixed on 18,792 more.
+
+For each active policy, form the [integer payment polynomial](metrics.md#integer-verification-for-the-private-lottery) and raise it to powers 1, 6 and 24. After clearing denominators, use decimal groups wide enough to contain the entire resulting mass. The largest products needed 9,601 groups and the largest group 420 digits. Total weight, first moment and variance matched their direct calculations. The calculator reproduced all 7,575 quantiles. Loss was exactly zero where required and otherwise agreed within $2.54\cdot10^{-14}$ relative error. The largest discrepancy in the mean of the worst 5% was below $9.30\cdot10^{-12}$ tick-lots.
+
+Twelve one-hour Deep discount cases needed special treatment in the numerical check. Forcing a tilted inversion with enumeration disabled raised an unresolved-loss error. The highest strictly negative lattice point was the **minimum** attainable payment in every case. A finite exponential tilt gives positive weight to larger payments, so its mean cannot equal that target. Use the calculator's direct finite enumeration for these short laws. For instance at cap one and $c=0$ the maker has nine payments. The only negative one is $-1/4$, with probability .02556941472. Counting its atom agrees with the integer law.
+
+Use one hour starting at par and six hours starting from the lowest previous mark. Test eight wealth tilts $\pm j/1280$ for $j=1,2,3,4$, the four joint wealth and price tilts $(\pm .0025,\pm .0125)$ and mean wealth. Also test one-hour strict loss. For a single visit let $M(u,w)=E[\exp(uY+wX)]$. The wealth and price transform after $t$ visits from previous displacement $X'$ is $e^{-wX'}M(u,0)^{t-1}M(u,w)$ because intervening prices telescope on a flat account. Direct sums matched the kernel within $5.56\cdot10^{-15}$ in absolute value including the mean. Continuing cumulants through order four agreed with the exact rates rounded to binary64.
+
+Use seeds $86100000+4i$ and $86100002+4i$ for zero-based grid index $i$, counting withdrawals in the index. Five of 1,010 trials exceeded three standard errors at 131,072 paths, with maximum 3.745. All five passed on 524,288 paths with seed increased by one. The largest repeat deviation was 1.805 standard errors rounded up. All 13,635 accepted comparisons were within three, the largest at 2.999882.
+
 ### What if a second H08 lot predicts a worse mark?
 
 On [Rare second buyer](environment.md#two-orders-exposed-to-the-same-selection-law), the two-lot taker's guaranteed score can fall from 1.253235 to .167786 tick-lots per hour without changing the frequency of any fill quantity or even the probability of losing money. A dealer testing markout only per contact can miss the deterioration. A single lot still guarantees .703369.
