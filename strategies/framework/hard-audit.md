@@ -2667,6 +2667,94 @@ Give the [neighbours](../hard/H08-two-sided-quotes-against-one-adverse-joint-law
 
 **Settlement checks.** For each of the 159 menu rows across modes and markets, take each endpoint law, the independent sizes, both extremes and the halfway adverse assignment. Reweight [PairRound](profile.py) visits by the new conditional allocation mass divided by the original one. Recomputing signed principal, fees, messages, net close and news charge on 39,832 positive histories matched all 1,272 scores. At the physical mixture, 960 contact products and 360 double-fill contrasts matched the identification equations. Another 42 evaluations of original and repriced policies around the switches used 3,056 positive records across 80 row and law evaluations, counting reuse across parameter points.
 
+### What if H09 loses a validation during a reduction?
+
+The [public validation](environment.md#a-public-score-for-the-second-exit-lot) for window $k$ is due at second 480 from its start. This is second 120 of window $k+1$. Any first reduction has resolved by 114, but its second image has yet to arrive. A stop applied indiscriminately at this instant can prevent a required sale or cover.
+
+Consider one fresh hour. Independently for each expensive outside ladder ($y=1$), its validation fails to arrive with probability $e$. All cheaper ladders validate on time. Actual images, private reports, funding and the firm reductions remain sound. Keep forecasts based on the validated prefixes. On the first failure deny new entries on both streams through the end of the hour. Keep the score pending, preserve the journal and require reconciliation before any new hour. This stress gives no time or price for resumption.
+
+**Control at the boundary.** In the [dispatcher](../hard/H09-online-insurance-against-a-changing-exit-depth-predictor.md#5-algorithm), bar entry separately from clearance of an already funded reduction. At second 132 match the new image to its own first ladder and mark, confirm the first reduction and all older expiries and verify position $d\max(z-1,0)$. For a confirmed remaining lot, with the genuine order and wallet checks still satisfied, pass the cleared reduction view and execute at 144 or 150. The unrelated pending validation belongs to the other stream. It is not an outstanding trade. Withholding clearance blocks even this reduction. A bad reduction image, actual order uncertainty or failed funding still requires reconciliation. Do not override those checks.
+
+Number the windows 1 through 8. Only a first validation failure on 4 through 7 can coincide with an owed second exit. Its following opening must have filled two. If a blanket stop suppresses that last message, the apparent gain at the current mark relative to closing increases by
+$$
+ h y_{k+1}+f+c+\mathbf1_{\rm taker}.
+$$
+This is the avoided displacement on the **current** ladder plus one fee, one message and possibly a tick for crossing. The dealer is left with one signed lot $d$. The comparison ends there. An unearned reduction, later reset or next customer cannot restore the account.
+
+#### Which hours go missing?
+
+Let $s=1-e$, $B_k=\sum_{r=1}^k y_r$ and $B_0=0$. Conditional on the two full four-record words the mass of first failure at $k$ is $e y_k s^{B_{k-1}}$. All reports succeed with mass $s^{B_8}$. Take $0^0=1$. The two-stream probability of a fully validated hour is
+$$
+ P_{\rm all}=\left(\frac{1048576-2097152e+1852800e^2-804224e^3+140623e^4}{1048576}\right)^2.
+$$
+The expression inside the square is the sum of each [stream word's probability](metrics.md#what-if-no-opening-was-authorized) times $s$ to the number of bad ladders in that word. The words are independent before applying the stopping rule. A common stopping time couples their payments.
+
+Set $F$ to the first failed index or 9 if none. For $l=5,\ldots,8$ an opening can go ahead when $F\ge l-1$. In particular the fifth decision needs only the first **three** validations. Write $Y_l$ for the paid window gain with its mandated exits under uninterrupted service, allowing zero on withdrawal. Then
+$$
+ W=\sum_{l=5}^8 \mathbf1_{\{F\ge l-1\}}Y_l,\qquad
+ EW=\sum_{l=5}^8 E[s^{B_{l-2}}Y_l].
+$$
+For the score subtract $v^2z_l^2/64$ at each served window on its actual fill $z_l$. For the complete-hour mean divide $E[s^{B_8}\sum_lY_l]$ by $P_{\rm all}$. For the strict loss, first condition on $F$ and the words, convolve the admitted payment laws and count sums below zero. The word after the stop is used only to integrate hypothetical outcomes. The dispatcher cannot see it.
+
+At $e=1/2$ just 12.5495% of hours validate fully. The table compares tick-lots per started hour with the conditional mean on those retained hours. Both use actual reductions. The last column gives the probability per started hour that a blanket stop would leave an outstanding lot.
+
+| Market | Mode | Paid mean | Mean on complete hours | Paid score | Strict loss | Owed second exit at failure |
+|---|---|---:|---:|---:|---:|---:|
+| Shallow | Maker | 4.37099 | 15.94279 | 3.97375 | .15565 | .08062 |
+| | Taker | 3.37284 | 12.27931 | 2.93069 | .15943 | .06754 |
+| | Mixed | 4.67785 | 17.22831 | 4.16737 | .08717 | .09450 |
+| Noisy | Maker | 2.01135 | 6.89833 | 1.77337 | .25123 | .01157 |
+| | Taker | 1.24486 | 4.07031 | .90885 | .19783 | 0 |
+| | Mixed | 2.14697 | 7.33131 | 1.77439 | .16221 | .01157 |
+| Costly | Maker | 3.68806 | 13.63432 | 3.61780 | .13612 | .04598 |
+| | Taker | 2.78293 | 9.62957 | 2.71553 | .06081 | .02047 |
+| | Mixed | 3.85959 | 14.00221 | 3.78288 | .08826 | .04275 |
+
+For Shallow mixed, the probability that the second exit is due at failure is
+$$
+ C(e)=\sum_{k=4}^7 E[e y_k s^{B_{k-1}}\Pr(z_{k+1}=2\mid\text{words})].
+$$
+Use three quarters of the chosen contact probability for a two-lot order and zero otherwise. At $e=1/2$, $C=.09450067$. The joint probability of that event and $y_{k+1}=1$ is .03174012. A suppressed last exit therefore overstates marked wealth by 2.93698 tick-lots on average conditional on the event. The exposure probability peaks at .09480638 near $e=.46398210$. At $e=1$ it falls to .05874197 because many hours stop before any opening.
+
+Across the entire interval the paid mean and score decrease strictly with $e$ for all nine policies. On complete hours the two conditional quantities increase strictly except on Noisy taker, which always asks for one lot and leaves both constant. On a single fresh hour the ratio of mean to standard deviation is largest for mixed on Shallow, maker on Noisy and taker on Costly, whether using every started hour or complete ones. Mixed earns the highest paid score on each market. There is no assumption about the long-run return during a stoppage.
+
+For verification, group the word probabilities at each first failure by $B_{k-1}$ and for complete hours by $B_8$. Multiply by the corresponding cash or score before summing. This gives degree at most six in $e$ for the paid mean and at most eight for the complete numerator. Check the sign of the first derivative for a paid mean and of $N'P_{\rm all}-NP_{\rm all}'$ for a complete numerator $N$. For the ratios, compare squared means times opposing raw second moments since all means and variances are positive and the conditioning probability is common. Using the [polynomial coefficients](#can-loss-counts-or-sharpe-reveal-the-problem) on $[0,1]$ gives the stated strict signs and the two zero derivatives. For $C'$ the signs in order are $+,+,+,-,-,-,-$. Divide by $(1-e)^6$ and put $u=e/(1-e)$. After dividing again by $u^2$ the resulting function decreases strictly from positive to negative. The root is between .4639821022506 and .4639821022507 in $e$.
+
+#### What can a rival infer from permission to trade?
+
+Revisit [the first funded Shallow decision](../hard/H09-online-insurance-against-a-changing-exit-depth-predictor.md#11-neighbours-and-when-to-choose-it), window 5, keeping both competitors' stop rules identical. A rival denied the first label still knows that its validation arrived. Weight the earlier outcome $y_1$ by $s^{y_1}$ before averaging its ticket scores. The H09 forecast given the actual prior labels stays valid. Conditional on them, the earlier validation coins give no additional signal about $y_5$.
+
+At activity $x=3/4$ the unconditional expected score advantage on this window is
+$$
+ \frac{1+s}{2\cdot 2^{28}}
+ \begin{cases}
+ 12654315s+12303360s^2,&s\le3767/21991,\\
+ 1356120+6093675s+4386600s^2,&s>3767/21991 .
+ \end{cases}
+$$
+The leading factor $(1+s)/2$ is survival on date 2 in the other stream. To recover the rest, group the public words by $(b_1,2b_3+y_3,b_5)$. For a common rival ticket sum its score loss relative to the ticket with the full record, weighted by word probability and $s^{y_1}$, inside each group. Minimize before multiplying by $s^{y_3}$. Only six groups have a positive gap for $s>0$.
+
+* At $(0,0,0)$ and $(1,2,1)$ the rival takes two. Each minimized loss is $350955s/2^{29}$.
+* At $(0,2,0),(0,3,0),(1,0,1),(1,1,1)$, each minimized loss before the $s^{y_3}$ factor is the smaller of $12015s/2^{19}$ for taking two and $(169515+548325s)/2^{26}$ for posting two at code 2. The former wins a tie. The two expressions cross at the stated cutoff.
+
+As in the original comparison, one immediate lot covers the opening charge throughout $5/8\le x\le7/8$, so multiply the gap by $x/(3/4)$. At $e=0$ this gives the original $3945465x/67108864$. The advantage is strict until $e=1$. Then successful validation alone reveals the concealed zero label.
+
+#### Can a partial journal estimate uninterrupted service?
+
+Only under the specified missing-report law with $s>0$, known validation probabilities and unchanged potential orders and executions. Count paid $W$ directly for a stopped account. For the separate target $E\sum_l Y_l$, put $I_l=\mathbf1_{\{F\ge l-1\}}$, $J=\mathbf1_{\{F=9\}}$. Compare two estimates per **started** hour,
+$$
+ U=J s^{-B_8}\sum_{l=5}^8Y_l,\qquad
+ V=\sum_{l=5}^8 I_l s^{-B_{l-2}}Y_l.
+$$
+Evaluate a term only when its indicator equals one. Each exponent then uses known labels. Both estimates have the target expectation because the conditional probability of observing a term cancels its multiplier. For $l<r$, $I_l I_r=I_r$. Consequently the earlier window's inverse probability survives in the cross term,
+$$
+ E[V^2]=\sum_{l=5}^8 E\!\left[s^{-B_{l-2}}\left(Y_l^2+2Y_l\sum_{r>l}Y_r\right)\right],\qquad
+ E[U^2]=E\!\left[s^{-B_8}\left(\sum_lY_l\right)^2\right].
+$$
+For each word pair, use the [ticket mean](../hard/H09-online-insurance-against-a-changing-exit-depth-predictor.md#price-the-whole-ticket) evaluated at the actual label without the variance charge, average the squared cash over fill quantity and the two news signs and multiply the means for different dates. Group by the bad-label counts in these equations. Across all nine policies the second moments of $U,V$ have degrees eight and six in $1/s$, with positive leading terms. All eight nonconstant coefficients of $E[U^2]-E[V^2]$ in $1/s-1$ are positive, with zero constant. Thus $V$ has lower variance at every interior failure rate. The respective variances still grow as $\Theta(s^{-8})$ and $\Theta(s^{-6})$ as validation vanishes on bad ladders. On Shallow mixed at $e=1/2$ they are 8394.51 and 1749.58 versus 146.81 without interruption. At $s=0$ a required history can have zero probability of surviving. These estimators no longer apply.
+
+**Checks.** On Shallow mixed, an independent sum over 65,536 word pairs matched the stopped laws. The [order reader](profile.py) checked 640 openings and 5,120 signed reductions, including both exits after a full fill. All those reductions were withheld on removing genuine clearance. The baseline matched 1,390 hourly outcomes. At $s=1/2,1/3,1/4$, direct enumeration of first failures with the actually observable weights matched the paid moments and both inverse probability calculations for all nine policies. The current ladder and the previous stream's validation retained separate identities throughout.
+
 ## Individual checks before the tier audit
 
 The following historical counts cover one completed draft check for each of H01–H10, including the last wording review when available. These are historical results. The tier check below tests the edited implementations. The draft checks covered 338 distinct formula families within entries at 2,908 parameter points under the $10^{-6}$ relative test with exact agreement required at zero. The 5,420 additional certificate comparisons tested such details as optimal actions, probability mass and the derivatives of the cash transform. The H08 wording review repeated an identical list of formula checks. Count its 37 families and 291 points once.
