@@ -4123,6 +4123,56 @@ The [H03 rerun](#when-is-the-last-queue-report-too-late) and the five complete i
 
 Each check reproduced 33 baseline profiles, three Common results and the 54 changed forecasts. Each of the 864 mean and exponential moment comparisons per strategy passed on the first trial. For H07 the calculation includes the joint statement test and the guard against Boolean estimates. H09 checks explicit limits and forecasts before matching a stored plan. The 36 generated rows changed in H07 cover time, memory and offline cost. No generated row changed in H09. These runs certify their own tested inputs. The original late calls remain evidence of dispatch risk.
 
+### Which H01 orders were due at the closing appointment?
+
+During the [H01](../hard/H01-inventory-under-a-running-drawdown-service-budget.md#5-algorithm) input review, four separate checks of development versions stopped at one late closing decision each. All four ran while the Common comparison was being recomputed. The limit was 10 ms elapsed. Processor time alone cannot explain the delay. Each replay repeated the entire indicated group on that same version. The misses remain in the record.
+
+| Market and mode | Forecast multiplier | Input / repetition | Elapsed / thread ms | Group calls | Replay maximum ms | Opening lots | Probability of this statement |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Thin taker | Reach slope ×1.5 | 339 / 2 | 17.163709 / .126750 | 6,288 | .372875 | −2 | $27/2048$ |
+| Persistent mixed | Markout ×.5 | 410 / 13 | 12.673459 / .085666 | 7,152 | 1.512750 | 2 | $3/128$ |
+| Thin taker | Markout ×.5 | 224 / 14 | 10.377417 / .085208 | 6,896 | .309291 | −1 | $21/2048$ |
+| Persistent mixed | News ×.5 | 228 / 6 | 16.567042 / .126500 | 7,552 | .148542 | 0 | $45/8192$ |
+
+The probabilities condition on the indicated opening lots under that plan and the actual customer law. They measure the chance of the input, never the chance of a late response. For each row fix the opening sign, both news signs and the two depths consistent with the marked statements. Together the signs give a factor of $1/8$. Write $x$ for activity and $R$ for reach. The first row requires two lots then no customer, giving the further factor $xR(1-x)$. The second requires no customer then activity, giving $(1-x)x$. The last two require no customer then one lot, giving $(1-x)x(1-R)$ in their respective markets.
+
+Both taker accounts reached the close flat. In the first case the opening IOC bought two and the second sale missed. In the third the opening sale missed and the second IOC bought one. Both owed no further service and could send no resting order. The second and fourth calls, both mixed, need separate treatment.
+
+#### Why would two long lots go without an offer?
+
+The opening offer of two on Persistent offers met an empty book. The second invitation would have enlarged the capped position. Marks rose from 100 to 104 and then 107. Equity after the first charge and the two moves was $8223/16$ from 500, a fresh high. The dealer could offer up to two at 109. The decision was to pass.
+
+Fix two long, no prior breach, a current deficit $0\le d\le1$ and forecast adverse move $0\le a\le3/2$, both on the sixteenth grid in their respective units. News is four. Set $c_n=\mathbf1_{\{n>0\}}/16$ for the cost of selling up to $n$ lots. The expected gain and probability of breach from this appointment are
+$$
+\begin{aligned}
+G_n&=(15/8-a)\frac{x}{2}(\mathbf1_{\{n>0\}}+R\mathbf1_{\{n=2\}})-c_n,\\
+P_n&=\frac{1-x}{2}\mathbf1_{\{d+c_n>1\}}+
+       \frac{x}{4}\mathbf1_{\{d+c_n+2a>1\}}.
+\end{aligned}
+$$
+The first term of $P_n$ is a down move of four without a customer. The second is a down move of $4+a$ when the customer would hit a bid. Both leave two long. When the customer instead hits a sale, the holding falls to at most one and even the worst remaining mark loss fits the allowance. A pass on that selling side faces at most $2(4-a)$ of loss and no charge.
+
+A positive post has the same breach risk at either size and earns more at two. At $d=1$ it adds at least $(1-x)/2$ of risk, costing two in the score. At $d+2a=1$ it adds at least $x/4$, costing three. Both exceed the largest two-lot gain, $4829/4096$. Away from these two equalities the extra charge cannot change either indicator on the stated lattice. Two lots then win even at the smallest gain $761/4096$. The shared settlement law confirmed all 1,275 action values and the chosen 33 passes and 392 sales across 425 states.
+
+At the delayed statement $d=0$ and $a=1/2$. On the adverse branch, two lots lose exactly nine. The placement charge would cause breach. Under the actual $a=1$ both choices breach with probability $3/16$, and posting two earns another $2117/4096$ in expectation. Thus the inaccurate forecast costs gain even on timely dispatch. The delayed response itself loses no order here.
+
+#### Which side could have raised the closing loss?
+
+In the fourth row an opening buy of two missed. The next sale of two filled one. Equity fell from 500 to $7999/16$ and then $1987/4$ at marks 104 and 109. The deficit was $13/4$ with one lot short. With estimated news of two ticks the closing decision was to bid for two at 107 and offer one at 111. With actual news of four the correctly specified plan would bid for two alone.
+
+If the decision is late, suppress both instructions. If a transmission breaks after starting, identify which side reached the book and reserve it until its outcome is certain. The following conditional calculation includes an offer alone as a delivery failure. The normal release sends the bid first. Gain measures only the last slot. Loss compares the final balance with 500. The breach test uses the dated high including earlier statements.
+
+| Confirmed admissions | Expected gain | Probability of loss | Probability of breach | Gain less 16 times breach probability |
+|---|---:|---:|---:|---:|
+| Neither | 0 | $11/16$ | 0 | 0 |
+| Bid only | $2117/4096$ | $749/1024$ | 0 | $2117/4096$ |
+| Offer only | $17/64$ | $1/2$ | $3/16$ | $-175/64$ |
+| Both | $3205/4096$ | $557/1024$ | $3/16$ | $-9083/4096$ |
+
+For each possible sign $e$, filled quantity $k$ and news sign $Z$, subtract the execution principal $ek(109-2e)$, fee $k/8$ and ticket charges from the current cash $605.75$. Mark the resulting $-1+ek$ lots at $109+4Z-e\mathbf1_{\{N>0\}}$. Weight each sign pair equally and use depth masses $(64,45,147)/256$. This direct accounting agreed with the shared kernel on all four admission sets at both news amplitudes. Only a sale followed by positive news breaches under the physical law. That branch has probability $x/4$. With the two-tick forecast no branch breaches, even after selling. The extra offer therefore improves the forecast score while reducing the true score.
+
+Withholding both orders leaves the dealer short one, gives up $3205/4096$ in expected gain and increases the probability of finishing down by $147/1024$ compared with timely dispatch. It also avoids the deeper drawdown. Neither order had been required for service. Positions, applied charges and the stop on further releases still need reconciliation at the boundary.
+
 ## Pairs
 
 The final column links to each dealer's preferred region in §11. A dash means neither lists the other among its three nearest neighbours. A link in just one direction gives no claim about the reverse market.
