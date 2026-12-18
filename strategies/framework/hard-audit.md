@@ -4470,6 +4470,138 @@ For $D$ against $S$ the signs on $[1/2,1]$ are $-,-,+,+$. Dividing by $t$ gives 
 
 Exclude the two plans and silence. All four coefficients are strictly positive against each of the remaining 438 plans for $S$ up to the **upper** bracket endpoint and $D$ from the **lower** endpoint. For the actual maker, $S$ beats each of the first two policies on its closed interval. Against the two-level menu all 167 other active plans lose on the first interval, and all 168 lose on the next two. The [calculator](profile.py) reproduced the allocation moments with each opening held fixed across capacities and the appropriate charge for each exit. These tests passed at both endpoints of $s$ and each of the three $w$ values. Neither $S$ nor $D$ uses the immediate customer. For fixed reference moments, comparing against a mixture adds the reference second moment times the variance of challenger means to the weighted comparisons. This proves the same bounds for intermediate $s$ and independent private lotteries on the admitted plans.
 
+### When does H12 have to see the first request?
+
+The [queue service](environment.md#a-spot-book-until-either-best-queue-empties) reports which way the first customer wanted to trade, even when our opening IOC took the last share at the opposite best. In the latter case the report conveys **no** information about our opening fill. It can still decide the early exit.
+
+Use $I_n$ for an immediate opening of $n$ shares, $J_n$ for joining with $n$ and $S$ for silence. Let $p$ be the probability of a first removal request on our side and keep the remaining inputs at their named values unless stated otherwise. In a separate experiment omit the sign $z$ at the early decision only after a confirmed $I_1$ has exhausted the one-share book. Keep the contractual final restoration. Here the opening fill occurred before any customer, and the offset is independently zero or one. In the [continuation score](../hard/H12-quoting-through-a-race-to-empty-either-touch.md#4-policy) average the two signs **before** maximizing over tickets. Equivalently substitute $a(1-2p)$ for $az$ in this decision. The contractual risk price still applies only to the independent news. Recompute the opening with that continuation.
+
+On Opposite depth taker the shallow opening scores, including the choice of silence, are
+$$
+\begin{aligned}
+\text{Sign reported}\quad &\max(0,33/16-147p/64),\\
+\text{Sign missing}\quad &\max(0,33/16-21p/4,\ 423/256-63p/16).
+\end{aligned}
+$$
+To see the difference, the IOC pays $1-2/8$ before reductions. Waiting adds $3z-1-4/32$ and reducing immediately adds $U-1$. Both pay a closing message. Deduct the opening message on every attempt and weight the funded continuation by $7/8$. With the sign, wait on $+1$ and reduce on $-1$. Without it, compare waiting at both offsets with taking just at $U=1$ and taking at both. The last choice has negative score. At $p=5/16$ the first two tie and waiting wins. On the open interval from that point to $47/112$ the dealer takes only at one. Silence wins at and above $47/112$. With the report it wins at and above $44/49$. The value of seeing the sign peaks at $47/112$, giving $1125/2048$ per visit after multiplying by the shallow depth probability.
+
+**Losing a report after commitment.** On Fast refill taker the two openings are $I_1,S$. At the named pressure the policy earns $19/256$ expected trading cash per visit. Keep the opening and use the best early decision without the sign and this falls to $-15/128$. Always waiting for the final trade gives $-85/128$. A dealer anticipating the omission declines both openings. Under the actual service a broken report invalidates the sequence. Testing 48 incomplete early views and 384 incomplete final views with and without evidence of a missed send produced no instruction. The hypothetical restoration would require separate authorization. After the fact the signed terminal move $dX$ identifies the missing $z$ whenever exactly one sign satisfies $|dX-az|=v$, as in all three presets. That mark arrives too late for the early sale.
+
+Across the three markets, both clips, all modes and $p=0,1/32,\ldots,1$, this omission changes 110 taker and 179 mixed payment laws. In all 289 cases both score and expected trading cash decline. Only 60 taker and 13 mixed cases change the opening itself. On Opposite depth mixed with two lots and $p=3/4$, $I_1,J_2$ becomes $J_2,J_2$. The score falls from .721954 to .527926 and daily loss rises from .068871 to .123606. Over the 198 market, clip and pressure combinations the best mode for daily loss changes only on Fast refill, clip two, at $23/32$ and $24/32$. Both switch from mixed to maker. At the latter point mixed still takes one then two by depth. Changing the exit alone takes daily loss from .061126 to .108802, against .061751 for maker. A separate settlement replay at 312 settings including exact ties and intervening midpoints checked 35,588 branches. The full grid with the restricted information used 83,984.
+
+#### Why can tracking only the filled orders stop this service?
+
+Give each visit with a positive opening fill one vote. For a fixed policy denote the conditional hit probabilities by $h_-,h_+$. The negative fraction among those votes has population value
+$$
+p_{\rm hit}=\frac{p h_-}{p h_-+(1-p)h_+}.
+$$
+Before conditioning on fills, omitting a sign just because our IOC exhausted the book selects on depth and activity independently of the proposed sign. Conditioning on positive fills selects on that sign itself. On Fast refill taker omitting exhausted IOC records leaves no filled observations at the preset.
+
+Consider Opposite depth maker at clip two. The shallow ticket is always silent. With either posted size at depth three the probability of a first tagged fill is $783022009/2^{30}$ after a negative sign and $789929/2^{21}$ after a positive one. Sum the weights of the [dated queue histories](metrics.md#checking-a-tagged-order-against-both-queues) with at least one fill, including the activity factor. The equal depth multiplier cancels in the ratio. At the preset $p=3/4$ this yields .853117, enough to cut the deep order to one. The resulting score falls by .026923 and expected cash by .065738.
+
+Specifically the deep optimum goes from two to one at $\theta=5127987200/6236122509$ and to silence at $\psi=1726237376512/1930173778743$. Each boundary comes from equating the two opening values, with the smaller order winning the tie. Substitution of the selected fraction moves either boundary $b$ to
+$$
+b'=\frac{b h_+}{(1-b)h_-+b h_+}.
+$$
+Thus $\theta'\simeq.705034$ and $\psi'\simeq.813853$. Throughout $[\psi',\theta)$ the biased rule would stop altogether when the informed rule still joins with two. At the left boundary the latter earns .140957 per hour. Once silent the dealer obtains no new votes under that estimator. Use the full request reports.
+
+#### How much is each depth decision worth?
+
+Use Opposite depth mixed, $u=1/2$, with the first request reported at either depth. In the [neighbour comparison](../hard/H12-quoting-through-a-race-to-empty-either-touch.md#11-neighbours-and-when-to-choose-it) a rival's probability of joining the full clip at depth three cannot exceed that at depth one. Write $F=J_K$ and let $D_b$ be the score of $F$ at depth $b$ minus the best other ticket there. For any $u$ the exact loss of this enlarged rival is
+$$
+\max\{0,\min(-uD_1,(1-u)D_3)\}.
+$$
+Only $D_1<0<D_3$ requires the prohibited increase. In that case fix the probability of $F$ at depth three, match it at depth one to minimize the loss, and choose the better common endpoint. The unrestricted dealers use their own best remaining tickets when declining $F$.
+
+At the original refill probability $3/4$ the strict region and its peak for equal depths are as follows. The deep order changes from $I_K$ to $F$ at the lower endpoint. The shallow order changes from $I_1$ to $F$ at the upper one. Posting wins each tie, where the corresponding advantage is zero.
+
+| Clip | Lower pressure | Upper pressure | Pressure giving the largest gap | Gap per visit |
+|---|---:|---:|---:|---:|
+| One | $419525120/677513679$ | $7516192768/8245027373$ | .7956300682 | .1948037982 |
+| Two | $24851776299008/35879930374161$ | $61572651155456/71694195494611$ | .7590751905 | .1778472920 |
+
+With two lots at the preset, requiring the same **role** but permitting safe sizes by depth costs .1535539735 in score. A single ticket chosen without knowing depth costs .1940280176. The extra .0404740441 reflects the size choice. An immediate order for two cannot be guaranteed at depth one. Direct maximization over the common tickets selects $J_2$ at both depths, whereas the best common role takes one and two. At $p=0$ the first cost vanishes and the second is $189/128$.
+
+**Allow refill to vary too.** Put $v_\phi=p\phi$. With $z=+1$ the optimal early action waits for all six positive-fill reports, so the offset on that branch disappears from the value. With $z=-1$ the offset probabilities are affine in $\phi$. Thus each opening score is affine over $0\le v_\phi\le p\le1$. Compute its values at $(p,v_\phi)=(0,0),(1,0),(1,1)$ by the two-queue recursion. Take the first value, then successive differences to obtain the three coefficients below. Entries are multiplied by $2^{45}$ and silence has zero coefficients.
+
+| Depth | Order | Constant | $p$ | $v_\phi$ |
+|---|---|---:|---:|---:|
+| 1 | $J_1$ | −4398046511104 | −3946127345664 | 14061879394304 |
+| 1 | $J_2$ | −4398046511104 | 7161974017989 | 8936583837755 |
+| 1 | $I_1$ | 103354093010944 | −88510686035968 | −30786325577728 |
+| 3 | $J_1$ | 55239596048384 | −66359561318400 | 22758209503232 |
+| 3 | $J_2$ | 76786116265984 | −82234918821531 | 28514249250459 |
+| 3 | $I_1$ | 103354093010944 | −150083337191424 | 30786325577728 |
+| 3 | $I_2$ | 207257941835776 | −304183139893248 | 73285698060288 |
+
+For $u=1/2$ define $A$ as the shallow score of $I_1$ less $F$, $B$ as the deep score of $F$ less $I_K$, and $C$ as the deep score of $F$ less silence for one lot or less $J_1$ for two. Twice a positive gap is bounded above by $\min(A,B,C)$ when $I_1$ is the best shallow alternative. With two lots $J_2$ weakly beats $J_1$ at depth one and the lottery with probability $1/8$ on $I_1$ and the rest on $J_2$ strictly beats silence at all three vertices. Thus whenever the shallow full join strictly loses, $I_1$ is best. With one lot and a better shallow silence, twice the gap is at most the negative of the shallow join score, below .23716 at all vertices.
+
+To maximize the bound, weight $A,B,C$ by the determinants of the gradient pairs $(B,C),(C,A),(A,B)$ divided by their sum. Expansion cancels each gradient coordinate. The weights are positive, approximately $(.12820,.45770,.41410)$ and $(.03817,.07956,.88227)$ for one and two lots. Hence the minimum cannot exceed this constant weighted sum. Solve $A=B=C$ and check the other tickets there. Both points are interior and attain the bound. The largest gap is .208421921 at $(p,\phi)\simeq(.803588182,.697309324)$ for one, .181081909 at $(.758987470,.742815395)$ for two. The smaller menu gives the larger maximum value of adapting the role. Tests at 160 settings including vertices and ties compared 1,191 opening scores and 2,287 pairs of depth decisions against 231,732 settlement paths.
+
+#### When do Sharpe and daily loss select different H12 orders?
+
+Restore the named inputs except $p$. Optimize the stated score within each mode. Compare active policies with positive mean from par. Use M for maker, T for taker and X for mixed, preceded by the clip. A decimal switch in the tables means a tie at a unique root strictly between that decimal and the next unit of its last place. A symbol $d_i$ in the switch column denotes an exact **order change** at the fraction below. The new winner already applies at the fraction.
+
+$$
+\begin{array}{ll}
+d_1=20005204983296/26258296259153,&d_2=68218171392/87538776737,\\
+d_3=22814866276352/23597339700081,&d_4=419525120/677513679,\\
+d_5=24851776299008/35879930374161.&
+\end{array}
+$$
+
+| Market and permitted clips | Highest Sharpe in order of rising $p$ | Switches |
+|---|---|---|
+| Fast refill, two | 2X → 2M → 2X | .706125219493360, $d_1$ |
+| Fast refill, either | 1X → 2X → 1X → 1M | $d_1$, $d_2$, .963425482594209 |
+| Firm exit, two | 2T → 2X | .953743741808076 |
+| Firm exit, either | 2T → 1T | .488744070266267 |
+| Opposite depth, two | 2X | None |
+| Opposite depth, either | 1X → 2X → 1X | $d_5$, .996778512516237 |
+
+| Market and permitted clips | Lowest daily loss in order of rising $p$ | Switches |
+|---|---|---|
+| Fast refill, two | 2X → 2M → 2X → 2M → 2X | .7506766147479, $d_1$, .9648468993719, $d_3$ |
+| Fast refill, either | 2X → 1X → 2X → 2M → 2X | .0191678269332, $d_1$, .9648468993719, $d_3$ |
+| Firm exit, two or either | 2T → 2X | .7756357683004 |
+| Opposite depth, two | 2X | None |
+| Opposite depth, either | 2X → 1X → 2X → 1X → 2X | .0036781042448, .5023671014563, $d_4$, $d_5$ |
+
+For example, on Fast refill at $d_1$ the mixed orders $I_1,I_2$ and $I_1,J_2$ tie in score at $163304532307983/240075851512256$. The second plan wins the menu tie. Mean trading cash drops from .708563 to .687975, its second raw moment from 5.512613 to 2.049887. Hourly Sharpe rises from .316545 to .547917 while the probability of negative trading cash rises from .347888 to .407951. This particular switch does not require equal Sharpe or equal loss.
+
+**Locating the crossings.** The first request sign enters the opening recursion through its probability. Conditional on the sign, the early optimum is fixed. At each depth intersect the score lines from the two conditional values. Merge all resulting cuts for the choices being compared. On an open interval of fixed orders each cash mean $m$ and raw second moment $N$ is affine. For Sharpe compare $m_i^2 N_j-m_j^2N_i$. For daily loss the following conditional calculation yields a degree at most 24 instead of three.
+
+For each sign $z$ let $P_z$ and $Q_z$ be probability polynomials for $8G$ and $8(G+2X)$ conditional on that sign, allowing negative powers. For $t$ hours form
+$$
+\big[(1-p)P_++pP_-\big]^{t-1}\,\big[(1-p)Q_++pQ_-\big].
+$$
+Only the final mark survives. In each product with $k$ negative requests among the first $t-1$, multiply by $\binom{t-1}{k}$ and sum the coefficients of strictly negative cash indices after the last factor. Group terms with the same total negative count $j$. This gives the coefficient of $p^j(1-p)^{t-j}$ including multiplicity. Subtract the two loss polynomials.
+
+On each interval $(l,h)$ put $p=(l+hs)/(1+s)$ and multiply the difference by $(1+s)^t$, using three for the Sharpe test. Same-sign coefficients imply constant ordering. For one sign change divide by the power at the last nonzero coefficient in the first group. Up to overall sign the lower terms then decrease and the upper terms increase in absolute value with opposite sign. There is exactly one positive zero. Bisect using rational signs. For both clips together there are 345 comparisons on the resulting opening intervals. In 55 a policy is silent, in 11 the two functions agree throughout. Of the other 279, Sharpe gives 259 constant orderings and 20 single crossings. Daily loss gives 259 constant, 19 single and one with two changes. Splitting the latter interval at its midpoint gives one crossing on each half. Test that midpoint and every opening tie directly. The shared execution check covered 420 plans for the policy and Sharpe calculations. Independent integer sums over 17,560 more paths in 108 plans verified daily losses at the 18 switch points and bracket ends for the two-lot, one-lot and joint daily comparisons.
+
+#### What does it cost to separate cash from the final mark?
+
+The last factor $Q_z$ above must retain the association between trading cash and the revaluation of two shares. Replace it by independent draws from the **unconditional** cash and mark marginals after mixing signs. Over 198 three-mode comparisons this selects a disjoint set of winners 83 times at one hour, once at four hours and twice at one day. The following rows show both daily reversals at clip two. Compare the lowest loss probabilities in each market.
+
+| Market and pressure | Mode | Actual joint law | Independent cash and mark | Trading cash alone |
+|---|---|---:|---:|---:|
+| Fast refill $3/4$ | Maker | .06175116 | .06091716 | .01487468 |
+| | Mixed | .06112648 | .06123128 | .04588837 |
+| Firm exit $25/32$ | Taker | .00677533 | .00646659 | .00071705 |
+| | Mixed | .00664865 | .00672491 | .00104470 |
+
+At that Fast refill setting maker has the better hourly Sharpe (.400384 against .331214) and higher signed lower 5% mean after a day (−3.005 against −5.767 cash units). Mixed has the lower chance of finishing down. If a smaller clip is allowed, one-lot mixed gives .524747 Sharpe, .015004 daily loss and a positive lower mean of .725. Neither a larger mean nor a lower probability of crossing zero determines the bottom 5%.
+
+**Independent check.** The grid covered 594 solutions and 81,800 weighted visits. All eight payment channels, endowment marks, actual holding times and both reservations and paid debits reconciled. The largest cash requirement on the selected month-long plans was 22,763.75 of 24,576. All first four trading cumulants matched. The 26 silent solutions still carry two shares. A change of starting displacement from zero to $s$ shifts every wealth outcome by $-2s$. Comparing a start at the highest supported displacement with a start at par gives disjoint sets of daily winners in 46 of 198 cases.
+
+Keep a representative only for identical ordered branch probabilities, payment vectors, displacements and state grids. For each of 563 kernels, calculate one, four and 24 hours by [integer sums](metrics.md#verifying-returns-with-an-endowed-queue-dealer) over the **unconditional** cash powers and joint final factor. All 8,445 quantiles matched the shared calculator. Maximum relative error in strict loss was $3.91\,10^{-14}$ and absolute error in the signed lower mean below $2.54\,10^{-11}$ in cash. The conditional-sign polynomials agreed exactly with the integer calculation at all 1,782 policy and horizon combinations, including duplicates.
+
+For wealth tilt $b$ and price tilt $h$ the fixed-start target is
+$$
+ e^{-(2b+h)s}(E e^{bG})^{t-1} E e^{bG+(2b+h)X}.
+$$
+Test the mean, $\pm(1,2,3,4)/1024$ for wealth and the four joint pairs $(\pm.002,\pm.012)$ after one hour from par and four hours from $s=a+v$. Include strict loss at one hour. Order the markets as above, then clips one and two, modes M, T, X and increasing pressure index. For a kernel first seen at zero-based position $j$ use $87000000+4j$ and $87000002+4j$ respectively with 131,072 paths. Five groups required the next seed with four times the paths. The first seeds were 87000514, 87000744, 87001342, 87001768 and 87002000. The largest first discrepancy was 3.324 standard errors rounded up. All 15,201 comparisons passed including the repeats, with maximum 2.897 rounded up. The targets before simulation agreed within $2.23\,10^{-15}$.
+
 ### Can H12 predict every queue change and still get the fill wrong?
 
 On Fast refill, post two behind the outside share. Let the first request trade that outside share, then let another supplier join behind us at 35 seconds. At 40 seconds the displayed quantity falls from three to two. A trade fills our first share. Cancellation by the last supplier leaves our two shares first in line with no fill. If the opposite queue empties next, the same history of displayed quantities and the same new midpoint lead to different inventory, fees and exit orders. [T §6.1] [T §6.3]
