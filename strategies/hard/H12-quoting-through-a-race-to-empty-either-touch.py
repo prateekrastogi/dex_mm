@@ -76,6 +76,20 @@ def _opening(env, reach, values, depth, ticket):
         for dates,u,mass in law.race(depth,ticket,z,reach))-num(env.new_cost)
 
 
+@lru_cache(maxsize=128)
+def _receipts(law):
+    """Positive-mass reports for each possible opening and early order, before any forecast."""
+    fills = frozenset(
+        (b,ticket,z,u,len(dates))
+        for b,prior in ((1,law.shallow),(3,1-law.shallow)) if prior and law.activity
+        for ticket in law.menu(0,"mixed",2,b) if ticket[1]
+        for z,p in ((-1,law.pressure),(1,1-law.pressure)) if p
+        for dates,u,mass in law.race(b,ticket,z,law.reach) if dates and mass)
+    exits = frozenset((ticket,k) for ticket in law.menu(1,"mixed",2,2)
+                      for k,prob in law.early(ticket,law.reach) if prob)
+    return fills,exits
+
+
 @lru_cache(maxsize=256)
 def _solve(env, mode, estimates, clip):
     fw.RaceRound().states(env)
@@ -92,32 +106,43 @@ def _solve(env, mode, estimates, clip):
         opening[b] = max(law.menu(0,mode,clip,b),
                          key=lambda t:_opening(env, forecast[0], values, b, t))
     return fw.bind_policy(_dispatch, expected=(env,mode), estimates=estimates, clip=clip,
+                          receipts=_receipts(law),
                           opening=MappingProxyType(opening), early=MappingProxyType(early))
 
 
-def _valid(view, env, clip):
+def _valid(view, env, clip, opening, early, receipts):
     if (type(view) is not fw.RaceWindow or view.secured is not True
             or type(view.pending) is not tuple or view.pending or type(view.touch) is not fw.Touch
             or any(type(t) is not int or t.bit_length() > 53 for t in (view.source,view.side,view.opposite,view.pressure,
-                                               view.offset,view.mark,view.shares))
+                                               view.offset,view.mark,view.shares,view.entered))
             or not 0 <= view.source < 2**53-3600 or view.source%3600 not in (0,60,120)
             or type(view.time) not in (float,int) or view.time != view.source+12):
         return False
     d, b, z, u = view.side, view.opposite, view.pressure, view.offset
-    if d not in (-1,1) or b not in (1,3) or u not in (-1,0,1):
+    law = env.customer_demand
+    if (d not in (-1,1) or b not in (1,3) or u not in (-1,0,1)
+            or law.shallow == (0 if b == 1 else 1)):
         return False
     stage = view.source%3600//60
+    if stage < 2 and view.entered:
+        return False
     if not stage:
         if z or u or view.shares != 2:
             return False
-    elif z not in (-1,1) or not 0 < d*(view.shares-2) <= clip:
-        return False
+    else:
+        left = d*(view.shares-2)
+        y = left if stage == 1 else view.entered
+        fills,exits = receipts
+        if not 0 < left <= y <= clip or (b,opening[b],z,u,y) not in fills:
+            return False
+        if stage == 2 and (early[y,z,u],y-left) not in exits:
+            return False
     if stage == 2:
         if abs(view.mark-PAR-d*z*env.informed_move) != env.news_move:
             return False
     elif view.mark != PAR:
         return False
-    return view.touch == env.customer_demand.touch(stage,d,b,u,view.mark)
+    return view.touch == law.touch(stage,d,b,u,view.mark)
 
 
 def policy(state, env, mode, *, estimates=None, clip=2):
@@ -132,13 +157,13 @@ def policy(state, env, mode, *, estimates=None, clip=2):
     return plan if state is law else plan(state,env,mode)
 
 
-def _dispatch(state, env, mode, *, estimates, clip, expected, opening, early):
+def _dispatch(state, env, mode, *, estimates, clip, expected, opening, early, receipts):
     if expected != (env,mode):
         return ()
     law = env.customer_demand
     if state is law:
         return _solve(env,mode,estimates,clip)
-    if not _valid(state,env,clip):
+    if not _valid(state,env,clip,opening,early,receipts):
         return ()
     stage, d = state.source%3600//60, state.side
     y = d*(state.shares-2)
@@ -292,15 +317,19 @@ def _profitable(m, slope, at, low, high, scale):
 
 
 def supplement(env, mode, algorithm, profile):
-    cells = {"Time per event":"one dated report, ≤1 lookup and one order",
-             "Memory":"2 opening and 18 reduction entries, ≤2 confirmed fills",
-             "Offline cost":"5 slots, ≤5 openings per report, ≤7 early choices at each of 18 reports"}
+    cells = {"Time per event":"1 eligibility check, 0 orders",
+             "Memory":"0 queue tables or live orders",
+             "Offline cost":"0 queue solves"}
     if not isinstance(env.customer_demand, fw.RaceSession):
         cells.update({k:"No race, zero edge, undefined elasticity" for k in fw.PROFILE_METRICS[15:21]})
         cells["Latency class"] = "none"
         return cells
     law = env.customer_demand
     plan = algorithm(law,env,mode)
+    fills,exits = plan.keywords["receipts"]
+    cells.update({"Time per event":"≤4 policy and receipt lookups, ≤1 order",
+                  "Memory":f"2 openings, 18 reductions, {len(fills)} opening and {len(exits)} exit receipts",
+                  "Offline cost":"5 slots, ≤5 openings per depth, ≤7 actions per reduction, ≤14 receipt trees"})
     small = policy(law,env,mode,clip=1,estimates=plan.keywords["estimates"])
     model = fw.RaceRound()
     rows = model.paths(env,mode,plan)
@@ -390,7 +419,8 @@ def _verify(name, mode):
     def changed(da=0,dv=0,df=0,x=law.activity):
         other = fw.race_preset(name, news=v+dv,adverse=a+da,fee=float(f+df),cost=float(c),
                                **vars(replace(law,activity=x)))
-        rule = fw.bind_policy(_dispatch, **dict(plan.keywords,expected=(other,mode)))
+        rule = fw.bind_policy(_dispatch, **dict(plan.keywords,expected=(other,mode),
+                                               receipts=_receipts(other.customer_demand)))
         return sum(r.weight*r.gain for r in model.paths(other,mode,rule))
 
     g = rates[0]
@@ -465,6 +495,18 @@ def verification_cases():
                     for wrong in (True,1.,0,3):
                         if policy(view,env,mode,clip=wrong):
                             raise ArithmeticError("invalid cached clip")
+                if view.source == 120:
+                    for missing in (0,True,1.,3):
+                        if policy(view._replace(entered=missing),env,mode):
+                            raise ArithmeticError("restoration without a valid opening count")
+                if (name == "Opposite depth" and mode == "mixed" and view.source == 60
+                        and view.opposite == 3 and abs(view.shares-2) == 2):
+                    # Filling two behind one and clearing the other three takes at least six events.
+                    book = env.customer_demand.touch(1,view.side,3,1,PAR)
+                    bad = view._replace(offset=1,touch=book)
+                    if policy(bad,env,mode):
+                        raise ArithmeticError("incompatible fill and depletion")
+                    timing[mode].append((bad,env))
                 for bad in (view._replace(secured=False),view._replace(pending=(1,)),
                             view._replace(time=view.time+1),view._replace(shares=5),
                             view._replace(opposite=2),view._replace(mark=view.mark+1),
@@ -533,11 +575,11 @@ def definitions():
                                      "Zero E between steps, positive rate Θ(M/Δ) at large Δ.", "exact"),
             "Latency class": ("Supremum of admission spacings with M>0.",
                               "Unbounded on profitable plans, min.", "exact"),
-            "Time per event": ("Validate one report, look up at most one ticket.",
+            "Time per event": ("Match a report to the selected opening and any early reduction.",
                                "Positive Θ(1) for bounded inputs.", "exact"),
-            "Memory": ("Two opening and 18 early entries, one outstanding ticket.",
+            "Memory": ("Opening and exit decisions, feasible receipts and one live ticket.",
                        "Positive Θ(1) on this grid.", "exact"),
-            "Offline cost": ("Backward comparisons on first-depletion trees.",
+            "Offline cost": ("Backward comparisons and physical receipt sets from the queue trees.",
                              "Positive Θ(1) on this five-event grid, bounded rational inputs.", "exact")}
     return table
 

@@ -15829,6 +15829,7 @@ class RaceWindow(NamedTuple):
     touch: Touch
     pending: tuple = ()
     secured: bool = False
+    entered: int = 0  # Confirmed opening fills carried into the last release.
 
 
 class RaceVisit(NamedTuple):
@@ -15905,10 +15906,10 @@ class RaceRound:
         a, v = env.informed_move, env.news_move
 
         @lru_cache(None)
-        def send(t, d, b, z=0, offset=0, lots=0, move=0):
+        def send(t, d, b, z=0, offset=0, lots=0, move=0, entered=0):
             mark = par+move
             view = RaceWindow(t*60,t*60+12,d,b,z,offset,mark,2+d*lots,
-                              law.touch(t,d,b,offset,mark),secured=True)
+                              law.touch(t,d,b,offset,mark),secured=True,entered=entered)
             orders = decision(view,env,mode)
             if trace is not None:
                 trace(view,orders)
@@ -15917,6 +15918,8 @@ class RaceRound:
         half = Fraction(1,2)
         for d in (-1,1):
             for b, prior in ((1,law.shallow),(3,1-law.shallow)):
+                if not prior:
+                    continue
                 i,n = opening = send(0,d,b)
                 for z, p in ((-1,law.pressure),(1,1-law.pressure)):
                     exits = law.race(b,opening,z,law.reach)
@@ -15932,7 +15935,7 @@ class RaceRound:
                             tickets = int(n>0)+int(m>0)+int(left>0)
                             for j in (-1,1):
                                 x = d*(a*z+v*j)
-                                last,_ = send(2,d,b,z,u,left,x) if left else (0,0)
+                                last,_ = send(2,d,b,z,u,left,x,y) if left else (0,0)
                                 spread = (i-half)*y+h*k+last*left
                                 basis = (law.gap+half)*y+u*k
                                 markout = a*z*left
