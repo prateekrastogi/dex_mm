@@ -36,10 +36,14 @@ def truth(env):
     return env.kappa, env.news_move, env.informed_move
 
 
+def _valid_estimates(estimates):
+    return len(estimates) == 3 and all(map(fw._band_input, estimates)) and min(estimates) > 0
+
+
 def forecast(env, estimates):
-    k, v, a = estimates
-    if not all(map(fw._band_input, estimates)) or min(estimates) <= 0:
+    if not _valid_estimates(estimates):
         raise ValueError("positive slope, news scale and selection move required")
+    k, v, a = estimates
     r = env.customer_demand.reach
     if k != env.kappa:
         root = Fraction(math.isqrt(r.numerator), math.isqrt(r.denominator))
@@ -137,12 +141,19 @@ def policy(state, env, mode, *, estimates=None, clip=None, prepared=None):
     law = env.customer_demand
     if not isinstance(law, fw.ExitScoreSession) or mode not in CODES:
         return ()
+    # Validate before a cache lookup or comparison. True, 1 and 1.0 share a key.
+    if clip is not None and (type(clip) is not int or clip not in (1, 2)):
+        return ()
+    if estimates is not None:
+        estimates = tuple(estimates)
+        if not _valid_estimates(estimates):
+            return ()
     if prepared is None:
-        prepared = _prepare(env, mode, truth(env) if estimates is None else tuple(estimates),
+        prepared = _prepare(env, mode, truth(env) if estimates is None else estimates,
                             2 if clip is None else clip)
     elif (prepared.env != env or prepared.mode != mode or
           clip is not None and clip != prepared.clip or
-          estimates is not None and tuple(estimates) != prepared.estimates):
+          estimates is not None and estimates != prepared.estimates):
         return ()
     if state is law:
         return prepared
@@ -505,6 +516,20 @@ def verification_cases():
                     if policy(x,env,mode):
                         raise ArithmeticError("unsafe release")
                     timing[mode].append((x,env))
+    env = extra["Noisy disposal"]
+    law = env.customer_demand
+    view = fw.ExitScoreWindow(1440, 1452, -1, 8192, law.touch(8192,-1,0,0), 0, (0,3), 1, secured=True)
+    for cap in (1, 2):
+        inputs = (env.kappa, env.news_move, 1)
+        bound = policy(law, env, "maker", clip=cap, estimates=inputs)
+        if not bound(view, env, "maker"):
+            raise ArithmeticError("missing signed appointment")
+        for prior in (None, bound):
+            for bad in (True, float(cap), np.int64(cap)):
+                if policy(view, env, "maker", prepared=prior, clip=bad, estimates=inputs):
+                    raise ArithmeticError("noninteger or unapproved limit type")
+            if policy(view, env, "maker", prepared=prior, clip=cap, estimates=(*inputs[:2],True)):
+                raise ArithmeticError("Boolean forecast matched an earlier estimate")
     return dict(definitions=definitions(), additional_markets=extra, unavailable={},
                 evaluations=evaluations, timing=timing, claims=claims(), prepare=gc.collect)
 

@@ -741,6 +741,53 @@ Inductively, every legitimate report after an elected instruction or confirmed l
 
 The [queue constructor](profile.py) also converts validated integer counts to Python integers before any addition. A signed and an unsigned 64-bit count can otherwise sum to a floating-point depth, while a strict Python type test could discard a valid close. Replaying 92 Busy taker statements with 243 combinations of integer types each preserved all 22,356 decisions, including the [one-lot restoration](#when-is-the-last-queue-report-too-late).
 
+### Can the two customers have produced these holdings together?
+
+On [H07](../hard/H07-internalizing-one-clients-risk-with-another-assets-customer.md#5-algorithm) the two books have separate collateral but the choice on one depends on the other trade. On Reliable immediate depth, suppose the first two marks move from 8192 to 8200. Each eight-tick rise requires a customer direction of $+1$ and positive news. At the ordinary estimates the one-lot maker's code pair is $(2,0)$. It can buy one P1 contract and cannot buy B1. A statement giving $(0,3)$ at the next two sell invitations formerly authorized sales at 8218 and 8215. Each inventory and mark pair passed the isolated book test. There was no common history of the chosen tickets.
+
+**Joint test.** Start with both marks at par and holdings $(0,2)$. For each possible statement, take each new direction pair and read the two selected codes. Use the [physical allocation and news law](environment.md#customers-in-two-correlated-assets). Carry the marks on both books even if neither order fills. Insert the new pair of marks and holdings once, however many histories produce it. After two such steps use the last set to authorize a restoration only with the reports and account clearance in §5. An action conditional on an unattained inventory may enter the Bellman comparison but cannot validate that inventory.
+
+Every inserted statement has a predecessor, the selected pair and a possible joint outcome. Conversely every actual transition is included, by induction from par. This works even when two sign histories give identical marks. Rebuild the sets using the physical inputs when testing a frozen policy on a changed market. The reported outcome can be consistent with more than one sequence of sends. Check the actual journal and retain the stop after a late decision in all cases.
+
+For the three markets, both sizes, three modes and all 27 combinations of estimates, a separate calculation took each issued ticket and paired its possible local receipts with those of the other book. Across 486 policies, all 343,622 distinct reports counted within policy preserved their 458,881 instructions. The former per-book test allowed 25,360 further second appointments and 41,688 closing reports. Of these, 19,984 and 41,688 respectively would have issued orders. They now all withhold. This test concerns inconsistent reports. The [second-run deadline miss](#what-did-the-late-two-customer-decision-cost) was on a supported report.
+
+**Forecast types.** A cached plan for markout one used to accept the Boolean true. At par on Reliable immediate depth with directions $(+1,-1)$ this changed no orders into a P1 purchase at 8174 and a B1 sale at 8207, simply because an earlier customer used a numerical forecast. Test the type before consulting the plan. Across the 486 policies above, both the selected actions and the reachable reports were unchanged, as were all 1,944 opening decisions. With the markout replaced by true, the revised code refused all 162 admissions and withheld on all 648 opening calls. The previous code issued 1,028 tickets on 581 of these calls after storing a valid plan.
+
+### Can the closing report recover both cash balances?
+
+The [H07 support test](#can-the-two-customers-have-produced-these-holdings-together) can reject an impossible statement, but several legitimate histories can require identical closing orders. At 132 s the dated touches are determined by the two marks. Suppose a dealer remembers only that report, knows the chosen policy and starts from the prescribed balances at par. Can the dealer recover the two wallets after timely restoration?
+
+Use $x,X$ for the first and final pairs of displacements, $u,w$ for the signed customer fills at the two dates and $b=(0,2)$ for starting holdings. The report gives $R=(X,b+u+w)$. For book $i$, let $L_i$ be the total customer concession including price improvements, less customer execution fees and the cost of all customer orders actually submitted on that book. Charge no message on silence. The [visit ledger](metrics.md#what-if-both-dispatches-stop-at-one-appointment) gives the spendable gain after restoration as
+$$
+Y_i=L_i+u_i x_i+(u_i+w_i)(X_i-x_i)
+ -(f+\chi)|u_i+w_i|-c\,\mathbf1_{u_i+w_i\ne0}.
+$$
+Each signed fill bears subsequent moves. Deduct the fee on every unit restored and one message for a nonempty close. The two original B shares remain at B1 and contribute no spendable cash. They add $2X_B$ to marked gain measured from par. In the [four histories requiring two restorations](#when-does-the-last-h07-release-need-both-orders), the two cash gains are $33.375-8i$ and $-9.625+12j$ for the earlier or later fill dates $i,j$. The B wallet can gain or lose money at exactly the same delivered marks and quantities.
+
+**Best possible reconstruction.** For each report $r$ group all compatible paths by the pair $y=(Y_A,Y_B)$. Let $p_{ry}$ be their joint mass. A guess can recover at most $\max_y p_{ry}$ on that report, attained by choosing any most likely pair. Mixing guesses only averages these success probabilities. Thus the minimum probability of an error in either balance is
+$$
+1-\sum_r\max_y p_{ry}.
+$$
+For the loss column replace the pair by the bit $\mathbf1_{Y_A+Y_B<0}$ and optimize the guess anew. The two final columns still target both balances and grant the indicated extra information separately. The total cash column grants the exact aggregate trading gain, including all charges. The table uses one-lot enrollment and ordinary estimates.
+
+| Market and policy | More than one possible pair | Error with report alone | Error on loss bit | Error with first holdings too | Error with total cash too |
+|---|---:|---:|---:|---:|---:|
+| Overlapping risks maker | 0.925240 | 0.588214 | 0.160333 | 0.251388 | 0.077062 |
+| Overlapping risks taker | 0.864318 | 0.394987 | 0.146850 | 0.235098 | 0.075283 |
+| Overlapping risks mixed | 0.919753 | 0.537888 | 0.129195 | 0.249924 | 0.087815 |
+| Reliable immediate depth maker | 0.947353 | 0.620539 | 0.052419 | 0.263114 | 0.051900 |
+| Reliable immediate depth taker | 0.910989 | 0.543679 | 0.012661 | 0.263481 | 0.102678 |
+| Reliable immediate depth mixed | 0.942899 | 0.567661 | 0.016873 | 0.268972 | 0.080655 |
+| Patient spot customers maker | 0.947039 | 0.604887 | 0.129267 | 0.257537 | 0.033727 |
+| Patient spot customers taker | 0.919509 | 0.538170 | 0.052471 | 0.281727 | 0.040390 |
+| Patient spot customers mixed | 0.938786 | 0.606542 | 0.045987 | 0.310845 | 0.064184 |
+
+**Which receipts resolve it?** Add the first marks and first holdings together. Each single displacement is one of $\pm(v+a),\pm(v-a)$. When $v,a>0$ and $v\ne a$ the four values are distinct. Thus $x$ and $X-x$ identify both direction pairs. The first holdings identify $u$, the final holdings determine $w$, and the plan gives both code pairs, including the orders sent but missed. This recovers the exact two balances under timely operation. It does not authenticate sends or permit deletion of the actual order journal.
+
+For both sizes and all seven input sets, the separate calculation matched the [calculator](profile.py) on 351,776 histories in 126 plans after grouping by directions, actions, holdings, B displacement and total trading gain. There were 64,980 closing reports counted within plans. The two first marks and holdings resolved every case. Even with exact aggregate gain, the minimum error on the two balances ranged from .016358 to .120105 over these plans.
+
+**A zero move can conceal a charge.** Keep Overlapping risks except set $v=a=2$ and reoptimize the two-lot maker. On two buy invitations post both bids at 8186. Only P1 fills. Suppose all signs equal the respective customer directions, so neither mark moves on either date. At the next date P1 cannot buy more. With two buy invitations send only the B1 bid. With a P1 sell invitation instead, also offer two contracts at 8198. Let every second order miss. The histories have positive masses $61875/67108864$ and $20625/1073741824$, including the directions, both news pairs and all fills. Both histories give holdings $(2,2)$ after each date and require the same P1 sale at 8192. The unsuccessful P1 offer alone changes its spendable gain from 11.25 to 11.125. Retaining both direction pairs or the actual code pairs in addition to the two intermediate marks and holdings restores the missing information.
+
 ### Which closing statements could follow the first dealer's trade?
 
 The [H11 dispatcher](../hard/H11-pricing-a-firm-quote-against-a-competing-dealer-with-limited-capacity.md#5-algorithm) originally relied on the journal's clearance flag for consistency across releases. The revised dispatcher also tests the confirmed position and index jointly against the submitted opening. With $h$ lots ahead at contact the only passive fill is $\min(n,(1+2B-h)^+)$. The first price level allows only $h=0$. At any deeper level $h$ ranges from zero through the announced competing capacity, since a better order can have either size up to that capacity. A failed contact gives zero. An early immediate ticket can fill only zero or its whole size. Retain the physical mark revisions compatible with the same $B$ in each case. This test allows **every** legal reply. Imposing a predicted response could withhold a required close after a different rival order.
@@ -3773,6 +3820,10 @@ Summing the seven paid outcomes gives expected cash $35315209/9699328$ and score
 
 If the B order never went out, the last statement at 2772 still has one permission and three shares. The callback rejects that history even with clearance. Freeze, preserve commitments and reconcile both accounts. The marked gain is 26 with both holdings still open. As a separate recovery test, grant authority to sell to both fallback buyers after confirming omission, at prices 8187 and 8177. This gives gains $(23/2,-15/2)$. The settled scores after the same $5/2$ news charge are $19/2$ timely and $3/2$ under that recovery. The two 64-outcome calculations differ only on this event, giving an unconditional difference of $34171875/536870912$ in both cash and score. The frozen account has no such settlement.
 
+### Second run across the twenty Hard strategies
+
+This run reproduced all 180 Common rows. The complete checks for fourteen strategies covered 5,847,712 calls in 924 groups, with a maximum of 8.80004 ms. Five stopped at the 10 ms limit after 1,567,024 calls across 110 groups. One call ran late in each of H03, H07, H12, H14 and H17. The remaining 1,078,656 calls in 66 H09 groups cannot certify that strategy because the calculator source changed during verification. The following analyses distinguish those results from the separate individual checks. Each replay preserves the original deadline and covers the entire affected group.
+
 ### When is the last queue report too late?
 
 In the second run across all twenty Hard entries, **H03 taker on Busy second queue**, with estimated reach slope multiplied by 1.5, missed the 10 ms limit. At zero-based input 289, repetition 15, the elapsed time was 15.625458 ms and the enclosing thread used .037417 ms. The 7,360-call group had median .0075 ms and maximum thread time .188166 ms. Replaying the unchanged group gave a maximum elapsed time of .088958 ms. This does not identify the cause of the delay.
@@ -3784,6 +3835,237 @@ The late call refused an expired report. The source was 192 s. Delivery at 204 p
 The four accepted A1 orders and four executed lots cost one in all. Net A1 cash is $200-188-1=11$. The one or two unsuccessful A2 tickets cost .25 or .50. A confirmed discard of the valid restoration would remove the proceeds of 100 and save .25 in charges. A1 cash would change by $-88.75$, leaving one additional share marked at 101. The resulting increase of 1.25 in marked gain comes with a failure to restore stock. Freeze the service until the executed quantities and balances reconcile.
 
 The individual check after [restricting the live queue states](#which-of-the-two-queues-can-have-a-live-order) passed 375,712 decisions in 66 groups. The maxima were .172542 ms elapsed, .12975 ms on the thread, .681447 s preparation and 211,664,896 bytes of resident memory. The 33 baseline profiles, three Common headlines and 54 changed forecasts reproduced. All 281 formula checks passed. All 864 finite comparisons were within 2.295 standard errors.
+
+### What did the late two-customer decision cost?
+
+In the second tier run, **H07 maker on Reliable immediate depth**, using half the actual news amplitude, took 20.416125 ms elapsed and .095708 ms on the calling thread at input 487, repetition 5. Replaying the 16,080 decisions gave an elapsed maximum of .078375 ms. The earlier miss stands. At second 72 the dealer would post one P1 sale at 8202 with net floor 8201.875 and one B1 purchase at 8165 with cap 8165.125. Both expire at 102.
+
+Start at par with 131,072 at each account including the two B shares. Both pairs of customer directions are $(-1,+1)$. On the first release the P1 sale misses and the B1 purchase fills at 8177. Both news signs are negative. The probability of this statement, including the second directions, is $(1/4)(1/4)(1/2)(15/32)(1/4)=15/4096$. The delivered marks are $(8184,8180)$ and holdings are $(0,3)$. The two wallets now have 131,071.875 and 106,510.75 in cash.
+
+**Confirmed sends.** Let $u,w$ indicate that the second P1 and B1 orders actually went out. Let $I,J$ indicate fills with independent probabilities $3u/4,w/2$. Write $j_A,j_B$ for the second news signs, with mass $(1+7j_Aj_B/8)/4$ per pair. Ending marks relative to par are $X_A=-6+10j_A$ and $X_B=-14+10j_B$. Under a [stop through the next reset](metrics.md#what-if-both-dispatches-stop-at-one-appointment), holdings remain $(-I,3+J)$. The first B purchase earns 15 at par, less two tickets and one fee. The second orders would gain 10 and 27 per fill at par, before fees. Hence
+$$
+G_{\rm stop}=(117-u-w+79I+215J)/8,\qquad
+W_{\rm end}-W_0=G_{\rm stop}-I X_A+(3+J)X_B .
+$$
+If the two orders and the later restoration are timely, include the sale of $1+J$ shares and the purchase of $I$ contracts at the new marks. Pay $(2+J+2I)/8$ in closing fees and tickets. Through reset and at the preceding endpoint this gives
+$$
+G_{\rm timely}=G_{\rm stop}-I X_A+(1+J)X_B-(2+J+2I)/8
+= (1+125I+102J)/8+10[-I j_A+(1+J)j_B],\quad
+W_{\rm end}-W_0=G_{\rm timely}+2X_B .
+$$
+
+| Orders sent at 72 s | Later restoration | Mean at endpoint | Mean through reset | Loss through reset | Expected second news variance |
+|---|---|---:|---:|---:|---:|
+| Neither | Stopped | $-219/8$ | $117/8$ | 0 | 900 |
+| P1 only | Stopped | $-499/32$ | $701/32$ | 0 | $2325/4$ |
+| B1 only | Stopped | $-337/16$ | $447/16$ | 0 | 1250 |
+| Both | Stopped | $-297/32$ | $1127/32$ | 0 | $6925/8$ |
+| Neither | Separately cleared | $-221/8$ | $3/8$ | $1/2$ | 900 |
+| Both | Timely | $-313/32$ | $583/32$ | $19/128$ | $6925/8$ |
+
+Average $100[I+(3+J)^2-7I(3+J)/4]$ for the last column, using the full physical amplitude. The separate clearance row sells one B share at the closing mark and pays .25 after the omission. Comparing 4,096 timely and 4,084 separately cleared histories in the calculator reproduced the exact change in all 14 affected cells of directions, holdings, closing B displacement and cash. With both tickets suppressed, the actual stop leaves three B shares even though no reset outcome loses money. For every stopped row at least one excess B share remains. A higher reset gain under an interruption cannot qualify that account for renewal.
+
+### When does the last H07 release need both orders?
+
+Two later maker calls on Reliable immediate depth had the same A mark at 132 s. The first required two restorations. In the second the positions were already correct. The [two-book policy](../hard/H07-internalizing-one-clients-risk-with-another-assets-customer.md#5-algorithm) needs confirmed holdings as well as the clock and prices.
+
+**Markout estimate ×1.5.** Input 711 at repetition 5 took 16.891667 ms elapsed and .052042 ms on the thread. The 15,152-call replay peaked at .069875 ms. Marks $(8208,8216)$ require both direction pairs to be $(+1,-1)$ and all four news signs positive. To reach holdings $(1,1)$, each book must fill on exactly one of the two dates. Both dates display the nearer passive orders for every relevant first fill. For specified fill dates $i,j\in\{0,1\}$ on P1 and B1 the mass is
+$$
+(1/4)^2(15/32)^2(3/4)(1/4)(1/2)^2=675/1048576.
+$$
+Sum over four equally likely date pairs to get $675/262144$. The [calculator](profile.py) retains the final B move and the trading gain. Conditioning only on the customer directions, final holdings and B move would give $3/1024$ across sixteen paths. Both A signs must also be positive, a conditional factor $(15/16)^2$. Direct settlement agreed on all ten distinct cells of trading gain and first holdings across those paths.
+
+The P1 purchase cost $8174+8i$. The B1 sale earned $8207+12j$. Post a reduce-only sale at 8208 with floor 8207.875 and buy at 8216 with cap 8216.125. Both are due to fill at 156 and expire at 162. Six submissions and four filled lots cost $10/8$. From par the timely gain through reset is
+$$
+G=8208-(8174+8i)+(8207+12j)-8216-10/8=95/4-8i+12j.
+$$
+Before reset add 48 for the two B shares. Every unsent restoration saves .25 at that mark. An unclosed long P1 loses 16 at reset. A missing B share avoids a loss of 24.
+
+| Confirmed closing sends | Holdings after fills | Change from timely gain through reset | Conditional mean through reset |
+|---|---|---:|---:|
+| Both | $(0,2)$ | 0 | 25.75 |
+| B1 only | $(1,2)$ | $-63/4$ | 10 |
+| P1 only | $(0,1)$ | $97/4$ | 50 |
+| Neither | $(1,1)$ | $17/2$ | 34.25 |
+
+A late calculation withholds both. The single-send cases apply only with proof of a partial dispatch. No row with missing stock or an open contract permits renewal. A missing acknowledgment cannot establish a saved ticket charge.
+
+**Ordinary estimates.** Input 1618 at repetition 7 took 16.719375 ms elapsed and .060792 ms on the thread. The 45,008-call replay peaked at 2.659458 ms. At $(8208,8192)$ with holdings $(0,2)$ neither book needs restoration. The two A directions and signs are positive. The B directions cancel and the B signs cancel. Fix the order of the two B directions. The mass of the directions and news together is $(1/4)^2\cdot 2(15/32)(1/32)=15/8192$. Only three allocation cases survive.
+
+| B directions | Both code pairs in order | Required fills | Conditional allocation mass | Gain at par |
+|---|---|---|---:|---:|
+| Sell, buy | $(1,1),(1,2)$ | None | $(1/4)(1/2)(1/4)(79/128)$ | $-4/8$ |
+| Sell, buy | $(1,1),(1,1)$ | Both B orders only | $(1/4)^2(1/2)^2$ | 17.25 or 37.25 |
+| Buy, sell | $(2,0),(1,1)$ | None | $(109/256)(1/4)(1/2)$ | $-3/8$ |
+
+In the middle row the B sale at 8207 and repurchase at 8189 or 8169 incur six charges of $1/8$. The combined report mass is $5415/33554432$. A late empty response forfeits no sale or purchase here. Reconcile the earlier tickets before reauthorizing the accounts.
+
+### Which opening did the depth predictor lose?
+
+The second tier run could not certify H09 because the [queue count correction](#which-of-the-two-queues-can-have-a-live-order) changed the shared calculator during that check. Exclude that run. The next individual check recorded a **maker on Noisy disposal** at half the true news amplitude taking 18.442334 ms elapsed and .073417 ms on its thread. Replaying the 14,976 calls took at most .355417 ms per decision. Input 312 at repetition 10 was a genuine opening.
+
+At second 1452 the [delayed predictor](../hard/H09-online-insurance-against-a-changing-exit-depth-predictor.md#forecast-before-acting) has history $(0,3)$, cue one and a sell invitation. Eight four-record words match these observations. Their combined mass is $1/32$ before the direction and $1/64$ including it. The bad-exit probability is $91/128$. Post one lot at 8199, with fee-inclusive floor 8198.875 and expiry 1482. The fill probability is $(3/4)(9/16)(225/256)=6075/16384$. A fill at 1470 requires a reduce-only purchase at 1530 at the new mark, either 8199 or 8189. The order expires at 1542. The bad-exit label affects the cost of a second lot only.
+
+The opening alone costs $1/8$. A round trip costs two tickets and two executions, $1/2$ in total. The three gains $-1/8,-1/2,19/2$ have masses $(20618,6075,6075)/32768$. The mean is $208391/131072$. Subtracting $25/64$ per executed opening gives expected score $1515253/1048576$ at the physical inputs. A confirmed discard earns zero, requires no purchase and leaves the dealer flat. Still validate the public record at second 1920.
+
+**What if later orders are cleared?** Keep the public observations and grant authority to continue after confirming nothing was sent. At the next opportunity in this stream the four probabilities, in order of the present label and next cue, are $7771/18944,121/296,17221/46592,79/104$. Each still selects the same one-lot ticket. For these eight words, the loss probability on the two remaining invitations in this stream rises from $(26693/32768)^2$ to $26693/32768$. One gain of $19/2$ covers either possible loss. The public observations still enter the scoring obligation.
+
+Suppress just this signed opening whenever it occurs. Combining the altered stream with the independent second one reduces hourly mean by $208391/8388608$, from 6.57892679 to 6.55408465. Variance falls from 87.07383949 to 86.89535137, yet the probability of a strictly negative hour rises from .45133203 to .45287948. Repricing the eight words separately matched all 156 changed cells of cash and final news sign in the [shared calculation](profile.py). This experiment specifies which order fails. It does not estimate how often a processor misses its deadline.
+
+**Check the inputs before using a stored plan.** In Python, the Boolean true and the numbers one and 1.0 can identify the same cache key. Previously, a limit of true failed on an empty cache but could authorize this order after a one-lot plan had been computed. An estimate of true could also match a one-tick estimate. Enforce the declared integer limit and the numerical forecast types before consulting the cache or comparing with an already bound plan. Testing both sizes, all three markets and modes, and all 27 combinations of estimates preserved the decisions on 392,688 calls, including 338,304 with orders. All 2,430 invalid size reports and 324 Boolean estimates that previously authorized a ticket now withhold it.
+
+### Does missing a mixed opening reduce the probability of a loss?
+
+The loss probability rose in all three [H09](../hard/H09-online-insurance-against-a-changing-exit-depth-predictor.md#5-algorithm) cases. Each call used cue zero and a reconciled flat account. The last used a 50% overestimate of markout. The first two used the physical inputs. Each separate replay covered the whole timing group. All times are milliseconds.
+
+| Market | Input, repetition | Elapsed | Thread | Replay calls | Replay maximum |
+|---|---|---:|---:|---:|---:|
+| Noisy disposal | 1251, 0 | 12.847375 | .051459 | 45,056 | .098584 |
+| Shallow retreat | 344, 0 | 10.841250 | .079875 | 45,056 | .095208 |
+| Costly second lot | 381, 3 | 15.746125 | .099875 | 14,976 | .398583 |
+
+For each stream keep the complete words beginning with the specified history and having next digit zero or one. Divide the mass of words with next digit one by their total to get the bad-exit probability. Halve the total for the specified direction. These are model frequencies of the invitations. A late callback does not imply that any order reached the book.
+
+* **Noisy disposal, history $(0,3,1)$.** Two words give signed mass $175/65536$ and bad-exit probability $127/200$. At 2532 buy one immediately at 8187, cap 8187.125, through 2562. Contact has probability $(3/4)(15/16)=45/64$. If filled, sell at 8185 or 8195 through 2622. The no-fill gain and two completed gains are $-1/8,-5/2,15/2$, with masses $(38,45,45)/128$. Mean cash is $881/512$.
+* **Shallow retreat, history $(1,0)$.** Eight words give signed mass $37/4096$ and bad-exit probability $121/296$. At 1452 post two for sale at 8200, net floor 8199.875, through 1482. Repurchase the first executed lot at $8193-4k$ through 1542, then the second eight ticks higher if the bad-exit bit is one, at the same price otherwise, through 1602. This reverses the direction of the [earlier two-lot invitation](#what-happened-at-the-missed-deadlines-in-the-expanded-tier) with the same fill probabilities and cash law. Conditional mean cash is $35315209/9699328$. The next paid opportunity in this stream can select an immediate one- or two-lot order or a two-lot post. Its mean conditional on this history and cue is $71062913/19398656$, including the next observations.
+* **Costly second lot, history $(1,1,0)$.** Two words give signed mass $175/65536$ and bad-exit probability $373/800$. At 2172 post one bid at 8182, cap 8182.125, through 2202. Contact has probability $(3/4)(10/16)(225/256)=3375/8192$. Sell a filled lot at 8187 or 8191 through 2262. The gains $-1/8,9/2,17/2$ have masses $(9634,3375,3375)/16384$. Mean cash is $170683/65536$. Deduct $4/64$ per fill for risk to obtain $337991/131072$. Using the forecast instead of the actual response subtracts a further $1.5(3375/8192)$ from this score.
+
+**Confirmed omission, then authorized continuation.** Set the missed opening and its reductions to zero. Preserve the public labels due at 3000, 1920 and 2640 respectively, even on an empty execution record. For each eligible word, split its mass equally between the affected direction and the other one. Keep the other invitation in that stream, including its dependence on the observed label. Convolve with the independent stream. In each row the reduction in hourly mean equals the signed mass times the conditional mean cash above.
+
+| Market | Mean cash, timely → omitted | Strict loss probability, timely → omitted | Changed cash values | Changed pairs of cash and final news sign |
+|---|---:|---:|---:|---:|
+| Noisy disposal | 6.95808623 → 6.95349146 | .19932073 → .19958585 | 170 | 327 |
+| Shallow retreat | 14.51356763 → 14.48067777 | .07186189 → .07210139 | 305 | 566 |
+| Costly second lot | 11.42138639 → 11.41443185 | .14139631 → .14163209 | 84 | 147 |
+
+Directly repricing just the affected words reproduced every changed mass from the [shared stream calculation](profile.py). A suppressed final order still leaves the final news draw in the mark. A delayed acknowledgment alone cannot support this flat-account calculation.
+
+### Can a smaller authorized order change the preferred mode?
+
+Yes. On [H09 Costly second lot](../hard/H09-online-insurance-against-a-changing-exit-depth-predictor.md#6-modes) the two-lot mandate favours taker on Sharpe. At a one-lot cap mixed leads over the same range of customer activity. Both limits describe maximum authorization. A two-lot mandate may choose to trade one or abstain.
+
+**Where the ranking reverses.** Set the cap to one before the hourly solve, at ordinary estimates. A second disposal never occurs, so the shortfall forecast has zero coefficient in the ticket comparison. Keep scoring the observations. Write $p=bx$ for contact and $g'$ for the gain on a hit after the adverse response, both fills' fees and the exit submission, before the opening submission and the fair signed innovation. The [ticket lines](../hard/H09-online-insurance-against-a-changing-exit-depth-predictor.md#price-the-whole-ticket) maximize $b(g'-4/64)$ over permitted codes after comparing to silence. For code $i$ the contact factor is $7/8$ immediately, $5/8$ on the near post and $(5/8)(225/256)$ on the far post. Use $g'=8+i-3-3/8-\mathbf1_{\rm taker}$. The selected lines all pay more than the opening bill even at $x=5/8$.
+
+| Mode | Opening | $b$ | $g'$ | Sharpe per square-root second at $x=3/4$, cap one | Cap two |
+|---|---|---:|---:|---:|---:|
+| Maker | Far post | $1125/2048$ | $53/8$ | .02477302 | .02054263 |
+| Taker | Immediate | $7/8$ | $29/8$ | .03177857 | .02740969 |
+| Mixed | Immediate | $7/8$ | $37/8$ | .03553895 | .02431536 |
+
+There are four independent paid windows at cap one because neither the selected code nor its payment depends on the labels. An opening costs $1/8$. A contact adds $g'\pm2$ with equal probabilities. Hourly cash has
+$$
+m=4(pg'-1/8),\qquad V=4p[4+(1-p)g'^2].
+$$
+The variance includes both conditional news and uncertainty about contact. The [shared calculator](profile.py) gave these moments at $x=5/8,3/4,7/8$ in all three roles. For mixed against rival $j$, expand $(m_{\rm mixed}^2 V_j-m_j^2 V_{\rm mixed})/x$ in the [four cubic weights](metrics.md#which-forecasted-exit-cost-justifies-immediacy) on this interval. The smallest coefficient is $75622449/131072$ against taker and $429826810800495/137438953472$ against maker. Both are positive. With one lot the mixed dealer can buy immediately and sell passively without depending on the second price. At two lots the optimizing mixed tickets accept substantially more of that risk.
+
+### How many two-lot hours can the reserve cover?
+
+Consider a fixed calendar of $N$ hours, with one market, mode and forecast and no outside credit. Choose the cap of every hour before seeing any cues. Switch plans at an hour boundary only after confirming a flat position and reconciling the public records. Never replace an unapproved two-lot order with a single. This test measures a funding alternative to the constant-cap profiles.
+
+For cap $i=1,2$, write $H_i$ for the [highest opening balance requirement](metrics.md#when-can-the-disposal-account-stop) and $D_i$ for the largest loss in one hour. Putting hour $i$ before $j$ requires $\max(H_i,D_i+H_j)$. If $H_i-D_i\ge H_j-D_j$, both terms are at most $D_j+H_i$ since $D_j\ge0$. Either order leaves the same worst total loss for the rest of the calendar. Swapping inverted adjacent hours proves that decreasing $H-D$ minimizes required cash at any fixed counts.
+
+Across the 63 mode, market and forecast combinations the larger cap always has weakly higher $H-D$ and $D$. Put the $k$ two-lot hours first. Omit a term for an empty block. The smallest sufficient balance is
+$$
+B_N(k)=\max\{H_2+(k-1)D_2,\ kD_2+H_1+(N-k-1)D_1\}.
+$$
+A sequence of worst losses followed by the corresponding worst reservation attains each included requirement. The balance is nondecreasing in $k$ since $D_2\ge D_1$ and $H_2-D_2\ge H_1-D_1$. Round up to the next eighth after taking the maximum. At an opening balance of 4096 the ordinary estimates give these limits.
+
+| Market | Mode | $H_1$ | $D_1$ | Most two-lot hours in 24 | Most in 720 | Unrounded 720-hour requirement at maximum |
+|---|---|---:|---:|---:|---:|---:|
+| Shallow retreat | Maker | 1637.15 | .5 | 24 | 71 | 4086.925 |
+| | Taker | 1640.275 | 2 | 24 | 42 | 4087.425 |
+| | Mixed | 1639.15 | .5 | 24 | 30 | 4095.425 |
+| Noisy disposal | Maker | 1641.675 | 2 | 24 | 26 | 4084.225 |
+| | Taker | 1652.675 | 14 | 24 | Infeasible | — |
+| | Mixed | 1649.675 | 10 | 23 | Infeasible | — |
+| Costly second lot | Maker | 1635.15 | .5 | 24 | 42 | 4083.425 |
+| | Taker | 1637.15 | .5 | 24 | 37 | 4076.425 |
+| | Mixed | 1637.15 | .5 | 24 | 42 | 4083.425 |
+
+For Noisy disposal mixed, the first 23 hours at cap two and last at cap one need 4064.475 before rounding. Putting the one-lot hour first needs $10+3299.975+22(34.75)=4074.475$. All two-lot hours need 4099.225. The first calendar earns 166.918796 in model expectation. For 720 hours, even cap one throughout requires $1649.675+719(10)=8839.675$.
+
+**Which count to choose?** Expected cash, operating score and variance each add over the $k$ hours at cap two and the $N-k$ hours at cap one. The policy renews independently when fully funded. For positive total mean $M$ and variance $V$, the second derivative of $M^2/V$ with respect to $k$ is $2(M'V-MV')^2/V^3$. The maximum on the feasible integers is attained at an endpoint. At both horizons a lower authorization throughout maximizes Sharpe whenever service is feasible. For 24 hours one lot throughout wins strictly in 48 comparisons and ties in 15. For 720 hours the counts are 46 and six, with eleven infeasible even at cap one. This compares **calendars**. The ticket objective within each hour continues to price exposure conditional on actual fills.
+
+The larger cap raises the ordinary operating score in eight cases and ties in Noisy disposal taker. A mistaken forecast can reverse that comparison. In Noisy disposal maker, halving either volatility or markout raises expected cash by .219338 per hour when the cap increases but lowers the physical score by .074487. In Costly second lot taker, halving markout lowers cash by .244902 and score by .360134. These were the only three declines in score.
+
+For each of the 126 policies the stream calculation and the full hourly law agreed on the mean, variance and worst loss, covering 21,058 weighted hourly outcomes. Interleaving all supported paid ticket and label sequences matched the two-stream reservation formula. All 128 seven-hour schedules for each of the 63 comparisons confirmed the ordering bound. Checking every feasible count for 24 and 720 hours gave the same endpoints as the convexity test.
+
+**Time-ordered check.** For each feasible ordinary row and horizon, take the largest feasible $k$ and use the [periodic kernel](profile.py) with $k$ complete hours at cap two followed by $N-k$ at cap one, dropping any empty run. Use a fixed flat start before the first score and one traversal of that calendar. The means and variances agreed with the sums above to relative tolerance $10^{-9}$. For each tilt, the log transform also agreed within $10^{-9}$ with the sum of the individual stream log transforms, counting both independent streams every hour.
+
+Independently sample the integer stream gains in eighths by drawing a uniform integer below the common denominator and locating it among the cumulative masses. Keep the two dates of a stream together. Use 32,768 paths per calendar and seed $9052010+4r+2j$ for zero-based table row $r$ and $j=0,1$ for 24 and 720 hours respectively. Compare the mean and transforms at $\pm1,\pm2,\pm3,\pm4$ divided by 1024 for a day or 4096 for a month. All 144 comparisons on 524,288 paths passed on the first trial. The largest discrepancy was below 2.087 standard errors. A transform of the total cannot detect a reversal of these independent hours. The earlier reservation checks test their order.
+
+### Did the last H12 release require a trade?
+
+Both checks concern the 132 s release at opposite depth three, pressure $+1$ and no early ticket. The [queue law](../hard/H12-quoting-through-a-race-to-empty-either-touch.md#5-algorithm) has the same physical reach under the altered estimates. Let $r$ be reach, $\phi$ the chance of refill and $x=r/2,\ y=(1-r)/2$. After the first request four more events are possible. For either reported history multiply the conditional probability below by $(1/2)(1/2)(7/8)(1/4)(1/2)=7/256$ for direction, depth, activity, pressure and news.
+
+**Fast refill maker, volatility ×1.5.** The second tier run recorded 15.839417 ms elapsed and .022250 ms of thread time at input 743, repetition 5. This report lacks the touch and must be refused. Replaying all 13,056 calls gave a maximum of .078541 ms. The corresponding complete input 736 has bid 8194 and ask 8196 with two shares each. The dealer has bought two at 8190 behind one earlier share. The first request removed one opposite lot. For both purchases to execute and the relative offset to be zero requires
+$$
+x^3[\phi+3(\phi/2+y)].
+$$
+Three consecutive removals on the dealer's side require refill. Otherwise one of the first three events is different and the fourth removes the last dealer lot. An opposite event, of total probability $1/2$, still requires refill. A new lot on the dealer's side joins behind, preventing depletion. At $r=25/64,\phi=3/4$ the three possible fill pairs $(40,45),(40,50),(45,50)$ give total signed mass $39046875/68719476736$.
+
+**Opposite depth taker, markout ×1.5.** The individual check recorded 10.875666 ms elapsed and .091084 ms on the thread at input 128, repetition 15. Replaying the 5,376 calls gave a maximum of .065708 ms. Here the dealer sold one at 8193 at second 24. After the first request both queues have depth one. The required offset of $-1$ needs the dealer's side to deplete first without refill. By symmetry its probability is
+$$
+\frac{1-\phi}{2}\left[1-(1-r)^4-\frac{17}{8}r(1-r)^3-\frac58 r^2(1-r)^2\right].
+$$
+Subtract survival of both queues. With one removal after $j=0,1,2,3$ additions the removed side must already have received an addition, giving total coefficient $\sum_j(1-2^{-j})=17/8$. With two removals only two orders of events survive. Two additions followed by two removals survive with conditional probability $(1/2)(1/4)+(1/2)(1/2)=3/8$ according as the additions share a side or split. Alternation starting with addition gives $1/4$. More removals cannot leave two nonempty lines. At $r=49/64,\phi=3/4$ the signed mass is $224525399/68719476736$.
+
+**Settlement on the two complete reports.** Both orders expire at 175. The maker sells two at 8195 with floor 8194.875. The taker buys one at 8192 with cap 8192.125. Begin with 24,576 cash and two shares at 8192. Charge $1/8$ per submitted ticket and per executed share. For a confirmed discard subtract neither the missing order's fee nor its submission cost.
+
+| Complete report | Timely terminal cash | Cash and stock on discard | Marked gain, timely / discarded | Gain after reset, timely / discarded |
+|---|---:|---|---:|---:|
+| Fast refill, mark 8195 | 24585.25 | 8195.625 and four shares | 15.25 / 15.625 | 9.25 / 3.625 |
+| Opposite depth, mark 8191 | 24576.50 | 32768.75 and one share | −1.50 / −.25 | .50 / .75 |
+
+In both cases the signed payments agree across the ordinary and changed forecasts. Enumerating 256 continuation strings per market with explicit order lists matched the fill dates and offsets. The [calculator](profile.py) gave the same factors on both sides of the original inputs and at refill zero and one. Neither discarded close permits renewal. A missing touch alone gives no authority to substitute the complete report.
+
+### Could the fee wallet renew after either delayed response?
+
+Neither H14 mixed response authorized an order. Compare each with a separate, consistent input to identify the risk of withholding a valid ticket. The [fee wallet](../hard/H14-paying-trading-fees-from-a-scarce-second-currency.md#5-algorithm) begins with 65,528 cash, two D worth four each and no A shares. Both consistent reports include an interim D price of five and no conversion. Each posted restoration trades at the mark. A missed submission saves $1/8$, while a spent D stays spent.
+
+**Balanced fees, volatility ×.5.** Input 176, repetition zero, took 11.095375 ms elapsed and .071250 ms on the thread. It reports three first fills on a maximum order of two. The 6,560-call replay peaked at .055417 ms. On input 170 the first offer received nothing, the second bought two shares at 8183 for two D in fees, and the stock mark fell to 8188. The probability is $(3/8)(3/4)(5/8)(1/2)=45/512$. At the ordinary estimates the first miss probability becomes $39/64$, giving $585/4096$ for this report.
+
+At 1872 sell two at 8188 through 1915. After settlement restore two D at four. Two customer bids and two restoration messages give final gain $2(8188-8183)-8-4/8=1.50$. If the valid sale is confirmed unsent, withhold the later D purchase as well. The account holds $65528-2(8183)-2/8=49161.75$ cash, two shares and zero D. Gain is 1.75 at the delivered mark and 9.75 if the stock is carried to par.
+
+**Costly second fee, markout ×.5.** Input 409, repetition zero, took 19.764917 ms elapsed and .066708 ms on the thread. A mark of 8192 is impossible after a three-tick decline and a two-tick innovation of either sign. The 6,560-call replay peaked at .077292 ms. Input 400 gives 8191. Both customer bids filled two lots. The probability is $(105/128)(1/2)(23625/32768)(1/2)=2480625/16777216$. The first bid paid 8177 plus five in cash per lot. The second paid 8181 and one D per lot. After selling four at 8191 the cash account holds
+$$
+65528-2(8177+5)-2(8181)+4(8191)-3/8=65565.625.
+$$
+At 2472 replace two D at four through 2515. This costs 8.125 in cash and restores eight in marked assets. Gain is 29.50. A confirmed discard leaves 29.625 and zero D. At ordinary estimates the first bid instead pays 8176 and its fill probability is $23625/32768$. The same report has mass $558140625/4294967296$ and timely gain 31.50.
+
+The [wallet calculator](profile.py) agreed with a separate charge-by-charge calculation on all 64 histories for these two policies and their ordinary counterparts. Withhold just the D replacement on complete stock settlement and marked gain increases by a ticket cost exactly when a D order was due. Withhold both restorations and add a further ticket cost only if there was stock. Revalue the actual remaining shares at reset. Neither hypothetical discard of a valid order permits renewal without restoring both wallets.
+
+### Why did H17 need a close absent from its ordinary timing group?
+
+The mixed [Reliable contact](../hard/H17-reserving-initial-margin-for-changes-in-open-interest.md#4-policy) callback with half the physical $\kappa$ took 12.233750 ms elapsed and .076334 ms on the thread. Input 1058 at repetition 7 was one of 24 added to the ordinary 1,044 because of a change in policy. The 17,088-call replay peaked at .054 ms.
+
+**Which customer price changed?** Start at eight contracts and buy one at 8185 at second 654. Creation raises the count to nine. The next client also wants to sell. After the first purchase the dealer has $32821/8$ and can meet the initial requirement $2(8192)/5$ even after reserving $.25+.125$ for another order. There will already be a closing message with one contract. For a second bid at discount $13+j$, the incremental score on a fill is
+$$
+13+j-2/8-1-(2^2-1)2^2/32=91/8+j.
+$$
+The terms after the bid discount cover both execution fees, the expected adverse revision and the increase in inventory cost. Multiply by contact probability and subtract .25 for the bid. The near post beats the immediate order since $(15/16)(99/8)>91/8$. The far post wins exactly above reach $99/107$. Physical reach $225/256$ puts the far post behind by $285525/524288$. The mistaken reach $15/16$ puts it ahead by $4725/32768$. The [continuation table](../hard/H17-reserving-initial-margin-for-changes-in-open-interest.py) gives both differences.
+
+**What did the changed ticket earn?** Buy one at 8177 at second 1614. The customer closes one, so the count remains nine. Negative news moves the mark to 8189. For each bid the physical hit probability is $(15/16)^2(225/256)=50625/65536$. The initial count, first direction, news sign, creation and repetition of the side give report mass
+$$
+(1/2)^3(7/8)(3/4)(50625/65536)^2=53820703125/1099511627776.
+$$
+Equity in eighths moves from 32768 to 32821 to 32938 and then to 32890. At 2712 post a reduce-only sale of two at 8189 with net floor 8188.875, fill at 2754 and expire at 2755. The dealer pays another .50 and ends flat with 4110.75, a gain of 14.75. Confirmed omission leaves 4111.25 at the mark and two open contracts. Maintenance of 1637.80 is covered. Absent a repair before second 3600, holding both extra lots for the remaining 846 seconds from the scheduled fill adds 1,692 lot-seconds and 3,384 squared-lot seconds to exposure. The [settlement rule](../hard/H17-reserving-initial-margin-for-changes-in-open-interest.md#10-limits-and-failure-modes) still bars a restart.
+
+The ordinary bid at 8178 instead gives a closing report of 32882 eighths, mass $239203125/4294967296$ and timely gain 13.75. The ordinary plan correctly refuses the statement with 32890 eighths. Checking only the original inputs would miss a required reduction.
+
+### Rechecks of the affected decisions
+
+The [H03 rerun](#when-is-the-last-queue-report-too-late) and the five complete individual checks below cover all six entries left unresolved by the second run. Each individual check used the original 10 ms elapsed limit across 66 groups. Thread time is the largest measured anywhere in the corresponding check. Preparation includes setup of the numerical workers. The memory column is the highest reported resident size of one process. The last column is the largest absolute simulation discrepancy in standard errors.
+
+| Entry | Calls | Elapsed ms | Thread ms | Preparation s | Bytes | Formula comparisons | Discrepancy |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| H07 | 1,032,064 | 7.28775 | 0.231417 | 2.22322 | 200,163,328 | 307 | 2.0103924 |
+| H09 | 1,078,656 | 5.03917 | 0.202375 | 1.77588 | 262,356,992 | 297 | 2.1012450 |
+| H12 | 490,400 | 2.57579 | 0.081458 | 0.662383 | 249,741,312 | 279 | 2.5845459 |
+| H14 | 488,496 | 3.79 | 0.139416 | 0.453633 | 187,367,424 | 312 | 2.6436373 |
+| H17 | 1,065,920 | 4.40554 | 0.116583 | 0.617814 | 190,005,248 | 318 | 1.4480379 |
+
+Each check reproduced 33 baseline profiles, three Common results and the 54 changed forecasts. Each of the 864 mean and exponential moment comparisons per strategy passed on the first trial. For H07 the calculation includes the joint statement test and the guard against Boolean estimates. H09 checks explicit limits and forecasts before matching a stored plan. The 36 generated rows changed in H07 cover time, memory and offline cost. No generated row changed in H09. These runs certify their own tested inputs. The original late calls remain evidence of dispatch risk.
 
 ## Pairs
 

@@ -2,7 +2,7 @@
 
 import argparse
 from fractions import Fraction
-from functools import lru_cache, partial
+from functools import lru_cache
 import gc
 from itertools import product
 import json
@@ -35,10 +35,14 @@ def truth(env):
     return env.kappa, env.news_move, env.informed_move
 
 
+def _valid_estimates(estimates):
+    return len(estimates) == 3 and all(map(fw._band_input, estimates)) and min(estimates) > 0
+
+
 def _forecast(env, estimates):
-    k, v, a = estimates
-    if not all(map(fw._band_input, estimates)) or min(estimates) <= 0:
+    if not _valid_estimates(estimates):
         raise ValueError("invalid customer forecast")
+    k, v, a = estimates
     r = env.customer_demand.reach
     if k != env.kappa:
         root = Fraction(math.isqrt(r.numerator), math.isqrt(r.denominator))
@@ -121,22 +125,24 @@ def _solve(env, mode, size, forecast):
     return Plan(MappingProxyType(actions),optimum)
 
 
-@lru_cache(maxsize=32)
-def _support(par, gaps, adverse, news, size):
-    """Possible touches given mark, position and side, including a missed ticket."""
-    law = fw.ClientSession
-    states = [{(int(par),0)}]
-    for _ in range(2):
-        states.append({(s-d*adverse+j*news,x+d*n)
-                       for s,x in states[-1] for d,j in law.sides
-                       for n in (0,size) if abs(x+d*n) <= 2})
-    return tuple(
-        tuple(MappingProxyType({
-            (s,x+b,d): law.touch(s,d,g)
-            for s,x in pairs for d in ((0,) if t == 2 else (-1,1))
-        }) for b,g in zip(law.start,gaps))
-        for t,pairs in enumerate(states)
-    )
+def _prepare(env, mode, size, estimates, plan):
+    """Admit only joint statements possible under the selected tickets and physical news."""
+    law = env.customer_demand
+    support = [frozenset({((int(env.capital_mark),)*2, law.start)})]
+    for t in range(2):
+        following = set()
+        for marks, q in support[t]:
+            for sides in law.sides:
+                codes = plan.actions[t, q, sides]
+                for hits, _ in law.fills(codes):
+                    holdings = tuple(x+d*h*size for x,d,h in zip(q, sides, hits))
+                    for signs in law.sides:
+                        end = tuple(s-d*env.informed_move+j*env.news_move
+                                    for s,d,j in zip(marks, sides, signs))
+                        following.add((end, holdings))
+        support.append(frozenset(following))
+    return fw.bind_policy(_dispatch, size=size, estimates=estimates, plan=plan,
+                          expected=(env, mode), support=tuple(support))
 
 
 @lru_cache(maxsize=192)
@@ -147,12 +153,11 @@ def _bind(env, mode, size, estimates):
     forecast = _forecast(env,estimates)
     if forecast != actual:
         _admit(env,size,forecast)
-    support = _support(env.capital_mark,env.customer_demand.gaps,env.informed_move,env.news_move,size)
     plan = _solve(env,mode,size,forecast)
-    return fw.bind_policy(policy, size=size, estimates=estimates, plan=plan, expected=(env,mode), support=support)
+    return _prepare(env, mode, size, estimates, plan)
 
 
-def _valid(view, support):
+def _valid(view, law, support):
     if (type(view) is not fw.ClientWindow or type(view.pending) is not tuple or view.pending
             or view.secured is not True or type(view.stage) is not int or view.stage not in range(3)
             or type(view.source) is not int or not 0 <= view.source < 2**53-3600
@@ -166,33 +171,45 @@ def _valid(view, support):
         for value in values:
             if type(value) is not int or value.bit_length() > 14:
                 return False
-    for i,q in enumerate(view.touches):
-        key = view.marks[i],view.holdings[i],view.sides[i] if t < 2 else 0
+    if (view.marks, view.holdings) not in support[t] or (t < 2 and view.sides not in law.sides):
+        return False
+    for q in view.touches:
         if (type(q) is not fw.Touch or type(q.bid) is not int or type(q.ask) is not int
-                or type(q.bid_lots) is not int or type(q.ask_lots) is not int or support[t][i].get(key) != q):
+                or type(q.bid_lots) is not int or type(q.ask_lots) is not int):
             return False
-    return True
+    return view.touches == law.quotes(view.marks, view.sides)
 
 
-def policy(state, env, mode, *, size=1, estimates=None, plan=None, expected=None, support=None):
+def policy(state, env, mode, *, size=1, estimates=None):
     """Bind before admission and send only fully reconciled, independently protected tickets."""
     law = env.customer_demand
-    if not isinstance(law,fw.ClientSession) or (expected is not None and expected != (env,mode)):
+    if not isinstance(law,fw.ClientSession):
         return ()
     if mode not in ACTIONS or type(size) is not int or size not in (1,2):
         raise ValueError("invalid execution role or size")
+    belief = truth(env) if estimates is None else tuple(estimates)
+    # An invalid Boolean can match a numeric forecast in the plan cache.
+    if estimates is not None and not _valid_estimates(belief):
+        if state is law:
+            raise ValueError("invalid customer forecast")
+        return ()
     if state is law:
-        return _bind(env,mode,size,truth(env) if estimates is None else tuple(estimates))
-    if plan is None:
-        try:
-            callback = policy(law,env,mode,size=size,estimates=estimates)
-        except ValueError:
-            return ()
-        return callback(state,env,mode)
-    if support is None:
-        # A frozen-plan sensitivity changes physical marks while holding the actions fixed.
-        support = _support(env.capital_mark,law.gaps,env.informed_move,env.news_move,size)
-    if not _valid(state,support):
+        return _bind(env, mode, size, belief)
+    try:
+        callback = _bind(env, mode, size, belief)
+    except ValueError:
+        return ()
+    return callback(state, env, mode)
+
+
+def _dispatch(state, env, mode, *, size, estimates, plan, expected, support):
+    if expected != (env, mode):
+        return ()
+    law = env.customer_demand
+    if state is law:
+        return fw.bind_policy(_dispatch, size=size, estimates=estimates, plan=plan,
+                              expected=expected, support=support)
+    if not _valid(state, law, support):
         return ()
     t, q = state.stage, state.holdings
 
@@ -319,9 +336,9 @@ def _score(env, rows):
 
 
 def supplement(env, mode, algorithm, profile):
-    cells = {"Time per event": "Check two books, ≤1 lookup, ≤2 routed tickets",
-             "Memory": "40 action pairs, 2 balances, ≤2 pending tickets",
-             "Offline cost": "40 states × ≤16 pairs, four corner values per state"}
+    cells = {"Time per event": "Check 2 books, 1 joint support test, ≤1 action lookup, ≤2 tickets",
+             "Memory": "40 action pairs, ≤794 joint states, ≤2 pending tickets",
+             "Offline cost": "40 decisions × ≤16 pairs, ≤4160 support transitions"}
     if not isinstance(env.customer_demand,fw.ClientSession):
         for key in fw.PROFILE_METRICS[15:21]:
             cells[key] = "Zero edge, undefined E, no positive interval"
@@ -511,7 +528,7 @@ def _verify(name,mode):
     def gain(**edits):
         from dataclasses import replace
         market = replace(env,**edits)
-        return _summary(model.visits(market,mode,partial(policy,plan=plan)))[0]
+        return _summary(model.visits(market,mode,_prepare(market, mode, 1, truth(env), plan)))[0]
 
     tests["fee"] = m-volume/8,gain(maker_fee=.25,taker_fee=.25)
     tests["adverse"] = m-lots,gain(informed_move=a+1)
@@ -591,6 +608,22 @@ def verification_cases():
             obj = evaluations[mode][name] = experiment(env,mode,trace=record)
             if name not in extra:
                 timing[mode].append((obj["model"].observe(obj["states"][0],env),env))
+    # Both +8 moves require the initial (+1, +1) customer directions here.
+    # The one-lot maker quotes P1 alone on that pair, so no B1 purchase is possible.
+    env = extra["Reliable immediate depth"]
+    marks, sides = (8200, 8200), (-1, -1)
+    bad = fw.ClientWindow(60, 72, 1, marks, sides, (0, 3),
+                          env.customer_demand.quotes(marks, sides), (), True)
+    if policy(bad, env, "maker"):
+        raise ArithmeticError("customer report includes an unsubmitted purchase")
+    timing["maker"].append((bad, env))
+    law = env.customer_demand
+    par, sides = (8192, 8192), (1, -1)
+    opening = fw.ClientWindow(0, 12, 0, par, sides, law.start, law.quotes(par, sides), (), True)
+    if len(policy(opening, env, "maker", estimates=(env.kappa, 10, 1))) != 2:
+        raise ArithmeticError("missing customer orders")
+    if policy(opening, env, "maker", estimates=(env.kappa, 10, True)):
+        raise ArithmeticError("Boolean markout matched a cached customer plan")
     return dict(definitions=definitions(),additional_markets=extra,unavailable={},prepare=gc.collect,
                 evaluations=evaluations,timing=timing,claims=claims())
 
@@ -647,10 +680,10 @@ def definitions():
                                      "Zero on steps, positive rate Θ(m/Δ) for large Δ.", "exact"),
             "Latency class": ("Supremum over profitable admission spacings. Idle none.",
                               "Unbounded under skipping, min.", "exact"),
-            "Time per event": ("Two order books and a lookup.", "Θ(1) with two markets.", "exact"),
-            "Memory": ("One action pair per state.", "Θ(G) for G decision states.", "exact"),
-            "Offline cost": ("Four successors per state and at most K² joint tickets.",
-                             "Θ(GK²) fixed-precision operations on these bounded inputs.", "exact")}
+            "Time per event": ("Check the joint mark and inventory, both touches and the action.", "Θ(1) with two markets.", "exact"),
+            "Memory": ("G actions and Gₛ joint mark and inventory states.", "Θ(G+Gₛ) stored entries.", "exact"),
+            "Offline cost": ("Four corners and at most K² joint tickets per decision, plus reachable states.",
+                             "Θ(GK²+Gₛ) with fixed branching and bounded inputs.", "exact")}
     return result
 
 
