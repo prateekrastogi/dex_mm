@@ -2357,6 +2357,52 @@ For a given path the greatest of these requirements is the maximum of affine fun
 
 **Verification.** A separate forward sum carried signed position, integer mark, wealth and dated statement history through all six appointments. It agreed within $2\cdot10^{-15}$ at 40 and on both sides of each coverage threshold. The [account methods](profile.py) matched the maximum over subsets in 3,643 nonempty order tests. Charging in submission order, every cohort passed at the first multiple of $1/1024$ covering its requirement and failed one unit of that grid lower. After each possible one-sided fill and residual release, the test applied all six mark changes. All 66,162 maintenance comparisons matched, with equality admitted.
 
+### When does the first H01 window give the wrong sign?
+
+On Thin passive follow-up with a maker fee of $33/16$ per lot, a dealer starting flat earns about .041893 tick-lots on average in its first window. Starting with one lot it loses about .075928. Carry the actual holdings across windows. The expected total from flat stays positive through window 30, then turns negative at 31. A dealer restarting the calculation from flat after every window misses that switch.
+
+**Why the offer moves earlier.** Change both execution fees to $f$ and solve the [H01 mandate](../hard/H01-inventory-under-a-running-drawdown-service-budget.md#4-policy) at each fee. Use $16f=30,\ldots,34$ on Thin maker and $14,\ldots,19$ on Sparse mixed. Put $b=3,2$ respectively for the early gross concession and $a=xp,x$ for the chance a one-lot order fills early. If the dealer passes from flat, the best continuation at these fees offers one at the next appointment and nothing at the close. Its expected gain is $a(b-1-f)-1/16$. On the worst path a fill is followed by adverse news, then an active customer of the same sign and another adverse innovation. The dated drop is
+$$
+ (5-b+f+1/16)+5 .
+$$
+At $f=b-1-1/16$ this just meets nine. At the next fee it breaches. All other drops after passing stay within nine on this fee range. The breach probability jumps from zero to $ax/8=9/512$ in both cases.
+
+The table gives the first window's expected gain minus 16 times its breach probability. Force each opening size in turn, then use the best continuation. An extra sixteenth in execution cost can make waiting less attractive than an earlier order because of the jump in the cost of a breach.
+
+| Service and mode | $16f$ | Pass | One | Two | Stationary gain per window |
+|---|---:|---:|---:|---:|---:|
+| Thin maker | 31 | −.050781 | −.121117 | −.575681 | −.047437 |
+| Thin maker | 32 | −.343750 | −.134827 | −.597579 | .010604 |
+| Sparse mixed | 15 | −.039063 | −.289597 | −.816617 | −.004395 |
+| Sparse mixed | 16 | −.343750 | −.318115 | −.857454 | .036651 |
+
+At the higher fee the first fill can also earn the [opposite invitation's expected move](../hard/H01-inventory-under-a-running-drawdown-service-budget.md#expected-cash-and-variance). The last column measures actual cash under the resulting policy. A negative best score is possible because service is compulsory.
+
+**Counting windows.** At these eleven tariffs the signed states reachable from flat are $0,\pm1$. Pool the nonzero positions by symmetry. Write $\alpha$ for the probability of leaving zero and $\beta$ for the probability of returning to zero from one lot. Conditioning on the current holding gives the following recursion for the probability $p_j$ of being flat after $j$ windows.
+$$
+ p_{j+1}=\beta+\rho p_j,\qquad \rho=1-\alpha-\beta,\qquad
+ p_j=\frac{\beta}{\alpha+\beta}+\rho^j\left(p_0-\frac{\beta}{\alpha+\beta}\right).
+$$
+Let $g_i$ denote the one-window mean from magnitude $i$ and $m=(\beta g_0+\alpha g_1)/(\alpha+\beta)$. Summing $p_jg_0+(1-p_j)g_1$ over $j=0,\ldots,n-1$ gives expected cash
+$$
+ n m+(g_i-m)(1-\rho^n)/(1-\rho).
+$$
+Every $\rho$ is strictly between zero and one. Thus the mean per window moves monotonically to $m$. The table lists every sign reversal from the two starting magnitudes. The last column gives the first window count with the new sign.
+
+| Service and mode | $16f$ | Opening lots in absolute value | $g_i$ | $m$ | Windows |
+|---|---:|---:|---:|---:|---:|
+| Thin maker | 32 | 1 | −.060547 | .010604 | 17 |
+| Thin maker | 33 | 0 | .041893 | −.003753 | 31 |
+| Thin maker | 34 | 0 | .028183 | −.018110 | 7 |
+| Sparse mixed | 14 | 0 | −.015625 | .020802 | 3 |
+| Sparse mixed | 15 | 1 | .028580 | −.004395 | 11 |
+| Sparse mixed | 17 | 1 | −.022873 | .009816 | 5 |
+| Sparse mixed | 18 | 0 | .005707 | −.017020 | 2 |
+
+For example at $33/16$, $\alpha=1275/8192$, $\beta=63/256$, $g_0=5491/131072$ and $g_1=-311/4096$. The total changes from .001028933 to $-.002724191$. A simulation near zero cannot establish the sign from the sample mean alone.
+
+**Checks.** Enumerate direction, depth, follow-up and news in each slot. Match the joint law of signed ending lots, paid gain and price change at all five starting inventories, then check the four rational cumulant rates on the reachable class. The finite mean formula agreed to absolute error below $10^{-10}$ at 363 points. From flat, short one and long one, use 131,072 simulated paths each at $n=1,3,12$. Take the eight wealth tilts from H01 §8, also all four sign pairs with wealth and price tilts of magnitude .01. At one window check strict loss as well. With service index $s=0,1$ in the order above and starting index $j=0,1,2$, use seed $85100000+100000s+1000(16f)+100j+2n$. All 1,320 comparisons including the finite means passed within 2.736 standard errors on the first draw.
+
 ### Can H02 lose money at the right fill rates?
 
 All three [Occasional contact policies](../hard/H02-buying-information-with-a-small-firm-quote.md#6-modes) decline the first trade. Their late quotes lose money if enough of the available lots arrive before adverse revisions. This can happen even when the frequencies of zero, one and two available lots are exactly right. The value of buying information then depends on **which frequencies the dealer can verify**.
