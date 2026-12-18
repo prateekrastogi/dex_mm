@@ -3096,6 +3096,74 @@ If the dealer must commit before learning the dependence, choose the first price
 
 **Verification.** For each configuration, fix the first usable receipt and whether the customer stays. Run the [shared matcher](profile.py) through the actual first order, conditional second order and required restoration. Remove the change in marked value of the initial bundle. These 3,400 histories give the conditional rows. Check each winning line against all alternatives at both ends of its interval, giving 138 exact comparisons. A vertex of the constrained mass table has at most one coordinate away from a bound, since otherwise two could be shifted in opposite directions. Enumerating the eight distinct vertices per preset gave 432 action and vertex tests of the common worst law. The distinct roots in the example and the worst factors were bracketed by evaluating the characteristic polynomial on either side of its larger root with rational endpoints less than $3\cdot10^{-39}$ apart. This exercise varies dependence alone. The [delay-tail stress](#can-h05-trust-a-route-with-the-right-mean-delay) changes the pending row and can overturn dispatch.
 
+### Can a higher H06 funding cap cut the payment to the dealer?
+
+Yes. In [Wide funding](environment.md#conditional-executions) with two lots and mixed execution, raising the cap from 9 to 10 ticks makes the dealer decline the lower of the two opening bases. Expected funding falls from .560831 to .068359 tick-lots per hour. The larger permissible debit on a negative sample matters before either leg has traded.
+
+Vary only the contractual cap $D_{\max}=c_D$ over the whole ticks 1 through 12. Keep each sample and both customer clocks unchanged. The [H06 recursion](../hard/H06-matched-spot-perpetual-carry-with-leg-execution-risk.md#4-policy) prices a short with $D=\max(-c_D,\min(c_D,P/2))$ on each eligible lot. For Wide funding this gives $\pm c_D$. On Thin first bid and Exposed hedge the payments stop changing at cap 5. The [separate wallet bounds](metrics.md#how-many-hourly-services-can-the-two-wallets-pay-for) still suffice because the worst debit never exceeds its original value in any market. Positive transfers need no additional collateral.
+
+**Separate the payment from the orders.** Keep all the old decisions at first, indexing them by the published sample. Next reprice the hedge at each purchased amount. Finally allow the dealer to change the spot bid. The early cover does not depend on the payment already made. The first two numeric columns are hourly means in tick-lots. The last is expected exponential loss, which the dealer minimizes.
+
+| Wide funding, two lots, mixed | Funding | Total gain | Loss factor |
+|---|---:|---:|---:|
+| Cap 9, original policy | .560831 | 12.402154 | .77620947 |
+| Cap 10, same orders | .623145 | 12.464469 | .78898502 |
+| Cap 10, reprice the short only | .691504 | 12.583351 | .78893642 |
+| Cap 10, reprice both openings | .068359 | 9.963460 | .78634608 |
+
+At basis 9 the best nonempty spot bid is one tick below par. Its conditional loss rises from .99220823 to 1.00518068 against one for silence. Removing just that bid sacrifices 2.619891 of unconditional mean gain. It lowers loss at the new cap by $(1.00518068-1)/2$, since the low basis occurs half the time. At basis 25 with one spot share delivered and a negative fixing, selling passively at the mark costs .56887694 against .56386162 for taking at cap 9. At cap 10 those values are .59419479 and .59461479, so the passive order wins.
+
+Write $x=7/8$, $p=xr=343/512$ for the lower bid's hit probability, $u=15/16$ for immediate hedge availability and $e=1/8$ for the second passive lot qualifying. At cap 9 only the low basis contributes to mean funding. After buying one share the positive fixing elicits an immediate sale and the negative fixing an offer one tick above the mark. After buying two the respective choices are an immediate sale and a post at the mark. On a hit of an order for two lots, the first share qualifies and the second qualifies with probability $e/2$ after allowing for customer size. Thus expected funding is
+$$
+\frac{9p}{8}\left[(u-p)+\{3u/2-x(1+e/2)\}\right]=\frac{1176147}{2097152}.
+$$
+The divisor eight accounts for basis, fixing and purchased amount conditional on a spot hit. At cap 10 only a one-share purchase at the high basis gives a difference in expected eligible volume across the two samples. Mean funding is $10x(u-x)/8=35/512$. Comparing a payment rate alone would predict the wrong direction.
+
+Across the three markets, two sizes and three modes there are 198 single-tick increases. Mean funding rises 56 times, stays level 141 times and falls only in the case above. Mean gain falls six times, all on Wide funding. The one-lot maker and mixed dealer retreat one tick at the low basis from cap 2 to 3. Both mixed sizes start taking the one-share positive fixing there from 6 to 7. The two-lot maker drops the low opening from 7 to 8, and the two-lot mixed dealer does so from 9 to 10. In the other direction the one-lot mixed dealer on Thin first bid starts bidding at basis 6 when the cap goes from 4 to 5.
+
+#### Is it worth seeing the premium before selling the hedge?
+
+Keep the [signed samples and eligibility rule](../hard/H06-matched-spot-perpetual-carry-with-leg-execution-risk.md#3-formal-problem) on Wide funding. Compare a dealer who receives the sign at the hedge order with one who learns it only after the order. Both know the cap before buying spot. Let $L_z(D)$ be the loss at that order conditional on opening basis and spot holdings, with the subsequent cover optimized. The informed continuation is $\tfrac12\sum_{\pm}\min_z L_z(\pm c_D)$. The delayed dealer must use $\min_z\tfrac12\sum_{\pm}L_z(\pm c_D)$. For each dealer put the resulting continuation back into the spot minimization. With a common order for both signs, each outcome with $d$ eligible lots contributes the multiplier $A(dc_D)$ from §4 and earns zero expected funding. Learning the sign can only reduce the minimized loss because either common order remains feasible.
+
+It helps strictly in 22 of the 72 comparisons. Maker benefits for one lot from cap 9 onward. Mixed benefits for one lot from 7 onward and for two at every cap. The taker never benefits on this grid. For two-lot mixed, the certainty equivalent of access to the sign is $\log(V_{\rm delayed}/V_{\rm informed})/\eta$ using the two minimized opening factors. It peaks at .268243 tick-lots per hour at cap 7, falls to .000985 at cap 10 and recovers to .028485 at cap 12.
+
+At caps 8 and 9 both dealers make the same decisions on the high basis. At basis 9 the best bids have informed losses .97970449 and .99220823, against delayed losses 1.00775404 and 1.02374861. Only the informed dealer buys there. At cap 8 the probability of finishing a day down falls from .000229301 to .000091273. At cap 9 it falls from .000275348 to .000115471. These comparisons include the costs of all unsuccessful instructions.
+
+**A different horizon can reverse the decision.** At caps 10 through 12 both dealers skip the low basis. They differ only on the high basis after a one-share purchase and a negative fixing. That branch has probability $(1/2)(7/8)(1/2)(1/2)=7/64$. The informed dealer posts at the mark instead of taking, saving two ticks per hit but missing with probability $1/8$ against $1/16$. Even at cap 12 the smallest gains on a hit are three and one tick-lots respectively. After a miss, gain is $3o+12j+6\ell-5/8$ from the [settlement equation](../hard/H06-matched-spot-perpetual-carry-with-leg-execution-risk.md#from-executions-to-the-cash-law). The sign of $j$ alone determines loss. The additional one-hour loss probability is therefore $(7/64)(1/8-1/16)/2=7/2048$.
+
+For each hour through 24, compare the distributions of cumulative gain. In each column the informed rule first wins at the stated hour and keeps the advantage through the day. At every earlier positive hour it loses on that measure. The last column illustrates what happens if the zero atom is included by mistake.
+
+| Cap | Higher signed mean over the worst 5% | Lower strict loss probability | Lower probability of zero gain or loss |
+|---|---:|---:|---:|
+| 10 | 9 | 13 | 15 |
+| 11 | 9 | 13 | 14 |
+| 12 | 8 | 9 | 9 |
+
+At cap 10 and hour 13 the informed probability of loss is .00634346 against .00634532. Its additional mass at zero is .00001771, more than enough to change the ranking. In all 22 strict information gains the chance of a loss after 24 hours falls. The signed mean of the bottom 5% rises in 20 cases. The exceptions are one-lot mixed at caps 7 and 8, where the probability falls but this average worsens.
+
+#### Which role should the carry dealer choose at each cap?
+
+Rank the informed policies at fixed size and equal capital. The last column gives the common winner for two different objectives, the smallest probability of a daily loss and the largest signed mean of the worst 5% of daily outcomes. All comparisons are strict.
+
+| Market | Lots | Highest hourly mean | Highest Sharpe | Both daily criteria |
+|---|---:|---|---|---|
+| Wide funding | 1 | Maker | Mixed | Mixed |
+| Wide funding | 2 | Mixed at 8–9, maker elsewhere | Mixed through 10, maker from 11 | Mixed |
+| Thin first bid | 1 | Mixed | Mixed | Mixed |
+| Thin first bid | 2 | Taker | Taker | Taker |
+| Exposed hedge | 1 | Maker | Taker through 2, mixed from 3 | Mixed |
+| Exposed hedge | 2 | Mixed | Mixed | Mixed |
+
+At cap 11 on Wide funding with two lots, maker leads mixed .00952648 to .00945998 in Sharpe per square root second. But its day loss probability is .00074059 against .00040848. The hourly mean and variance alone do not determine that probability. With positive means compare $m_i^2V_j$ against $m_j^2V_i$ for Sharpe. For day risk use the [integer payment polynomial](metrics.md#can-a-single-late-lot-reverse-the-mode-ranking). Keep the probability at zero separate. All 864 pairwise comparisons across four criteria used exact fractions.
+
+**Verification.** The [shared execution law](profile.py) agreed with independent pricing of 2,592 controls and 51,168 settlement histories in 216 plans. Separately the 72 informed and 72 delayed plans on Wide funding reproduced their conditional and unconditional losses over 41,472 histories. For all 132 distinct informed payment laws, raising the integer polynomial to power 24 matched the calculator's four daily cumulants after rounding and all 660 quantiles. Relative error in strict loss was below $1.19\cdot10^{-9}$ and absolute error in signed shortfall below $6.2\cdot10^{-16}$ of capital. The other 84 cap settings repeat the law at cap 5. For the information comparison, the 50 ties had identical settlement rows. Compute the 22 other delayed distributions separately and repeat the polynomial calculation at powers 1 through 24 for the three horizon comparisons.
+
+For the four-hour check, start at par and the largest previous displacement for each informed plan. Start at par for each of the 22 delayed alternatives that change a decision. With terminal displacement $X$ and previous displacement $X_-$, independence across flat resets gives the joint transform
+$$
+(E e^{tY})^3 E e^{tY+u(X-X_-)} .
+$$
+For informed policies it and the four-hour mean agreed with the full kernel within $2.3\cdot10^{-15}$ in absolute value. Simulate the mean, strict loss, wealth tilts $\pm(.001,.002,.003,.004)$ and the four joint pairs $(\pm.003,\pm.006)$. Use 131,072 paths and consecutive even seeds from 85,600,000 for the informed starts. For delayed cases add twice the zero-based index in size, mode and cap order to 85,610,000, retaining the indices of ties. The first runs at seeds 85,600,006, 85,600,166, 85,600,196, 85,600,348 and 85,600,778 missed. All passed at the next seed with 524,288 paths. All 6,356 accepted comparisons were within 2.845 standard errors.
+
 ### What if the size of the H06 hedge predicts the next move?
 
 Consider Exposed hedge taker. Two shares bought on spot followed by only one perpetual sale leave the dealer long one share through an 18-tick shock. If a small hedge fill predicts a fall, the short can be least available precisely when it is most useful. At the adverse endpoint below, the installed two-lot taker still earns 2.48517 tick-lots per hour on average but its expected exponential loss reaches 1.06048. Retaining cash costs one on that scale.
