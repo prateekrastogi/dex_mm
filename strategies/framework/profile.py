@@ -17639,6 +17639,12 @@ class FeeWalletSession(_ScheduledFIFO):
     def hit(self, i, reach):
         return self.activity*(self.contact*reach**(i-1) if i else 1)
 
+    def fills(self, bid):
+        """Physical probabilities by confirmed quantity, omitting impossible reports."""
+        i, size, _ = bid
+        p = self.hit(i, self.reach) if size else 0
+        return {q: mass for q, mass in ((0, 1-p), (size, p)) if mass}
+
     def conversion(self, role):
         return (0, self.refill, 1)[role]
 
@@ -17730,7 +17736,8 @@ class FeeWalletRound(_ScheduledRound):
         side = -1 if stage == 3 else 1
         if (type(intent) is not QuoteIntent or type(intent.side) is not int or intent.side != side
                 or type(intent.size) is not int or intent.size <= 0 or not _band_input(intent.reservation)
-                or intent.reduce_only is not False or intent.expiry_clock != "time" or intent.priority_rate
+                or intent.reduce_only is not False or intent.expiry_clock != "time"
+                or type(intent.priority_rate) is not int or intent.priority_rate != 0
                 or not _integer(intent.good_through) or intent.good_through != view.source+55
                 or env.effect_at(view.time) != view.source+24
                 or token and (not customer or intent.size > view.tokens)
@@ -17771,18 +17778,10 @@ class FeeWalletRound(_ScheduledRound):
                 trace(view, action)
             return action
 
-        def fills(action):
-            i, size, _ = action
-            p = law.hit(i, law.reach) if size else 0
-            if p < 1:
-                yield 0, 1-p
-            if p:
-                yield size, p
-
         rows = []
         first = send(0, 0, 2)
         i, n, k = first
-        for y, mass in fills(first):
+        for y, mass in law.fills(first).items():
             d = 2-k*y
             for low, prob in ((2, law.cheap), (5, 1-law.cheap)):
                 if not prob:
@@ -17794,7 +17793,7 @@ class FeeWalletRound(_ScheduledRound):
                         continue
                     last = send(2, y, d+e, y, low, e)
                     j, m, s = last
-                    for z, weight in fills(last):
+                    for z, weight in law.fills(last).items():
                         q, missing = y+z, k*y+s*z-e
                         tickets = bool(n)+bool(role)+bool(m)+bool(q)+bool(missing)
                         fees = y*law.charge(env, 0, k)+z*law.charge(env, 2, s)

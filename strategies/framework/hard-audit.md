@@ -1,8 +1,8 @@
 # Hard strategies compared in pairs
 
-The expanded [catalogue](../catalogue.md#strategies) calls for 20 Hard strategies. Its Hard audit covers 190 pairs within Hard and 800 against earlier tiers. The tables below cover H01–H13, with 99 internal pairs and 520 against Easy and Medium. The [Easy audit](easy-audit.md#structural-comparisons) covers 190 more and the [Medium audit](medium-audit.md#pairs) covers 590.
+The expanded [catalogue](../catalogue.md#strategies) calls for 20 Hard strategies. Its Hard audit covers 190 pairs within Hard and 800 against earlier tiers. The tables below cover H01–H14, with 115 internal pairs and 560 against Easy and Medium. The [Easy audit](easy-audit.md#structural-comparisons) covers 190 more and the [Medium audit](medium-audit.md#pairs) covers 590.
 
-The [pair tables](#pairs) separate two questions. Could one dealer reproduce the other's policy by fixing parameters, taking a limit or simplifying the calculation? On which funded opportunity would a dealer choose one over its closest alternatives? Of the 619 pairs, 18 have a listed preference in both directions, 20 in one direction and 581 in neither. The 56 comparisons consist of 39 choices by Hard strategies and 17 earlier choices tested again with the implemented Hard controls. A pair with two preferences uses two different experiments.
+The [pair tables](#pairs) separate two questions. Could one dealer reproduce the other's policy by fixing parameters, taking a limit or simplifying the calculation? On which funded opportunity would a dealer choose one over its closest alternatives? Of the 675 pairs, 18 have a listed preference in both directions, 23 in one direction and 634 in neither. The 59 comparisons consist of 42 choices by Hard strategies and 17 earlier choices tested again with the implemented Hard controls. A pair with two preferences uses two different experiments.
 
 ## What distinguishes the decisions
 
@@ -33,6 +33,7 @@ The **Common** table answers a different question. It includes the risk of holdi
 | [H11](../hard/H11-pricing-a-firm-quote-against-a-competing-dealer-with-limited-capacity.md#11-neighbours-and-when-to-choose-it) | Residual sale, 4,096 per dealer. Compare positive hourly Sharpe rates in units per square root second. | With $0<u<1$, $1/2\le s\le3/4$ and $w$ at 0, 1/8 or 1/4, maker beats the one-lot alternatives E03 and M18 and the prescribed two-level menu of H08. At $u=1/2$, the [respective rates](metrics.md#what-the-second-dealer-can-change) are .0081330701, .0076144534 and .0074799177. Allowing H08 to replace levels 1 and 2 with 2 and 4 would admit the winning order pair. |
 | [H12](../hard/H12-quoting-through-a-race-to-empty-either-touch.md#11-neighbours-and-when-to-choose-it) | One Opposite depth hour, 40,960 each including two endowed shares. Maximize expected operating cash less the variance charge on the shares held through news. | In the stated pressure, refill and activity ranges, mixed takes one against one and joins for the full clip against three. M03, M04 and E10 cannot raise the probability of a full join with opposite size alone. The [advantage survives partial adjustment](#how-much-must-a-queue-decision-respond-to-depth) even with one share and optimal exits for everyone. |
 | [H13](../hard/H13-supplying-perpetual-liquidity-when-trades-enter-the-funding-premium.md#11-neighbours-and-when-to-choose-it) | One two-hour Thin sample visit, 73,728 each. Maximize expected cash less the residual news charge, divided by capital. | Over the stated box, mixed beats any opening independent of the earlier volume (M08, M17, H10) by at least $491517/4194304$ before division. Even at one lot the gap is at least $7497/524288$. A [noisy subtotal](#how-reliable-must-the-volume-report-be) can recover part of the gain. |
+| [H14](../hard/H14-paying-trading-fees-from-a-scarce-second-currency.md#11-neighbours-and-when-to-choose-it) | One Scarce refill visit, 65,536 each including two fee units. Maximize expected gain less the stock news variance charge. | Mixed beats M12, M13 and H05 by at least $69915/2097152$ on the stated rectangle. The [two decisions](#when-do-both-fee-wallet-decisions-pay) are how to buy a replacement at the observed price and how much stock to request after settlement. |
 
 Two examples make the information tests reproducible from the policies. The codes and histories use the individual entries’ notation.
 
@@ -147,6 +148,73 @@ These tests extend the [original comparisons](metrics.md#checking-the-premium-di
 * On [M17's Frequent blocks](../medium/M17-principal-concession-for-a-financed-disposal-program.md#11-neighbours-and-when-to-choose-it), keep 80 each, operating credit, 240 seconds and the loss $E[(17/16)^{-2Y}]$. Grant the full schedule before admission and any size up to four. Allow the rival **one** interim order of up to two, with either date chosen adaptively. In M17's recursion retain one additional bit for the unused order. Passing preserves it. Submitting consumes it even on a miss. Still require actual final closure. The resulting loss is .3409606032 against M17's .2931257046. Let $D(a,b)$ be their difference, with $a$ the chance of the larger concession and $b$ the chance of markdowns $(3,2,0)$. After disclosure each state has a fixed optimal action, so $D$ is bilinear. Its four corner values on $63/64\le a\le1$, $0\le b\le.99$ all exceed .0000497197. At $a=63/64$ the zero $D(a,0)/(D(a,0)-D(a,1))$ in $b$ is .99050984. At $b=1$ the rival wins by .00092549. Giving both interim dates also reverses the preset, with loss .2918769197. The five menus including the original size restriction reproduced 2,560 payments.
 * On [H10's two books](../hard/H10-internalizing-client-inventory-versus-paying-transient-hedge-impact.md#11-neighbours-and-when-to-choose-it) fund both wallets with 65,536 each and withhold only the right to buy spot. Seven opening choices and four internal orders after each of the two possible positive fill sizes give $7\cdot4^2=112$ programs. Given the fill, price level cannot change the attainable relative prices or independent future innovations. With the final passive close this covers the restricted optimum. The 28,392 histories across three markets at activity $5/8,3/4,7/8$ gave nine strict wins for H10 after both risk charges. Even the smallest gain exceeded .9386 before capital division, on Costly delay at $5/8$. At Slow refill the option to buy again after recovery of the supplier book is absent from a funding reduction on a single contract.
 
+### When do both fee wallet decisions pay?
+
+Use the [two stock bids](environment.md#two-customer-bids-with-a-fee-wallet) of Scarce refill mixed. A dealer who pays one D on the opening fill has one share and one D. If the dealer posts for a replacement at five, the next bid depends on whether that post filled. Let $L(y,d,n)$ be the best remaining score from [H14 §4](../hard/H14-paying-trading-fees-from-a-scarce-second-currency.md#4-policy) over silence and every legal second bid of size $n$. This includes all restoration payments and exposure to the common stock revision. The opening and conversion invoices are already sunk at this decision.
+
+| Settled D with one share | One share or silence | Two shares or silence |
+|---|---:|---:|
+| One | $-129/32$ | $-13221/2048$ |
+| Two | $-1/64$ | $209/64$ |
+
+Subtract the two row maxima to obtain $467/64$ for the extra D. At $b=3/4$, crossing beats posting by $(467/64-2)/4-1=83/256$ on the cheap book. On the dear book the difference is $-109/256$. There the dealer posts and buys **one** share on a miss or **two** on a fill, both paid in D. The missed post occurs with probability $15/256$ over the visit. Both alternatives have the same stock exposure at the time of the second bid.
+
+Give a rival the better of two menus.
+
+1. Permit any pair of conversion decisions except crossing when cheap and posting when dear. Allow full adaptation of the second bid.
+2. Permit all conversion decisions. At each observed midpoint, fix a positive size before learning whether a conversion fills. After settlement the dealer may still abstain, change price or pay cash. For a post this gives
+$$
+-c+\max_{n=1,2}\{(1-b)L(y,d,n)+b[L(y,d+1,n)-\ell]\}.
+$$
+With H14 the two receipt outcomes can maximize separately. A certain conversion or a deliberate omission needs only one maximization.
+
+The same funded H14 plan beats this combined menu at the four corners of the [published rectangle](metrics.md#the-value-of-choosing-when-to-buy-the-fee-unit), with the same lower bound $69915/2097152$. Each fixed plan uses the midpoint probability and the post probability at most once in a path. Interpolate its difference with H14 before taking the best rival. This also bounds mixtures. A two-or-zero second bid as in E20 is covered by menu 2. A router able to change **both** order role and later size can tie. Separate tests of the two controls, including the passive-only menu, priced 1,804 plans and 32,828 paid histories. On Balanced fees maker only the size restriction costs money here. It loses at least $3828125/2147483648$ over $7/32\le u\le9/32$, $23/32\le b\le25/32$. On Costly second fee both controls can be given up at the published maker and mixed settings.
+
+**A sharp boundary in post reach.** Fix $u=3/4$ on Scarce refill. Optimize the last bid first at every available balance. The following three scores suffice for all $0\le b\le1$.
+
+| First ticket | Conversion if the opening fills | Score |
+|---|---|---:|
+| Far post for two, cash | Wallet already full | $B=1301009/131072$ |
+| Take one, D | Take cheap, post dear | $T=(39367+2205b)/4096$ |
+| Take one, D | Post at either price | $P=(6748+4365b)/1024$ |
+
+For example, only a filled opening followed by the expensive quote makes $T$ depend on $b$. Its slope is $(15/16)(1/4)(467/64-5)=2205/4096$. For $P$ add $(15/16)(3/4)(467/64-2)$. Compute the intercepts by charging for each missed post at $b=0$.
+
+There are seven opening choices leaving D unchanged and six token choices, each with nine pairs of conversion roles conditional on a fill. This gives 61 lines. The first rival menu keeps 55. The second can add only the six omitted pairs, each with two candidate sizes after the dear quote. Taking on the cheap book always succeeds. The 12 added lines suffice even if the rival chooses its size separately at each price. For every candidate $a+db$, compare against each $a'+d'b$ by intersecting $b(d-d')\ge a'-a$ with the unit interval. The unrestricted envelope is $\max(B,T,P)$, changing at $131/224$ and $275/339$. The rival envelope is $\max(B,P)$, changing at $9717/12416$. Thus **both controls are necessary exactly for**
+$$
+131/224<b<275/339.
+$$
+The advantage peaks at $5415165/50855936$ at the rival's switch. At the lower endpoint the opening tie favours taking one. At the upper endpoint the conversion tie favours posting. All 73 lines were checked through the shared matcher at the five endpoints and switches, the four interval midpoints and the preset. The 730 evaluations settled 13,136 outcomes. Each unrestricted maximum agreed with the companion.
+
+### Can fee receipts substitute for the earlier dealers' information?
+
+Restore each earlier mandate on both sides. Keep all initial and exit decisions of the [reverse comparisons](metrics.md#the-value-of-choosing-when-to-buy-the-fee-unit). For [M12](metrics.md#how-much-is-the-last-qualifying-lot-worth) the middle choice is to take on high qualifying volume and skip on low. Both opening round trips leave cash gain $15/8$. For [M13](metrics.md#when-does-the-joint-forecast-pay) after the first miss, the high association report calls for two lots and the low report for one. Pay out all earned points. Either a saved volume history or an individual receipt could reveal the state, so constrain all observations available at this decision jointly.
+
+Use 40 in each account. In the table $A$ is the increase in the expected exponential loss factor from always choosing high, and $B$ from always choosing low. These include the state probabilities and the probability of reaching the decision. Retained evidence may predict the state, with no further information about future paths conditional on that state.
+
+| Mandate | Full information loss | $A$ | $B$ |
+|---|---:|---:|---:|
+| M12 Sparse later sweeps taker, $E e^{-Y/10}$ | .684076869430 | .011692391096 | .026758295095 |
+| M13 Frequent second sweep maker, $E e^{-Y/200}$ | .995085522085 | .000123468889 | .000075527876 |
+
+Suppose every event in the retained evidence is at most $h$ times as likely under high as under low, and at most $l$ times as likely under low as under high, with $h,l\ge1$. Include any independent randomization. Let $e_0$ denote the probability of a high action under low and $e_1$ the probability of a low action under high. The excess loss is $Ae_0+Be_1$. Apply the two bounds to the decision itself to obtain $1-e_1\le he_0$ and $1-e_0\le le_1$. The lowest attainable linear cost is
+$$
+\min\left(A,B,\frac{(l-1)A+(h-1)B}{hl-1}\right).
+$$
+At $h=l=1$ omit the third term. The two constant actions attain the endpoints. The lines intersect at $((l-1)/(hl-1),(h-1)/(hl-1))$. A binary report naming the action with these error probabilities attains the intersection and satisfies both bounds on each event. No smaller cost can occur since the feasible lower boundary consists of the two line segments.
+
+For $h=l=R$, the third cost is $(A+B)/(1+R)$. A constant choice still minimizes loss until $R$ exceeds $\max(A,B)/\min(A,B)$, about 2.289 and 1.635 respectively. At $R=2$ the minimum gaps are .011692391096 and .000066332255. The check covered 1,728 settled M12 and 3,888 M13 outcomes over their three markets each, 294 pairs of bounds and 81,426 feasible binary experiments. Perfectly informative fee records escape any finite bound.
+
+**A share in another location.** On [H05](metrics.md#checking-the-delivery-decision-independently), allocate 400 each and restore the original sale and repurchase. A cash purchase of a fee unit cannot move the owned share to the other site. With shipping disabled enumerate the four possible decisions at each of the two sale dates for both starting sites. Requests renew symmetrically, so keeping the earlier site label cannot improve the optimum. With delivery, let $K$ be the two-state matrix for ready and pending stock, weighting each path by $(127/128)^{8Y}$ on operating gain after removing the endowment's change in mark. For a nonshipping factor $z$ check $z>K_{11},K_{22}$ and $(z-K_{11})(z-K_{22})>K_{12}K_{21}$. The larger root of the characteristic polynomial is then below $z$. All 108 rows and 4,648 histories agreed. The same pair of sale codes won with and without delivery on each schedule. On Dear late stock the respective factors were .7948588454 and .8713831337.
+
+**Permission to sell first.** As a further comparison, restore [E20's urgent sale](metrics.md#preserving-two-lots-for-an-urgent-sale), 60 each and the one-visit loss $E[(23-Y)^+]$. Let a competitor observe the announcement and trade in either role with at most one short lot on the physical opening sale. Permit later reversals, positions up to three either way, and terminal marking. Let $r$ be the chance of five lots early and let the two equally likely arrival probabilities be $u,1-u$. For $7/8\le r\le1$ and $1/16\le u\le1/4$ the competitor's opening bid is two at low probability and one at high. Its opening offer is one in either class.
+
+To check, use the [conditional loss table](metrics.md#what-is-a-partial-warning-worth) with terminal marking. In units of $1/1024$ write $M(p)=22592-6801p$ on a missed post and $J_1(p)=20320-6097p$, $J_2=17984$ on a fill of one or two. Compare each feasible post's $(1-r)M+rJ_i$ with the immediate and silent actions at the four corners. All fixed differences are separately affine. The four equally likely side and class combinations give a total fill term $J_2+J_1(u)+2J_1(1-u)$ and a total miss term $2[M(u)+M(1-u)]$. Weight these terms by $r$ and $1-r$, divide by 4096 and subtract E20 maker's loss. The difference is
+$$
+[(4930-7633u)r-3362]/4096.
+$$
+At $r=63/64$ E20 wins for $u<95422/480879$ and loses above. At $u=1/16$ the two losses are 16.17681837 and 16.42617393. Removing the initial short restriction reduces the latter to 15.95635176. The signed test settled 1,056 outcomes and checked equality and both signs around three crossings. The single opening restriction matters even when the trader receives the complete announcement.
+
 ## Implementation checks
 
 The event review followed each entry from a fresh account through a missed order, a fill, the last possible trade and the next boundary. A market observation is an input to a decision. The surrounding journal must authenticate it, consume its release once, keep unconfirmed quantities reserved and check the clock again before transmission. An empty tuple is a possible valid decision. It cannot tell the caller that an input was valid. A late or contradictory report needs reconciliation even when the previous order would now be undesirable.
@@ -166,6 +234,7 @@ The event review followed each entry from a fresh account through a missed order
 | [H11](../hard/H11-pricing-a-firm-quote-against-a-competing-dealer-with-limited-capacity.md#5-algorithm) | Retain the side, capacity and exact opening ticket until the final report. A two-lot passive fill excludes a small seller even if the closing mark alone would allow one. A two-lot IOC can coexist with that seller because it traded earlier. |
 | [H12](../hard/H12-quoting-through-a-race-to-empty-either-touch.md#5-algorithm) | Keep the first customer request even if the opening IOC already emptied a touch. Carry the confirmed opening quantity through the early sale or purchase. The final balance alone cannot tell whether the early ticket could have left that many shares. |
 | [H13](../hard/H13-supplying-perpetual-liquidity-when-trades-enter-the-funding-premium.md#5-algorithm) | Keep the prior volume, actual reduction instruction and settled unit debit separate from the next empty sample. A verified local omission leaves the entire intake exposed. A submitted immediate sale removes one. A missing acknowledgment establishes neither outcome. |
+| [H14](../hard/H14-paying-trading-fees-from-a-scarce-second-currency.md#5-algorithm) | Check every released receipt against the actual order and physical probabilities. Even a correct stock and token total can imply a missed purchase that was certain to execute. Reserve D only for a fee election on a customer order. |
 
 ### Replaying prepared decisions
 
@@ -225,6 +294,19 @@ Price both outcomes at the actual quantities and funding rate. Comparing the lin
 | Mixed | 8 | Near 2 → near 1 → far 1 → silent | $8/29,\ 619/975,\ 4051/4375$ |
 
 For example, taking one in taker gives $(83-168p)/64$ after one earlier lot and $(83-231p)/64$ after eight. Taking two gives $(166-567p)/128$ and $(27-434p)/64$ respectively. The first tie at $p=0$ therefore breaks strictly in favour of one as soon as $p>0$. With the original equal probabilities of the two reports, the best score is the sum of the positive parts of the two one-lot lines divided by two. At $p=1/2$ even the better report warrants silence. The original fixed order still earns positive **cash** at that point. This distinction is the cost of exposure through news, which the one-visit score charges explicitly. A missing confirmation or a failed final appointment cannot be priced by this experiment.
+
+### Can both balances agree with an impossible trade?
+
+Yes. On [H14's five dates](../hard/H14-paying-trading-fees-from-a-scarce-second-currency.md#5-algorithm) use Scarce refill mixed with survival set to one. The immediate first purchase must execute. A statement reporting a miss, no shares and two D balances perfectly but contradicts the submitted order. Similarly a midpoint of five has zero probability when $u=1$, and a missed conversion post has zero probability when $b=1$. The second immediate purchase cannot miss at unit survival either. Each of these four reports prompts a real order under the interior law. The earlier implementation checked size and balances without asking whether the history could occur.
+
+The matcher and dispatcher now use the same physical customer fill probabilities. Only released observations are tested. An unsettled order cannot be treated as a miss. The order reader requires priority to be integer zero. A separate ledger reconstructed each seller from the four masses $1-x,x(1-h),xh(1-r),xhr$, charged every sent ticket and bought back only missing D. It found the following results.
+
+| Experiment | Plans | Paid histories | Valid calls | Orders | Impossible histories rejected | Orders the old check would have sent on those histories |
+|---|---:|---:|---:|---:|---:|---:|
+| Optimized | 2,430 | 16,930 | 46,850 | 24,313 | 349,240 | 9,262 |
+| Forced legal actions | 26,325 | 140,696 | 404,333 | 217,232 | 2,725,588 | 483,580 |
+
+The first test included simultaneous forecast changes, both clips, all modes and boundary cases. It also rejected 93,700 wrong D counts and 187,400 wrong stock balances. All 93,700 later-date statements preserved order terms and relative expiry. All 364,695 altered instructions failed, including 218,817 priority mutations. The second test crossed zero, one half and one for survival, near contact, cheap midpoint and passive conversion reach. Each of these 81 settings used seven opening choices keeping both D and six spending D with three conversion roles apiece. Varying the second bid over 13 choices, cycling through the feasible subset at smaller balances, gives $81(7+6\cdot3)13$ plans. The counts include repeated observations under different plans. No authorized trade changed. Ledger agreement cannot authenticate an order identifier or prove which of two possible histories occurred.
 
 ## What the numerical checks cover
 
@@ -482,6 +564,14 @@ The completed run measured 490,400 calls in 66 groups. The highest elapsed and t
 ### H13 after checking the settled debit
 
 After limiting the callback to two decision lookups, the 66 groups passed 379,872 timed decisions. The longest took 5.66613 ms elapsed and .040666 ms on its thread. Peak thread time was .112625 ms. Preparation took at most .55319 seconds and reported memory peaked at 187,432,960 bytes. The 405 formula comparisons passed. All 864 fixed-start comparisons were within 1.829 standard errors. The [independent settlement tests](#can-a-residual-be-closed-after-a-missed-reduction) measured up to 5.189125 ms on 1,239,040 calls and 5.663 ms in the separate debit sweep. An earlier run of that sweep reached 8.495834 ms. The regenerated profile and robustness tables have identical financial values to the draft. Time, storage and preparation entries now describe the receipt checks and the smaller inactive branch.
+
+### H14 after checking the fee wallet
+
+The 66 timing groups covered 488,496 decisions. The maxima were 6.27346 ms elapsed and .170208 ms thread time. Preparation took at most .579347 seconds and reported memory peaked at 193,724,416 bytes. All 312 formula comparisons passed. The 864 fixed-start comparisons were within 2.644 standard errors. The regenerated baseline and robustness tables changed only the computing entries.
+
+The [independent ledger](metrics.md#checking-the-fee-wallet-return-distribution) and companion again agreed on 10,059 scores, 2,961 actions and 2,090 histories across 126 plans. Their fresh calculator outputs were byte-identical. Some unrounded values differ from the earlier run. Against the integer laws at two lots all 630 quantiles agreed. The relative errors in the defined nonzero mean, standard deviation, skew and excess were below $3.568\,10^{-16}$. The maximum absolute log loss probability error was below $2.886\,10^{-13}$ and shortfall error below $1.554\,10^{-13}$ of capital. The 29 positive monthly probabilities below floating-point range remain distinguishable in logs.
+
+**Stress timings.** The separate [receipt tests](#can-both-balances-agree-with-an-impossible-trade) peaked at 9.365875 ms in 1,554,350 optimized calls and 14.353667 ms in 3,129,921 forced calls. Only the maximum elapsed time was retained in the latter experiment. The action and cause of the delay are unknown. A further 463,692 forced calls recorded elapsed and thread time separately. One took 10.062708 ms with .047750 ms of thread time. The first post had missed and the second customer sold one for cash. After its resale the wallet still held both D. That last statement required silence. All 81,288 orders in this follow-up met the limit. Withhold a late instruction and reconcile both assets before any new commitment. A late mandatory order threatens renewal even if the marked account shows a surplus.
 
 ## Pairs
 
@@ -1170,3 +1260,64 @@ The final column links to each dealer's preferred region in §11. A dash means n
 | H13 / H18 | H18 can improve two separate bids before a customer chooses how to divide its order. H13 posts a single size that trades in full or expires and enters the volume-weighted sample only on execution. | — |
 | H13 / H19 | H19 may buy later from the customer who preferred posting to hitting its bid. H13 can only reduce after a successful opening and an early sale changes the charge on any surviving contracts. | — |
 | H13 / H20 | H20 can sell to make room for a new purchase when turnover releases another child. H13 can use a sale to change the funding price on contracts already held and cannot purchase again. | — |
+
+### H14 against the remaining entries
+
+| Pair | Decision that separates the mechanisms | Preferred region in §11 |
+|---|---|---|
+| H14 / E01 | E01 lets the same sweep pay two different prices. H14 bids at one price per seller and can pay cash on the first pair to keep both fee tokens for the second. | — |
+| H14 / E02 | E02 can raise a resale target with the opening invoice until its deadline. H14 sells both purchases together at the revised book and can replace a fee token before the second seller arrives. | — |
+| H14 / E03 | E03 can improve both sides to redirect a compulsory customer. H14 faces two sellers in succession and can change how it pays the first at identical bid price and size. | — |
+| H14 / E04 | E04 can sell through flat by changing size alone. H14 can halve a later purchase at the same stock holding when its fee token bid misses and can sell only owned shares. | — |
+| H14 / E05 | E05 can bar a new purchase until inventory falls through a release threshold. H14 can restore the larger bid while still holding all the stock by buying one unit of the fee currency. | — |
+| H14 / E06 | E06 can cut size when the same exit depth is split less evenly between prices. H14 can restore a two-lot bid at unchanged exit depth when the separate conversion order fills. | — |
+| H14 / E07 | E07 can cancel one exposed quote after an external sweep. H14 leaves the conversion bid firm through its deadline and can switch the next purchase to a cash fee after a miss. | — |
+| H14 / E08 | E08 can discard the extra lot because only larger orders reach it. H14 can buy one to preserve a fee token even when the seller would fill two with the same probability. | — |
+| H14 / E09 | E09 can change both reservations on a reversal of the last outside sign. H14 faces the same selling direction twice and can change the second bid price after a confirmed token purchase. | — |
+| H14 / E10 | E10 spends one tick for precedence if enough of the original queue remains to back its size. H14 can improve by two ticks and reserve two fee tokens against the resulting single order. | — |
+| H14 / E11 | E11 can restore a tick lost to cancellation while ignoring an identical gap left by a trade. H14 can change its next order after a token fill even with the entire stock book unchanged. | — |
+| H14 / E12 | E12 can shift both prices as an older direction signal loses predictive value. H14 can switch from taking to posting a replacement token when its price rises at the same appointment. | — |
+| H14 / E13 | E13 can profit by holding inventory as the marked price returns to an anchor. H14 can buy a fee token above its constant mark to make a two-lot purchase possible on cheaper fee terms. | — |
+| H14 / E14 | E14 selects a side from two groups of outside volume and removes own participation from the signal. H14 can change the second bid size on its own settled conversion alone. | — |
+| H14 / E15 | E15 can decline an unchanged favorable ask when the spread widens. H14 can take one or two at the same ask and spread depending on how many fee tokens settled. | — |
+| H14 / E16 | E16 can halve a clip after an intervening mark excursion. H14 can double its second bid at unchanged variance when a refill leaves enough tokens to pay the entire fee. | — |
+| H14 / E17 | E17 can reverse its chosen side when a previous opposite customer arrives one slot later. H14 faces only sellers before the stock revision and can buy back a token even when declining the second seller. | — |
+| H14 / E18 | E18 prices a recovery trade after a sweep displaces the stock book. H14 can cross a separate book to replace a spent fee unit with no stock sale or reversal of the stock price. | — |
+| H14 / E19 | E19 waits for outside turnover before releasing an acquired block in parts. H14 can add to the block after buying a fee token and then owes one complete sale regardless of outside volume. | — |
+| H14 / E20 | E20 may sell short to a buyer and can preserve room for a later whole order. H14 starts with no stock and can change the second purchase from one to two solely on settlement of a fee token. | — |
+| H14 / M01 | M01 moves its outward bid back when a third purchase would exhaust its inventory allowance. H14 maker can move the next bid nearer at unchanged stock of two because a separate purchase has supplied the fee unit. | — |
+| H14 / M02 | M02 can improve a bid when more sellers reaching it are forced traders. With customer behaviour fixed H14 mixed can move from a cash fee to a token fee as the chance of a cheap replacement rises. | — |
+| H14 / M03 | M03 can preserve an older order's place through a review. H14 starts each bid with clear priority and can offer two farther away after a failed token purchase or one nearer after a fill. | — |
+| H14 / M04 | M04 intercepts the part of a sweep that reaches behind the best price. On Balanced fees H14 maker improves the bid by one tick and pays cash for two shares after spending both tokens and failing to replace one. | — |
+| H14 / M05 | M05 sells an equivalent share remotely to offset a local purchase. H14 can buy a different asset after a stock fill, restoring a fee unit while keeping the full stock position exposed to news. | — |
+| H14 / M06 | M06 can switch the next customer commitment between two locations for the same asset. H14 cannot send its stock customer to the conversion book, where a bid replenishes the means to pay the next fee. | — |
+| H14 / M07 | M07 uses a move on the related book to set the direction of a new trade. On Scarce refill H14 mixed can cross to buy a fee unit at three or post at five while the stock bid remains a purchase. | — |
+| H14 / M08 | M08 counts the eligible position at a later funding cutoff. H14 gives up one D per matched token-paid share even if the entire position is sold before the hourly service ends. | — |
+| H14 / M09 | M09 can decline the second lot because of an interim maintenance test. H14 mixed can take one instead of two after the conversion misses despite ample cash for either purchase and no margin test. | — |
+| H14 / M10 | M10 can hedge a purchased share by shorting a contract with a common price factor. H14 can pay three to replace a fee unit marked at four, leaving all acquired shares subject to the same later revision. | — |
+| H14 / M11 | M11 allocates scarce cash between two simultaneous customer bids. H14 can fund both stock purchases in cash but has to choose which trade merits the two tokens when at most one can be replaced in between. | — |
+| H14 / M12 | M12 can pay for a qualifying round trip to cut the next tariff. H14 can pay the higher cash charge now to preserve both fee units for the next customer without any change to the tariff schedule. | [H14](../hard/H14-paying-trading-fees-from-a-scarce-second-currency.md#11-neighbours-and-when-to-choose-it) |
+| H14 / M13 | M13 can raise its second bid size when larger sweeps coincide with fewer competing reward points. H14 can raise its second bid size on an actual token receipt with no reward payment or change in sweep demand. | [H14](../hard/H14-paying-trading-fees-from-a-scarce-second-currency.md#11-neighbours-and-when-to-choose-it) |
+| H14 / M14 | M14 can withhold an order to preserve the last message. H14 has a fresh submission at each date but spending two fee units can still prevent another two-lot token election. | — |
+| H14 / M15 | M15 extends an order to include a later seller when the additional lots pay for their selection risk. H14 keeps the expiry delay fixed and can change the next seller's price and fee asset after a conversion miss. | — |
+| H14 / M16 | M16 filters earlier depth reports before deciding whether to wait for a later entry. H14 can use the delivered conversion price to choose immediate or passive replenishment after the first customer has traded. | — |
+| H14 / M17 | M17 can commit to four lots and sell two before the next mark change. H14 may add stock at a second bid, yet the only intervening purchase is for a missing fee unit and leaves all stock exposed. | — |
+| H14 / M18 | M18 can post early to discourage a competing addition without trading. A missed H14 replenishment spends a ticket and supplies no fee unit, so even the second customer's bid size can change. | — |
+| H14 / M19 | M19 spends stake for a better place among recent arrivals. H14 reserves tokens to pay for matched shares at an already clear price and releases the full reservation on expiry without a fill. | — |
+| H14 / M20 | M20 can replace an order before its prior fills are confirmed. H14 requires the actual token receipt before increasing a second token-paid bid from one lot to two on Scarce refill. | — |
+| H14 / H01 | H01 can size a later offer from the earlier equity peak even after inventory returns to zero. H14 can cut its second bid when a failed conversion leaves too few tokens for its preferred fee election. | — |
+| H14 / H02 | H02 uses a small first order to learn what a later contract is worth. H14 can buy a fee unit between independent stock customers and changes the second size when that unit arrives. | — |
+| H14 / H03 | H03 can split sales of one intake across independent queues and cancel an unneeded remainder. H14 can pay cash on the first purchase to save both fee units for a second customer. | — |
+| H14 / H04 | H04 can reverse direction when local trades change its estimate of a temporary price distortion. H14 has two buying opportunities at known discounts and can bid more when a fee unit becomes available. | — |
+| H14 / H05 | H05 can deliver an owned share to the location that needs it, with no use of that share in transit. H14 buys a different asset that can be surrendered for fees on the next stock order. | [H14](../hard/H14-paying-trading-fees-from-a-scarce-second-currency.md#11-neighbours-and-when-to-choose-it) |
+| H14 / H06 | H06 can match an acquired share with a short contract eligible for funding. H14 can spend a fee token to acquire a share and replace that token while keeping the full stock exposure. | — |
+| H14 / H07 | H07 can choose one customer's price for the offset offered by another asset's customer. H14 can buy a replacement token to support a larger bid even though the token offsets none of the stock's price risk. | — |
+| H14 / H08 | H08 commits two opposing prices privately and can save an exit when both trade. H14 buys twice on the same side and may replenish the fee wallet after learning whether the first bid traded. | — |
+| H14 / H09 | H09 can cut the opening size after recording earlier costly exits even on dates when it stayed flat. H14 can cut the next bid because one missed token purchase leaves only one payable fee unit. | — |
+| H14 / H10 | H10 can wait for the surcharge caused by an earlier hedge purchase to decay before buying more. H14 can take a cheap fee unit or post for a costly one while the stock exposure stays unchanged. | — |
+| H14 / H15 | H15 keeps a disposal permission available for whichever asset qualifies later. H14 can buy back a spent fee unit on a separate book before choosing the next payment currency. | — |
+| H14 / H16 | H16 can abandon the other leg after a first purchase and later reverse two stocks at a changed relative price. H14 can make both stock purchases without a token conversion by paying cash. | — |
+| H14 / H17 | H17 can admit another contract when a transfer leaves the market-wide margin requirement low. H14 can restore a two-lot fee election by purchasing one missing token before the second order. | — |
+| H14 / H18 | H18 funds both bids before a seller chooses how to divide one order. H14 waits for the first receipt and any token purchase before quoting to an independent second seller. | — |
+| H14 / H19 | H19 prices the chance that the same customer will wait and post an offer. H14 may pay cash to preserve both tokens for the next customer even after the first has traded in full. | — |
+| H14 / H20 | H20 may sell stock to make room for another purchase triggered by turnover. H14 keeps all shares until after the second bid and can restore payment capacity by buying a fee token. | — |

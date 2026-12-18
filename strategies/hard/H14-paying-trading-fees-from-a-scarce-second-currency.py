@@ -135,17 +135,19 @@ def _dispatch(state, env, mode, *, expected, estimates, clip, blind, opening, mi
     stage = law.dates.index(state.source % PERIOD)
     y, low, e, z = state.first, state.low, state.bought, state.last
     if (stage == 0 and (y or low) or stage > 0 and low not in (2, 5)
-            or y not in (0, opening[1]) or stage < 2 and e or stage < 3 and z
+            or stage < 2 and e or stage < 3 and z
             or stage < 3 and state.mark != law.par
             or stage >= 3 and abs(state.mark-law.par+env.informed_move) != env.news_move
             or state.touch != law.touch(stage, low, state.mark)):
         return ()
+    if stage and (law.cheap == (0 if low == 2 else 1) or y not in law.fills(opening)):
+        return ()
     d = 2-opening[2]*y
     role = mid[y, d, low] if stage else 0
-    if e not in ((0,), (0, 1), (1,))[role] and stage >= 2:
+    if stage >= 2 and (e not in (0, 1) or law.conversion(role) == 1-e):
         return ()
     later = last[y, d+e]
-    if (z not in (0, later[1]) or state.stock != (0 if stage == 4 else y+z)
+    if (stage >= 3 and z not in law.fills(later) or state.stock != (0 if stage == 4 else y+z)
             or state.tokens != d+e-later[2]*z):
         return ()
     token = False
@@ -253,9 +255,8 @@ def _loadings(rows):
 
 
 def supplement(env, mode, algorithm, profile):
-    cells = {"Time per event": "≤2 conditional lookups, one ticket",
-             "Memory": "one opening, ≤18 conversions, ≤9 late bids, one pending ticket",
-             "Offline cost": "≤10 bid tables × 13 actions and ≤18 conversions × 3 actions"}
+    cells = {"Time per event": "1 eligibility check, 0 orders",
+             "Memory": "0 wallet tables or live orders", "Offline cost": "0 wallet solves"}
     law = env.customer_demand
     if not isinstance(law, fw.FeeWalletSession):
         cells.update({k: "No wallet service, zero edge, undefined elasticity"
@@ -263,6 +264,9 @@ def supplement(env, mode, algorithm, profile):
         cells["Latency class"] = "none"
         return cells
     plan = algorithm(law, env, mode)
+    cells.update({"Time per event": "≤2 customer fill checks, ≤2 decision lookups, ≤1 ticket",
+                  "Memory": "one opening, 18 conversions, 9 late bids, one pending ticket",
+                  "Offline cost": "≤10 bid tables × 13 actions and ≤18 conversions × 3 actions"})
     small = policy(law, env, mode, clip=1, estimates=plan.keywords["estimates"])
     one = _summary(_rows(env, mode, small))[0]
     rows = _rows(env, mode, plan)
@@ -490,6 +494,19 @@ def claims():
 
 def verification_cases():
     extra = additional_markets()
+    # Under ordinary Scarce refill each receipt can trigger a trade. Changing
+    # one probability to certainty rules it out without changing the balances.
+    base = extra["Scarce refill"]
+    for field, stage, low, y, e in (("activity", 2, 2, 0, 0), ("cheap", 2, 5, 0, 0),
+                                   ("refill", 2, 5, 1, 0), ("activity", 3, 2, 1, 1)):
+        law = replace(base.customer_demand, **{field: 1})
+        certain = replace(base, customer_demand=law)
+        src = law.dates[stage]
+        mark = law.par+(base.news_move-base.informed_move if stage == 3 else 0)
+        report = fw.WalletWindow(src, src+12, mark, law.touch(stage, low, mark),
+                                 y, 2-y+e, y, low, e, 0, secured=True)
+        if not policy(report, base, "mixed") or policy(report, certain, "mixed"):
+            raise ArithmeticError("incorrect support for a fee wallet receipt")
     evaluations = {m: {} for m in fw.MODE_NAMES}
     timing = {m: [] for m in fw.MODE_NAMES}
     for name, env in fw.profile_markets(extra).items():
@@ -560,7 +577,7 @@ def definitions():
                                      "E zero between jumps, +Θ(M/Δ) at long spacing.", "exact"),
             "Latency class": ("Supremum of profitable opening intervals.",
                               "Unbounded where M>0, min.", "exact"),
-            "Time per event": ("Check the receipt and read the bound plan.", "Positive Θ(1).", "exact"),
+            "Time per event": ("Check physical fill and conversion support and read the bound plan.", "Positive Θ(1).", "exact"),
             "Memory": ("One opening, 3(K+1) bids and 6(K+1) refill choices.", "Positive Θ(1).", "exact"),
             "Offline cost": ("Test the eligible bids and conversion roles by backward induction.",
                              "Positive Θ(1) at the fixed caps.", "exact")}
