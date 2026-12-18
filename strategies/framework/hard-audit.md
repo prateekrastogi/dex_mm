@@ -3426,6 +3426,64 @@ For an authorized change of protocol, rebuild the [closing records](../hard/H18-
 
 An independent replay checked 360 distributions under each arrangement, 2,736 conditional scores and 10,902 settlements under 760 safe policies using the [shared matcher](profile.py) with the altered fill law. A second calculation coupled local payments to the original closing decisions over all three markets and modes and checked every safe pair for a receipt outside the original support.
 
+### Would H19 actually buy the quantity it promised?
+
+On Brief opportunity, a dealer facing a seller who has already waited wants both shares. Yet promising **less** can give it a better opening. The distinction arises when nobody guarantees to buy the shares the dealer leaves behind.
+
+Keep the [seller's appointment](environment.md#a-seller-choosing-whether-to-wait), but suppose that conditional on a successful appointment the outside buyer arrives with probability $t$, independently of type, choice and all other draws. On absence the dealer is first, with no buyer for any remaining shares. The seller keeps them. On presence the original priority and residual purchase rules apply. The dealer sees the live ask before learning the backup outcome. The independent buyer at the last sale remains firm. The original market has $t=1$.
+
+Consider first an enforceable commitment to the later IOC size $k=0,1,2$ announced with the opening bid. Zero means no IOC. An opening cross still ends the seller's participation. On waiting the seller expects to sell $H[2t+(1-t)k]$ shares. Conditional on a live ask the dealer wins its requested quantity with probability $s_t=1-t(1-s)$. Lower backup reliability can reduce the seller's proceeds while making a sent IOC more likely to execute.
+
+Allow also a disclosed distribution over $k$ with mean $m$. Draw privately after the seller has committed, independently of the backup. The customer values expected sales linearly. In the [customer comparison](metrics.md#how-does-customer-choice-change-the-value-of-a-quote) replace $H$ by
+$$
+ H_c=H[t+(1-t)m/2]
+$$
+**only** to decide whether the seller crosses, waits or refuses. Use the actual $H$ to admit a waiting customer. At the resulting crossing and waiting probabilities use $s_t$ in the [paid loss](../hard/H19-pricing-customer-choice-between-waiting-and-crossing.md#4-policy). Denote that loss for late size $j$ by $L_j$. Average it over the draw. The promised mean is sufficient for the seller. For the dealer an even chance of zero or two generally gives a different loss from a certain one. The first settlement check confused those orders. Scoring each realized size separately restored exact agreement.
+
+#### Optimal commitments
+
+Use the mixed menu and the stated exponential loss. Write $N,F$ for two lots at discounts one and two, and $N_1$ for one lot at discount one. In the table a pair gives the opening bid and the late size. For a noninteger $m$ use its two adjacent integers, taking the higher one with probability $m-\lfloor m\rfloor$. Use $m_*=(4/(5H)-2t)/(1-t)$ only in the indicated ranges.
+
+| Service and access $H$ | Best deterministic promise | Best allowing a lottery |
+|---|---|---|
+| Brief opportunity or Changing access, $3/8$ | $(F,2)$ throughout | Same |
+| Brief opportunity, $5/8$ | $(F,1)$ through $7/25$, then $(N,0)$ | $(F,m_*)$ through $t_*$, then $(N,0)$ |
+| Patient sellers, $13/16$ | $(N,0)$ through $64/65$, then $(N_1,1)$ | Same |
+| Patient sellers, $7/8$ | $(N,0)$ through $32/35$, then $(N,2)$ | Same |
+| Changing access, $7/8$ | $(F,0)$ through $16/35$, then $(N,0)$ through $32/35$, then $(N,2)$ | Replace the first choice by $(F,m_*)$ |
+
+The two moving quantities keep $H_c=2/5$. With $D_0=5/2,d=1/2$ and an eligible $F$, the seller compares one unit of immediate surplus with $5H_c-1$. At equality the seller crosses. A larger mean loses these early executions. At the high Patient sellers reports the corresponding comparison with $N$ and zero late quantity is $3$ against $5Ht-1$. Thus the last $t$ sustaining this cross is $4/(5H)$. Through that threshold all attendees hit $N$ and the loss is .51851078895. The change just above the threshold can be discontinuous because the seller's choices are discrete.
+
+For Brief opportunity at $H=5/8$, $m_*=1$ when $t=7/25$. Above that point put $A=32/25-2t$. The switch $t_*$ solves
+$$
+ (1-t)[L_0(F)-L_0(N)]+A[L_1(F)-L_0(F)]=0
+$$
+with the $F$ response fixed at $H_c=2/5$ and the $N$ bid attracting all attendees. Expanding in increasing powers of $t$ gives coefficients approximately $(-.005932979031,.013387368331,-.001236269467)$. The derivative is positive on $[7/25,16/25]$. Exact evaluation brackets the tie between .46297103093219 and .46297103093221. At $t=1/4$, using $m_*=26/25$ gives loss .74094314766 against .74121058734 for one firm lot. Both lead to the same early sales and a live ask with probability $2625/32768$.
+
+#### Checking every intervening probability
+
+Fix an opening. At fixed mean and customer response, a mixture with positive probabilities at all three sizes can move mass in direction $(1,-2,1)$ or its opposite without changing total probability or mean. Take a direction of nonincreasing loss until one mass vanishes. Thus it suffices to compare all pairs of sizes, including zero and two. Opening randomization revealed before customer choice averages the corresponding conditional losses.
+
+For each size pair, the attainable loss is affine in the mean between successive customer switches. Compare the two endpoint values, including the limit from the waiting side of each tie. The endpoints are integers or solutions of
+$$
+ H[2t+(1-t)m]D_z=2d+\max(0,n(D_z-i)\mathbf1_{J\ge i}).
+$$
+Split $[0,1]$ at every $t$ where one of these boundaries passes size zero or one. The ordering of the other boundaries follows from their constant $H_c$. On each open interval the draw weights are affine functions of $t$ divided by $1-t$, and each fixed-response $L_j$ is affine in $t$. Multiply a competitor's excess loss by $1-t$ and check the resulting quadratic at both endpoints and any interior minimum. Check $t=1$ and all other exact boundaries under the original tie rule. Inside the narrow root bracket above, compare each remaining choice with one of the two crossing choices and use monotonicity for that pair. At every stated optimum the minimizing value is attained.
+
+The two menus gave 10,423 quadratic comparisons over 158 intervals and 170 direct boundary tests. The [shared matcher](profile.py) used $H_c$ for choices and $H$ for actual eligibility, with the draw weights applied to complete paid histories. On Brief opportunity and Changing access, 272 checks used 311 deterministic branches and 4,282 settlements. A separate Patient sellers computation checked 1,386 deterministic plans and 18,918 settlements. The original mixed table agreed at $t=1$ for every bid and continuation.
+
+#### What happens without an enforceable promise?
+
+At a live ask keep the seller population fixed when reconsidering the order. For Brief opportunity the two type-specific values of $R_z(0,1)$ are .81071448 and .91911088, against .67469468 and .86717599 for two. For Changing access they are .72486322 and .93165694 against .55282940 and .91325287. These figures include the closing charge. Even at the lowest priority $s$, the one-share loss including the IOC charge is below one for both types on both markets. It improves with priority. Two therefore strictly beat both alternatives at **every** posterior. The seller can anticipate two, so $H_c=H$ throughout. The seven opening scores become affine in $t$. At both endpoints $F$ wins on the low report and $N$ on the high report in each market, establishing the same ordering of the winner throughout. For Brief opportunity at $5/8$ the loss is .74439779725. The gain from a smaller lottery requires binding future conduct, even though the size can be drawn privately.
+
+On Patient sellers the same inference fails. Under $(N,0)$ below the switches there is no waiting. No conditional type law exists there for an unexpected ask. Let $q$ be an assigned adverse probability in that event. Comparing a single share with silence requires
+$$
+ q\ge\frac{1-1/(128s_t)-R_0(0,1)}{R_1(0,1)-R_0(0,1)}
+$$
+for silence to be optimal. This follows by setting $\ell(-1/8)[1-s_t+s_t E R_Z(0,1)]\ge1$. At this bound, about .43, two shares are already worse than one by the [size comparison](#why-can-the-bid-change-at-the-same-overall-fill-rate). The prior $1/8$ instead favors one. At the same opening a promise of two induces only patient nonadverse sellers to wait and two is then strictly optimal on a live ask. After the two switches in the table the actual adverse probabilities on live asks are $1/8$ for $N_1$ at low access and zero for $N$ at high access. Their promised sizes are voluntary.
+
+A binding commitment, an order the dealer would send on its own and a response at an impossible observation are separate claims. The [original service](../hard/H19-pricing-customer-choice-between-waiting-and-crossing.md#10-limits-and-failure-modes) requires the full outside purchase. It does not authorize these lotteries or an order after an inconsistent report.
+
 ## Individual checks before the tier audit
 
 The following historical counts cover one completed draft check for each of H01–H10, including the last wording review when available. These are historical results. The tier check below tests the edited implementations. The draft checks covered 338 distinct formula families within entries at 2,908 parameter points under the $10^{-6}$ relative test with exact agreement required at zero. The 5,420 additional certificate comparisons tested such details as optimal actions, probability mass and the derivatives of the cash transform. The H08 wording review repeated an identical list of formula checks. Count its 37 families and 291 points once.
