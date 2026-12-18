@@ -3215,6 +3215,100 @@ All equal $G-55075m/65536$ at the respective inputs. On each polygon piece every
 
 Weight these by $1-p,p$. Each result equals the claimed guarantee on its branch. A lottery averages fixed scores and its worst law can do no better than the displayed average. This proves optimality. The guaranteed difference is positive precisely for $p<245240344/531616945$. At $p=3/4$ take $I$ with conditional probability $33034/105747$ on receiving both permissions. The guaranteed difference is $-421898113/4620156928$. This is the cost of conceding the information advantage under this comparison. The published H15 bids and profiles still assume independent sellers.
 
+### What if H16 opens at the previous spread?
+
+Restoring both stocks does not erase the closing prices. On Costly deadline taker, if the closing spread becomes the next opening half the time, daily skew is positive and monthly skew is negative. The same strategy keeps its original drawdown exponent. These results use the same orders and the same one-hour gain distribution.
+
+Keep the [stationary pair service](environment.md#two-spot-books-with-a-stationary-price-difference) and change only the relative level at renewal. After completing both reversals and removing the common displacement, retain the last level with probability $\alpha$. Otherwise draw from $\pi$ as before. Make the choice independently each hour, before the first statement. Retain the true previous close for measuring returns. Begin with that close distributed as $\pi$ for the stationary calculations below.
+
+At reset the endowed two shares of each name offset the relative move exactly. The [reserve for the full menu](metrics.md#funding-the-four-sides-of-a-spot-pair) still covers all histories. Since the terminal level is independent of the orders and the holdings have to be restored, there is no way to improve the next visit by changing a current bid. Backward induction gives the same [conditional actions](../hard/H16-quoting-entry-and-exit-for-a-stationary-spread-between-nonconvertible-assets.md#4-policy). The opening level can predict both current earnings and earnings in later hours.
+
+Let $z$ be the opening and $b'$ the terminal relative level. Write $Y$ for [paid gain](../hard/H16-quoting-entry-and-exit-for-a-stationary-spread-between-nonconvertible-assets.md#from-receipts-to-wealth). The calculator's original branch weights $p_\omega$ already include $\pi_z$. To start from a specific previous close $i$, use
+$$
+ K_\alpha(\theta)_{ij}
+ =\sum_{\omega:b'=j}p_\omega
+ \left(1-\alpha+\alpha\mathbf1_{i=z}/\pi_z\right)e^{\theta Y}.
+$$
+These are three distinct conditional rows in general. Use the [block log spectral radius](metrics.md#from-executions-to-a-law-of-wealth) divided by 3600 for the long-run rate and $K_\alpha(\theta)^N\mathbf1$ for the three finite transforms. Weighting rows by $\pi$ cancels the adjustment, giving the original one-visit cash law, mean $M$, variance $V$ and time in each inventory. The terminal distribution is again $\pi$. For a fixed previous close the first hour need not have that law. At $\alpha=1$ a Costly deadline taker starting from zero never trades in its first hour.
+
+#### Why variance falls and the order of the modes stays the same
+
+Use the two centered functions $f_1(z)=z$ and $f_2(z)=2z^2-1$ from [the two conditional forecasts](../hard/H16-quoting-entry-and-exit-for-a-stationary-spread-between-nonconvertible-assets.md#why-the-opportunity-changes-at-fixed-signed-forecasts). Their mean squares are $n_1=1/2,n_2=1$ and their cross moment vanishes. Propagating over both steps and the reset multiplies them by $r_1=\alpha/16,r_2=\alpha\rho^2$. Thus the phase relaxation time is zero for a fresh draw and otherwise $-3600/\log\max(r_1,r_2)$ seconds. The stocks themselves return to target at every boundary.
+
+Set $X=Y-M$, $a_j=E[Xf_j(z)]$, $b_j=E[Xf_j(b')]$ and $A_j=a_jb_j/n_j$. Conditional mean excess gain at the next opening is $\sum_j a_j f_j(z)/n_j$ by expansion on the three levels. Given today's close, the next hour inherits that forecast with weight $\alpha$. Each additional intervening hour contributes the corresponding $r_j$. Multiplying by today's excess gain gives the lag-$k$ covariance and hence
+$$
+ \operatorname{Cov}(Y_0,Y_k)=\alpha\sum_j A_j r_j^{k-1},\quad
+ V_N=NV+2\alpha\sum_j A_j\sum_{k=1}^{N-1}(N-k)r_j^{k-1},\quad
+ 3600c_2=V+2\alpha\sum_j\frac{A_j}{1-r_j}.
+$$
+The second formula counts each pair twice. The third follows by summing the decaying modes. The day and month ROI standard deviations are $\sqrt{V_N}/262144$ for $N=24,720$.
+
+In each of the nine active cases $a_1<0<b_1$. A high closing spread tends to accompany a gain and forecasts a worse opening. For $N\ge2$ the derivative of $V_N/(2N)$ is at most
+$$
+ A_1/2+\frac{\max(A_2,0)}{(1-\rho^2)^2}<-2.12.
+$$
+Keep only the first negative lag and bound a positive second contribution by the derivative of the infinite sum at one. The bound applies to the long-run limit as well. All nine variances per hour of service decrease strictly with $\alpha$ after the first hour.
+
+To compare modes, subtract the better mode's $(V,A_1,A_2)/M^2$ from the worse mode's at zero persistence across visits. Denote the differences by $(v_0,v_1,v_2)$. At every horizon including the limit, the difference in variance per hour divided by squared hourly mean is bounded below by
+$$
+ v_0+2\min(0,v_1)/(1-1/16)+2\min(0,v_2)/(1-\rho^2).
+$$
+Drop positive terms and extend the negative ones to the infinite sum at full retention. The smallest lower bound across the nine comparisons was above 1.0278. Means remain positive. In descending Sharpe order Costly deadline gives maker, mixed, taker. Responsive pair gives mixed, maker, taker. Fleeting exits gives taker, mixed, maker. These rankings hold at all $N\ge1$ on the stationary start.
+
+#### Which profiles change sign?
+
+For the stationary change in A, $H=d(b'-i)$, reflection symmetry gives $EH=EH^3=0$. The two functions above give $E[ib']=r_1/2$ and $E[i^2 b'^2]=(1+r_2)/4$. Expanding gives $EH^2=d^2(1-r_1)$ and $EH^4=d^4(5/2-4r_1+3r_2/2)$. Put $e_0=E[Xzb']$. From the conditional branch weights the old close contributes $E[Xi]=\alpha a_1$, $E[Xi^2]=\alpha a_2/2$ and $E[Xib']=\alpha e_0$. The two centered regressors are orthogonal, giving
+$$
+ \beta=\frac{b_1-\alpha a_1}{d(1-r_1)},\qquad
+ \Gamma=\frac{2[(b_2+\alpha a_2)/2-2\alpha e_0]}
+ {d^2(3/2-2r_1+3r_2/2-r_1^2)}.
+$$
+The slope increases. The curvature numerator is affine, so endpoint signs and a single division settle all the crossings.
+
+| Market and role | Variance per hour, fresh → full retention, long run | Hourly curvature turns positive above $\alpha$ | Long-run skew turns negative above $\alpha$ |
+|---|---:|---:|---:|
+| Costly deadline maker | 201.993034 → 161.138883 | 0.069463324 | Positive throughout |
+| Costly deadline taker | 193.025487 → 170.712911 | 0.028647372 | .494360365 |
+| Costly deadline mixed | 223.105592 → 180.922875 | 0.064820045 | Positive throughout |
+| Responsive pair maker | 176.255020 → 145.664161 | Positive throughout | Positive throughout |
+| Responsive pair taker | 239.180933 → 179.705554 | Positive throughout | Positive throughout |
+| Responsive pair mixed | 224.814811 → 171.708783 | Positive throughout | Positive throughout |
+| Fleeting exits maker | 109.831227 → 99.496454 | 0.102792614 | Positive throughout |
+| Fleeting exits taker | 323.867301 → 254.615588 | 0.065402500 | Positive throughout |
+| Fleeting exits mixed | 486.654731 → 358.238380 | 0.120044206 | .921819331 |
+
+The thresholds are rounded. At each actual crossing the indicated quantity vanishes. To derive the skew column, use the same matrix with centered $X$ in the exponential. Normalize the leading right vector to have $\pi$-mean one. Call its first two derivatives at zero $g,h$. Both have zero mean. Write $P=K_\alpha(0)$ and $K_j$ for the centered matrix derivatives. Differentiating the eigenvalue equation once and twice gives
+$$
+ (1-P)g=K_1\mathbf1,\qquad
+ (1-P)h=K_2\mathbf1+2K_1g-3600c_2\mathbf1.
+$$
+Here $1-P$ denotes identity minus transition matrix. The first eigenvalue derivative is zero by centering. The second and third equal the respective derivatives of its logarithm at zero. On each centered mode the inverse divides by $1-r_j$. Define
+$$
+ w_j=\frac{\alpha}{n_j(1-r_j)},\quad
+ a'_j=E[X^2 f_j(z)],\quad b'_j=E[X^2 f_j(b')],\quad
+ H_{ij}=E[X f_i(z) f_j(b')].
+$$
+Project the right sides onto each function. A conditional expectation of any current reward projects onto the old close with $\alpha$ times its opening projection, by the two renewal branches. Thus $g$ has coefficients $w_i a_i$ and $h$ has coefficients $w_i(a'_i+2\sum_j H_{ij}w_j a_j)$. Average the third derivative equation against $\pi$ to obtain
+$$
+ 3600c_3=E[X^3]+3\sum_i w_i(b'_i a_i+b_i a'_i)
+       +6\sum_{i,j}w_i w_j b_i H_{ij} a_j.
+$$
+Multiplying by $(1-r_1)^2(1-r_2)^2$ gives a polynomial of degree at most four. For power coefficients $p_j$, use $B_k=\sum_{j=0}^k p_j\binom{k}{j}/\binom4j$. Expanding $\sum B_k\binom4k\alpha^k(1-\alpha)^{4-k}$ recovers the polynomial. The coefficients were all positive for seven cases. For Costly deadline taker they were approximately $(2207.62,916.31,-128.87,-959.46,-1603.69)$ and for Fleeting exits mixed $(10336.26,6530.99,3453.84,1099.24,-538.44)$. In these two cases differentiation gives four times the cubic in the same basis with coefficients $B_{k+1}-B_k<0$. Each has exactly one root, bracketed by 44 bisections using the rational coefficients. The formula agreed with the calculator at $\alpha=0,1/4,1/2,3/4,1$.
+
+**The finite horizon can give a different sign.** With uncentered increments use the row vectors $m_j$ of raw accumulated moments by closing state, initialized to $m_0=\pi$ and zero for positive orders. Expanding the power of accumulated gain plus the next payment updates them as
+$$
+ m'_j=\sum_{k=0}^j\binom jk m_k K_\alpha^{(j-k)}(0).
+$$
+Sum over destinations and center after each visit. Exact integer updates using a common per-step denominator $2^{28}$ checked every horizon through 720 on two examples. Costly deadline taker at $\alpha=1/2$ first turns negative at hour 89. Skew is $.00539932$ at 24 and $-.000322262$ at 720. Fleeting exits mixed at $\alpha=1$ first turns negative at hour 13. Skew is $-.00878240$ at 24 and $-.00330710$ at 720. Neither changes sign again within the term.
+
+#### Why two drawdown exponents stay fixed
+
+On Costly deadline and Fleeting exits the taker enters only from $z=-1$ on the first date and never opens late. The conditional cash transform from either other opening is one at all tilts. At the original positive adjustment root $R$ the weighted average transform at $-R$ equals one, so the transform from $-1$ also equals one. Thus every row sum of $K_\alpha(-R)$ equals one for every retention probability. The all-ones vector gives eigenvalue one and the row sum bounds every eigenvalue in modulus. This is the [nonzero adjustment root](metrics.md#edge-risk-and-tails). The visit from $-1$ has both positive and negative cash outcomes. Its strictly convex transform lies below one between the roots and above one beyond the negative root. All transition probabilities between the three closes are positive. Even at full retention, when only one row sum is strict, a second multiplication makes all row inequalities strict. This excludes any other positive root.
+
+The roots remain .0126719563 and .0391382422 per cash unit respectively. The minimized transform need not stay fixed. On Costly deadline taker the strict loss rate rises from $1.02551835\cdot10^{-6}$ to $1.09565783\cdot10^{-6}$ per second between fresh and full retention. On Responsive pair mixed, where late entry is active, the adjustment root itself changes from .05149447 to .05441132.
+
+The [shared calculator](profile.py) recomputed these kernels from 1,458 paid branches. At zero, half and full retention, direct moment updates checked stationary variances at 1, 2, 24 and 720 visits. Two complex contours checked the four long-run derivatives. At half and full retention, simulations of six visits from each fixed prior close tested the mean, eight cash tilts $\pm(1,2,3,4)/1024$ and two joint cash and price tilts $\pm(1/512,-1/64)$. In schedule, mode, retention and prior-close order $(0,-1,1)$ the 54 groups used 131,072 paths each and seeds $716310+10i+2j$, where $i$ indexes the first three choices and $j$ the close, both from zero. All 594 checks passed within 2.519 standard errors without a retry.
+
 ## Individual checks before the tier audit
 
 The following historical counts cover one completed draft check for each of H01–H10, including the last wording review when available. These are historical results. The tier check below tests the edited implementations. The draft checks covered 338 distinct formula families within entries at 2,908 parameter points under the $10^{-6}$ relative test with exact agreement required at zero. The 5,420 additional certificate comparisons tested such details as optimal actions, probability mass and the derivatives of the cash transform. The H08 wording review repeated an identical list of formula checks. Count its 37 families and 291 points once.
