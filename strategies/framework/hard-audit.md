@@ -6565,7 +6565,7 @@ The run on December 18 from 19:45:10 to 21:49:37 IST reproduced all 180 Common r
 
 Each of the eight groups passed a separate unchanged replay. Each replay uses all sixteen traversals of the group. Thread time was under .2 ms on each late decision. These measurements leave the cause of the elapsed delays unresolved. Keep the 10 ms limit and the earlier transmission cutoff. Confirm omission before relying on any unspent balance. A delayed refusal also fails the timing test.
 
-The full H03 repeat passed 375,712 decisions with maximum at most .393 ms. H04 also missed a deadline on its first individual repeat. The next complete H04 check passed 726,240 decisions with maximum at most .941 ms. Together those two successful checks covered 577 formula comparisons and 1,728 simulation comparisons. The other affected entries require their own full checks.
+The full H03 repeat passed 375,712 decisions with maximum at most .393 ms. H04 also missed a deadline on its first individual repeat. The next complete H04 check passed 726,240 decisions with maximum at most .941 ms. Together those two successful checks covered 577 formula comparisons and 1,728 simulation comparisons. The [individual repeats](#which-results-apply-to-the-same-calculator-and-controllers) below cover every other affected strategy.
 
 #### Does a completed H03 assignment still need both books?
 
@@ -6682,6 +6682,33 @@ The timely input 910 has access $7/8$. After a two-lot bid at 8185 a patient typ
 A confirmed omission leaves both shares. If a transmitted sale instead expires unfilled, keep the additional ticket charge and await the 2767 report. That case breaches the committed buyer assumption and leaves marked gain 19.375. Valuing the unresolved position at par would give 11.5 or 11.375 respectively. Neither valuation establishes a sale. Suspend renewal.
 
 For all 63 plans reconstruct the closing debit from filled shares and charged messages before reading each scheduled sale. Across 1,606 paths there are 1,288 distinct closing views counted within plans. All 3,864 substitutions of 2711, 2713 or a floating-point 2712 for the required integer release refused dispatch. With $q>0$ shares, replacing a timely sale with an unsent one adds $c+q(f+\mathbf1_{\rm taker})$ to marked gain. A charged but expired sale adds only $q(f+\mathbf1_{\rm taker})$. Either comparison can disguise a negative realized result on seven plans. The largest probability of that sign change is $1575/32768$ on Brief opportunity taker. On ordinary Changing access mixed, a charged but expired sale would leave the dealer exposed to a fall on a return to par with probability $3359235/16777216$. The reset is a valuation stress alone.
+
+#### What was at stake on the later H09 repeat?
+
+The first complete H09 attempt after this tier run stopped at maker Shallow retreat control. Input 42 on repetition six took 15.720458 ms elapsed and .098250 ms on its thread. The independent replay of 14,976 calls also missed, on input 514 in repetition one, at 11.594250 ms elapsed and .067291 ms on the thread. A further unchanged replay peaked at .669000 ms. The subsequent full H09 check included this group at a maximum of .082792 ms.
+
+**The first input requires a reduction.** Under the [public depth policy](../hard/H09-online-insurance-against-a-changing-exit-depth-predictor.md#restore-the-position) the dealer has sold two at 8200. At 1872 the new mark is 8197 and the exit label is zero. Across the 30 prefixes of length three with this label and a two-lot offer, total word mass is $3921/8192$. Multiply by one half each for direction and news and by $10125/32768$ for a two-lot fill. This gives $39700125/2^{30}$ for the statement.
+
+Post one reduce-only bid at 8197 with fee-inclusive cap 8197.125 through 1902. After confirmation post the same quantity and price at 1932 through 1962. Those two purchases realize $2(8200-8197)-7/8=41/8$ on this date. If the first buy never went out, the short at the second release is still two. Its marked gain of $45/8$ includes neither purchase fee nor closing message. The second release only admits one remaining lot. The tested dispatcher refused the two-lot report. Freeze the book and reconcile the exceptional position. Submitting a double order or reporting a flat account would invalidate the program.
+
+**The replay input is a new offer.** At 2532 the word is $(2,0,0)$ with cue zero. The two complete word masses before direction are $(553,175)/65536$, giving retreat probability $25/104$ and report probability $91/16384$ including the sell side. Offer two at 8200, net floor 8199.875 through 2562. Reflecting the [bid payments](#which-balances-can-the-delayed-h09-bid-put-into-loss) and reweighting the two-lot outcomes at this probability gives expected cash $13826641/3407872$ and score $12685891/3407872$. Confirmed omission here gives zero and leaves no contract to cover. The public score is still due.
+
+#### Which results apply to the same calculator and controllers?
+
+Twelve complete passes came from the fourth tier run. The eight entries that stopped each passed a subsequent full strategy check against the same 44 source digests. Each included the ordinary checks, the entire set of altered forecasts and fresh command output. The table uses a whole successful run per affected strategy. Maxima are rounded up.
+
+| Entry | Timed decisions | Max elapsed ms | Max preparation s | Peak MB | Formula comparisons | Simulation comparisons |
+|---|---:|---:|---:|---:|---:|---:|
+| H03 | 375,712 | 0.393 | 0.802 | 222.954 | 281 | 864 |
+| H04 | 726,240 | 0.941 | 0.735 | 172.032 | 296 | 864 |
+| H07 | 1,032,064 | 6.803 | 2.110 | 185.713 | 307 | 864 |
+| H09 | 1,078,656 | 8.167 | 1.624 | 199.803 | 297 | 864 |
+| H14 | 490,512 | 8.473 | 0.410 | 183.124 | 312 | 864 |
+| H15 | 308,896 | 9.899 | 0.811 | 240.600 | 291 | 864 |
+| H17 | 1,066,176 | 5.245 | 0.608 | 189.301 | 318 | 864 |
+| H19 | 313,648 | 0.814 | 0.421 | 221.201 | 389 | 864 |
+
+Together the twenty complete checks covered 10,383,584 decisions in 1,320 timing groups, 6,619 parameter comparisons on 708 named claims, and 17,280 finite-horizon comparisons over 1,920 cases. They reproduced 660 profile columns, 180 active controls, 1,080 separate forecast changes and 27,000 resulting metric values. The largest accepted elapsed time rounded up was 9.899 ms. The combined command itself failed. The separate checks establish reproducibility on the same sources and record the tested operating limits. They provide no guarantee that a future release will run on time.
 
 ## Pairs
 
