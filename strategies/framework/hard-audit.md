@@ -753,6 +753,30 @@ For the three markets, both sizes, three modes and all 27 combinations of estima
 
 **Forecast types.** A cached plan for markout one used to accept the Boolean true. At par on Reliable immediate depth with directions $(+1,-1)$ this changed no orders into a P1 purchase at 8174 and a B1 sale at 8207, simply because an earlier customer used a numerical forecast. Test the type before consulting the plan. Across the 486 policies above, both the selected actions and the reachable reports were unchanged, as were all 1,944 opening decisions. With the markout replaced by true, the revised code refused all 162 admissions and withheld on all 648 opening calls. The previous code issued 1,028 tickets on 581 of these calls after storing a valid plan.
 
+### When does the second H07 customer cease to pay for the risk?
+
+Take the one-lot maker on Overlapping risks with physical inputs except for the forecast news variance $u=\widehat v^2$ in $[72,73]$. At 72 s both marks are 8196 and holdings are $(0,2)$. A customer will buy A while another sells B. The [maker problem](../hard/H07-internalizing-one-clients-risk-with-another-assets-customer.md#4-policy) has nine possible pairs. Two compete for first place. Both offer A at 8202 with net floor 8201.875. Code pair $(1,2)$ also bids 8189 for B with cap 8189.125. Pair $(1,0)$ omits that purchase.
+
+The A sale fills with probability $11/16$. For every B purchase the dealer earns seven ticks, loses two to response and spends three eighths on both executions and the closing message. The bid costs another eighth even on a miss. Buying one raises squared B inventory by five. When A sells too the short offsets $2\rho$ of that increase. The advantage of both orders is
+$$
+ D(u)=\frac{99}{256}\left[\frac{37}{8}-
+ \frac{u}{64}\left(5-2\cdot\frac78\cdot\frac{11}{16}\right)\right]-\frac18
+ =\frac{3407}{2048}-\frac{24057u}{1048576}.
+$$
+Buy B exactly when $u<1744384/24057$. At equality the smaller B code wins.
+
+To check the other seven choices, for each code pair $(i,j)$ draw independent hits $I,J$ with probabilities selected from $(0,11/16,99/256)$. Assign gain
+$$
+ I(21/8+i)+J(21/8+j)-(\mathbf1_{i>0}+\mathbf1_{j>0})/8
+$$
+and deduct $u[I^2+(2+J)^2-7I(2+J)/4]/64$. At $u=72,73$ the smaller of the two competing values beats the best of the other seven by $4665/8192$ and $628111/1048576$ respectively. Each pairwise difference is affine, so the inequalities hold throughout.
+
+This report occurs with probability $15/512$. The first directions must be $(+1,+1)$ and both news signs positive. The second directions are $(-1,+1)$. To check the first decision, apply the same four hit weights to each opening pair, then optimize after the next directions are known. Each continuation is nonincreasing in $u$ since every fixed policy pays a nonnegative variance charge. For the first directions above, silence at 73 scores $-20069137/4194304$ before the endowed stock adjustment. Every competing opening at 72 scores at most $-424545453/67108864$. Silence therefore wins throughout. The report probability follows as $(1/4)(15/32)(1/4)$.
+
+**Why an earlier forecast matters to an implementation.** The published decimal of a binary32 input can be 8.515307. Widening its bits to binary64 and printing anew gives 8.515307426452637. These values can compare equal as machine inputs, yet their printed decimals put $D$ on different sides of zero. Reusing a table by machine equality could buy one share in error or remove a valid bid. The same decision is delicate at the exact decimal 8.515307060676956. Replacing the rational correlation $7/8$ by .875 in a copied market could introduce floating arithmetic and suppress that bid. Normalize both forecasts and physical covariance inputs before storing a plan. Require positive whole-tick physical movements on every replacement, including when a prior authorized market has equal numerical values.
+
+On the actual market, sending both instead of just A raises expected cash by $3407/2048$ and raises the score by $D(36)=219583/262144$. With correct information the nearer B bid is even better here.
+
 ### Can the closing report recover both cash balances?
 
 The [H07 support test](#can-the-two-customers-have-produced-these-holdings-together) can reject an impossible statement, but several legitimate histories can require identical closing orders. At 132 s the dated touches are determined by the two marks. Suppose a dealer remembers only that report, knows the chosen policy and starts from the prescribed balances at par. Can the dealer recover the two wallets after timely restoration?
@@ -4431,7 +4455,7 @@ Withholding both orders leaves the dealer short one, gives up $3205/4096$ in exp
 
 ### Which delayed decisions would change a position in the third run?
 
-The third run reproduced the 180 Common results. Among H01–H07 it found four elapsed times above 10 ms. The final column is the maximum on a separate replay of the same group. Each index starts at zero. Replays retain the original deadline. None of the elapsed misses can be dismissed on the strength of the thread measurement.
+The third run reproduced the 180 Common results. All 23 numerical sources retained their original digests. Sixteen complete checks covered 7,753,344 calls in 1,056 groups with a maximum of 9.591 ms. Those checks reproduced 528 ordinary profiles and 864 changed forecasts, passed 5,533 formula comparisons and matched 13,824 simulated quantities. Four other checks stopped at the elapsed deadline, one miss each in 748,976 calls across 57 groups. The final column is the maximum on a separate replay of the same group. Each index starts at zero. Replays retain the original deadline. None of the elapsed misses can be dismissed on the strength of the thread measurement.
 
 | Strategy and market | Forecast | Input / repetition | Elapsed / thread ms | Calls in group | Replay maximum ms |
 |---|---|---:|---:|---:|---:|
@@ -4474,6 +4498,29 @@ $$
 (1/4)^2(5/16)^4\,2(15/32)(1/32)=9375/536870912.
 $$
 There is no closing ticket on either book.
+
+#### What if only one of the two H07 sales reaches the book?
+
+During a separate H07 development check the mixed response to Overlapping risks with estimated reach slope halved took 15.613666 ms at input 474, repetition 6. Thread time was .041167 ms. The same 14,592 calls peaked at .188 ms on replay. The report at 72 s has marks $(8200,8196)$, holdings $(0,2)$ and two opportunities to sell. Both news signs were positive after the first customer directions $(-1,+1)$. The initial P1 immediate sale and distant B1 bid both missed. The chance of the report is
+$$
+ (1/4)^2(15/32)(1/8)(157/256)=2355/1048576 .
+$$
+Post one lot at 8206 on P1 and one at 8202 on B1. The respective net floors are 8205.875 and 8201.875 through second 102. Either order could fill at 96. Suppress both on a late decision. If the interruption came during transmission, reserve each possible execution until reconciled.
+
+Here each row assumes confirmed delivery of the indicated orders and authorization to restore actual deviations after reconciliation. Let $s$ count delivered sales and let $I,J$ indicate their fills, independently with probability $11/16$ on each delivered order and zero otherwise. Use the physical [paired news signs](environment.md#customers-in-two-correlated-assets) $j,k$. The spread over mark is six, the signed response costs two and the sale fee, closing fee and closing ticket cost three eighths. Including the two earlier messages, cash through the next reset is
+$$
+ G=-(2+s)/8+I(29/8-6j)+J(29/8-6k).
+$$
+Before reset add $2(6+6k)$ for the original shares marked from par. At the second move the conditional variance of the whole position is $R=36[I^2+(2-J)^2-7I(2-J)/4]$. The score column deducts the remaining risk charge only.
+
+| Delivered sales | Mean $G$ | Mean $R$ | Mean $G-R/64$ | Probability of loss before reset | Probability of loss through reset |
+|---|---:|---:|---:|---:|---:|
+| Neither | $-1/4$ | 144 | $-5/2$ | $1/2$ | 1 |
+| P1 only | $271/128$ | $657/8$ | $427/512$ | $91/512$ | $21/32$ |
+| B1 only | $271/128$ | $279/4$ | $263/256$ | $5/32$ | $21/32$ |
+| Both | $287/64$ | $9639/256$ | $63833/16384$ | $455/8192$ | $4375/8192$ |
+
+The single sales have equal expected cash. Selling B directly removes more exposure than offsetting it with the correlated short. Under both sales at least one buyback is due with probability $231/256$. Enumerating the four possible fill pairs and the news signs gave the same changes in holdings, gain and B displacement as the [calculator](profile.py) with each delivery restriction applied only to this report. If the closing service is unavailable the cash comparison no longer applies.
 
 ## Pairs
 
