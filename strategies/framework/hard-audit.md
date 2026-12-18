@@ -884,15 +884,15 @@ At both deterministic transfer probabilities use the three markets, three modes,
 
 ## What the numerical checks cover
 
-H01–H10 have 30 baseline tables, one per strategy and mode. Each covers eight ordinary markets and three optional markets. This gives 330 cases and 8,250 displayed metric cells. Of 750 metric rows, 612 are exact and 138 numerical. No row is labelled leading order. A row has one accuracy label across all eleven markets, so an individual zero in an otherwise numerical row can still be exact.
+The 20 Hard entries have 60 baseline tables, one per policy and mode. Each covers eight ordinary markets and three optional markets. This gives 660 cases and 16,500 displayed metric cells. Of 1,500 metric rows, 1,242 are exact and 258 numerical. No row is labelled leading order. A row has one accuracy label across all eleven markets, so an individual zero in an otherwise numerical row can still be exact.
 
-* The loss exponent and drawdown exponent require a transform minimum and root. The two finite return distributions require numerical evaluation of the cash law, including tail probabilities, quantiles and the correct fraction of the atom at the shortfall boundary. These four rows account for 120 numerical labels.
+* The loss exponent and drawdown exponent require a transform minimum and root. The two finite return distributions require numerical evaluation of the cash law, including tail probabilities, quantiles and the correct fraction of the atom at the shortfall boundary. These four rows account for 240 numerical labels.
 * H01, H02 and H04–H07 also report a numerical threshold in the flow sensitivity row. An analytical elasticity does not make the root search exact. This accounts for the remaining 18 labels.
-* The [forecast tests](format.md#reproducing-a-hard-robustness-table) vary one of the three estimates at a time by −50% or +50%, for each of nine active cases per strategy. Each of 540 changed forecasts has a further 25 entries, or 13,500 cells. An unchanged optimal ticket can give identical values under two forecasts.
+* The [forecast tests](format.md#reproducing-a-hard-robustness-table) vary one of the three estimates at a time by −50% or +50%, for each of nine active cases per strategy. Each of 1,080 changed forecasts has a further 25 entries, or 27,000 cells in all. An unchanged optimal ticket can give identical values under two forecasts.
 
 ### What a higher cash return can cost
 
-For each of the 90 active baseline cases, keep the physical law and starting account fixed. Solve once with each of the six altered forecasts, then pay the resulting orders on the **original** law. Compare expected operating gain over the stated service with the correctly informed plan at the same cap. For H01 use the first 720 seconds from flat. H05 uses the continuing mean per visit. For the other eight use one visit, including all four paid decisions for H09. The amounts exclude changes in the value of pre-existing stock when the objective does. The [wealth profiles](metrics.md#from-executions-to-a-law-of-wealth) retain those changes.
+For each of the 90 active baseline cases in H01–H10, keep the physical law and starting account fixed. Solve once with each of the six altered forecasts, then pay the resulting orders on the **original** law. Compare expected operating gain over the stated service with the correctly informed plan at the same cap. For H01 use the first 720 seconds from flat. H05 uses the continuing mean per visit. For the other eight use one visit, including all four paid decisions for H09. The amounts exclude changes in the value of pre-existing stock when the objective does. The [wealth profiles](metrics.md#from-executions-to-a-law-of-wealth) retain those changes.
 
 Of 540 comparisons, 107 earned more cash in expectation, 153 less and 280 the same. **Every cash increase came at a cost to the stated objective.** This is a property of these controls at these inputs. It gives no ordering of the Sharpe rates. A tie in both numbers need not imply identical actions on every possible history.
 
@@ -922,11 +922,33 @@ $$
 $$
 Subtract $(3/4)(7/4)6p(1-p)$ for the other endpoint to obtain $20533/16384$. The original minimum of $325/256$ applied only to Competing exposures. The profile tables use the physical mixture and were unchanged by this correction.
 
+#### When a higher cash return leaves the objective unchanged or improves it
+
+Repeat the comparison at the physical inputs for H11–H20. Use the operating gain on one scheduled visit and each strategy's own objective. Include fees, charges on unsuccessful attempts, and replacement of any stock or fee asset required at the end. For H12 compare the gain relative to holding the initial shares. Their expected mark change is zero here.
+
+| Policy | More cash | Less cash | Same cash | Revaluation at the physical inputs |
+|---|---:|---:|---:|---|
+| H11 | 12 | 18 | 24 | Settle against the rival's action and charge news risk on the allocated quantity. |
+| H12 | 10 | 21 | 23 | Charge the shares still open after the first reduction. |
+| H13 | 13 | 15 | 26 | Recompute the funding subtotal, actual debit and exposure after early reduction. |
+| H14 | 12 | 25 | 17 | Pay for all missing fee tokens and charge exposure on the combined orders. |
+| H15 | 9 | 20 | 25 | Settle remaining stock in each asset after using the shared sale allowance. |
+| H16 | 13 | 13 | 28 | Charge squared mismatch after the two exit decisions. |
+| H17 | 4 | 14 | 36 | Use realized remaining contracts after margin tests and reductions. |
+| H18 | 5 | 15 | 34 | Apply the news charge to total shares across both sites. |
+| H19 | 3 | 15 | 36 | Recompute the seller's role and value exponential loss after paying for each order. |
+| H20 | 13 | 13 | 28 | Rebuild both releases and any intermediate disposal before valuing exponential loss. |
+
+Of 540 single errors, 277 leave both quantities equal, 169 lower both cash and objective, and 90 raise cash while worsening the objective. Four improve cash without worsening the objective. The 1,800 additional cases in these ten strategies give 566 ties on both measures, 855 declines on both and 352 cash increases at a worse objective. The remaining 27 again split between the same two mechanisms.
+
+* On [H13 Early buyer](../hard/H13-supplying-perpetual-liquidity-when-trades-enter-the-funding-premium.md#4-policy) taker, halving forecast news raises the initial purchase at subtotal one from one lot to two. Expected gain rises from $83/64$ to $229/128$. The extra physical charge is $6^2(7/16)/32=63/128$, exactly the gain. The objective ties. The same two-lot purchase also wins under five joint errors. Two use half news with a mistaken slope and correct markout. Three use high news and low markout, one for each slope.
+* On H20 Costly disposal, three single and 22 joint changes improve both measures. A [forecast-dependent sale restriction](#why-can-a-more-pessimistic-forecast-help-on-costly-disposal) changes the set of admissible orders. Repricing the forecast with the original permissions eliminates all 25 improvements.
+
 ### Which mode leads when an estimate is wrong?
 
-The catalogue’s 30 active Hard choices all maximize Sharpe at the stated inputs. Each is a strict winner. Now give **all three modes the same estimation error**, retaining the true market and cap. Of 180 such comparisons the original winner remained alone in 130, shared first place with another mode in 11, and lost to a different mode in 38. In one case no mode traded. Of the 38 switches, 18 went from taker to mixed, 16 from maker to mixed, three from mixed to maker and one from mixed to taker. These counts describe specific illustrative markets. They assign no probability to a future error.
+All 60 active market choices in the Hard catalogue maximize Sharpe at the stated inputs. Each is a strict winner. Give all three modes the same estimation error, retaining the true market and cap. Of 360 comparisons the original winner remained alone in 248, shared first place in 37, and lost first place in 74. In one case no mode traded. Of the 74 switches, 33 went from maker to mixed, 32 from taker to mixed, three each from mixed to maker and mixed to taker, and one from taker to maker. On H14 Costly second fee with low markout and H15 Early A sale with high markout, taker lost to a tie between maker and mixed. These counts give no probability for future errors.
 
-Read each pair as half the true input followed by one and a half times that input. The plus sign indicates a tie. For **Best minimum**, suppose a dealer must authorize one mode before knowing which estimate it will use. Require positive edge and variance in all seven tests, including the baseline. Among qualifying modes choose the one with the largest minimum Sharpe over those seven. A mode can still reprice under the supplied estimate. This diagnostic changed nine unique baseline choices to mixed, left 19 alone, added a tie on H08 and found no qualifying mode on H06 Thin first bid. The seven tests give no bound on a joint error or an intermediate estimate that changes the optimal orders.
+Read each pair as half the true input followed by one and a half times that input. The plus sign indicates a tie. For **Best minimum**, suppose a dealer must authorize one mode before knowing which estimate it will use. Require positive edge and variance in all seven tests, including the baseline. Among qualifying modes choose the one with the largest minimum Sharpe over those seven. A mode can still reprice under the supplied estimate. This diagnostic left 35 winners unchanged, added a tie in five markets, changed 18 to a different single winner and changed one to a tie excluding the original winner. No mode qualified on H06 Thin first bid. The seven tests give no bound on a joint error or an intermediate estimate that changes the optimal orders.
 
 | Strategy and market | Baseline | Slope low / high | Volatility low / high | Markout low / high | Best minimum |
 |---|---|---|---|---|---|
@@ -960,12 +982,44 @@ Read each pair as half the true input followed by one and a half times that inpu
 | H10 · Slow refill | mixed | mixed / mixed | mixed / mixed | mixed / mixed | mixed |
 | H10 · Narrow response | maker | maker / maker | mixed / mixed | maker / maker | mixed |
 | H10 · Costly delay | taker | taker / taker | mixed / mixed | taker / taker | mixed |
+| H11 · Residual sale | maker | maker + mixed / maker | maker / maker + mixed | maker / maker + mixed | maker |
+| H11 · Expensive news | taker | taker / mixed | mixed / taker | mixed / taker | taker |
+| H11 · Costly competition | mixed | mixed / mixed | mixed / mixed | mixed / mixed | mixed |
+| H12 · Fast refill | maker | mixed / mixed | maker / maker | maker / maker | maker |
+| H12 · Firm exit | taker | taker / taker | mixed / taker | taker / mixed | mixed |
+| H12 · Opposite depth | mixed | mixed / mixed | mixed / mixed | taker / mixed | taker |
+| H13 · Thin sample | mixed | mixed / mixed | mixed / mixed | mixed / mixed | mixed |
+| H13 · Early buyer | taker | taker / taker | mixed / taker + mixed | mixed / taker + mixed | mixed |
+| H13 · Wide concession | maker | maker / maker | maker + mixed / mixed | maker + mixed / mixed | mixed |
+| H14 · Balanced fees | maker | mixed / maker | mixed / mixed | mixed / maker + mixed | mixed |
+| H14 · Costly second fee | taker | taker / taker | taker / taker | maker + mixed / taker | maker + mixed |
+| H14 · Scarce refill | mixed | mixed / mixed | mixed / mixed | mixed / mixed | mixed |
+| H15 · Late B turnover | maker | maker + mixed / maker | maker / maker + mixed | maker / maker + mixed | maker + mixed |
+| H15 · Early A sale | taker | taker / taker | mixed / taker | maker / maker + mixed | maker |
+| H15 · Expensive residue | mixed | taker / mixed | mixed / mixed | mixed / mixed | mixed |
+| H16 · Costly deadline | maker | maker + mixed / maker | maker / maker | maker / maker | maker |
+| H16 · Responsive pair | mixed | mixed / mixed | mixed / mixed | mixed / mixed | mixed |
+| H16 · Fleeting exits | taker | taker / taker | taker / taker | taker / taker | taker |
+| H17 · Rising margin | mixed | mixed / mixed | mixed / mixed | mixed / mixed | mixed |
+| H17 · Reliable contact | taker | taker / taker | taker / taker | taker / taker | taker |
+| H17 · Volatile close | maker | mixed / maker | maker + mixed / mixed | mixed / maker + mixed | mixed |
+| H18 · Costly split | maker | maker + mixed / maker + mixed | maker + mixed / maker + mixed | maker + mixed / maker + mixed | maker + mixed |
+| H18 · Durable limits | taker | taker / mixed | taker / taker | taker / taker | taker |
+| H18 · Fleeting limits | mixed | mixed / mixed | mixed / mixed | mixed / mixed | mixed |
+| H19 · Brief opportunity | maker | mixed / maker + mixed | maker + mixed / mixed | maker + mixed / mixed | mixed |
+| H19 · Patient sellers | taker | taker / taker | mixed / mixed | mixed / mixed | taker |
+| H19 · Changing access | mixed | mixed / mixed | mixed / mixed | mixed / mixed | mixed |
+| H20 · Deep passive reach | maker | maker + mixed / maker | mixed / mixed | mixed / maker | maker + mixed |
+| H20 · Costly disposal | taker | taker / taker | taker / taker | mixed / taker | mixed |
+| H20 · Balanced transfers | mixed | maker + mixed / mixed | mixed / mixed | maker + mixed / mixed | maker + mixed |
 
-**The closest baseline result.** On H08 Deep discount, taker leads mixed by .0000533584 per square-root second. Their rates are .0192225524 and .0191691940. A 50% high estimate of the reach slope leaves the immediate plan unchanged but moves mixed to .0192444563. Choosing a mode on the mistaken estimate's own predicted cash flows would answer a different question.
+**The closest baseline result.** On [H18 Costly split](../hard/H18-quoting-across-books-that-compete-for-the-same-routed-customer.md#6-modes), maker leads mixed by .00000496173 per square-root second. Their rates are .0106686218 and .0106636601. With zero routing charge, maker bids for two lots on each book at level one. Mixed tries to buy one immediately on A and bids for two at level two on B. With a charge of two the two modes submit identical bids. Under each of the six errors the opening pairs agree at both charges, as do the entire cash distributions. For instance, high estimated volatility leaves only a single passive lot on the second book. This case sets both minimum rates at .0091649534.
+
+**The largest improvement in the minimum.** On [H14 Costly second fee](../hard/H14-paying-trading-fees-from-a-scarce-second-currency.md#6-modes), taker leads at .03475294 but falls to .01851030 under half the true markout estimate. The first purchase is still for two shares. The dealer switches from paying in D to paying cash, preserving both D for the next customer. The second order now seeks two more shares even after the first purchase fills. On the original law the mean falls from 9.89453125 to 8.88330078 tick-lots per hour and the variance rises from 22.51670837 to 63.97631049 in squared units. Maker and mixed have the same cash law at each of the seven inputs and the same minimum Sharpe of .02762180. This improves the worst rate by .00911150, the largest such increase among markets where the original winner qualifies in every test.
 
 **An empty choice.** On [H06 Thin first bid](../hard/H06-matched-spot-perpetual-carry-with-leg-execution-risk.md#10-limits-and-failure-modes), a 50% high volatility forecast suppresses every two-lot opening. The one-lot enrollment is a separate decision taken before the visit. Recompute its policy at that forecast. Under the original market, expected hourly gains for maker, taker and mixed respectively are 3.813687, 5.666016 and 6.573353. Using the same 65,536 in each wallet gives Sharpe rates .00620212, .00926124 and .00978057 per square-root second. An unexpected partial fill of a two-lot order does not confer the one-lot policy.
 
-**Checking the rankings.** For each mode rebuild the paid transition law from the executed orders. Carry the signed position between H01 windows and both location and receipt status between H05 visits. On H05 remove only the bounded change in the value of the opening share. In the other eight cases use the independent recurring settlement gain after removing any analogous endpoint term. The bounded difference multiplies a fixed real exponential transform by factors between positive constants independent of horizon, so its logarithm divided by time has the same limit. The terminal payment remains part of finite ROI.
+**Checking the rankings.** For each mode rebuild the paid transition law from the executed orders. Carry the signed position between H01 windows and both location and receipt status between H05 visits. On H05 remove only the bounded change in the value of the opening share. In the other 18 cases use the independent recurring settlement gain after removing any analogous endpoint term. For example, the [two H12 shares](../hard/H12-quoting-through-a-race-to-empty-either-touch.md#cash-growth-and-finite-returns) add twice the difference of successive displacements. Only the last and first displacements survive in the total. The bounded difference multiplies a fixed real exponential transform by factors between positive constants independent of horizon, so its logarithm divided by time has the same limit. The terminal payment remains part of finite ROI.
 
 For a step of length $L$, take $A_k(i,j)=E_i[G^k\mathbf1_{\{J'=j\}}]$ for $k=0,\ldots,4$, in cash units. Use the [eigenpair equations](metrics.md#numerical-verification-and-interpretation) in derivatives, normalized to keep the eigenvector at the first reachable state equal to one. Write $r_0=1$, $h_0=\mathbf1$. Differentiating the eigenpair equation $k$ times puts the two unknowns on the left,
 $$
@@ -973,15 +1027,81 @@ r_k\mathbf1+(I-A_0)h_k=
 \sum_{i=1}^k {k\choose i} A_i h_{k-i}-
 \sum_{i=1}^{k-1}{k\choose i} r_i h_{k-i}.
 $$
-Set the first component of $h_k$ to zero. On the reachable grid the resulting linear systems had unique solutions in rational arithmetic. From $r'=(\log r)'r$ the rates satisfy $Lc_k=r_k-\sum_{i=1}^{k-1}{k-1\choose i-1}Lc_i r_{k-i}$. Compare $c_1^2/c_2$ exactly after testing both signs. In the eleven ties even the first four cumulant rates agree.
+Set the first component of $h_k$ to zero. On the reachable grid the resulting linear systems had unique solutions in rational arithmetic. From $r'=(\log r)'r$ the rates satisfy $Lc_k=r_k-\sum_{i=1}^{k-1}{k-1\choose i-1}Lc_i r_{k-i}$. Compare $c_1^2/c_2$ exactly after testing both signs. In all 39 ties for first place the first four cumulant rates agree.
 
-Across 630 mode cases the maximum relative difference from the nonzero printed edge, variance, Sharpe and two shape times was below $4.88\cdot10^{-8}$. The 12 zero-variance cases all had zero continuing edge and undefined Sharpe and shape times. The other 618 had strictly positive edge and variance. Finite-horizon risk can remain in a zero-rate case when the dealer retains stock.
+Across 1,260 mode cases the maximum relative difference from the nonzero printed edge, variance, Sharpe and two shape times was below $4.88\cdot10^{-8}$. The 20 zero-variance cases all had zero continuing edge and undefined Sharpe and shape times. Of the others, 1,238 had positive edge and two had negative edge, examined next. Finite-horizon risk can remain in a zero-rate case when the dealer retains stock.
+
+### Which forecast errors turn a gain into a loss?
+
+**H12 taker on Fast refill.** A dealer expecting a large adverse move can decide to buy *more often*. The early sale protects it against the unfavorable sign, but it expects a large gain from holding through the favorable sign. Use [the queue calculation](../hard/H12-quoting-through-a-race-to-empty-either-touch.md#10-limits-and-failure-modes) with a markout forecast $A$ between two and three ticks. Keep the physical response at two. Let $x$ be the known probability that the opening is uninterrupted. Change it for both the policy and the market.
+
+In units of score per visit, the two one-lot opportunities at depths one and three have respective values
+$$
+ S_1=\frac{x[71+32(A-3)]}{128}-\frac18,\qquad
+ S_3=\frac{x[23+32(A-3)]}{128}-\frac18.
+$$
+To see the difference, an immediate purchase at depth one exhausts the opposite side. At depth three the first adverse request exhausts the dealer's side instead. Given that request, the mean refill offsets are $1/4$ and $-1/4$. Their difference times the adverse probability $3/4$ gives $3/8$ per uninterrupted visit. On the favorable sign the dealer waits and the forecast matters one for one. The opening ticket costs $1/8$ even on interruption. The two-lot alternative at depth three has negative score even at $x=1$. From the [endpoint scores](../hard/H12-quoting-through-a-race-to-empty-either-touch.md#10-limits-and-failure-modes), its greatest uninterrupted continuation including purchase cash but before the opening charge is at most $33/512$. Reducing $x$ cannot make it profitable.
+
+Take $A=3$. Describe a buy. A sale reverses all sides and gives the same gain law. In either one-lot trade, the dealer pays the opening charge and then earns $U-3/8$ on the adverse sign or $13/8+j$ on the other sign, after the second ticket and both execution fees. Here $U$ is the refill offset and $j$ the symmetric news sign. The true means including the opening bill are $5x/16-1/8$ and $-x/16-1/8$. Average them with the actual depth weights $1/2$ and count zero cash when the score rejects the trade. Silence wins a zero score. This gives
+$$
+ E[G]=
+ \begin{cases}
+ 0 & x\le16/71,\\
+ (5x-2)/32 & 16/71<x\le16/23,\\
+ (x-1)/8 & 16/23<x\le1 .
+ \end{cases}
+$$
+The dealer profits only for $2/5<x\le16/23$. Improving reliability just beyond $16/23$ makes the dealer bid at depth three as well. Mean gain falls from $17/368$ to a right limit of $-7/184$. A sensitivity holding the original orders fixed misses this loss.
+
+At the preset $x=7/8$ the correct forecast trades only at depth one and earns $19/256$ per hour. The high forecast loses $1/64$. Its gains $(-3/2,-1/2,-1/8,1/2,5/2)$ have masses $(21,126,32,49,28)/256$. The expected price concession cancels the spread cost. Mark gains of $7/16$ less fees of $7/32$ cannot cover the $15/64$ message bill. The checks covered 71 combinations of $A,x$ and 3,432 settlements, including equality and both sides of the activity cutoffs.
+
+For the [fixed-start return](../hard/H12-quoting-through-a-race-to-empty-either-touch.md#cash-growth-and-finite-returns) use the preceding cash law for $N-1$ visits. On the last visit keep the joint gain and displacement $(G,X)$ and add $G+2X$. Raising the cash polynomial with coefficients above at powers $0,8,11,16,32$ counts gain in eighths above the single-visit minimum $-12$. For coefficient $k$ of the power, count a strict loss if $k<12(N-1)-8G-16X$. Including equality would add probability .002536 at one day and .001640 at thirty days. Ignoring the terminal shares instead raises the actual loss probabilities .527877 and .659128 to .544958 and .661161.
+
+**H19 maker on Patient sellers.** Here the loss comes from *who accepts a larger order*. The [seller's decision](../hard/H19-pricing-customer-choice-between-waiting-and-crossing.md#4-policy) gives the same crossing probabilities at both reports for the near bid. For one lot they are $1/32$ for either type. For two they are $1/32$ for the ordinary seller and one for the seller preceding a price drop. Among actual sales the latter fraction therefore rises from $1/8$ to $32/39$.
+
+One can locate the transition between the three published markout estimates. Write $b=127/128$, $t=b^{-8A}$ for the forecast $13\le A\le39$. This interpolation prices hypothetical decisions analytically. The implementation tests the three specified forecasts. With the market's crossing probabilities $C_z$, type weights $\pi_z$, attendance $x=15/16$ and fee $1/8$, set
+$$
+ D_{in}=\frac12\sum_{j=\pm1} b^{8n(17+i-1/4+3j)-1},\qquad
+ L_{in}(t)=b^{-1}\left[1+x\sum_{z=0}^1\pi_z C_z(D_{in}t^{nz}-1)\right].
+$$
+The outside factor pays for the first bid. The exponent in $D$ charges the closing ticket only on a fill. Compare all six bids to silence at loss one. Let $t_1$ solve $L_{12}=L_{11}$ and $t_2$ solve $L_{11}=1$. The near double wins below $t_1$, the near single from $t_1$ up to but excluding $t_2$, and silence thereafter. At equality the smaller quantity wins.
+
+* On the range $2<t<12$, $L_{12}-L_{11}$ is a quadratic with positive leading coefficient and positive derivative at two. Exact substitution brackets $t_1$ between 3.0008056637 and 3.0008056638. The affine single gives $10.4190047440<t_2<10.4190047441$.
+* At each report compare the other four losses with $L_{11}$ on $[2,t_2]$. For a quadratic difference $a+dt+et^2$ check both endpoints and $-d/(2e)$ when $e>0$ and this point is interior. The least difference exceeds .00270411. All four losses are nondecreasing beyond $t_2$. The three published forecasts gave the same 42 bid scores as the calculator over the two reports.
+* In ticks the two forecast cutoffs are about 17.51332309 and 37.35143584. Thus the estimate of 13 selects two, 26 selects one and 39 suppresses the bid. Settling on the original law gives respective means $-38221/32768$, $1213/4096$ and zero per hour. With the double fixed, the [physical cash formula](../hard/H19-pricing-customer-choice-between-waiting-and-crossing.md#10-limits-and-failure-modes) breaks even at actual response $161459/7680$ ticks. On the integer grid 21 pays and 22 loses. The forecast boundary changes the order. The physical boundary changes its realized economics.
 
 ### What happens when several estimates are wrong?
 
 A dealer may have underestimated both the independent price variance and the cost of a fill. Use three possibilities for each estimate, multiplying the true reach slope, **standard deviation** and adverse markout by $1/2,1,3/2$ independently. Keep the actual cash flows, marks and customer probabilities governed by the original physical inputs. The Cartesian product has 27 points. The baseline and six single errors above leave twelve double errors and eight triple errors. A comparison below uses the same three estimates in all modes. Resolve the policy under its forecast, apply that policy to physical observations and compare exact squared Sharpe after checking the signs. Recompute the minimum over all 27 points before choosing a single mode in advance. These tests say nothing about a point between the grid values, or how likely any error is.
 
 For each additional case, the [shared calculator](profile.py) tests the mean and eight finite exponential moments from the entry's declared starting state over the same horizon and tilts as its original test. Use 131,072 paths. For H number $h$ and zero-based market and mode indices $i,j$ in table order, the seed is $73100000+10000h+1000i+100j+2t$. Enumerate triples in lexicographic order of the multipliers above, discard those with fewer than two errors and number the remainder $t=0,\ldots,19$. After any discrepancy above three standard errors repeat the whole case once with seed increased by one and 524,288 paths. The nine tests on a given set of paths share sampling error. Verify the four rates separately against the rational calculation above and repeat the policy certificate at each new forecast.
+
+#### How often do joint errors change the choice?
+
+At the catalogue sizes, adding the twenty joint errors **changes the set of modes with the best minimum Sharpe in twelve of sixty markets**. This matters when committing to a single mode before learning which estimate is wrong. It does not assume that forecast errors are equally likely.
+
+| Policy | Illustrative market | Baseline and six single errors | All 27 forecasts |
+|---|---|---|---|
+| H05 | Dear late stock | Mixed | Maker and mixed |
+| H06 | Wide funding | Maker | Mixed |
+| H06 | Exposed hedge | Mixed | None |
+| H11 | Expensive news | Taker | Mixed |
+| H11 | Costly competition | Mixed | Taker |
+| H12 | Fast refill | Maker | Mixed |
+| H12 | Opposite depth | Taker | Mixed |
+| H15 | Early A sale | Maker | Maker and mixed |
+| H17 | Volatile close | Mixed | Maker and mixed |
+| H18 | Fleeting limits | Mixed | Taker |
+| H19 | Brief opportunity | Mixed | Maker |
+| H20 | Deep passive reach | Maker and mixed | Maker |
+
+Over all sixty markets the 27-point choice is mixed alone in 31, taker alone in ten, maker alone in nine and a tie between maker and mixed in eight. Two have no eligible mode. On H06 Thin first bid the original seven forecasts already had this problem. On Exposed hedge the extra tests reveal it. Both results use the original two-lot enrollment. See the [smaller commitment](#can-a-smaller-enrollment-change-which-mode-wins) for a different admissible choice.
+
+For a dealer able to choose again in each scenario, compare the three modes **within** a forecast. Among the 1,200 added comparisons the baseline winner retained sole first place in 672, shared it in 160 and lost it in 359. In the other nine no mode traded, five times on Thin first bid and four on Exposed hedge. All 179 ties for first agreed on the four continuing cumulant rates. Each comparison used exact signs followed by squared Sharpe for positive edge and variance. An equal rate need not imply identical orders or identical finite returns.
+
+Across the 3,600 added mode cases, 3,413 have positive edge, 19 lose and 168 have both zero edge and zero continuing variance. Eighteen of the latter [retain exposure in H12](../hard/H12-quoting-through-a-race-to-empty-either-touch.md#8-derivations). Including the original 1,260 cases gives 4,651 positive, 21 negative and 188 with both rates zero. Do not assign a zero Sharpe to the last group.
+
+The additional simulations used 480,247,808 paths including sixteen fourfold repeats. All 32,400 accepted comparisons passed. In 1,197 the standard error was zero and agreement exact. The largest remaining discrepancy was 2.959654 standard errors on H20 Costly disposal maker with all three estimates high. The 28,346 additional certificate checks passed. Recomputing the first four strategies after changes to the calculator and policy code reproduced all 720 earlier cases, including H01's repeats. The counts include each case once.
 
 **H01.** All 180 additional cases have positive edge and variance. Maker leads in all twenty comparisons on Persistent offers. On Thin passive follow-up, taker and mixed each win ten. On Sparse invitations mixed wins eighteen and taker two. The choices by highest minimum Sharpe remain maker, mixed, mixed respectively. On Thin the minimum for mixed falls from .01032245 to .01007977 per square-root second. It occurs with a high slope, correct volatility and low markout. The taker minimum falls from .00954396 to .00925241 when both volatility and markout are low, at all three slope estimates.
 
@@ -1035,28 +1155,946 @@ On [Thin immediate depth](../hard/H04-inferring-a-hidden-temporary-component-of-
 
 The maker's improvement costs .97904550 at truth, .99131159 at high volatility alone and .99950861 at high markout alone. Both errors together eliminate the trade. At those high estimates the join cost is affine in the forecast reach $r$ because its hit probability is proportional to $r$. With zero reach only the ticket remains, giving $128/127$. Interpolate from there to the join value at $1/4$. The cost falls below one for $r$ above approximately .47541443. Halving the estimated slope takes reach to $1/2$ and brings back the join at this history. The risk of holding the original two shares remains even when all orders are withheld.
 
+**H05.** On Dear late stock the best minimum Sharpe changes from mixed alone to a tie with maker. Among the twenty additional comparisons, maker leads six times, mixed six times and they tie eight times. Taker leads all twenty on Durable first bid and mixed all twenty on Fading premium. All 180 additional cases have positive edge and variance. The two sale decisions change across forecasts. The shipment rule remains the same in all 486 cases including both sizes and all 27 forecasts. Send on a mismatch only.
+
+One first run on Dear late stock maker with both price estimates high missed at tilt $-.025$ by 3.0242 standard errors. The fourfold repeat with the next seed passed all nine comparisons within .468 standard errors. In total the runs used 24,117,248 paths. All 1,620 accepted comparisons were within 2.634 standard errors. The four rates rounded from the rational laws agreed with the calculator, and all 1,620 certificate checks passed.
+
+#### When does another passive sale lower the worst Sharpe?
+
+Use [H05’s two local decisions](../hard/H05-restocking-a-depleted-trading-location-by-delivery.md#two-local-sale-decisions) for one share on Dear late stock. At the seven individual inputs mixed never drops below .05258954 per square-root second to displayed precision. In the full grid its minimum is .05229291, reached precisely when both the slope and the markout are underestimated by half, at any of the three volatility estimates. It then submits the same offers and uses the same passive restoration as maker.
+
+Here is the whole switch for markout forecast $\widehat A=2$ and one-tick retention $r$ increasing from $225/256$ to $15/16$ as the slope estimate falls. This interpolates the local optimization analytically between the two supported slope inputs. Write $z=127/128$. The late offer can be reached only on the positive sign. Conditional on reaching the improved offer (code 3) or the joined offer (code 4), the loss factor for code $d$ is
+$$
+ C_d=\tfrac12\sum_{\epsilon=\pm1}z^{8(8+d-2-3\epsilon\widehat J/2)-4}.
+$$
+The exponent charges two fees and two messages on a sale. A miss costs one message and has factor $1/z$. The improved offer fills with probability $7/16$, the join with $7r/16$. Joining wins strictly above
+$$
+ r_*=\frac{1/z-C_3}{1/z-C_4}.
+$$
+At equality improve. At $\widehat J=1,2,3$ the cutoffs are .92114611, .91878603 and .91465036. At the physical markout and slope the mixed dealer can instead take the late bid. The joint error makes joining that late queue more attractive than taking or improving.
+
+**Checking the earlier decisions.** Use [the dispatch notation](../hard/H05-restocking-a-depleted-trading-location-by-delivery.md#the-cost-of-stock-in-transit). On each side of $r_*$ use the winning late price and join first. That gives a piecewise affine late factor and a first factor of degree at most two. Test the two late alternatives of waiting and taking, and the three first alternatives of waiting, taking and improving, by subtracting the chosen factor from each. For dispatch write $M=(E_1+O)/2-u$ and check
+$$
+ M>0,\qquad a_0-E_1>0,\qquad M(O-a_1)-P b_1>0 .
+$$
+The second inequality excludes shipment to the other book on a match for any positive continuation. At the mismatch indifference value $h=(O-a_1)/b_1$ the ready factor is then $(E_1+O)/2$. The last inequality gives both $h>0$ and the strict dispatch test there.
+
+These eight differences have degree at most four. For each of the six intervals use $r=l+(h'-l)t$ with $l,h'$ its endpoints. Solve for coefficients on $\binom4j t^j(1-t)^{4-j}$ at $t=0,1/4,1/2,3/4,1$ and check the four midpoints between these nodes. All 240 coefficients exceed .00006754. Their weights sum to one, proving the signs throughout. The local optimizer agreed at both ends and midpoint for both modes on all six intervals, including the price ties.
+
+**Cost of joining.** Keeping the physical market unchanged, the mean per four-minute visit rises from 4.321657 to 4.341057 tick-lots. The long-run variance per visit rises from 27.349617 to 28.714027 in squared units. Both figures include pending receipts across visits. Dividing mean by the square root of 240 times variance lowers Sharpe from .05334197 to .05229291. The two modes agreed on the joint law of paid gain, receipt status and closing displacement in 744 grouped rows across the two slope inputs and three news estimates.
+
+**H06.** Keep the two-lot enrollment used in the catalogue. On Wide funding, mixed leads in fifteen of the twenty additional comparisons and maker in five. Mixed alone trades in all 27 tests. On Thin first bid mixed wins thirteen and taker two, with no orders in five. On Exposed hedge mixed wins sixteen with no orders in four. Neither of the last two markets has a mode earning positive edge throughout. There are 126 positive and 54 silent cases among the 180 additional two-lot tests.
+
+Two maker simulations needed the prescribed repeat. On Wide funding with the slope and volatility halved, the largest standardized discrepancy fell from 3.36530 to 1.21279. On Thin first bid with volatility and markout halved it fell from 3.55919 to .48394. All 1,620 accepted comparisons were within 2.959 standard errors. The runs used 24,641,536 paths. All 1,206 certificate checks passed.
+
+#### Can a smaller enrollment change which mode wins?
+
+On [H06’s two funded accounts](../hard/H06-matched-spot-perpetual-carry-with-leg-execution-risk.md#3-formal-problem), suppose the dealer can choose one or two lots **before** seeing the opening basis. Keep the same 65,536 in each wallet and reoptimize all later orders. One-lot mixed beats each of the other five choices on both Sharpe and expected exponential loss at each of the 27 forecast triples on all three markets. This holds for every known probability $0\le e\le1$ that a second passive short qualifies for funding. The claims compare each plan on the physical law. The six policies use the prescribed tie rule and optimize the stated objective under their forecasts. This comparison establishes no Sharpe optimum over arbitrary trading rules or forecasts outside the grid.
+
+| Market | One-lot maker minimum Sharpe | One-lot taker minimum | One-lot mixed minimum | Two-lot mode with positive edge throughout at the preset $e$ | Its minimum |
+|---|---:|---:|---:|---|---:|
+| Wide funding | .01004209 | .00757027 | .01031936 | Mixed | .00799510 |
+| Thin first bid | .00464964 | .00919280 | .00973834 | None | — |
+| Exposed hedge | .00746770 | .01101047 | .01182902 | None | — |
+
+The one-lot seller cannot miss a payment on a second lot. The funding calculation has $d=k$ even on the latest eligible one-lot sale. With two shares the adverse case can also arise from carrying the cash asset without a full short. For instance, on Thin first bid at half the slope and volatility estimates and correct markout, two-lot maker earns 5.160996 tick-lots per hour in expectation. Yet its expected loss factor is 1.050746, worse than the unit factor for retaining cash. At the preset eligibility probabilities, 18 of the 243 two-lot cases have positive mean and a factor above one. All 18 use maker with half the true volatility, nine on Thin first bid and nine on Exposed hedge. All 243 one-lot cases have positive mean and factor below one.
+
+**Allowing the second lot to qualify at any frequency.** The [comparison at correct forecasts](metrics.md#three-strict-mode-regions) holds the size fixed. For the larger test the chosen orders can change with $e$. Use the following construction separately at each size, mode and forecast.
+
+1. Price the early cover after funding. Its cost from that point is independent of the number of earlier eligible lots. Fix each cover choice by the stated order of precedence. For every short opening action compute conditional loss at $e=0,1$. For fixed later actions, each loss is affine in $e$ because only one eligibility draw is possible.
+2. Split at each intersection of two such lines that minimizes loss. Over each interval the continuation value is affine, including its limiting values at both ends. The initial spot decisions now compare affine costs on that interval. Split again at each minimizing intersection. At every endpoint solve both stages with the actual tie rule. A tie in forecast loss need not be a tie in physical payments.
+3. For each resulting open interval freeze the interior plan. Settle at both limits with that same plan. Mean $m$, raw second moment $r$ and expected loss are affine in $e$. A nonzero opening has positive variance at both limits because it can miss and it can fill without obtaining the full hedge. The variance inside is the interpolation of endpoint variances plus the nonnegative variance of the two endpoint means. A plan declining both opening levels is silent throughout that interval.
+4. Let $m_*,r_*$ denote the one-lot mixed values. They are constant in $e$. For each trading rival check positive means and $m_*^2r-m^2r_*>0$ at the limits. The difference is concave, hence positive between them. Compare the rival's loss minus the one-lot mixed loss by the same endpoint test using affinity. For silence compare the loss directly with one, excluding the undefined Sharpe. Test the actual endpoint orders separately.
+
+| Market | Open intervals over all choices | Endpoints with tie rule | Lower bound on the positive squared comparison | Lower bound on the loss advantage |
+|---|---:|---:|---:|---:|
+| Wide funding | 193 | 355 | 631.16978 | .01252121 |
+| Thin first bid | 162 | 324 | 464.42276 | .00754394 |
+| Exposed hedge | 171 | 333 | 23.90110 | .04879726 |
+
+The squared comparison uses hourly raw moments in tick-lots. The loss advantage is dimensionless. The checks included the midpoint of each interval, both adjacent limits and the endpoint choices, with 2,590 evaluations over 552,048 weighted rows counting reuse. At the preset probability, the additional one-lot fixed-start simulations used the same six-hour horizon and eight tilts, with seed $73960000+1000i+100j+2k$ for zero-based market, mode and full lexicographic triple. All 2,187 comparisons on 31,850,496 paths passed within 2.613 standard errors without a repeat. On the 38,608 one-lot settlement rows each filled short qualified and no short exceeded the actual spot purchase.
+
+**H07.** At one lot all 180 further cases earned positive edge. On Overlapping risks maker led fourteen times, mixed three times and the two tied three times. On Reliable immediate depth mixed led nineteen times and taker once. On Patient spot customers mixed won all twenty. All 1,620 certificate checks passed. The mixed simulation on Patient with slope and volatility high and markout low needed one repeat. Its largest discrepancy fell from 3.12486 to 1.44563 standard errors. All 1,620 accepted comparisons were within 2.892 standard errors on 24,117,248 paths including the repeat.
+
+#### When can a larger customer order protect the comparison?
+
+On the [two customer books](../hard/H07-internalizing-one-clients-risk-with-another-assets-customer.md#3-formal-problem) a dealer has two different decisions to make. First compare its service against the other mandates by expected gain after the charge for holding both assets. Then choose a mode and a fixed order size by the smallest **uncharged** Sharpe across the 27 forecasts. Hold 131,072 tick-lots at each site. The least standalone order margin is $27/64$ at one lot and $69/64$ at two. No error makes the service ineligible.
+
+Use the [enlarged alternatives](metrics.md#when-does-a-second-paying-customer-justify-joint-pricing) with correct inputs and free final marking. At one lot their highest score is H06’s, with a perpetual position restricted to $[-2,0]$. For the two-lot comparison allow M10 up to two B lots as well, and allow a perpetual-only dealer both directions up to two contracts each way. The latter gives the higher bound. Each row below uses its own preset correlation. Counts refer to strict wins of H07 **mixed** out of 27. Falling short of an upper bound leaves the comparison with the original rival unresolved.
+
+| Market | One-lot minimum score | Rival bound | Wins | Two-lot minimum score | Enlarged bound | Wins |
+|---|---:|---:|---:|---:|---:|---:|
+| Overlapping risks | 2.943848 | $261/64$ | 9 | 5.699016 | $2875/512$ | 27 |
+| Reliable immediate depth | 22.159623 | $2797/128$ | 27 | 40.354861 | $7829/256$ | 27 |
+| Patient spot customers | 8.316915 | $625/64$ | 10 | 15.746200 | $6817/512$ | 27 |
+
+On Overlapping risks, set the slope and markout high and volatility low. One-lot mixed posts one tick inside on both books at both dates in every state. With hit probability $p=11/16$, each book ends with expected absolute deviation $2p-p^2$ and probability $2p-3p^2/2$ of needing restoration. A single hit has probability $2p(1-p)$. Two hits have probability $p^2$ and agree in direction half the time. Thus the expected hourly gain after all messages and fees is
+$$
+ 4p(6-2-1/8)-4/8-(2/8)(4p-5p^2/2)=19997/2048.
+$$
+The signed trades are independent across books and centered. The two endowed B shares contribute eight squared lots over two shocks, while the trading deviations contribute $2(p+2p)$. The physical charge is $36(8+6p)/64=873/128$, giving $6029/2048$ after the charge. This exceeds the enlarged M10 score by just $4433/131072$. Across all 81 one-lot mixed cases the dealer beats M10 in 81, M11 in 72 and H06 in 46.
+
+**How much dependence is necessary?** Keep the correlation *input* at its preset and let the physical correlation $0\le\rho<1$ vary. For each fixed pair of order tables, directions and hits determine the holdings independently of the two innovation signs. With mean gain $m$, sum over both customer dates after allocation. The physical score is
+$$
+ A+B\rho=m-\frac{v^2}{64}E\sum_t(q_{A,t}^2+q_{B,t}^2)
+             -\rho\frac{v^2}{32}E\sum_t q_{A,t}q_{B,t}.
+$$
+The rival bounds in the table hold over this interval. On Overlapping risks with two lots, half slope, half volatility and high markout give maker and mixed the same line. Solving
+$$
+ \frac{11229480373}{2147483648}+\rho\frac{18451429227}{34359738368}
+ =\frac{2875}{512}
+$$
+gives $\rho_0=4422099344/6150476409$, about .718985. Each of the 54 lines for those two modes meets or exceeds the bound at $\rho_0$ and strictly exceeds it at the limiting endpoint one. Thus either mode beats the bound for **every** forecast precisely when $\rho>\rho_0$. Below the threshold the displayed plan falls short. For two-lot mixed on Reliable and Patient the smallest scores across the forecasts and both endpoints zero and one exceed 35.07539 and 14.24223 respectively. At one lot, mixed beats its bound throughout the forecast grid only on Reliable, where it needs $\rho>430278016/529549485$. On the other two markets at least one fixed plan falls short throughout.
+
+**Choosing the clip by Sharpe.** At the three preset correlations the minima per square root second are as follows.
+
+| Market | Maker, one | Taker, one | Mixed, one | Maker, two | Taker, two | Mixed, two |
+|---|---:|---:|---:|---:|---:|---:|
+| Overlapping risks | .00824083 | .00470820 | .00734233 | **.00871761** | .00579438 | .00868479 |
+| Reliable immediate depth | .01689891 | .01906151 | .01925264 | .01797806 | .01932018 | **.01999888** |
+| Patient spot customers | .01110807 | .01077125 | .01515126 | .01113535 | .01074988 | **.01540852** |
+
+These same three choices maximize the minimum for every physical $0\le\rho<1$ with forecasts held as above. For a fixed plan, remove the telescoping revaluation of the two B shares from continuing gain. The [variance calculation](metrics.md#which-customer-mode-leads-as-the-two-marks-become-more-correlated) uses $q_B-2$ where the charge uses $q_B$. With $Z$ denoting operating gain before innovations, compare the lines
+$$
+ D(\rho)=\frac{\operatorname{Var}Z+v^2E\sum_t[q_{A,t}^2+(q_{B,t}-2)^2+2\rho q_{A,t}(q_{B,t}-2)]}{m^2}.
+$$
+All means and endpoint variances are positive. Minimize the largest $D$ for each mode and size, since hourly Sharpe per square root second is $1/\sqrt{3600D}$. On each winner the largest line comes from low slope and both other inputs high. On Overlapping risks alone, correct slope with both other inputs high takes over at the intersection $45348331800015824198385407/50800187898225000768107520$, about .8926804.
+
+Compare this proposed largest line against all 27 lines at both ends of each piece. For every other size and mode find one forecast whose line exceeds the proposed winner at both ends. Affinity extends each inequality through the piece. The smallest of these twenty guaranteed differences in $D$ exceeded .00855735. The comparison uses six fixed choices, each with orders optimized for its own forecast. It gives no guarantee for forecasts between the tested values.
+
+The settlement calculation checked 486 cases and 1,324,288 weighted histories. A further 51 checks at changed physical correlations covered 91,856 histories including both sides of the three switches. The 243 two-lot simulations used the same six-hour horizon and tilts with seed $73970000+1000i+100j+2k$ for the full lexicographic grid indexed from zero. On Overlapping risks taker, high volatility and markout with correct slope required one repeat. Its largest standardized discrepancy fell from 3.1680 to .3845. All 2,187 accepted comparisons were within 2.697 standard errors. The tests used 32,374,784 paths including the repeat.
+
+**H08.** On Competing exposures, mixed leads in twelve of the twenty additional comparisons and ties maker in eight. On Rare second buyer, maker leads in seven and ties mixed in thirteen. On Deep discount, taker leads in fourteen and mixed in six. The choices by highest minimum Sharpe stay the same, respectively maker or mixed, maker, and taker. All 180 additional cases have positive edge. The 1,620 simulation comparisons on 23,592,960 paths passed within 2.562 standard errors without a repeat. All 2,340 certificate checks passed.
+
+#### What can a report about the primary size cost?
+
+Use [Competing exposures](../hard/H08-two-sided-quotes-against-one-adverse-joint-law.md#11-neighbours-and-when-to-choose-it) at activity $3/4$. Compare with a rival that announces its two affirmative prices and privately randomizes the sizes at those prices. Give the rival correct forecasts and perfect privacy on size. At price codes $(2,2)$, it offers sizes $(1,2)$ with probability $56372/95925$ and $(2,1)$ otherwise. Its guaranteed score before division by 4,096 is $R=5149105017247/686657896448$, about 7.49879240. With the H08 order concealed, maker beats this in eight of the 27 forecasts, mixed in sixteen. Each ties once, when only the slope is correct and the other two estimates are low.
+
+Suppose a report can reach the party choosing the selection law **before** that party commits. Let $b=1$ indicate a two-lot primary order and $b=0$ any other primary size. The report depends only on this bit and independent randomness. After observing it the party can choose A or B, keeping all other conditional order, mark and settlement laws fixed. First leave the forecast lottery unchanged. For each $b$ sum the [true endpoint scores](../hard/H08-two-sided-quotes-against-one-adverse-joint-law.md#4-policy) of its rows times their original probabilities, obtaining $A_b,B_b$. Put
+$$
+ g=\min(A_0+A_1,B_0+B_1),\quad h=\min(A_0,B_0)+\min(A_1,B_1),\quad
+ D=|A_0-B_0|+|A_1-B_1|.
+$$
+Compare two reports giving the same total variation distance $1-2\delta$ between their laws under the two sizes, for $0\le\delta\le1/2$.
+
+* **Noisy bit.** Flip the bit with probability $\delta$. Choosing the same law on both reports gives $g$ at worst. Using different laws gives the smaller of $(1-\delta)(A_0+B_1)+\delta(A_1+B_0)$ and its swap of A and B. When the two differences have opposite signs this minimum is $h+\delta D$. With agreeing signs a single law suffices. The guarantee is $\min(g,h+\delta D)$.
+* **Occasional disclosure.** Reveal the bit with probability $1-2\delta$ independently of size and otherwise report nothing informative. Conditioning on disclosure gives $h+2\delta(g-h)$.
+
+In mixed with half slope and high volatility, at **each** markout estimate, the dealer chooses $0{:}1/2{:}2$ with probability $4380/9343$ and $2{:}2/2{:}1$ otherwise. Each side is written price code then lots. The two weighted differences in the true market are $(54649894005,-47211902325)/156749529088$. The forecast lottery fails to equalize the true columns. At $\delta=3/8$ the noisy guarantee is 7.50532940 and the disclosure guarantee 7.48753511, on opposite sides of $R$. The respective strict thresholds on $\delta$ are $(R-h)/D\simeq.364941$ and $(R-h)/[2(g-h)]\simeq.393688$. These three forecasts explain all the difference at $3/8$. Mixed wins fifteen times with the noisy bit and twelve with occasional disclosure. Maker wins none. With balanced opposite differences the [original equalizer result](metrics.md#when-the-order-identity-leaks) applies and both reports cost the same.
+
+**What can a dealer recover by changing the lottery?** Restore correct inputs. Let $K_0,K_1$ be any two known probability masses for a finite report. If law A is selected with probability $a_s$ after report $s$, a row in group $b$ faces weight $\lambda_b=\sum_s K_b(s)a_s$. Requiring each row $i$ to satisfy $B_i+\lambda_b(A_i-B_i)\le R$ gives exactly $\lambda_0\le u$ and $\lambda_1\ge v$ in the table. These are row scores before weighting by a lottery. The indicated rows bind at the two limits.
+
+| Mode | $u$ | Binding row at $u$ | $v$ | Binding row at $v$ |
+|---|---:|---|---:|---|
+| Maker | $9992601359/38858792872$ | $1{:}1/2{:}2$ | $80796621259/165357141888$ | $2{:}2/1{:}1$ |
+| Mixed | $2671287093/107960860672$ | $0{:}1/1{:}2$ | $80796621259/165357141888$ | $2{:}2/1{:}1$ |
+
+Find the largest attainable $\lambda_1$ with $\lambda_0\le u$ by accepting reports in decreasing order of $K_1/K_0$, taking positive mass with zero denominator first and splitting the last group if necessary. To see why this suffices, for every $k\ge0$,
+$$
+ \lambda_1-k\lambda_0\le B(k)=\sum_s[K_1(s)-kK_0(s)]_+.
+$$
+Take $k$ equal to the ratio of the last group and fill to $u$. This attains $ku+B(k)$. If it reaches $v$, the same adverse response caps every lottery at $R$. Otherwise write $d_0=A_i-B_i>0$ and $-d_1=A_j-B_j<0$ on the two binding rows. Give the first row probability $p=kd_1/(d_0+kd_1)$. The excess over $R$ is
+$$
+ p d_0(\lambda_0-u)+(1-p)d_1(v-\lambda_1)
+ \ge (1-p)d_1[v-ku-B(k)]>0 .
+$$
+This is an exact test of whether a strict improvement is possible. The two-row construction need only establish the improvement.
+
+With disclosure probability $T=1-2\delta$, the largest $\lambda_1$ is $\min(1,u+T)$. For the noisy bit, the more informative report has likelihood ratio $(1+T)/(1-T)$. At the cutoff $u+v<1$, so that report alone suffices to attain $u$ under group zero. The two strict tests are therefore $T<v-u$ and $T<(v-u)/(v+u)$ respectively. Beyond the second boundary the maximum $\lambda_1$ can only rise, since adding independent flips can simulate a less informative report.
+
+| Mode | Occasional disclosure cutoff | Noisy bit cutoff |
+|---|---:|---:|
+| Maker | .23146726 | .31037332 |
+| Mixed | .46387577 | .90360367 |
+
+For instance, with a 5% flip rate, mixed can still beat $R$ by .00044401 tick-lots rounded. Use the two indicated rows with first probability $19190931/19850387$. This conclusion depends on the signal concerning only the primary size. Revealing the prices or exact pair could permit a different response.
+
+The fixed lotteries were checked over 9,984 settlement histories. The second calculation priced every pure row at both endpoints, 3,312 histories across 21 maker and 29 mixed rows. It verified either an adverse response capping all rows or a strict winning lottery for 2,146 mode and signal combinations. For each mode use both binary report laws on a grid of sixteenths and both three-outcome laws on a grid of sixths. Further checks covered equality and offsets $\pm10^{-6}$ at each cutoff.
+
+**H09.** On Shallow retreat, mixed leads sixteen of the twenty new comparisons and taker four. On Noisy disposal, mixed leads six, maker three, and they tie eleven times. On Costly second lot, taker leads twelve and mixed eight. Mixed has the highest minimum Sharpe on all three markets over the full 27 estimates.
+
+On Noisy disposal taker, high volatility and high markout eliminate the order at **each** slope estimate. In the [ticket score](../hard/H09-online-insurance-against-a-changing-exit-depth-predictor.md#price-the-whole-ticket), a one-lot IOC scores $-4973/16384$. Two lots score $-89417/65536-(945/128)\rho$ at forecast probability $\rho$. The value of withdrawal is zero. The dealer continues recording the disposal outcomes but bears no position or message charge. The price still changes. The initial contour check divided a numerical residual by a zero target. The corrected check uses absolute residuals at zero and retains relative error elsewhere. Every one of the 60 transition gains over these three cases was exactly zero. The largest absolute residual across the first four derivatives at two radii was below $3.47\cdot10^{-42}$.
+
+The other 177 cases had positive edge. All 2,160 certificate checks passed. On Noisy disposal maker with low slope and high markout the largest simulation discrepancy fell from 3.10824 to .36578 standard errors on repeat. The 1,620 accepted comparisons were within 2.566 standard errors, using 24,117,248 paths including the repeat.
+
+#### When does a better exit forecast lead to a worse ticket?
+
+At the first funded decision of each stream, compare H09 retaining the two earlier public records with a dealer restarting the four weights at one. Both keep the full journal for validation. Thereafter both use the newly scored outcomes. Give them the **same** estimates for the order calculation and pay both on the original physical book. Compare their expected hourly gain after charging $v^2/64$ times the sum of squared opening fills. The comparison covers four paid decisions. The [neighbour comparison](../hard/H09-online-insurance-against-a-changing-exit-depth-predictor.md#11-neighbours-and-when-to-choose-it) instead removes only the first label and prices a single decision.
+
+Let $z$ be the physical probability that the hidden predictor stays the same for the next date in its stream. Each other predictor then has probability $(1-z)/3$. The dealer keeps its original update. At the preset $z=13/16$ retaining the public history improved the score in 140 of 243 market, mode and forecast cases, tied in 75 and hurt in 28. The table gives those counts in that order. The last column gives the cutoff in $z$ **with correct pricing inputs**. The history helps above this value and hurts below it. Each printed cutoff is rounded.
+
+| Market | Mode | Better | Equal | Worse | Score cutoff |
+|---|---|---:|---:|---:|---:|
+| Shallow retreat | maker | 8 | 6 | 13 | .76755406 |
+| | taker | 24 | 3 | 0 | .68059280 |
+| | mixed | 27 | 0 | 0 | .55228038 |
+| Noisy disposal | maker | 12 | 12 | 3 | .79778323 |
+| | taker | 0 | 27 | 0 | Always equal |
+| | mixed | 11 | 15 | 1 | .79826506 |
+| Costly second lot | maker | 27 | 0 | 0 | .44212722 |
+| | taker | 6 | 12 | 9 | .79990377 |
+| | mixed | 25 | 0 | 2 | .63185867 |
+
+The [log score](metrics.md#what-if-no-opening-was-authorized) on paid labels improves above .59781376 approximately. At $z=.7$ the older records therefore help prediction but reduce the economic score in both active comparisons on Noisy disposal, even with correct ticket inputs. The dealer overweights persistence for that market.
+
+**How the extra lot loses.** All three mixed reversals at the preset persistence halve both news and markout. Each difference concerns immediate orders. If $u$ is immediate availability and $x$ activity, the extra lot’s expected contribution conditional on a bad-exit probability $q$ is
+$$
+ (3/4)xu\left[g-a-2f-c-3v^2/64-hq\right].
+$$
+The first ticket is already paid. Given contact the second unit fills with probability $3/4$, incurs a second disposal and adds three squared lots to exposure. The passive close in mixed costs no extra tick.
+
+* On Noisy disposal with high slope, the mistaken cutoff on $q$ is $853/3584$ instead of $93/896$. Only the last decision in each stream can differ. Four equal cues with the first three labels zero give $589/2528$ with history and $37/128$ on restart. The first is below the mistaken cutoff and the second above it. Both exceed the true cutoff. The expected count of extra double orders is $553/8192$ per hour. Each loses $1234575/1294336$ in conditional score, giving an hourly difference of $-8642025/134217728$. Even excluding the risk charge, cash falls by $760725/33554432$.
+* On Costly second lot with correct or high slope, the mistaken cutoff is $389/896$ against $71/224$. Across the two streams the earlier funded dates add $3/4$ double requests in expectation. The later dates add $3/8$ and remove $175/8192$. The extra operating cash is $1324449/16777216$ and the extra risk charge $1708749/16777216$. The score falls by $96075/4194304$. This reversal disappears when persistence rises through .81843929 approximately.
+
+**Certifying the cutoffs.** For one stream condition on $k$ stays in its three transitions. Each of the $4{3\choose k}3^{3-k}$ hidden paths has equal conditional probability. Each four-record word given that path has probability $7^H/16^4$ for $H$ correct bits, including the cue probabilities. For each word use only the available prefixes to choose the two tickets, then settle using the actual labels. Average the score difference within each group and multiply by two for the two streams. Call the resulting four numbers $d_k$. The hourly gap is
+$$
+ \sum_{k=0}^3 {3\choose k}z^k(1-z)^{3-k} d_k .
+$$
+In 153 cases the coefficients change sign once from negative to positive. Divide by $(1-z)^3$, set $r=z/(1-z)$ and divide again by $r$ to the power of the last negative index. Negative powers with negative coefficients are increasing, and so are the positive powers with positive coefficients. This gives a unique interior crossing. Exact sign tests bracketed each crossing within $10^{-12}$. In 75 cases all coefficients vanish. Four stay strictly negative and nine strictly positive. In the last two cases the second coefficient is negative. Restrict to $[0,1/4]$, $[1/4,1/2]$ and $[1/2,1]$ in turn. Substitute $z=l+(u-l)t$ on each interval and use the [same cubic expansion](metrics.md#which-forecasted-exit-cost-justifies-immediacy) in $t$. All resulting coefficients exceed .00287532, giving eleven strictly positive cases in total.
+
+A forward calculation propagated the four hidden masses after each observed cue and label at $z=0,1/2,13/16,1$. The [calculator](profile.py) then settled the paired orders. The cash and charged differences matched exactly over 1,944 stream evaluations and 60,872 weighted outcomes.
+
+**H10.** Mixed leads all twenty additional comparisons on Slow refill. On Narrow response it leads sixteen times and maker four. On Costly delay it leads sixteen times and taker four. Mixed retains the highest minimum Sharpe in all three markets. In Slow refill the minimum falls from .01521123 to .01399071 per square root second with both slope and volatility low, whatever the markout estimate. All 180 cases have positive edge and all 1,620 certificate checks passed. Slow refill maker with high slope and the other two inputs low needed one repeat. The largest discrepancy fell from 3.14518 to 1.82150 standard errors. All 1,620 accepted comparisons were within 2.758 standard errors. The runs used 24,117,248 paths.
+
+#### When does permission to complete a hedge cost money?
+
+Give the dealer the same pricing estimates with and without the right to buy spot on two successful dates. In the [one-date mandate](metrics.md#what-is-a-second-hedge-date-worth) a missed purchase can still be retried. Both dealers reprice every order in the same mode. Settle each on the original physical book, keeping 65,536 per wallet. The larger menu weakly improves the **forecast** objective in every case. The physical gain less the two exposure charges rose in 162 cases, tied in 75 and fell in six. Maker had 66 gains, twelve ties and three losses. Taker had 27 gains and 54 ties. Mixed had 69 gains, nine ties and three losses. The nine mixed ties occur on Costly delay at high forecast volatility. Selling only one lot makes a second successful hedge impossible.
+
+All six losses occur on Slow refill with high slope and high volatility. The initial client buys two contracts, the first spot purchase fills only one of two, and the internal offset fails. This is the only history where the decisions differ. Its mixed probability is
+$$
+ P=(3/4)(12/16)(3/4)(15/16)(1/4)(6/16)=1215/32768.
+$$
+Here the first two factors give contact on the opening, and the third gives full allocation given contact. Maker substitutes $7/16$ for $12/16$ and $8/16$ for $6/16$, giving $945/32768$. The internal order at this history is independent of the first supplier update. The six-tick response therefore persists at the second purchase with probability $(1-1/4)^2=9/16$.
+
+Fix the high volatility estimate $16.5$, giving $\widehat R=1089/128$ per squared lot. Let forecast reach $\hat r$ run from $27/64$ to $3/4$ and forecast markout from one to three. With the response still present, the two late posted orders have respective [incremental values](../hard/H10-internalizing-client-inventory-versus-paying-transient-hedge-impact.md#11-neighbours-and-when-to-choose-it)
+$$
+ (15/16)(161/128)-1/8,\qquad (15/16)\hat r(289/128)-1/8 .
+$$
+The first wins for $\hat r\le161/289$ including the tie. This requires a forecast slope at least $\log(161/289)/\log(9/16)\simeq1.0167862$ times the truth. On recovery both policies with the additional right choose the first post. With one successful date already used, the restricted dealer must stop.
+
+The true risk allowance is only $121/32$. On recovery the first post adds $1151/512$ in expected score. On persistence the first post gives $-1729/512$ and the deeper one gives $-11689/8192$. The earlier position already requires a sale, so buying one more share adds no sale ticket. Multiply the conditional average by $P$.
+
+| Mode | Extra score with deeper post on persistence | Extra score with nearer post on persistence |
+|---|---:|---:|
+| Maker | $22406895/4294967296$ | $-443205/16777216$ |
+| Mixed | $28808865/4294967296$ | $-569835/16777216$ |
+
+Thus a wrong volatility forecast alone still leaves a positive advantage in this comparison. Adding the high slope error changes which price the dealer offers. At that forecast mixed expects an advantage of $8746785/67108864$ and loses .033965 tick-lots in expectation. For the same fixed orders change only the true recovery probability $p$. The score gain is positive when
+$$
+ (1151/512)[1-(1-p)^2]+J_6(1-p)^2>0,
+$$
+where $J_6$ is the signed value of the selected order on persistence, including its negative contribution. The resulting requirements are $p>1-\sqrt{18416/30105}$ for the deeper post and $p>1-\sqrt{1151/2880}$ for the nearer one, about .217871 and .367819. The physical .25 lies between them.
+
+**Checking that no earlier action changes.** For each mode and mandate use the stated ticket map on either side of the switch. Working back from restoration, compare its selected ticket with every feasible alternative followed by the proposed continuation. The only depth-two choice in that continuation is the last hedge on a persistent response. Hence the continuation is affine in $\hat r$ and each current comparison at most quadratic. Markout enters only at the opening and affinely. At each markout endpoint evaluate every gap at the two reach endpoints and midpoint of each piece. If these are $L,U,M$, respectively, use coefficients $L,2M-(L+U)/2,U$ against $(1-t)^2,2t(1-t),t^2$ in fractional distance $t$ from the left. Of 1,560 coefficients, eight vanish at the stated tie and the rest are at least $37515/262144$. This proves the policy on each piece. The continuous calculation is a sensitivity test of the ticket equations. The standard forecast interface uses the three discrete slope inputs.
+
+For both sets of rights, the independent recursion charged fees when the lots actually traded. The physical checks used 166,128 weighted histories across both mandates, 243 mode and forecast cases and three recovery settings. Holding the maps fixed, the internal ticket after a purchase was independent of the first recovery in every case. Of the three recovery reports, only the offer at the last buying date could then change total paid income. Thus mean, raw second moment and charged score interpolate exactly in $(1-p)^2$ between the two endpoint markets. The preset checks verified this interpolation. A further 64 checks over 16,384 weighted histories covered both sides of the reach switch, equality and interior estimates.
+
+**H11.** In twenty additional comparisons per market, maker wins eleven on Residual sale and shares nine with mixed. On Expensive news mixed wins eleven, taker six and maker shares three with mixed. On Costly competition mixed wins fourteen and taker six. Of the 180 new cases, 169 have positive edge and variance. Taker stays out eight times on Residual sale and three times on Expensive news. In the latter market both volatility and markout are high in all three refusals. The 1,969 certificate checks passed. On Residual sale mixed with high slope and markout and correct volatility, the largest discrepancy fell from 3.35519 to .16542 standard errors on the prescribed repeat. The 1,620 accepted comparisons were within 2.679 standard errors. The runs used 24,117,248 paths.
+
+#### When does the rival's capacity change the choice of mode?
+
+At the stated chance $u=1/2$ of a one-lot rival, the highest minimum Sharpe over 27 forecasts belongs to maker, mixed and taker respectively. The last two choices reverse the seven-point result. On Expensive news, taker's refusal removes it from the comparison and mixed's minimum of .00659616 beats maker's .00653683. On Costly competition, mixed's minimum falls from .01095152 to .00826210 per square-root second. Taker takes two and closes immediately at the scheduled exit under every forecast, retaining .01039290.
+
+Vary $u$ while keeping capacity observable before commitment. In the [capacity comparison](metrics.md#when-a-smaller-rival-favours-taking), use the physical reply to each chosen ticket. Conditional on capacity, the forecast solution and the actual gain law are independent of $u$. Given contact and customer size, the raw second gain moment is the square of the conditional mean plus $v^2Y^2$. Charge the attempted message even without contact. Average over size and contact to obtain the mean $m_k$ and raw second moment $N_k$ at capacity $k$. In comparing any two plans use the sign of
+$$
+ D_{ij}(t)=(m_{i2}+tm_{i1})^2(N_{j2}+tN_{j1})
+          -(m_{j2}+tm_{j1})^2(N_{i2}+tN_{i1}),\qquad t=u/(1-u).
+$$
+Use the cubic coefficient at $u=1$. Plans with no trades at either capacity disqualify that mode. All other conditional means and variances are positive.
+
+* On Residual sale every maker plan beats the mixed plan taking two at both capacities. All four coefficients are positive for all five distinct maker laws. Maker therefore wins the minimum comparison throughout.
+* On Costly competition both maker and mixed include the plan posting two at level four against one rival lot and two at level two against two. The four coefficients for taker against that plan are positive, so taker wins throughout.
+* On Expensive news order each pair of tickets by increasing capacity. Put $A=((4,2),(4,1))$, $B=((3,1),(3,1))$ and $C=((4,2),(2,2))$. Maker's minimum is the lower of $A,B$ and mixed's the lower of $C,B$. To verify the reduction, group the 27 plans by their two conditional moment pairs. Of eight maker laws, the six beyond $A,B$ each have nonnegative coefficients against $A$ or $B$. Of seven mixed laws, the five beyond $C,B$ each have nonnegative coefficients against $C$ or $B$. $D_{CA}$ has signs $+,+,+,0$ in increasing powers.
+
+Both $D_{BC}$ and $D_{BA}$ have signs $+,+,+,-$. Dividing by $t^3$ on the positive axis gives a strictly decreasing function from positive infinity to a negative limit. Evaluating with rational moments brackets their respective roots in **probability** $u$ by
+$$
+(.967801323512113,.967801323512114),\qquad
+(.969581104554871,.969581104554872).
+$$
+Mixed's worst plan switches to $B$ first. Mixed leads strictly until the second root. From that root through one, maker and mixed tie. The calculation matched all 243 forecast and mode cases at the original frequency. Replaying distinct laws in the calculator at every eighth and at the four bracket endpoints on Expensive news gave 459 checks on 42,560 weighted histories.
+
+#### Can the observed reply be correct while the opening is wrong?
+
+For each feasible first ticket $A$, let $\widehat R(A)$ be the forecast rival response and $R(A)$ its actual best response. Give the second rule weight $\lambda\in[0,1]$ in the dealer's decision. Keep every estimate entering the dealer's own [ticket score](../hard/H11-pricing-a-firm-quote-against-a-competing-dealer-with-limited-capacity.md#4-policy) unchanged. Maximize
+$$
+ (1-\lambda)\widehat V(A,\widehat R(A))+\lambda\widehat V(A,R(A)).
+$$
+The dealer knows the rival's rule to the extent assumed in this comparison. It cannot observe the future order before committing. Evaluate the selected action by $V(A,R(A))$ at physical inputs.
+
+Correcting the entire response rule improves 57 of 243 two-lot plans and leaves 186 unchanged at the preset capacity frequencies. The predicted reply to the originally chosen order differed from the actual one at one or both capacities in 86 plans, only 44 of which improve. **Thirteen plans improve even though both predicted replies to the chosen orders were right.** The error was in the comparison with an order the dealer declined.
+
+For example, on Residual sale with correct slope and high volatility and markout, maker and mixed at capacity two post one at level one. The rival posts $(4,2)$ as expected. For one at level two the forecast reply is $(1,1)$ but the rival would again post $(4,2)$. The two forecast score lines are $1249/2048$ and $(-758269+2858625\lambda)/2097152$. At $\lambda=58207/81675$ they tie and level one wins by menu order. Above the tie the dealer moves to level two. The physical score rises from $159/128$ to $51029/32768$. The one-lot capacity decision stays fixed, so the gain before the report is $(1-u)10325/32768$ tick-lots per hour.
+
+To check the whole interval, intersect the score lines at each capacity separately. Keep intersections at the maximum and check every competing line against the selected one at both ends of each interval. Affinity proves dominance inside. Of 486 conditional decisions, 423 stay fixed, 60 switch once and three switch twice. All 66 switches strictly improve the physical score on this grid. The three double switches all concern Expensive news with a two-lot rival. For instance, with half the slope, correct volatility and high markout, maker and mixed move from $(2,2)$ through $(4,1)$ to $(3,1)$ at $2072/134825$ and $4376/8505$. The lower code wins either tie. This check covered 3,726 lines, 8,102 evaluations at endpoints and ties and 552 intervals. The calculator replayed 61 distinct conditional decisions over 5,600 weighted histories with the unused capacity set to silence.
+
+**Between forecasts the sign can reverse.** On Expensive news mixed, keep slope correct and overestimate both volatility and markout by 25%, so $\widehat v=10$ and $\widehat a=5/4$. Against one lot the dealer takes one throughout. Against two, compare taking one with posting one at level three. Their forecast scores are
+$$
+ 27345/16384,\qquad (390632443+76899375\lambda)/268435456.
+$$
+The post wins strictly above $264461/354375$. At the cut the IOC wins. Other orders lose at both endpoints and at the cut. For the post, the forecast reply $(2,1)$ would win priority. The actual reply $(4,2)$ leaves the post first. Both tickets therefore fill one on contact irrespective of customer size. At physical probabilities $91/128$ for the IOC and $354375/1048576$ for the post, each hit carries an excessive forecast debit of
+$$
+ (10^2-8^2)/32+(2\cdot57/64-1)/4=169/128 .
+$$
+The mistake penalizes the more frequent IOC more heavily. Correcting the rival alone lowers the physical conditional score from $10681/4096$ to $73413821/33554432$. Across both capacities at $u=1/2$ the dealer loses $14084931/67108864$ in score per hour. The two plans reproduced this difference on 280 weighted histories.
+
+**H12.** Fast refill gives maker eleven wins and mixed nine. Firm exit gives taker eleven wins and mixed nine. On Opposite depth mixed wins sixteen times and taker four. Mixed now has the highest minimum Sharpe in all three markets, .00339946, .00637502 and .00191876 per square-root second. On Fast refill, low slope and markout with high volatility reduce maker's minimum to .00199424. On Opposite depth, taker stays out with high volatility and low markout at all three slope estimates.
+
+Of 180 additional cases, 154 have positive edge, eighteen have zero and eight lose. The losses all concern Fast refill taker with high markout. In a silent case the two endowed shares still affect [finite returns](metrics.md#verifying-returns-with-an-endowed-queue-dealer). The six-hour check starts at par and includes the two shares' last price change. The four continuing rates use the trading gain alone. All 1,080 certificate checks passed and all 1,620 simulation comparisons were within 2.687 standard errors without a repeat.
+
+#### How many shares may open if the last customer guarantees only one?
+
+The [missed reduction calculation](metrics.md#what-if-the-early-reduction-never-leaves-the-dealer) tests the original policy after a service change. Now let the dealer know before quoting that at most one share may reach the final date. Keep two opening rights and all original early liquidity. Require restoration on every possible history.
+
+At two executed shares, an early passive order can miss because $w<1$. A wait also leaves two. Require an early IOC for at least one, with the usual one-share cap on a downward offset. With one or zero executed shares every original action remains feasible. Maker must rule out any opening capable of filling two. At either depth the first three removals can all hit the dealer's side, so joining for two has positive probability of filling both. These tests exhaust the choices because timely early IOCs fill their stated quantity. Apply [H12's recursion](../hard/H12-quoting-through-a-race-to-empty-either-touch.md#4-policy) on the surviving actions, charging every attempted order. A blanket one-share opening limit makes a further restriction in taker and mixed.
+
+Across 243 forecasts by market and mode, the original plan can need a second final lot in 130 cases. Requiring a one-share finish changes the opening map in 85. Even under this restriction, in 84 cases the dealer opens two on some path. In each of those 84 the choice improves both expected cash and the physical score over allowing only one opening share. Both quantities tie in the other 159. Granting two final lots again improves the physical score in 92 cases, ties in 113 and reduces it in 38. In 23 of the 38, expected cash increases. The forecast score weakly improves whenever the feasible set grows.
+
+On **Firm exit mixed**, halve all three estimates. With either final guarantee the dealer takes one at depth one and two at depth three. Only a two-share fill changes the early action. Conditional on taking two, the first outside request empties one of the two remaining one-share queues. With two final lots the dealer joins for two at the early date. With one final lot the dealer takes $k$ immediately.
+
+| First request $z$, offset $U$ | Conditional probability | Required plan's early IOC size $k$ |
+|---|---:|---:|
+| $-1,-1$ | $3/32$ | 1 |
+| $-1,0$ | $9/32$ | 2 |
+| $+1,0$ | $15/32$ | 1 |
+| $+1,+1$ | $5/32$ | 2 |
+
+Let $p_1=25/128$ and $p_2=p_1(25/64)$ be the chances that the posted order fills at least one and at least two. The chance of needing both final lots before observing depth is $(7/16)(1-p_1)=721/2048$. Relative to the required early IOC, the extra expected cash and squared residual shares from joining are
+$$
+ (p_1+p_2)(U+1-z)-k(U-1-z)+c(p_2-\mathbf1_{k=2}),
+ \qquad 4-3p_1-p_2-(2-k)^2 .
+$$
+Both early orders cost one message. Only full execution saves the final message. The first fill reduces squared inventory by three and the second by one. Average each expression over the four rows and multiply by $7/16$, the chance of a deep, active opening. The two increments are $1311093/2097152$ and $159145/131072$. Holding the orders fixed, the first exceeds $v^2/32$ times the second just when $v^2<374598/22735$. On the [funded grid](metrics.md#how-long-can-the-queue-dealer-keep-trading) the two-share plan scores higher for $v=1,2,3,4$ and lower for five and six. At the preset six the forecast improvement of $29197/65536$ becomes a physical loss of $1553517/2097152$ per hour.
+
+The three menus used 98,348 weighted histories. A second calculation checked the one-share final guarantee by summing the incremental value of each early fill, then comparing all admissible opening orders. It verified the four continuing rates on all 243 restricted plans using 27,044 histories. Replaying the two fixed policies at each of the six news sizes used 864 more histories.
+
+#### Must the size and price code depend on the refill?
+
+Keep both final shares. Compare the normal policy with one which commits to a relative price code and intended size after learning the opening depth, original order, executed shares and first outside request, but before using the offset $U$. At the actual book convert the code to its monetary limit. Clip an intended two-share IOC to one if $U=-1$. Thus both policies still use the delivered touch. Only the first may revise its desired order in response to the offset.
+
+For each opening, group reports with the same available information. For each candidate early order average its forecast score over the group's offsets with their conditional queue probabilities, including the clipping rule. Take the first maximizer, then optimize the opening using these values. Allowing a decision for each offset improves the forecast score in 117 of 243 cases and ties in the rest. At actual probabilities it wins 72, ties 122 and loses 49. Only six opening maps change. Holding the original opening fixed in both calculations gives 76 wins, 122 ties and 45 losses.
+
+On Firm exit mixed take high slope and markout and correct volatility. Both policies take one at depth one and two at depth three. The only differences occur after $z=+1$. The following values exclude the common opening proceeds.
+
+| Depth, offset | Conditional chance given depth and activity | With offset choice / committed code | Forecast scores | Physical scores |
+|---|---:|---|---|---|
+| $1,+1$ | $5/32$ | Improve for one / wait | $1/8,\ 0$ | $-1/8,\ -1/2$ |
+| $3,0$ | $15/32$ | Improve for one / take one | $-21/16,\ -11/8$ | $-33/16,\ -15/8$ |
+
+In either case, given $z=+1$, the offset is zero with probability $3/4$ and one with probability $1/4$. At depth three and offset zero, improving two ties improving one in the forecast, so one wins. Weight the physical differences by the second column, activity $7/8$ and the depth probabilities. The physical advantage per hour is
+$$
+ u\,105/2048-(1-u)\,315/4096 .
+$$
+It is positive only at $u>3/5$ and equals $-105/8192$ at the preset. The value of using the offset can therefore change sign with the frequency of shallow books, even with an unchanged opening rule.
+
+The same actions hold strictly at forecast reach $125/512$, $5.95\le\widehat v\le5.97$ and $1.49\le\widehat a\le1.50$. For any fixed policy the score is affine in $(\widehat v^2,\widehat a)$. At each corner check every distinct reachable early deviation under the selected opening, then every other opening with its own optimal continuation. Collapse requests that clip to identical instructions on every possible offset in their group. All 268 corner gaps were at least $391/2621440$. Each competing fixed policy is bounded at the corners by the best continuation there, proving the strict inequalities throughout the rectangle. The reversal survives removal of the size tie.
+
+The independent queue calculation matched 162 opening distributions and checked 12,150 conditional score calculations. Replaying the original, committed and fixed-opening plans required 109 distinct decision maps and 25,700 weighted histories. The depth threshold also matched 24 calculator evaluations covering both policies at true and high slope on six frequencies including .599, .600 and .601.
+
+**H13.** Mixed wins all twenty additional comparisons on Thin sample. On Early buyer it wins ten, taker wins four and they share six. On Wide concession maker wins one, mixed wins nine and they share ten. Mixed still has the highest minimum Sharpe across all 27 forecasts in each market. Its minima are .00656574, .00430067 and .00421544 per square-root second respectively. Of 180 additional cases, 172 have positive edge and variance. The eight exceptions are Wide concession taker with high estimated volatility, where the dealer declines both opening reports. The 1,972 certificate checks passed and all 1,620 simulation comparisons were within 2.833 standard errors on the first attempt.
+
+#### How much accuracy does the funding calculation need?
+
+Keep the [actual payment](../hard/H13-supplying-perpetual-liquidity-when-trades-enter-the-funding-premium.md#4-policy) capped at three ticks and rounded to the nearest $1/32$ with ties to even. Change only how the dealer prices that liability in advance. Compare the exact payment rule with three approximations, using the same forecasts of all other quantities. Each candidate includes the opening and its reduction if filled. All scores below include the cost of an unsuccessful instruction.
+
+On the 243 market, mode and forecast cases, omitting rounding changes three plans. All three occur on Thin sample taker with low volatility and markout, one for each estimated slope. On the eight-lot report, after taking two the correctly rounded forecast makes immediate reduction and waiting tie. Waiting wins the tie. Ignoring rounding favours reduction. Evaluated on the actual market, waiting gives up $175/512$ in score per visit before observing volume. The dealer underestimated the charge for carrying the second contract through the shock.
+
+Ignoring the cap changes 28 plans. Of those, 25 lose forecast score when evaluated with the correct payment and three tie. The correct rule improves the **physical** score in eleven and lowers it in seventeen. Ignoring both rounding and the cap selects the same 243 plans as ignoring the cap alone on this grid. This coincidence disappears between grid points.
+
+**A bound between forecasts.** Keep the three slope estimates. Vary volatility and markout continuously from half to one and a half times their true values. Conditional on the earlier volume, fix a complete ticket $T=(i,y,j)$ with requested size $y$ or silence. Denote expected filled residual by $E[q]$ and its second moment by $E[q^2]$, including zero on a miss. For $s=\widehat v^2$ and $a'=\widehat a$, its score under any one funding rule is
+$$
+ L_T(s,a')=C_T-E[q^2]s/32-E[q]a'.
+$$
+Here $C_T$ sums the opening concession, early price, funding debit, final crossing cost, both execution fees and all messages under the forecast contact probabilities. The funding debit uses the sample only if that trade occurred. The two slope coefficients are independent of the funding calculation.
+
+For each exact winner $A$ and approximate winner $B$, intersect the two sets of inequalities against their respective menus with the forecast rectangle in $(s,a')$. Include silence first and then increasing price, size and reduction code. A comparison against an earlier action must be strict. First take closed inequalities. A strict comparison can hold somewhere on the intersection exactly when it holds at the average of its distinct vertices, since its gap is nonnegative and affine. Testing the average thus handles segments and singletons too. On a nonempty region the supremum of $L_A-L_B$ under the exact funding rule occurs on a maximizing face of the closure. Test the average of that face's vertices for attainment with the same tie rule.
+
+| Approximation | Nonempty regions | Different decisions | Largest conditional forecast score forgone, tick-lots per visit |
+|---|---:|---:|---:|
+| Omit rounding | 219 | 72 | $91/4096$ |
+| Omit cap | 193 | 56 | $91/256$ |
+| Omit both | 245 | 108 | $3367/9216$ |
+
+These are attained bounds on the loss in the objective used for pricing, conditional on the report. They assign no probabilities to regions. The following witnesses use Wide concession with high slope and correct markout.
+
+* In mixed after one earlier lot, post two at level one. The first sample mean is 26, so $F_0=35/32$ and the debit after immediately reducing one is $11/32$. With contact probability $91/128$, the score of reducing over waiting is $91(3s+32a'-253)/4096$. Without rounding replace 253 by 254. At $s=74$, the approximation chooses to wait on equality. The exact rule gains $91/4096$ in forecast score. In the actual market $s=49$ and reducing instead of waiting **costs** $3367/2048$ conditional on this report.
+* In maker after eight earlier lots, post one at level one and wait. The raw debit is $253/72$, the rounded uncapped debit $7/2$ and the actual debit three. With $s=7120/91$ for the uncapped calculation or $63716/819$ when both operations are omitted, the approximate ticket ties silence at zero. Silence wins. The exact rule selects the post and gains its contact probability $91/128$ times the excess unit debit, giving the last two bounds.
+
+A separate calculation rebuilt the affine scores from executed cash, reweighting contact and miss probabilities at the changed slope. It verified 7,128 coefficients. Intersecting all pairs of boundary lines and testing feasibility reproduced all 657 regions and 2,636 vertex occurrences. This checks the entire stated rectangle for each slope, with no interpolation of an optimized policy between slopes.
+
+#### Can more frequent mistakes in the volume report raise the physical score?
+
+Apply the [binary volume report](#how-reliable-must-the-volume-report-be) to each forecast. Give the opposite label independently with probability $\delta\in[0,1/2]$. Reveal the true earlier volume after commitment and before reduction. For label $n$, opening $A$ and prior probabilities $\pi_1=u,\ \pi_8=1-u$, compare
+$$
+ (1-\delta)\pi_n V_n(A)+\delta\pi_{9-n}V_{9-n}(A),
+$$
+where $V$ uses the forecast and its best continuation given the actual volume. Division by the label probability leaves the winner unchanged. For physical valuation substitute the actual conditional scores of these same orders and sum over labels.
+
+Perfect disclosure beats the uninformative label in forecast score in 108 cases and ties in 135. On physical scores it wins 90, ties 138 and loses fifteen. For 23 cases some intermediate error probability beats perfect disclosure. In eight it beats both endpoints. All eight occur on Wide concession with high forecast volatility, five in maker and three in mixed. Taking $\delta=1/32$ suffices for all eight.
+
+For example, in maker with high slope and volatility and correct markout, posting one at level one and waiting scores $8005/16384$ and $-5827/16384$ in the forecast at actual volumes one and eight. The physical scores are $7575/4096$ and $4117/4096$. The higher label always selects silence. With prior $1/4$ on one lot the lower label gives the post forecast contribution $(8005-25486\delta)/65536$. Submit only below $8005/25486$. At equality silence wins. The physical contribution below the switch is $(7575+4776\delta)/16384$. It rises from $7575/16384$ at perfect disclosure to $8769/16384$ at $\delta=1/4$, then falls to zero at the switch. Eight earlier lots occur three times as often, and their orders remain profitable despite the dealer's adverse forecast.
+
+Intersect the candidate score lines for both labels, retaining ties at the maximum. Check the selected lines against each alternative at both ends of each interval. Evaluate physical scores at ties and both one-sided limits, since the chosen actions can have different actual values. This gave 7,140 inequalities over 710 label and interval combinations. A separate signed ledger verified 1,215 ticket settings against 18,960 weighted histories. The advantage of the noisy report depends on using the specified mistaken forecasts. A dealer optimizing under the physical law can always reproduce that report by independent randomization.
+
+**H14.** On Balanced fees mixed wins fourteen of the twenty additional comparisons, maker one and the two share five. On Costly second fee taker wins eleven, mixed two and maker shares seven with mixed. Mixed wins all twenty on Scarce refill. The best minima stay with mixed, maker and mixed jointly, and mixed respectively. The five silent cases are all Balanced fees taker. The other 175 have positive edge and variance.
+
+On Costly second fee taker with high slope and markout and low volatility, the largest discrepancy fell from 3.21907 to 1.69425 standard errors on the prescribed repeat. All 1,620 accepted comparisons were within 2.757 standard errors. The checks used 24,117,248 paths and passed 895 certificate comparisons. A separate calculation debited the customer fees paid in cash, interim D purchases and actual final replacement of missing D. It recovered the same operating income without booking a second expense for the mark of a surrendered token.
+
+#### Can a better chance of replacing the fee unit rescue a mistaken opening?
+
+Keep the [two customer orders](../hard/H14-paying-trading-fees-from-a-scarce-second-currency.md#4-policy) and terminal restorations. Compare H14 with a dealer that cannot replace D between customers. Both optimize the first bid and can use either fee currency on each bid. In the second recursion restrict the intermediate action to skipping. An opening fill still consumes the elected currency. Solve the final customer at the actual remaining balance.
+
+Access to a conversion improves forecast score in 137 of 243 cases, ties in 106 and changes the opening in 112. On physical score it wins 108, ties 106 and loses 29. In 29 of the wins the higher score comes with less cash. These are differences per funded visit before the customer arrives. A dealer with the correct forecast can always decline the extra order.
+
+First hold each plan fixed at its estimated orders with the original refill input $b=3/4$. Change the physical chance $b$ of filling a D post. An interim post is used at most once, so expected cash, its raw second moment and score are affine in $b$. Compute each at zero and one. For the physical score difference, 106 pairs tie throughout, 46 favour access throughout and 89 switch from a loss to a gain at 25 distinct cutoffs. Two still lose at $b=1$. The 972 evaluations included the original market, both endpoints and the policy without interim access. They covered 13,708 weighted histories.
+
+**The two persistent losses.** On Costly second fee maker and mixed, overestimate both slope and markout by half with volatility correct. Both dealers post two at level one. The restricted dealer pays cash and keeps both D. H14 pays in D, attempts replacement only at the low midpoint and posts for the second customer only if a D is available. After a first fill the second bid posts at level two for as many lots as there are D, up to two. A first miss leads to the same second order under both policies.
+
+Let $p=105/128$ be the first contact probability, $z=pr$ the second, $c=1/8$, and define
+$$
+ J_1=7-a-5/8,\qquad J_2=2(7-a)-12/8-c .
+$$
+The second customer pays eleven ticks against the mark and each spent D must be replaced at four. The stock shock charge rises by $5/8$ or $12/8$ from the two shares already held. The cash opener needs an extra final replacement message if the two-lot second order fills. The D opener needs that message even if its second order misses. This explains the single $-c$ in $J_2$.
+
+After taking the first fee in D, the incremental value of a conversion at midpoint $\ell$ relative to skipping is
+$$
+ U(\ell,\rho)=-c\,\mathbf1_{\rho>0}
+ +p_\rho[4-\ell-\mathbf1_{\rho=2}+zJ_1-c],
+ \qquad (p_0,p_1,p_2)=(0,b,1).
+$$
+On success the dealer saves a replacement at four and can send the one-lot second bid. The difference in score against paying cash first is
+$$
+ p\left[2-zJ_2+\frac{U(2,\rho_L)+U(5,\rho_H)}2\right].
+$$
+The two-tick saving is $2(5-4)$. Before any conversion the message for final D restoration offsets the cash opener's message for the second bid. Use $r=225/256,a=3$ for physical value and $r=(15/16)^3,a=9/2$ for the forecast. For $(\rho_L,\rho_H)=(1,0)$ the physical difference is $(-146363910+118586475b)/67108864$. Its zero lies above one.
+
+**Now disclose the true refill probability before the opening.** Retain the other forecast errors. For each first bid and pair of conversion roles, solve the last bid at each balance. The forecast score is affine in $b$. Keep the interval where each such line beats all others, breaking equalities in the order of the [policy](../hard/H14-paying-trading-fees-from-a-scarce-second-currency.md#5-algorithm). On the two cases above the maximizing choices are as follows.
+
+| Mode | First range | Intermediate range | Final range |
+|---|---|---|---|
+| Maker | Pay cash through $2883322/13179945$ | Pay D and post only when cheap through $524288/597033$ | Pay D and post at either price |
+| Mixed | Pay D and cross only when cheap below $8985641/13179945$ | Pay D and post only when cheap from that cut through $524288/597033$ | Pay D and post at either price |
+
+At high refill probability the physical advantage becomes $(-74902275+77298795b)/33554432$. Access wins strictly at $b>237785/245393$, about .969. Merely counting a fill on the old low-price rule would miss the new high-price order. Across all 243 cases, 47 have both a positive and a negative difference somewhere in $[0,1]$. None loses throughout. The calculation compared 7,533 lines. Checks at switches, endpoints, physical score zeros, the preset and intervening midpoints gave 1,607 calculator evaluations on 24,808 weighted histories.
+
+#### When does choosing a different fee currency increase the risk bill?
+
+Retain the interim book. Compare a separate election on each bid with the better forecast score from two standing instructions, cash only or D only. Choose cash if the scores tie. Keep the choice of price, quantity and replenishment. On the 243 cases, separate elections improve the forecast score 110 times and tie 133 times. The physical score improves 58 times, ties 133 times and falls 52 times. In 43 of the 52 losses cash actually rises. All 729 plans reconciled to the two wallets on 10,434 weighted histories.
+
+On **Scarce refill taker**, write $A=\widehat a$ and $S=\widehat v^2$. The table gives the only plans required for the maxima over $3/2\le A\le9/2$ and $4\le S\le36$. Immediate orders do not use the slope. Following an opening miss, each of the first three plans takes two for D. A replacement here means crossing for one D after a first fill.
+
+| Opening | Replacement after a fill | Second customer after a fill | Forecast score |
+|---|---|---|---|
+| Two for cash | None | Two for D | $(22033-3840A-465S)/1024$ |
+| One for D | At either price | Two for D | $(36386-5760A-525S)/2048$ |
+| One for D | Only when cheap | Two for D if replaced, one otherwise | $(541256-84960A-7275S)/32768$ |
+| Skip | None | Two for D | $(1588-240A-15S)/128$ |
+| Skip | None | One for D | $(2992-480A-15S)/512$ |
+
+For a fixed map sum the settled gain with markout set to zero in the cash equation. Subtract $A E[q]+S E[q^2]/32$ for total stock $q$ at the revision. Each line follows by weighting fills by $x=15/16$ and the low conversion price by $3/4$. A miss leaves the wallet full, so a common late maximizer suffices at both midpoints. There are five late choices with a full wallet. After a fill, for each midpoint count pairs of an allowed conversion and a late ticket. Cash leaves five choices. Paying one D gives four without conversion and five with it. Paying two D gives three and four respectively. This yields
+$$
+ 5+2\cdot5\cdot5^2+5\cdot9^2+5\cdot7^2=905
+$$
+maps. Restricting the menu to either standing instruction leaves $57+105-1=161$, counting complete silence once. The first row requires changing currency. Compare its five-row maximum with the maximum of the last four rows.
+
+For each proposed winner intersect its inequalities against the other displayed rows with the rectangle. At every vertex compare against all eligible maps, which suffices by affinity. The five-row and four-row comparisons used twelve and ten distinct vertices respectively, giving 12,470 checks. The calculator reproduced all 905 maps' coefficients on 12,876 weighted outcomes. The first row wins strictly just when
+$$
+ 128A+27S<512 .
+$$
+At equality the smaller opening in the second row wins the tie. The first row's region is the triangle with vertices $(3/2,4),(3/2,320/27),(101/32,4)$. Throughout this triangle the second row is the best standing plan.
+
+Why can the gain in cash be misleading? Conditional on a first fill the larger order earns $2(11-5)-11=1$ more before resale. It also avoids spending $(3/4)3+(1/4)6+1/4=4$ on D and the submission. The extra share costs one tick to sell. The increase in squared stock is three before the second customer and seven if the second trade fills. Multiply by first contact to obtain
+$$
+ \Delta\mathcal J=x[4-a-(3+4x)v^2/32].
+$$
+At the actual $a=3,v=4$ the larger order earns $15/16$ more cash but loses $285/128$ in score. With half the volatility forecast, the estimated advantages are $795/512$ at half markout and $75/512$ at correct markout. In both cases the forecast values the extra stock too cheaply.
+
+**H15.** On Late B turnover maker wins eleven of the twenty added comparisons and shares nine with mixed. On Early A sale maker wins four, mixed five, taker two and maker and mixed share nine. On Expensive residue mixed wins ten, taker nine and maker and mixed share one. Sixteen taker cases on the first two markets send no order at high markout. The other 164 have positive edge and variance.
+
+Two mixed cases needed a repeat. On Late B turnover with high slope and volatility and correct markout the largest discrepancy fell from 3.38863 to .09769 standard errors, rounded up. On Expensive residue with low slope, high volatility and low markout it fell from 3.18005 to 1.89339. All 1,620 accepted comparisons were within 2.960 standard errors. The checks used 24,641,536 paths and verified 884 certificate comparisons.
+
+#### Can a second authorized sale change the safest mode choice?
+
+Choose a mode before the [H15 allowance](../hard/H15-quoting-two-client-books-against-a-shared-future-disposal-limit.md#3-formal-problem) arrives. Maximize the minimum physical Sharpe over the 27 forecasts, requiring positive edge and variance at every forecast. The desk will see its actual allowance before bidding. On Early A sale expanding the seven forecasts to 27 brings mixed into a tie with maker at the preset. The two minima fall from .00923155 and .00919644 for maker and mixed respectively to .00916278 per square-root second. The explanation depends on $p$, the chance of two sale permissions.
+
+For each mode and forecast compute the conditional mean and raw second moment of cash at each allowance. As in the [correct-forecast calculation](metrics.md#when-does-the-second-permission-change-the-mode), each pair of moments mixes linearly in $p$. For plans $i,j$ write
+$$
+ D_{ij}(t)=(m_{i1}+t m_{i2})^2(N_{j1}+tN_{j2})
+           -(m_{j1}+t m_{j2})^2(N_{i1}+tN_{i2}),\qquad t=p/(1-p),
+$$
+where $m,N$ denote those conditional moments. The squared means in the two variances cancel on cross multiplication. For positive means and variances a positive sign favours $i$. At $p=1$ compare the cubic coefficients. Every nonsilent row has strictly positive mean and variance at both endpoints, hence throughout. In the first two markets taker is silent at high markout for every $p$.
+
+The following rows suffice to reproduce the extrema. Use the two-lot policy and all its contingent sales. L, T and H denote low, true and high estimates in slope, volatility, markout order. The two order columns give the A and B purchases in that order. A number alone is a far post in lots, “take” crosses the ask and zero skips.
+
+| Market and row | Mode and estimates | One permission | Two permissions |
+|---|---|---|---|
+| Late B turnover L | Maker or mixed LLH | 0, 1 | 0, 2 |
+| Early A sale A | Maker LLL or mixed LLT | 2, 1 | 2, 2 |
+| Early A sale B | Maker or mixed LLH | 2, 0 | 2, 2 |
+| Early A sale C | Mixed LLL | take 2, 1 | take 2, 2 |
+| Expensive residue F | Mixed LLL | take 2, 2 | take 2, 2 |
+| Expensive residue G | Mixed LLH | 2, 1 | 2, 2 |
+
+**Late B turnover.** Of the five maker and six mixed moment vectors, each mode attains L and every other vector has four strictly positive coefficients against it. The modes tie for the best minimum for every $p$.
+
+**Early A sale.** Maker has seven vectors and mixed eleven. Every remaining maker vector has nonnegative coefficients against A. Every remaining mixed vector has nonnegative coefficients against at least one of A, B and C. Thus the two floors are the smaller of A and B, and the smallest of A, B and C respectively.
+
+| Difference | Signs by increasing power of $t$ | Open interval for the crossing in $p$ |
+|---|---|---|
+| $D_{BA}$ | $+,-,-,0$ | $(.351003369600154,.351003369600155)$ |
+| $D_{CB}$ | $-,-,-,+$ | $(.735781386241475,.735781386241476)$ |
+| $D_{CA}$ | $-,-,-,+$ | $(.763871620164492,.763871620164493)$ |
+| $D_{GF}$ | $+,+,-,-$ | $(.549257444600378,.549257444600379)$ |
+
+The first polynomial decreases for positive odds. Dividing the next two by $t^3$ gives increasing functions. Dividing the last by $t$ gives a decreasing function. Substitution at the indicated rational endpoints gives opposite signs in each row. The maker floor changes from A to B before C reaches either one. Maker therefore wins alone up to the $C,B$ crossing, exclusive. Mixed ties from that crossing onward. Crossing for two A when the news charge and markout are both underestimated is most costly to this comparison when B must compete for a single sale.
+
+**Expensive residue.** Each of the other eleven mixed vectors has nonnegative coefficients against F or G. F gives the floor below the $G,F$ crossing and G above it. Maker HLL has four negative coefficients against F. Maker LLL has signs $-,-,-,0$ against G. Taker LLL has four negative coefficients against both. At $p=1$ the lowest of all fourteen maker values equals G. Thus mixed wins strictly until certainty of a second sale, when maker ties. With correct estimates taker instead leads below about .079797728. Replaying a representative of every distinct vector within each mode at all eighths and both ends of the relevant brackets gave 792 calculator checks on 39,808 weighted histories.
+
+#### Does deferring the allocation always pay?
+
+Compare [the binding split](metrics.md#choosing-which-asset-can-use-the-last-sale) with H15 at the same estimates and in the same mode. Each can choose the opening pair and see both fills before the first sale. Only H15 can defer assigning the remaining authority until the second turnover report. In 243 comparisons H15 wins 158 and ties 85 on forecast score. On physical score it wins 137, ties 85 and loses 21. In nine of those losses H15 earns more cash. The independent calculation priced 26,892 openings, tested 61,236 pairs of contingent continuations and reconciled 23,008 histories for 486 plans.
+
+Each conditional score difference is fixed once the initial allowance is known. Mix the two differences with weights $1-p,p$. Nineteen comparisons switch sign inside the interval, at ten distinct probabilities. At both endpoints, each switch and $1/16384$ to either side, 95 comparisons on 9,600 paid histories confirmed the change while all forecast advantages stayed positive.
+
+For instance on **Expensive residue mixed**, set the estimates to $(3\kappa/2,3,1)$ and leave the physical news scale $v$ variable. Both dealers take two A and post two B far for either allowance. The sales differ only after both fill, with probability $x^2hr=33075/65536$. H15 holds all four lots for the later report. The other dealer sells one B early and assigns any remaining unit to B.
+
+* With one permission the pooled desk saves $(6+8)/2=7$ in expected outside discounts. Selling B early saves four. The number of messages is the same.
+* With two permissions the pooled desk saves fourteen. The binding split saves four on the early sale and eight with probability one half, and needs an extra message costing $1/8$. The conditional cash advantage is $49/8$.
+* The squared exposure through news rises from $2^2+1^2$ to $2^2+2^2$. The forecast charges $27/32$ for the difference. The physical charge is $3v^2/32$.
+
+Thus the physical score advantage is
+$$
+ \Delta\mathcal J=\frac{33075}{65536}\frac{96+100p-3v^2}{32}.
+$$
+For $v=6,7,8$ the pooled plan wins above $p=3/25,51/100,24/25$ respectively. At the preset $p=3/4$ increasing news from six ticks to eight reverses the preference while increasing neither plan's expected cash. Both continue to earn a positive score there.
+
+**Keep the option to decline.** The binding plan's physical score is
+$$
+ \mathcal J_{\rm split}=(19444332+7168224p-194369v^2)/2097152.
+$$
+The constant and slope come from cash at the two allowances. The squared news coefficient is the same at both because that plan sells one lot before news whenever either book fills, selling B when both fill. Adding $\Delta\mathcal J$ gives the pooled score. For integer $v\le5$ the pooled plan wins throughout. For $9\le v\le10$ the split wins throughout. At $v=11$ the split beats zero only above $4074317/7168224$. From twelve ticks through 32 decline both, even though both cash means stay positive. This compares the two plans chosen with the original estimates against silence. A dealer able to change the estimates could choose other orders.
+
+Replaying 105 combinations of news and allowance probability, including all three score crossings between the plans and nearby points, gave 9,344 physical histories. The largest conservative monthly wallet requirements were 58,243 in A and 61,119 in B. Separate evaluations of the two score expressions at the endpoints, preset and around their zeroes gave 201 checks.
+
+**H16.** On Costly deadline maker wins thirteen of the additional twenty comparisons, mixed two and both share five. Mixed leads all twenty on Responsive pair and taker leads all twenty on Fleeting exits. The choices by highest minimum Sharpe remain maker, mixed and taker. The maker minimum on Costly deadline falls from .00294430 to .00275813 per square-root second when all three estimates are high. All 180 new cases have positive edge and variance. The 1,620 comparisons were within 2.477 standard errors over 23,592,960 paths with no repeat. The 1,260 certificate checks passed. A separate ledger priced both entries and all early and final reductions at the actual gross limits, charging submitted tickets on misses too.
+
+#### Can more reliable reversals leave more stock risk?
+
+Hold the selected [H16 orders](../hard/H16-quoting-entry-and-exit-for-a-stationary-spread-between-nonconvertible-assets.md#4-policy) fixed while varying the physical probability $u$ of filling each attempted early reversal. Both confirmations still come **after** both decisions. Conditional on buying $n$ A and selling $k$ B, let $y,j$ be the amounts requested for early reversal, both zero on later intake. Put $D_0=n-k$. Independent whole fills give
+$$
+ H(u)=E[(Q_A-Q_B)^2]=Q+Ru-Su^2,\qquad
+ Q=E[D_0^2],\quad R=E[y^2+j^2-2D_0(y-j)],\quad S=2E[yj].
+$$
+The joint fill probability $u^2$ enters because both reversals cancel some common exposure. In contrast the mean cash is $A+Bu$. Use the cash with both requests missing for $A$, still paying for the orders. At the interim relative level $w$ every successful share saves the difference of the exit discounts and removes the remaining relative drift. Each fully reversed side also saves a final ticket. Hence
+$$
+ B=E\left[(y+j)\{\ell-e+d(1-\eta)w\}
+       +c(\mathbf1_{y=n>0}+\mathbf1_{j=k>0})\right].
+$$
+
+Across all 243 plans, $B>0$ and the physical score $A+Bu-v^2H(u)/16$ is positive and strictly increasing at the preset news scale. It suffices to check its value and derivative at zero because $S\ge0$. In 228 plans exposure peaks strictly inside at $R/(2S)$. The other fifteen have $R\le0$ and exposure never increases. The formulas agreed with 1,119 calculator evaluations on 157,392 weighted histories, including both endpoints and each interior maximum.
+
+**A participation boundary.** Keep the orders and forecasts, now allowing actual news $v$ to vary from one to 32 ticks. Write the physical score as $a_0+a_1u+a_2u^2$. It is positive at both endpoints and strictly negative somewhere between exactly when
+$$
+ a_0>0,\quad a_0+a_1+a_2>0,\quad
+ a_1<0<a_1+2a_2,\quad a_1^2>4a_0a_2 .
+$$
+These conditions put the minimum inside and below zero. They hold in 596 of 7,776 plan and news combinations. In 39 of those the original absolute news estimate is still within 50% of the new physical scale. This stress on the execution probability and physical news is separate from the unchanged-market grid above.
+
+For **Responsive pair taker** keep the original six-tick news estimate, now half the physical twelve. The original plan starts on a negative relative level and buys two A, then attempts to sell two B. If flat it can also start at the second negative report. With a first-date double fill it attempts two reductions on each book at $w=1$ only. After a B miss it tries to sell one A at $w=-1$ and two otherwise. Averaging the above terms with $x=7/8$, $\rho=1/2$ and the two signed transitions gives
+$$
+ 32768(A,B,Q,R,S)=(53791,38080,5600,9408,12544).
+$$
+The physical score times 32768 is $3391-46592u+112896u^2$. Its two zeros lie in $(.094351433171455,.094351433171456)$ and $(.318346979526957,.318346979526958)$ by opposite signs at the stated rational endpoints. Between them this installed plan is worse than declining, even though expected cash stays positive.
+
+**What if the trader knows the new fill probability?** Throughout $1/5\le u\le1/3$ reoptimizing with the six-tick forecast still selects the same reachable actions. Correcting news to twelve eliminates the late start. After a first-date double fill the dealer waits with the matched position. After a B miss it tries to sell both A at every interim report. Its score is $33/64+(1855/2048)u$. At $u=1/4$ the two programs compare as follows.
+
+| News estimate | Expected cash | Expected squared mismatch | Forecast score | Physical score |
+|---|---:|---:|---:|---:|
+| Six | $63311/32768$ | $7/32$ | $47183/32768$ | $-1201/32768$ |
+| Twelve | $12127/8192$ | $21/256$ | $6079/8192$ | $6079/8192$ |
+
+To certify this interval solve the last entry first. At $w=-1$ the six-tick forecast gives $55/512$ and the twelve-tick forecast zero. Both give zero at the other levels. This prices the fallback on a first-date miss. For each proposed A size $n$ there are $(n+1)^3$ maps for the A-only inventory, one choice at each next level. With proposed B size $k>0$ there are $[(n+1)(k+1)]^3$ additional maps for a B fill. Choose a pair of maps, one for each possible B outcome. Count waiting once. This gives
+$$
+ 1+\sum_{n=1}^2(n+1)^3\left(1+\sum_{k=1}^n[(n+1)(k+1)]^3\right)=26063
+$$
+programs per opening level and forecast. For each compare its quadratic forecast score to that of the proposed winner at both endpoints and at any interior minimum of the difference in favour of the winner. The least margins over all other programs are $7/5120$ and $35/1024$ respectively. This counts 156,378 programs including the winners. The calculator checked 24 fixed decisions at different probabilities and fourteen reoptimized plans, including both sides of the upper root, on a combined 5,706 weighted histories.
+
+#### What does a second reversal ticket buy?
+
+Allow just one submission at the interim reduction window. Choose either book and size after seeing $w$. Retain all terminal orders and let both dealers reoptimize intake. This differs from [fixing a size before seeing the report](metrics.md#what-is-the-second-flexible-reversal-worth). At the original physical markets two tickets give higher forecast score, physical score and cash in all 243 comparisons. Expected squared mismatch rises in 88, stays equal in 86 and falls in 69. The A decision table changes seventeen times and the B table 42 times. The independent calculation repriced 14,580 A choices, 23,328 B choices and 29,889 reversal choices, matching the ledger over 72,216 histories of 486 plans. The largest monthly cash requirement was 45,687.
+
+For **Fleeting exits**, take each of the 54 maker and mixed forecasts. Hold these absolute estimates fixed. Both desks choose the same pair of opening levels $i,j$ for that forecast. The pairs $(2,2),(2,1),(1,1),(0,0)$ occur six, four, seventeen and 27 times respectively. The first-date double fill has probability $P_* = P_iP_j/4$ since entry then requires $Z_0=-1$. Both sides trade two. Only after this outcome can the interim orders differ.
+
+These choices hold for $0\le\rho<1$. Compare every chosen action with all alternatives at zero and one half. The terminal expectation and reversal maxima use the fixed conditional mean $w/4$ of the final level. With these and the last entry fixed, the first completion differences are affine in $\rho$. The same then holds for the opening differences. The chosen action agrees at both tests and twice the half-point gap less the zero-point gap is nonnegative, allowing a tie in the limit at one. Identically zero differences retain the original tie rule. This checked 16,686 inequalities, including comparisons with the chosen action itself.
+
+At $w=-1$ both wait. At $w=0,1$ H16 tries to reverse both pairs of shares and the restricted dealer tries only B by the size tie rule. The extra A ticket adds
+$$
+ -1/8+(1/8)[1/8+2(4+39w/4)]=(57+156w)/64
+$$
+to expected cash. The expected squared mismatch rises from $4u$ to $8u(1-u)$, an increase of $3/8$ at $u=1/8$. The conditional masses of these two levels are $(1-\rho)/2$ and $(1+2\rho)/8$. Weighting the two cash savings and the extra news charge gives
+$$
+ \Delta\mathcal J=\frac{3P_*}{1024}
+ [294-5v^2+(132+2v^2)\rho].
+$$
+Both tickets win through seven ticks of physical news. At eight, nine, ten and eleven ticks they win above $1/10,37/98,103/166,311/374$ respectively, with equality at the thresholds. From twelve through 32 the one-ticket plan wins. This compares plans based on unchanged estimates. Extra capacity itself can always be left unused.
+
+Check participation separately. At eight ticks and $\rho=1/10$ both maker plans with the original low estimates score about $-.36733$. Neither beats declining. For a positive example use mixed with $(3\kappa/2,9/2,3)$ at actual $(\kappa,9,2)$. At $\rho=0$ the one-ticket score is $1360150693/536870912$ against $1321789093/536870912$ with two, despite lower cash. Both score $8512853729/3288334336$ at $37/98$. At $1/2$ the two-ticket score leads by $3110400/134217728$.
+
+For one representative of each opening pair, the comparison checked all integer news scales at persistence zero, one half and three quarters, plus all crossings and $1/16384$ either side. The 432 comparisons covered 139,968 histories. A further fifteen checks on the mixed example covered 4,860 histories with both scores positive.
+
+**H17.** Mixed wins all twenty added comparisons on Rising margin and taker all twenty on Reliable contact. On Volatile close mixed wins nine, taker one and maker and mixed tie ten times. All 180 cases have positive edge and variance. The 1,620 simulation comparisons were within 2.960 standard errors over 23,592,960 paths without a repeat. The 1,260 certificate comparisons passed. The [earlier enumeration](metrics.md#checking-the-interest-receipts) also checks the one-lot cap. The results below use two lots.
+
+On Volatile close the worst maker Sharpe falls from .01872017 to .01858987 per square-root second and the mixed minimum from .01895868 to the same .01858987. Both attain it at high slope, low volatility and either low or correct markout. Taker stays at .01826571. A commitment based on the seven estimates would select mixed alone. The larger set admits either maker or mixed.
+
+#### Does the direction of the next customer change the preferred mode?
+
+Let $p$ be the chance the second customer needs the same side as the first. Give each dealer this probability before deciding whether to accept the first order. Keep the three other estimates on the grid and choose the mode with the largest minimum physical Sharpe. The first appointment still cannot reveal the second direction. Denote maker, taker and mixed by M, T and X in this table. A pair or triple of letters means a tie.
+
+| Market | Start at $p=0$ | Boundary in increasing order | At boundary | Just above |
+|---|---|---|---|---|
+| Rising margin | T | $r_1$ | TX | X |
+| Reliable contact | T | $r_2$ | MTX | MX |
+| Same | | $1526/5137$ | T | T |
+| Same | | $786662/1475857$ | MX | MX |
+| Same | | $63892/95955$ | T | T |
+| Volatile close | MX | $1438/16529$ | T | T |
+| Same | | $r_3$ | MTX | MX |
+
+Each last result continues through $p=1$. The three continuous crossings, in table order, have open brackets
+$$
+ (.087954636229592,.087954636229593),\quad
+ (.273159657065816,.273159657065817),\quad
+ (.165172653412120,.165172653412121).
+$$
+
+**Why four changes occur without a Sharpe tie.** Given a confirmed first receipt, the [second decision](../hard/H17-reserving-initial-margin-for-changes-in-open-interest.md#4-policy) knows the direction. Every first action therefore has an affine forecast score in $p$. The four changes below occur when two of these scores agree. In each case a forecast with all three inputs halved attains the relevant mode minimum on both sides. The score gap is new action less old action, conditional on the opening report. At equality H17 first prefers silence, then a smaller improvement index and then the smaller size.
+
+| Market and mode | Initial contracts | Old to new | Forecast score gap | Limiting minimum Sharpe before and after |
+|---|---:|---|---|---|
+| Reliable contact T | 8 | Take two to take one | $(77055p-22890)/8192$ | .03237500 to .03947706 |
+| Reliable contact M and X | 8 | Far two to far one | $(4981017375p-2654984250)/536870912$ | .03067795 to .03262388 |
+| Reliable contact T | 10 | Take two to wait | $(95955p-63892)/8192$ | .02910618 to .04387140 |
+| Volatile close T | 8 | Take two to take one | $(247935p-21570)/32768$ | .02138614 to .02600728 |
+
+At eight contracts a single fill, even one that creates new interest, leaves room for a second lot. Two lots consume the position limit. At ten, a creation on one lot can itself exclude the next purchase. Waiting can preserve the later trade without paying for a failed first attempt.
+
+**Checking every interval.** For each first action intersect its score inequalities against the other choices separately at eight and ten contracts. Pool the endpoints over modes and forecasts within a market. On each intervening open interval fix the resulting orders. Conditional on unlike and like directions, compute the two cash means and raw second moments with the actual fees, prior and creation law. Each has positive mean and variance. The unconditional mean $M_i$ and raw second moment $N_i$ of plan $i$ mix the conditional values with weights $1-p,p$. For each pair of different moment vectors compare
+$$
+ M_i^2 N_j-M_j^2 N_i .
+$$
+This [cubic comparison](metrics.md#when-the-initial-count-changes-the-mode) remains valid even when the two vectors come from different forecasts. Keep identical polynomials tied. For the other differences factor the rational polynomial, isolate every distinct real root inside the interval and evaluate on either side. Use the vanishing comparisons to retain ties at each root. Rank the minimum within each mode first, then take the largest of the three. Evaluate the original action tie rule anew at every order boundary, including zero and one.
+
+| Market | Open order intervals | Vector pairs over intervals | Additional interior root locations |
+|---|---:|---:|---:|
+| Rising margin | 135 | 4,059 | 15 |
+| Reliable contact | 75 | 2,300 | 14 |
+| Volatile close | 154 | 14,459 | 52 |
+
+At $r_1,r_2$ the controlling comparison is taker against mixed with all three estimates low. Both openings take two for taker and post two far for mixed, whatever the opening count. At $r_3$ taker takes one at eight and two at ten under the same estimates. Mixed posts two near in both states under high slope and low volatility and markout. Substitution of these vectors gives strictly positive taker-minus-mixed differences at the lower ends of all three brackets and strictly negative differences at their upper ends.
+
+The calculator replayed one representative per moment vector and mode at every order boundary and midpoint. At the three presets, the endpoints, both sides of the three continuous crossings, the four action switches and $10^{-7}$ either side of each switch, it replayed all 81 forecast and mode combinations per market point. On 748 market points, 11,618 plans and 902,664 weighted histories the paid means, raw second moments, admission checks and rankings agreed.
+
+#### Which use of the count matters most?
+
+Reoptimize the first and second orders under each forecast. Before the opening report restrict just the initial **order**, just its **level** or just its positive **size**. The last two restrictions still allow silence at either count. Every dealer can use the actual statement and wallet for the next decision. For two-state restrictions apply the ordinary tie order at eight first and ten second. In each cell below the numbers count wins, ties and losses for unrestricted H17 in 243 comparisons.
+
+| Restriction on first ticket | Forecast score | Physical score | Expected cash |
+|---|---|---|---|
+| Same order | 219, 24, 0 | 217, 24, 2 | 217, 24, 2 |
+| Same level whenever active | 38, 205, 0 | 24, 205, 14 | 26, 205, 12 |
+| Same size whenever active | 136, 107, 0 | 129, 107, 7 | 136, 107, 0 |
+
+The opening and continuation checks covered 2,430 and 23,976 action values respectively. The independent calculation paid the three signed principals, reserved fees and messages before checking margin and matched 71,340 weighted histories across 972 plans. A reduction can pass when the first two-lot deposit would fail under the new interest count. It still has to cover maintenance.
+
+**When choosing the price changes the result.** Use Rising margin mixed at correct slope throughout $1/2\le A=\widehat a\le3/2$ and $9/4\le S=\widehat v^2\le81/4$. Every permitted second order takes. With a fixed opening level the best pair is one far at eight and two far at ten. H17 also selects two far at ten.
+
+After a one-lot fill at eight, a repeat expansion remains feasible. Let $K$ indicate a second fill and $e$ its relative direction. Relative to a first miss the final position changes from $eK$ to $1+eK$, where $E[K]=7/8$ and $\Pr(e=1)=3/4$. The increases in mean, mean square, mean absolute value and probability of a nonzero position are respectively $1,15/8,9/16,-3/32$. Including both fees and the possible saving of one exit ticket, the gain from a first single before price improvement is
+$$
+ D=4-f-(9/16)f+(3/32)c-A-15S/256=(977-X)/256,\qquad X=256A+15S .
+$$
+The three levels add $H_i(D+i)$ to a common fallback after paying the first submission. The crossings at $D=3$ and $34/15$ give the following rule, including the physical effect of installing it.
+
+| Forecast region at eight | First order | Cash gain over fixed level | Physical score gain |
+|---|---|---:|---:|
+| $X\le209$ | Take one | $23275/1048576$ | $-39865/524288$ |
+| $209<X\le5951/15$ | Near one | $44331/1048576$ | $903/524288$ |
+| $X>5951/15$ | Far one | 0 | 0 |
+
+For the last two columns evaluate $[H_i(D+i)-H_2(D+2)]/2$, taking $D=721/256$ for cash and $586/256$ for physical score. The factor one half is the probability of starting at eight. At the second boundary the forecast gain over the fixed level is zero but the near order wins the tie.
+
+All fixed action comparisons are affine in $A,S$. At the four corners verify the second decisions, the best order at ten and the best of the 25 pairs with a common level, counting double silence once. Then compare the proposed winner at eight with all actions at each vertex of its strip. There were eight distinct vertices. The checks covered 656 second values and 56 first values at the rectangle corners. Each threshold was tested for three volatilities, on the tie and $1/16384$ either side in $A$, with 72 plans and 6,048 paid histories.
+
+**When observing the true count reduces the physical score.** The two reversals against a common first order occur on Volatile close maker and mixed with $(\widehat\kappa,\widehat v,\widehat a)=(\kappa/2,21/2,3/2)$. Compare the far single with waiting. From flat the second ticket posts far on a repeat direction and near on the opposite side. After a first single it posts far on a permitted repeat, abstains on a blocked repeat and reduces on an opposite direction, near for maker or immediate for mixed. All other first actions score below both candidates at both counts under this forecast.
+
+Let $t$ be the posterior probability of ten contracts at opening. Weight the two [conditional first scores](../hard/H17-reserving-initial-margin-for-changes-in-open-interest.md#4-policy) by $1-t,t$. The forecast advantage of the far single is $(B-1670364675t)/8589934592$. Write $L,H$ for its physical advantage at eight and ten respectively, keeping the forecast continuation. Both are positive.
+
+| Mode | $B$ | $L$ | $H$ |
+|---|---:|---:|---:|
+| Maker | 1079774576 | $14365150001/8589934592$ | $40054488941/137438953472$ |
+| Mixed | 1286918576 | $14137594001/8589934592$ | $36413592941/137438953472$ |
+
+The dealer waits at and above $\tau=B/1670364675$. With prior $u$ the physical advantage of the informed plan over a common decision is $-uH$ for $u<\tau$ and $(1-u)L$ otherwise. For example at $u=1/2$ the forecast rejects the high-count single even though it improves physical score. Observing the true count still improves the dealer's **forecast** optimum at every interior prior.
+
+With equal priors suppose instead that only the opening signal reports the wrong count with symmetric probability $\epsilon\le1/2$. Keep the true authorization checks and second statement. The posteriors are $\epsilon,1-\epsilon$. Up through $\epsilon=1-\tau$ the low signal selects the single and the high signal selects waiting. Relative to the exact signal, physical score changes by $-\epsilon(L-H)/2$. Above the threshold both signals select the single and the change is $H/2$. The jump comes from dropping the forecast-driven refusal. A correct valuation can always ignore information it does not need. These tests checked sixteen prior comparisons and 518 signal policies, including the thresholds and $1/16384$ to either side, with 114 calculator plans on 7,732 histories.
+
+**H18.** Maker and mixed share first place in all twenty added comparisons on Costly split. Taker wins eleven and mixed nine on Durable limits. Mixed wins eighteen and taker two on Fleeting limits. The best minimum on the latter changes from mixed to taker. The mixed floor falls from .01552335 to .01322768 per square-root second at low slope and high markout with correct or high volatility. Taker holds at .01468908. All but three of the 180 cases trade with positive edge and variance.
+
+**Checking no trade.** The first run stopped after 27 complete cases. In Costly split taker the high volatility and markout forecasts suppress every order. The certificate tried to divide its two contour radii by the largest absolute cash gain, zero. When every supported gain is zero, tilting leaves the transition matrix unchanged. The certificate now requires all four rates to be exactly zero in that case. It retains the two original radii and relative tolerance for trading cases. At both caps and all three slopes the six constant laws gave identical matrices at $0,\pm1/8,\pm1$. The [reason for abstaining](../hard/H18-quoting-across-books-that-compete-for-the-same-routed-customer.md#10-limits-and-failure-modes) is the loss on even one certain purchase after the forecast risk charge.
+
+The individual checker reproduced all 96 earlier simulation records, 474 formula comparisons, 459 certificates and 272,960 decisions. The longest call took at most .120 ms. The corrected joint run with the same seeds matched all 27 saved cases byte for byte. Two taker cases required larger samples. On Costly split at high slope and volatility with correct markout the largest discrepancy fell from 3.05810 to 1.29519 standard errors, rounded up. On Durable limits with correct slope, low volatility and high markout it fell from 3.05398 to 1.38201. The complete run used 24,641,536 paths and passed 1,260 certificate checks. All 1,620 accepted simulation comparisons were within 2.173 standard errors.
+
+#### Can the 27 forecasts miss the least favourable order?
+
+Yes. On Costly split at half slope, correct markout and **nine** ticks of forecast news, maker and mixed both post two far at B alone, whatever the toll. The grid missed this plan. Its physical Sharpe is .00899689 per square-root second, below the .00916495 minimum on the grid. The following are the minima over the **entire** range of three estimates from half to three halves of truth. Require a positive edge and variance throughout before selecting a mode.
+
+| Market | Maker | Taker | Mixed | Best minimum |
+|---|---:|---:|---:|---|
+| Costly split | .00899689 | Can abstain | .00899689 | Maker and mixed |
+| Durable limits | .02458316 | .03405865 | .02458316 | Taker |
+| Fleeting limits | .01322768 | .01468908 | .01322768 | Taker |
+
+Use [H18's order notation](../hard/H18-quoting-across-books-that-compete-for-the-same-routed-customer.md#4-policy). For either toll the forecast score of a fixed pair is affine separately in $R=\widehat r$, $A=\widehat a$ and $S=\widehat v^2$. Only the customer's retention draw uses $R$, once. The payments and risk charge for a fixed allocation are affine in $A,S$. Let $R$ run from $r\sqrt r$ through $\sqrt r$. Take $A$ from $a/2$ through $3a/2$ and $S$ from $v^2/4$ through $9v^2/4$. This covers all intermediate slope estimates by monotonicity of the exponential. The argument uses the [physical allocation law](metrics.md#checking-paid-routes-across-two-books) with the estimated retention weights. The companion's three prescribed slope inputs suffice for checking the endpoints and center.
+
+**Lower bounds.** Eliminate a pair if a single rival scores strictly more at all eight corners, or weakly more everywhere at the corners and wins equalities by the prescribed order. Interpolation in each variable proves the elimination throughout. For each mode cross the surviving set at zero toll with that at two. First allow the two choices to come from different estimates. This enlargement gives a lower bound after pricing each resulting plan under physical inputs.
+
+| Market | Maker survivors at zero and two | Taker | Mixed | Enlarged plans |
+|---|---|---|---|---:|
+| Costly split | 8, 9 | 3, 3 | 12, 11 | 213 |
+| Durable limits | 5, 3 | 1, 1 | 4, 3 | 28 |
+| Fleeting limits | 5, 3 | 1, 1 | 3, 4 | 28 |
+
+The corner test used 3,120 scores and excluded 310 pairs counting markets, modes and tolls separately. The calculator priced 269 plans over 4,654 histories. On Durable and Fleeting limits the bounds are attained. At low slope, correct volatility and high markout the maker and mixed plans use $(F_2,F_2)$ for free splits and $(F_2,N_2)$ for costly splits. Taker uses $(I,I)$ for both.
+
+On Costly split seven apparent improvements on the **lower** bound in each of maker and mixed require incompatible estimates. Five would switch between two distinct openings, each of whose scores is independent of the toll. The same comparison and tie rule apply under both tolls. The remaining two select $(N_n,F_1)$ for free splits and $(-,F_1)$ at two, $n=1,2$. Put
+$$
+ Z=xhR,\qquad G=39/4-A-3S/32 .
+$$
+At two the extra value of $(-,F_2)$ over $(-,F_1)$ is $ZG/2$, since B can absorb both lots half the time. Selecting the smaller bid requires $G\le0$. At zero the value of adding $F_1$ at B to a near A bid is $-1/2+Z(G-1/2)/n$. For $n=1$ the extra share always fits when the far bid is reached. For $n=2$ it fits only when the A cap is one. A second site needs a separate closing ticket. Both differences are strictly negative when $G\le0$. This rules out the remaining combinations.
+
+**Attainment between the grid points.** At $R=7/8,A=1$ the scores of $(-,F_2)$, $(F_2,F_2)$ and $(-,F_1)$ at either toll are respectively
+$$
+ \frac{29767}{4096}-\frac{1575S}{32768},\qquad
+ \frac{4843}{512}-\frac{315S}{4096},\qquad
+ \frac{9371}{2048}-\frac{315S}{16384}.
+$$
+A single site with size two receives one or two lots equally often given contact at its price. Two sites with size two receive both lots on one site. A single one-lot post receives one. Substitution in the score gives these lines. Comparing all actions at the two intersections proves $(-,F_2)$ wins on $71816/945\le S<280/3$. At the lower end skipping A wins the tie, at the upper end the smaller B order wins. The companion confirmed the orders at nine ticks and on both sides of each switch less than $10^{-10}$ ticks away. An eight-corner comparison also certifies the same choice through $13/16\le R\le7/8$, $15/16\le A\le17/16$, $80\le S\le82$.
+
+At the physical reach, let $z=xhr$. This plan loses the opening half-unit alone with mass $1-z$. Each of the four outcomes $q(35/4\pm8)-1$, $q=1,2$, has mass $z/4$. The first four raw moments agree with the settled histories. Mean $206321/32768$ and variance $146082861855/1073741824$ give the table after converting the hour to seconds.
+
+#### Which mistake comes from pricing the two books separately?
+
+Test two changes to the dealer's valuation. First, charge risk on $y_A^2+y_B^2$, omitting $2y_Ay_B$ despite the common closing shock. Second, price each site's order as though the other were absent, retaining the same customer, cap and survival draws. The latter can count demand twice even with the common risk charge. With both changes the optimization separates by site. Keep the same menus and apply each chosen pair to the original single seller. Evaluate **all** forecast scores in the table with proper routing and the full risk charge at the stated estimates. Each cell counts H18 wins, ties and losses among 243 comparisons.
+
+| Dealer's pricing mistake | Forecast score | Physical score | Expected cash |
+|---|---|---|---|
+| Omit the risk cross term | 121, 122, 0 | 97, 122, 24 | 80, 122, 41 |
+| Ignore demand taken by the other site | 121, 122, 0 | 121, 122, 0 | 117, 122, 4 |
+| Both | 145, 98, 0 | 139, 98, 6 | 97, 98, 48 |
+
+The separate optimizers assigned positive probability to buying more than two shares in 144 cases under their assumed fills. The physical ledger enforced the two-share cap every time. The independent enumeration matched all 10,530 two-lot candidate scores, replaying 972 plans on 17,124 paid histories.
+
+**When two separately chosen bids earn more.** The six physical score losses in the last row all occur on Costly split maker or mixed at $\widehat\kappa=3\kappa/2,\widehat v=12$. Take $1/2\le A=\widehat a\le3/2$. Vary attendance $x$ and the frequency $u$ of paying two to split. At either toll a single near bid scores
+$$
+ xhD-1/2,\qquad h=3/4,\quad D=15/4-A .
+$$
+Here $D$ deducts both fees, one closing ticket and $12^2/32$ from the nine-tick concession after allowing for markout. Through $x_0=8/[3(15-4A)]$ both dealers abstain. Above it H18 posts one near at B only, winning the tie by skipping A. The separate desks each post one near. Check all opening pairs at $x=1$ at both ends of the markout interval. The best single beats every double for H18 and is the best local action on either site. Lowering attendance multiplies all proceeds except opening charges by $x$, making a second submission even less attractive to H18.
+
+Under physical routing both near orders can fill at zero toll whenever retention costs at least $3/2$. At toll two the seller needs retention cost four to split. The probability of a second fill is $z=xh(1-u+ur)$. When a single fill changes site the cash law is unchanged. The second lot brings $29/4$ after markout, fees and closing message. The squared position rises by three. At $v=8$ the extra risk charge is six. Thus relative to H18 the physical score gain from two active bids is
+$$
+ 5z/4-1/2 .
+$$
+It is positive for $x>8/[15(1-15u/64)]$. At $u=3/4$ the crossing is $2048/3165$, where both score $4321/2110$. At $x=15/16$ the two bids gain $14707/65536$. Adding this difference to H18's single score $(21/4)xh-1/2$ also identifies an active loss for the separate desks when $x_0<x<1024/(4992-225u)$. This can happen with low estimated markout. Checks at entry, zero score and equal score and to either side included 216 settings, 432 plans and 2,936 histories. Both desks traded and tied on eighteen tests.
+
+**Keeping the routing rule but omitting the cross term.** At zero toll add the second near ticket above $x_0$. At toll two the additional near ticket offers $xh\widehat rD-1/2$, with $\widehat r=343/512$. In mixed mode taking A while posting B offers $xh(D-1)-1/2$ over posting B alone. The immediate ticket costs one more tick per share and survives with probability $h$ conditional on attendance. A single remaining share still suffices for the B post. Submit the better extra order only for a positive gain. Immediate wins their comparison at $A\le487/676$ including equality. At that boundary and the preset attendance and toll frequency the separate-risk mixed plan scores $457/128$ physically against $223859/65536$ for two independent desks and $817/256$ for H18. Keeping common risk while ignoring competing demand selects the same single as H18 throughout this example. The four valuation rules were checked in 1,464 comparisons by submission count at unit attendance, both markout endpoints and the intersection. A further 138 settings covered 552 plans on 6,012 histories.
+
+**H19.** On Brief opportunity, mixed leads ten new comparisons, maker two and both tie eight times. The mode with the best minimum switches from mixed to maker. On Patient sellers mixed leads all twenty new comparisons but taker still has the better minimum. On Changing access mixed wins all twenty and keeps the best minimum. Of 180 new cases 161 earn positive edge. Brief opportunity taker is silent three times. On Patient sellers, maker loses in all eight new cases with a low markout estimate and stays silent in all eight with a high estimate. The [change in seller composition](#which-forecast-errors-turn-a-gain-into-a-loss) explains why the larger bid loses.
+
+All 1,260 checks of the policy and rates passed. Patient sellers maker with all estimates low and Changing access maker with low slope, low volatility and high markout required repeats. Their respective maximum deviations in standard errors fell from 3.078 and 3.370 to .908 and 2.144 or less. Including the repeats, the calculator generated 24,641,536 paths. All 1,620 accepted simulation comparisons were within 2.712 standard errors.
+
+#### Does a missed forecast between grid points change the seller comparison?
+
+The minima below hold for **every** estimate from half to three halves of the physical input in each coordinate. The values are Sharpe rates per square-root second on the physical market. A mode that can lose or stop trading fails the requirement of positive edge and variance throughout.
+
+| Illustrative market | Maker | Taker | Mixed | Highest minimum |
+|---|---:|---:|---:|---|
+| Brief opportunity | .01505896 | Can abstain | .01417691 | Maker |
+| Patient sellers | Can lose or abstain | .01580600 | .01566377 | Taker |
+| Changing access | .01030844 | .00300993 | .01288325 | Mixed |
+
+One forecast attains all the displayed minima except Patient sellers mixed. Halve the slope and raise both estimated price moves by half. For Patient sellers mixed the correct estimates attain its minimum. The issue is whether moving continuously between estimates could induce a worse pair of decisions.
+
+Use [H19's conditional price](../hard/H19-pricing-customer-choice-between-waiting-and-crossing.md#4-policy), with $b_0=127/128$. Write $R=\exp(-\widehat\kappa)$, $T=b_0^{-8\widehat a}$ and $V=(b_0^{8\widehat v}+b_0^{-8\widehat v})/2$. Each ranges over a closed interval with rational endpoints at these presets. Reach enters through $1,R,R^2$. In a fill of $j$ shares the adverse factor for type $z$ is $T^{jz}$. The two news signs contribute $V$ for one share and $2V^2-1$ for two, by squaring the sum. Because the purchases are mutually exclusive, the conditional loss of each fixed triple $(i,n,k)$ has degree at most two separately in $R,V,T$. This interpolates the decision problem analytically. Only the prescribed three estimates per input are passed to the implementation.
+
+**Eliminating orders.** In each coordinate set $y$ to the fraction of the way from its lower to its upper endpoint. Use weights $((1-y)^2,2y(1-y),y^2)$. They are nonnegative and sum to one. For values $f(0),f(w),f(1)$ with $0<w<1$, use coefficients
+$$
+ f(0),\quad \frac{f(w)-(1-w)^2 f(0)-w^2 f(1)}{2w(1-w)},\quad f(1).
+$$
+The weighted sum matches at three distinct points, hence matches the quadratic. Apply this operation in each coordinate with $w$ from its true estimate. Reconstructing the conditional values from the fill factors agreed exactly for all 5,022 scores at the original grid. There were 558 further exact checks at normalized coordinates $(1/4,3/4,1/2),(1/3,2/3,3/5),(7/8,5/8,1/8)$.
+
+At either report discard a triple if another has smaller coefficients throughout, or weakly smaller coefficients throughout and earlier tie priority. In the order maker, taker, mixed the numbers remaining at the lower and upper reports are respectively $(2,1),(3,3),(3,2)$ on Brief opportunity, $(4,4),(2,2),(5,5)$ on Patient sellers and $(2,2),(2,3),(3,2)$ on Changing access. Cross each pair of lists and settle all 78 plans, covering 2,174 calculator histories. Fourteen plans would violate the displayed results if the reports could use unrelated forecasts.
+
+* For Patient sellers, after silence, a near single or a two-share bid two ticks back, the waiting probabilities by type agree at both reports. This follows by checking the customer comparison for each cost and guard. Holding the bid fixed, the difference between the losses for two late sizes therefore scales by the positive report $H$. Neither the ordering nor the tie choice can change. This excludes two taker combinations and three mixed combinations.
+* For each remaining violation bisect the joint range in the order $R,V,T$, cycling as needed. For coefficients $(a,b,c)$ the two halves have triples $(a,(a+b)/2,m)$ and $(m,(b+c)/2,c)$ where $m=(a+2b+c)/4$, by substitution. Apply the same elimination at both reports in each half. Stop when every violating pair has lost at least one of its actions. The seven remaining Patient sellers mixed combinations disappear in 112 terminal boxes at depth at most twelve. The two Changing access combinations disappear in eleven boxes for maker and four for mixed at depths at most six and three. The comparisons use exact fractions and closed boxes, retaining any action that might win on a face.
+
+#### When does a second buying opportunity hurt?
+
+Allow the dealer to choose between bidding early and buying late **after observing the public report**, with $nk=0$. A late purchase still permits the same mixed-mode resale. This restriction removes no pure-mode action. On the 81 mixed cases, unrestricted H19 has smaller predicted exponential loss in 70 and ties in eleven. On actual settlement the advantage holds for both mean gain and expected exponential loss in 69 cases. Eleven still tie. One reverses on both measures. Independently choosing the seller's best role for each delay, type and guard, then replaying the dealer's actions, matched the calculator over 6,072 unrestricted and 5,820 restricted histories across all modes.
+
+The exception is Brief opportunity with half the estimated slope and both price moves estimated 50% high. Let $A=(2,2,0)$, $B=(2,2,1)$, $C=(1,2,0)$ and $D=(2,2,2)$ in discount, opening size and late size. The restricted dealer chooses $A,C$ in order of increasing appointment probability. With both opportunities H19 chooses $B,D$. At the lower report the extra ticket trades only with a customer who waited. At the higher report a late purchase option **changes the opening bid**. At $C$ every attending seller crosses. At $D$ some wait or withdraw. These are the [two seller populations](metrics.md#how-does-customer-choice-change-the-value-of-a-quote).
+
+| Policy | Forecast loss | Physical loss | Expected net tick-lots per hour |
+|---|---:|---:|---:|
+| Both opportunities | .82509800 | .76299561 | $368375409/67108864$ |
+| One opportunity | .83022559 | .74735413 | $47969/8192$ |
+
+**Which priority matters?** Vary the known chance $s$ of beating the outside buyer without changing the seller's guaranteed sale on appointment success. Every fixed-plan loss is affine in $s$ because the IOC either wins or misses. Write $d(s)$ for forecast loss of the first action minus that of the second. Each change occurs just above $-d(0)/(d(1)-d(0))$. At equality the first action wins by the triple order.
+
+| Report and change | $d(0)$ | $d(1)$ | Threshold |
+|---|---:|---:|---:|
+| $3/8$, $A$ to $B$ | −.000203438 | .001468949 | .1216452504 |
+| $5/8$, $C$ to $D$ | −.022027858 | .010951993 | .6679186675 |
+
+Checking all 21 triples at the endpoints and each exact switch proves the choices throughout by linearity. Under correct forecasts the restricted dealer chooses $C$ at both reports. H19 then changes from $C$ to $D$ only at the lower report, above .6288226034. With the mistaken forecasts and equally likely reports, the second opportunity helps between the two thresholds. Immediately above the second threshold it hurts. The physical advantage is negative there on the right and at $s=1$, so remains negative between them.
+
+**Which objective matters?** Above the second threshold let $(a_L,b_L)$ and $(a_H,b_H)$ be the reductions in physical exponential loss and the increases in mean gain from having both opportunities, conditional on the report. Each is affine in $s$. Both lower-report advantages are positive and both higher-report advantages negative. With higher-report probability $u$, the loss advantage vanishes at $u_L=a_L/(a_L-a_H)$ and the mean advantage at $u_Y=b_L/(b_L-b_H)$. At the preset priority $15/16$ the loss advantages are .0051817665 and −.0364647300. The cash advantages are $423675/4194304$ and $-27976039/33554432$. Thus at
+$$
+ 484200/4480777 \simeq .10806162 < u < u_L \simeq .12442263
+$$
+both opportunities improve exponential loss while cutting average earnings. At $u=1/2$ they cost .36636947 tick-lots per hour on average.
+
+This ordering persists from just above the second switch through priority one. Evaluate $b_La_H-a_Lb_H$ at the right limit, midpoint and one. The three coefficients in the preceding quadratic representation are .000571420, .000656796 and .000631236, rounded. All are positive, so $u_L>u_Y$ throughout. The conditional gains and their signs follow from the same endpoint test. Replaying 42 cases at the switches, at the prior thresholds and to either side verified 1,764 conditional scores and 1,860 settlement histories.
+
+**H20.** On Deep passive reach, mixed wins ten of the twenty additional comparisons, maker three and the two tie in seven. Maker alone now has the highest minimum Sharpe, .01563381 against .01549282 per square-root second for mixed. Both minima require a high reach slope estimate and low news. Maker's minimum occurs at the correct markout, mixed's at half markout. On Costly disposal taker wins twelve and mixed eight, with mixed keeping the best minimum. On Balanced transfers mixed wins ten and shares first place with maker ten times. Both retain the best minimum. Six taker policies stay flat. The other 174 cases have positive edge and variance. All 1,260 policy and rate checks passed. All 1,620 simulation comparisons were within 2.960 standard errors on the first run.
+
+#### When will the participation dealer stay flat?
+
+In [H20](../hard/H20-absorbing-sales-triggered-by-gross-turnover.md#4-policy), waiting at the opening need not mean staying flat. An outside pair of transfers can release a child to a dealer who did nothing earlier. Here is the exact test for **neither** purchase, covering all three forecast inputs from half to three halves of truth on Deep passive reach and Balanced transfers, taker mode. This calculation interpolates the loss factors between the implementation's discrete forecasts.
+
+Both presets have $g=d=1$. Immediate orders fill, so the slope estimate has no effect. Given opening quantity $Q>0$, sell all $Q$ at the next appointment. Indeed the [sale guard](../hard/H20-absorbing-sales-triggered-by-gross-turnover.md#how-reliable-must-the-disposal-appointment-be) holds since even the smallest estimated adverse move per lot is $1/2$. A larger sale preserves every previously feasible last quantity $K$, weakly lowers pressure $D$ and reduces final stock. The intermediate and final taker sale discounts are identical. The extra sale therefore saves at least half a tick per extra share in expected pressure cost, more than the possible extra ticket of $1/8$. For a fixed $K$ the independent news factor decreases with the final holding, further reducing expected exponential loss. Full disposal strictly improves every partial solution.
+
+Write $b=127/128$, $T=b^{-8\hat a}$ and $V=(b^{8\hat v}+b^{-8\hat v})/2$. After disposal $D=2+B-\mathbf1_{\{Q=2\}}$. An opening round trip costs $(Q+1)/4$ for $Q>0$, zero for $Q=0$. A final purchase of $k>0$ earns $k(j-5/4-\hat aD\pm\hat v)-1/4$ under the forecast. Its three possible loss factors are
+$$
+ F_0(D)=1,\qquad F_1(D)=b^{8j-12}T^D V,\qquad
+ F_2(D)=b^2(2-V^{-2})F_1(D)^2.
+$$
+Minimize over $0\le k\le B+\mathbf1_{\{Q>0\}}$ separately at each report, then weight by $1-u,u$ and multiply by the opening cost factor. Call the result $L_Q$.
+
+Set $Z=F_1(1)$ and
+$$
+ Z_*=\max\left\{\frac{b^6-u}{1-u},\frac{b^6}{1-u+uT}\right\}.
+$$
+**Stay flat exactly when $Z\ge Z_*$**, including equality. To see necessity, let the dealer buy two initially and at most one at the final fixing. To avoid improving on inactivity, $(1-u)\min(1,Z)+u\min(1,TZ)$ must reach $b^6$. As $T>1$, this requires both displayed bounds. If either bound fails, the unrestricted dealer can improve on inactivity.
+
+For sufficiency, $Z_*$ decreases weakly in $T$. At $\hat a=9/8$ even the maximum news estimate leaves $Z<Z_*$ in both markets. In the remaining range $TZ_*\ge b^6T/(1-u+uT)>.987$, using $T\ge b^{-9}$ and checking both $u$. Moreover $V\ge Z_*/(b^{8j-12}T)>1.0307$ by evaluating the lower bound at $\hat a=3/2$. Consequently $T^2Z>1$ and $b^2(2-V^{-2})TZ>1$. At $D=2,3$ buying two cannot beat buying one. Opening with one costs a factor $b^{-4}$ and the best continuation has factor at least .987, so $L_1>1$. With a two-share opening the previous inequality now gives $L_2\ge1$. Opening silence has $L_0=1$ and even on a transfer the dealer declines. The tie rule keeps the account flat.
+
+| Illustrative market | Least $\hat a$ allowing inactivity at highest news | Least $\hat v$ allowing inactivity at $\hat a=1.5$ | Actual mean just before stopping at that $\hat a$ |
+|---|---:|---:|---:|
+| Deep passive reach | 1.16247979 | 12.97240469 | $53/16$ |
+| Balanced transfers | 1.40499421 | 3.94092173 | $5/4$ |
+
+The price estimates are in ticks and the means in tick-lots per hour. Solve the monotone equality $Z=Z_*$ at the indicated endpoint. Immediately below the boundary in $V$, buy two, sell both, then buy one without transfers. After transfers buy one if $T\le(1-u)/(b^6-u)$ and none otherwise. The dividing estimate is 1.21754789 ticks on Deep passive reach, outside the box at 1.53704476 on Balanced transfers. The first market's mean if buying one after either report is $43/8$. In all three active schedules a positive physical gain in expectation disappears at the decision boundary.
+
+For verification enumerate all final quantities for each possible earlier purchase and sale, including holding through the second appointment. The 54 prescribed forecasts reproduced every taker choice and opening loss. From the first threshold in $T$ at maximum news to $b^{-12}$ take sixteen equal steps and check at each right endpoint. Add the interior transfer switch. Test $V$ at equality and $10^{-12}$ to either side at these 33 points. The combined 153 tests used 3,366 terminal scores and 612 physical settlement histories.
+
+#### Can a three-lot cap improve the objective?
+
+On Deep passive reach taker it can, even though the dealer never holds more than two lots. Compare a limit on cumulative purchases $Q+K\le3$ with a limit of one on the second purchase after a positive opening. Reoptimize the initial quantity for each. The distinction matters because buying just one initially can leave room for two later. The [earlier fourth-share test](#how-valuable-is-the-fourth-share) used correct estimates and a different service.
+
+Write a schedule as $(Q,K_0,K_1)$, with subscripts indicating the two transfer reports and full disposal as above. Its forecast loss is
+$$
+ L(Q,K_0,K_1)=b^{-2(Q+1)\mathbf1_{\{Q>0\}}}
+ \left[\tfrac58F_{K_0}(2-\mathbf1_{\{Q=2\}})+\tfrac38 F_{K_1}(3-\mathbf1_{\{Q=2\}})\right].
+$$
+Use the digits together as a schedule label. The next table gives the only schedules needed in the forecast range.
+
+| Schedule | Physical mean in tick-lots | Physical loss factor |
+|---|---:|---:|
+| 000 | 0 | 1 |
+| 210 | $53/16$ | .90011224 |
+| 211 | $43/8$ | .83096961 |
+| 112 | $205/32$ | .90148884 |
+| 212 | $241/32$ | .83857947 |
+
+There are two feasible schedules with $Q=0$ and six with each positive $Q$. For each omitted schedule subtract the loss of 211. To verify positivity put $T=(T_-+sT_+)/(1+s)$ and $V=(V_-+wV_+)/(1+w)$, using the transformed endpoints for $\hat a$ from .5 to 1.5 and $\hat v$ from 4.5 to 13.5. Multiply by $(1+s)^6(1+w)^2$. In expanding a power $T^i$ use $(T_-+sT_+)^i(1+s)^{6-i}$ and likewise for $V$ with degree two. All $9\times7\times3$ coefficients exceed .0018911471. The lower bound survives division by the positive factors and passage to either upper face, since the leading coefficients there are positive too. The calculator checked 378 schedule prices and settled the fourteen schedules on 56 histories.
+
+Let $V_F$ solve $L(212)=L(211)$ and $V_3$ solve $L(112)=L(211)$, taking the unique positive root in each case. The first equation reduces to
+$$
+ b^{62}T^2(2V_F^2-1)=V_F.
+$$
+Each difference is quadratic with positive leading coefficient and negative constant. For $V\ge1$, 212 beats 112 because with either final quantity the extra half tick or more saved per share on pressure outweighs the quarter tick of extra opening cost. Hence $V_3<V_F$. The first root decreases in $T$ because $(2V^2-1)/V$ increases. At $T=b^{-4}$ the root is below 1.186. For $V\le V_F$, even $b^{54}T^2V<.938$, so 211 beats 000 and 210. Above $V_F$ the three menus agree, since both 112 and 212 are then worse than 211.
+
+* Below $V_F$ full access selects 212. At equality it selects 211 by the smaller late quantity. Limiting a repeat to one selects 211 throughout this region including equality. It lowers physical loss precisely below $V_F$, giving up $69/32$ in hourly mean.
+* With three cumulative purchases, the dealer chooses 112 through $V_3$, winning the tie with its smaller opening. From there through $V_F$ it chooses 211. Thus the cumulative limit improves physical loss only for $V_3<V<V_F$. Below that interval the smaller opening gives less protection against aggregate pressure.
+
+| Forecast response $\hat a$ | News ticks at $V_3$ | News ticks at $V_F$ |
+|---:|---:|---:|
+| .5 | 8.51604859 | 9.56213933 |
+| 1 | 5.67495341 | 8.66455457 |
+| 1.5 | No real news level | 7.73250103 |
+
+Use 80 bisections on $[0,1.186]$ for each quadratic. At the last response $V_3<1$ while $V\ge1$. All 81 reoptimized schedules on the three menus at 27 forecasts matched the independent comparison on 324 calculator histories. Limiting the repeat to one improves loss in twelve of those 27 forecasts. The cumulative limit improves it in six. The forecasts with different reach slopes repeat the same taker decision.
+
+#### Why can a more pessimistic forecast help on Costly disposal?
+
+A higher adverse estimate also makes selling the existing stock look more attractive relative to holding it. It can **authorize a sale** that the correct forecast excludes. In the following comparisons only the estimate of the adverse response changes, from two to three. Keep the actual price response at two and the other forecasts correct. Each case buys two if the opening order fills. The entries under sale give the distances on a two-lot order for $B=0,1$ respectively. A dash means no order.
+
+| Mode | Sale at two | Sale at three | Mean hourly gain at two and three | Physical loss at two and three |
+|---|---|---|---|---|
+| Maker | —, 1 | 1, 1 | 7.39500, 7.62602 | .73401800, .72310225 |
+| Taker | —, 0 | 0, 0 | 16.28125, 18.71875 | .46037507, .35432080 |
+| Mixed | —, 1 | 1, 0 | 13.80463, 19.58588 | .55284460, .35907494 |
+
+Take the taker case. On no transfers the forecast margin on selling two before any repeat business is $2(2\hat a+1-6)-1/8$. It rises from $-17/8$ to $15/8$. Physically the dealer sacrifices two tick-lots by selling instead of retaining both shares, counting the saved close ticket. The sale releases another lot. Buying and closing it contributes $12-1/4-1-2-1/4=17/2$ in expectation. The net gain is $13/2$ with probability $3/8$, adding $39/16$ per hour. With transfers the orders are unchanged. The original standalone condition would still reject this no-transfer sale under the physical law.
+
+**Isolate the two effects.** Use a separate response $A$ in the guard alone. A sale at discount improvement $i$ for $n>0$ enters the menu exactly at
+$$
+ A=\frac{6-i-\mathbf1_{\rm taker}+1/(8n)}{2+B}.
+$$
+Hold all forecast prices at truth as $A$ rises from two to three. Recompute the last purchase, permissible sales and opening optimum. Each menu stays fixed until the next threshold. Compare at the left endpoint of each interval, at an interior point and at three. The orders and settlement probabilities are constant within each such interval because $A$ enters only the guard.
+
+* At $97/48$, mixed switches to an immediate double sale after transfers.
+* At $65/32$, maker and mixed add a two-tick double sale without transfers.
+* At $81/32$, those two sales move to one tick and taker adds an immediate double without transfers.
+
+These are all changes to the settled laws. Counting separately by mode, the calculation used 18 distinct thresholds or endpoints. The final column of the table is reproduced exactly by changing only the guard. Conversely, keep the guard at two and use three only for pricing. All three modes retain their original physical scores. Over all 243 H20 combinations of market, mode and forecast, there were 25 strict improvements in both cash and physical objective over the correctly informed dealer, all on Costly disposal with a high adverse estimate. In every one the guard change alone reproduced the improved loss. With the original guard no improvement survived. The three calculations per combination settled 8,048 histories. An operator imposing a standalone sale condition independently of the forecast must enforce that separate condition before using this comparison.
+
+#### Can the transfer report itself make the dealer worse off?
+
+In the [comparison at correct estimates](#does-hiding-the-transfer-count-require-the-same-sale-on-every-history) the dealer benefits from conditioning its sale on outside transfers. Under a mistaken forecast the flexibility can cost money. On Deep passive reach mixed, set the slope estimate 50% high and both price estimates 50% low. Compare to a dealer required to send the same sale after a given opening fill at either report. Keep the sale guard for both. An immediate sale cannot serve as the common order because it fails the guard without transfers.
+
+Both dealers bid for two at distance two. After filling, H20 offers both at distance two without transfers and sells immediately with transfers. The other dealer offers both at distance two or both at one, according to the prior $u$. After selling, both bid for one at distance one without transfers or take two with transfers. After an opening miss they bid for one at distance two only if transfers occurred. A missed sale leaves no room for another purchase.
+
+| Conditional loss under forecast | Without transfers | With transfers |
+|---|---:|---:|
+| H20 | .5846878252 | .4173030168 |
+| Common sale two ticks away | .5846878252 | .4557765952 |
+| Common sale one tick away | .5867515664 | .4341035365 |
+
+All combinations of an opening and a common sale after a fill give 25 lines after optimizing subsequent decisions. Weight the columns by $1-u,u$. The two common orders tie at $u_0\simeq .0869426905$. Compare with all other lines at zero, $u_0$ and one to prove optimality on both intervals. The nearer common sale wins from equality. H20 has lower forecast loss for $0<u<1$.
+
+Now settle under physical reach and prices. Subtract the common dealer's result from H20's. Against the farther sale both differences are zero without transfers. With transfers the loss difference is −.02139387 and the cash difference is −1.27775769. Against the nearer sale the loss differences without and with transfers are .00901311 and −.00578233, and the cash differences .93637331 and −.71162189. Each pair $(d_0,d_1)$ has zero average at $d_0/(d_0-d_1)$. Thus the common rule has smaller loss for $u_0\le u<.60918166$, and earns more as well for $.56818934<u<.60918166$. At $u=3/8$ the informed dealer earns .31837511 more on average but increases loss by .00346482. The endpoint calculations settled 348 histories. Reoptimizing at the three switches, to either side by $10^{-7}$ and at the preset checked both dealers on 330 more histories including the two endpoint plans for each.
+
 ### Cross-checking cash and holdings
 
-A separate calculation replayed the bound decisions on the settlement histories for all 630 active control and forecast cases. It used the same market primitives. It reconstructed inventory by time between actual fills and releases, checked instantaneous maxima separately and recovered both regressions from paid wealth and price changes. At an independent renewal, separate any bounded change on the opening stock before calculating the continuing variance, then restore it in the finite regression. With memory across visits, solve for the stationary probabilities and accumulate the variance of the centered gain plus the change in conditional continuation value. H05 includes time in transit even before receipt is reported.
+A separate calculation replayed the bound decisions on the settlement histories for the 630 active control and forecast cases of H01–H10. It used the same market primitives. It reconstructed inventory by time between actual fills and releases, checked instantaneous maxima separately and recovered both regressions from paid wealth and price changes. At an independent renewal, separate any bounded change on the opening stock before calculating the continuing variance, then restore it in the finite regression. With memory across visits, solve for the stationary probabilities and accumulate the variance of the centered gain plus the change in conditional continuation value. H05 includes time in transit even before receipt is reported.
 
 The checks of mean, variance, inventory, relaxation and the two regression entries agreed at the displayed precision, including cases without an identified relaxation regression. In H01–H05 the largest relative difference on the nonzero printed quantities checked was below $4.38\cdot10^{-8}$. All 5,670 H04 conditional choices had a unique minimizing order. For H06–H10 the maximum difference in calendar probability before rounding was below $2.49\cdot10^{-14}$. Repricing the two capacity choices also reproduced their 315 pairs of hourly gains. These are checks on the passage from executed orders to the reported statistics. A fault common to both uses of a market primitive could survive them.
 
 ### What remains exposed without a customer
 
-On the eight ordinary presets none of the scheduled services is available. All 324 calls over the declared observation states gave no order. The checking calculation covered all 240 market and mode combinations, both return horizons and the 150 headline values on Common. These cases divide into two groups.
+On the eight ordinary presets none of the scheduled services is available. All 585 calls over the declared observation states gave no order. The checking calculation covered all 480 market and mode combinations, both return horizons and the 300 headline values on Common. These cases divide into two groups.
 
-* H01, H02, H06, H08, H09 and H10 start flat. Wealth stays constant on all 144 cases. Strict loss is impossible. The buffer scale is zero and volatility-adjusted performance is undefined.
-* H03, H04, H05 and H07 keep shares. In these 96 cases gain is $Q(S_T-S_0)$, with fixed share count $Q$. The symmetric starting law and positive diffusion give zero mean, positive variance and strict loss probability one half. The slope on the underlying is $Q$, curvature zero and the continuing buffer scale unbounded. On Common use the fair mixture of the eight sign states for the funded account. The all-positive start in the finite simulation tests a **conditional** law. In particular, for shares of A, averaging the initial direction eliminates a transient mean of about .00005 in one-day ROI that would be present from the positive sign.
+* H01, H02, H06, H08–H11 and H13–H20 start flat. Wealth stays constant in all 360 cases. Strict loss is impossible. The buffer scale is zero and volatility-adjusted performance is undefined.
+* H03, H04, H05, H07 and [H12](../hard/H12-quoting-through-a-race-to-empty-either-touch.md#7-profile) keep shares. In these 120 cases gain is $Q(S_T-S_0)$, with fixed share count $Q$. The symmetric starting law and positive diffusion give zero mean, positive variance and strict loss probability one half. The slope on the underlying is $Q$, curvature zero and the continuing buffer scale unbounded. On Common use the fair mixture of the eight sign states for the funded account. The all-positive start in the finite simulation tests a **conditional** law. In particular, for shares of A, averaging the initial direction eliminates a transient mean of about .00005 in one-day ROI that would be present from the positive sign.
 
-With mark one initially and committed capital $C$, a negative final price is equivalent to ROI below $-Q/C$. This boundary is $-1/2$ for [two A wallets](metrics.md#marking-two-holdings-of-the-same-share) and [one A wallet](metrics.md#one-local-wallet-without-a-scheduled-customer). It is $-5/11$ for [B with perpetual collateral](metrics.md#what-remains-exposed-when-the-customer-sessions-are-absent). In all four strategies the 1% and 5% quantiles and the average of the worst 5% fall below the boundary on Toxic flow at both horizons and on Jump-prone and Slow block at 30 days. These arithmetic tails cannot determine a physical spot loss limit.
+With mark one initially and committed capital $C$, a negative final price is equivalent to ROI below $-Q/C$. This boundary is $-1/2$ for [two A wallets](metrics.md#marking-two-holdings-of-the-same-share) and [one A wallet](metrics.md#one-local-wallet-without-a-scheduled-customer). It is $-5/11$ for [B with perpetual collateral](metrics.md#what-remains-exposed-when-the-customer-sessions-are-absent). H12 funds three A1 shares and three units of cash on the ordinary presets, just as H04 does. Its separate queue mandate starts with two shares. In all five strategies the 1% and 5% quantiles and the average of the worst 5% fall below the boundary on Toxic flow at both horizons and on Jump-prone and Slow block at 30 days. These arithmetic tails cannot determine a physical spot loss limit.
 
-**A 5% quantile can miss the problem.** On Rebate venue at 30 days the H03 and H05 tables give a 5% quantile of $-.47333920$. Yet the 1% quantile is $-.66945282$ and the mean below the 5% cut is $-.59358616$. The two wallets hold the same stock. Two independent streams of informed orders can move its single mark. The probability of a negative final price is about 4.114% here, against .800% with the single stream in H04 and H07. Assigning a second independent price to the second holding would change this comparison. Imposing a price floor would also require a new law.
+**A 5% quantile can miss the problem.** On Rebate venue at 30 days the H03 and H05 tables give a 5% quantile of $-.47333920$. Yet the 1% quantile is $-.66945282$ and the mean below the 5% cut is $-.59358616$. The two wallets hold the same stock. Two independent streams of informed orders can move its single mark. The probability of a negative final price is about 4.114% here, against .800% with the single stream in H04, H07 and H12. Assigning a second independent price to the second holding would change this comparison. Imposing a price floor would also require a new law.
 
-To reproduce the probability use the [sine integral and error bounds](metrics.md#what-does-the-cash-allocator-hold-without-a-resale-appointment). At this horizon the standard deviations of the price move are .57549482 and .41513413 for two streams and one respectively. Evaluate the standardized CDF at minus the reciprocal of each. With cutoff $12/\sqrt{\eta}$, where $\eta$ is the fraction of variance from diffusion, the two probabilities round to .04113756524 and .00800121812 at both 131,072 and 262,144 equal subintervals. At the finer resolution the quadrature errors are below $5.64\cdot10^{-12}$ and $1.11\cdot10^{-12}$ respectively. The common truncation bound is below $1.19\cdot10^{-34}$, excluding roundoff. Across the 192 funded return entries with shares, direct inversion differed from the published 960 quantiles by less than .000182 standard deviations and from the 192 signed shortfalls by less than .000160.
+To reproduce the probability use the [sine integral and error bounds](metrics.md#what-does-the-cash-allocator-hold-without-a-resale-appointment). At this horizon the standard deviations of the price move are .57549482 and .41513413 for two streams and one respectively. Evaluate the standardized CDF at minus the reciprocal of each. With cutoff $12/\sqrt{\eta}$, where $\eta$ is the fraction of variance from diffusion, the two probabilities round to .04113756524 and .00800121812 at both 131,072 and 262,144 equal subintervals. At the finer resolution the quadrature errors are below $5.64\cdot10^{-12}$ and $1.11\cdot10^{-12}$ respectively. The common truncation bound is below $1.19\cdot10^{-34}$, excluding roundoff. Across the 240 funded return entries with shares, direct inversion differed from the 1,200 published quantiles by less than .000182 standard deviations and from the 240 signed shortfalls by less than .000160.
 
 ## Individual checks before the tier audit
 
-Take one completed check per draft, including the last wording review when available. These are historical results. The tier check below tests the edited implementations. The draft checks covered 338 distinct formula families within entries at 2,908 parameter points under the $10^{-6}$ relative test with exact agreement required at zero. The 5,420 additional certificate comparisons tested such details as optimal actions, probability mass and the derivatives of the cash transform. The H08 wording review repeated an identical list of formula checks. Count its 37 families and 291 points once.
+The following historical counts cover one completed draft check for each of H01–H10, including the last wording review when available. These are historical results. The tier check below tests the edited implementations. The draft checks covered 338 distinct formula families within entries at 2,908 parameter points under the $10^{-6}$ relative test with exact agreement required at zero. The 5,420 additional certificate comparisons tested such details as optimal actions, probability mass and the derivatives of the cash transform. The H08 wording review repeated an identical list of formula checks. Count its 37 families and 291 points once.
 
 For each strategy the checker ran 33 baseline simulations, repeated the nine active controls in the forecast test and ran 54 changed forecasts. Each simulation tested mean wealth and the finite transform at four negative and four positive tilts. The second copies of the controls used the same seeds, path counts, estimates, targets and standard errors. In total, the 960 trials used 100,672,512 path draws including 11,796,480 on those repeats. Several markets and modes share random draws. This count describes computational work.
 
@@ -1077,6 +2115,23 @@ The ten successful runs timed 705,424 ordinary calls and 4,911,088 calls with fi
 The checker kept the elapsed limit throughout. Newer checks time each group before the numerical workers start. In each worker they reconstruct the same input and order sequence and verify its digest. Earlier [H07 testing](metrics.md#timing-the-customer-decisions) also caught a fee calculation that rejected the changed market while freezing the policy. The corrected comparison rebuilds the admissible observations at that fee while preserving the order choices.
 
 A live dispatcher must compute the last safe send time, reserve for any order already sent and withhold a decision that misses the earlier of this time and the 10 ms deadline. If a required reduction can no longer execute, leave the exposure in the account and reconcile it. The model's scheduled close can no longer price that path. Neither fast processor times nor a successful run on the development host guarantees service on a particular AWS instance.
+
+### H09 on a missed opening or reduction
+
+Four additional individual checks on [Costly second lot](../hard/H09-online-insurance-against-a-changing-exit-depth-predictor.md#5-algorithm) each stopped at one late decision while the Common comparison was being recomputed. Each input below is the zero-based index in its own timing group. The deadline is 10 ms elapsed. The separate thread measurements do not identify the cause of a delay.
+
+| Mode and forecast | Input | Receipt second | Elapsed / thread ms | Intended response |
+|---|---:|---:|---:|---|
+| Maker, high volatility | 81 | 2232 | 11.288792 / .042000 | Buy one to reduce a short at 8197, fee-inclusive cap 8197.125, expiry 2262. |
+| Taker, control | 2123 | 2532 | 13.814875 / .043250 | With forecast $673/1184$ buy one at 8184, fee-inclusive cap 8184.125. |
+| Taker, high markout | 732 | 2172 | 14.043250 / .026084 | With forecast $29371/46592$ sell one at 8200, fee-inclusive floor 8199.875. |
+| Taker, low volatility | 851 | 1572 | 16.065708 / .042667 | Reject the invalid zero mark. One lot is still long in the supplied statement. |
+
+If the first buy never leaves, the short remains open. On a one-lot opening the scheduled second reduction requires a zero position after the first. Sending a replacement then would violate the stated reconciliation test. Stop and preserve the actual position. With a confirmed unsent opening in either of the next two cases, retain the public evidence for scoring. Missing that ticket earns no customer concession and costs no entry message. A missing response alone leaves the instruction unresolved.
+
+Between the second and third checks the implementation replaced two generator expressions per record with explicit integer updates of the four expert weights. Both implementations agreed with all 170 conditional probabilities and returned identical orders on 8,448 test inputs and 392,688 additional calls across both order caps and the 27 forecasts. All 180 additional simulation and certificate records agreed exactly. The shorter update does not guarantee a timely callback. It does not enter the reduction or invalid-mark branches.
+
+A fresh individual H09 check after the code change timed 135,168 ordinary decisions and 943,488 with fixed forecasts. All 1,078,656 calls met the 10 ms limit, with the longest at most 9.335 ms. The 96 finite-horizon records matched the earlier accepted run, including the seeds, targets, estimates and standard errors. All 864 comparisons passed on the first attempt. The largest discrepancy was below 2.102 standard errors. The check also passed 756 certificate comparisons and 297 formula comparisons across 36 claims. This run and the four earlier misses measure different executions on the same host.
 
 ### Which histories did the timing checks exercise?
 

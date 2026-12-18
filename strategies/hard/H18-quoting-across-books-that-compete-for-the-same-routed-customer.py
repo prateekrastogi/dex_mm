@@ -329,8 +329,12 @@ def certificate(fw, module, cases, env, mode, estimates, algorithm):
     target = _summary(rows)
     yield "cash cumulants", max(abs(float(x/PERIOD)-y) for x, y in zip(target, rates)), 0
     size = max(float(abs(sum(r.cash))) for r in rows)
-    ref = fw.check_cauchy_derivatives(k, (.16/size, .24/size))
-    yield "relative two radii", float(np.max(np.abs(ref-rates)/np.abs(rates))), 1.e-6
+    if size:
+        ref = fw.check_cauchy_derivatives(k, (.16/size, .24/size))
+        yield "relative two radii", float(np.max(np.abs(ref-rates)/np.abs(rates))), 1.e-6
+    else:
+        # The joint forecast can suppress both orders at both tolls.
+        yield "constant cash", max(abs(rates)), 0
     yield "boundary redraw", abs(k.relaxation()), 0
 
 

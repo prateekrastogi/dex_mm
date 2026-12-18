@@ -51,14 +51,19 @@ def forecast(env, estimates):
 
 def prediction(history, cue):
     """Unnormalized integer path weights. No entry, fill or private report enters a score."""
-    weights = (1, 1, 1, 1)
+    low = high = thin = variation = 1
     for record in history:
         b, y = divmod(record, 2)
-        hits = tuple(w*(7 if bit == y else 1) for w, bit in zip(weights, (0, 1, b, 1-b)))
-        total = sum(hits)
-        weights = tuple(total+12*h for h in hits)
-    active = weights[1]+weights[3-cue]
-    return Fraction(sum(weights)+6*active, 8*sum(weights))
+        low *= 1 if y else 7
+        high *= 7 if y else 1
+        thin *= 7 if b == y else 1
+        variation *= 1 if b == y else 7
+        total = low + high + thin + variation
+        low, high = total + 12*low, total + 12*high
+        thin, variation = total + 12*thin, total + 12*variation
+    active = high + (thin if cue else variation)
+    total = low + high + thin + variation
+    return Fraction(total + 6*active, 8*total)
 
 
 def menu(env, mode, estimates, clip):
@@ -350,7 +355,9 @@ def certificate(fw, module, cases, env, mode, estimates, algorithm):
     rates = k.cumulants()
     ref = np.asarray(fw.check_cauchy_derivatives(k, (.004, .006)))
     yield "central moments", max(abs(float(x/3600)-y) for x,y in zip(_summary(rows), rates)), 0
-    yield "two radii", float(np.max(abs(ref-rates)/np.abs(rates))), 1.e-6
+    # A forecast can suppress every order. At zero only absolute error is defined.
+    scale = np.where(rates == 0, 1., np.abs(rates))
+    yield "two radii", float(np.max(abs(ref-rates)/scale)), 1.e-6
     yield "renewal", abs(k.relaxation()), 0
 
 
