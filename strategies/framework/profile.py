@@ -852,7 +852,7 @@ class Market:
         if isinstance(self.customer_demand, (DeliverySession, CarrySession, ClientSession,
                                              PairSession, ExitScoreSession, ImpactSession,
                                              CompetitionSession, RaceSession, PremiumSession,
-                                             _TwoLevelCustomer)):
+                                             _TwoLevelCustomer, InterestSession)):
             # A replacement market is a cache key too. Enforce the physical grid
             # before a Boolean or float can compare equal to an admitted count.
             news, adverse = _count(self.news_move), _count(self.informed_move)
@@ -860,7 +860,7 @@ class Market:
                 if news % 2 or 3*news+2*adverse > 32:
                     raise ValueError("the repurchase mark must be on the bounded tick grid")
             elif isinstance(self.customer_demand, (ImpactSession, RaceSession, PremiumSession,
-                                                   _TwoLevelCustomer)):
+                                                   _TwoLevelCustomer, InterestSession)):
                 if not 1 <= news <= 32 or not 1 <= adverse <= 32:
                     raise ValueError("expected whole-tick revisions between one and 32")
             elif isinstance(self.customer_demand, (PairSession, ExitScoreSession, CompetitionSession)):
@@ -16941,14 +16941,12 @@ class InterestSession(_ScheduledFIFO):
 
 def interest_preset(name, *, news, adverse, fee=.125, cost=.125, **inputs):
     law = InterestSession(**inputs)
-    v, a = _count(news), _count(adverse)
-    if (not 1 <= min(v, a) <= max(v, a) <= 32 or
-            any(not _reported_number(z) or not 0 <= z <= 16 or (8*_band_number(z)) % 1
-                for z in (fee, cost)) or cost > .75):
-        raise ValueError("expected whole shocks and charges in eighths within the funded range")
+    if (any(not _reported_number(z) or not 0 <= z <= 16 or (8*_band_number(z)) % 1
+            for z in (fee, cost)) or cost > .75):
+        raise ValueError("expected charges in eighths within the funded range")
     base = _inventory_service_market(maker=fee, taker=fee, message=cost, decision=3600.)
     return replace(base, name=name, customer_demand=law, half_spread=1.5, size_benchmark=2.,
-                   kappa=-log(float(law.reach)), informed_move=a, news_move=v,
+                   kappa=-log(float(law.reach)), informed_move=adverse, news_move=news,
                    informed_probability=1., size_at_depth=2, size_law=((2, 1.),),
                    dislocation=0., signal_rate=0., reversion=0., max_orders=1, max_messages=1,
                    snapshot_interval=60., message_window=60., observation_delay=12., effect_delay=12.,
@@ -16970,6 +16968,7 @@ class InterestWindow(NamedTuple):
     touch: Touch
     pending: tuple = ()
     secured: bool = False
+    omitted: bool = False  # The journal proves the second instruction was never sent.
 
 
 class InterestVisit(NamedTuple):

@@ -4188,6 +4188,88 @@ Hold fixed the two mixed openings in the Rising margin example and consider outs
 
 A separate test expanded the first receipts and priced every subsequent order through the [shared matcher](profile.py), including reductions at the two new endpoints. Across the three services and three modes, five independent outside laws and four additional dependent cases on Rising margin mixed gave 506 opening scores and 36,640 settlement histories. Summing over the actual reports reproduced the joint order, inventory and cash law under the effective probability in every case. The published implementation accepts only the original calendar. Suspend and reconcile if unrelated trades can change interest. A refusal leaves all outstanding exposure on the account.
 
+### Can H17 close if the second order never left?
+
+Yes, after the dealer has reconciled the first fill, the scheduled margin update, the absence of a second transmission and the final mark. The [interest policy](../hard/H17-reserving-initial-margin-for-changes-in-open-interest.md#5-algorithm) already stores each funded second decision. Undo the last variation transfer in the closing statement. On a certified omission the resulting key must identify a positive second instruction in that table. An ordinary close must instead match a possible settlement. This distinction also covers rejection of a ticket that was transmitted and charged but never filled.
+
+Consider [Reliable contact](#why-did-h17-need-a-close-absent-from-its-ordinary-timing-group) with the same half-slope forecast and opening purchase at 8185. The account has 32,821 eighths. If the second bid at 8177 never left, a closing mark of 8189 subtracts 24 eighths on one contract. The pre-close account is 32,797. A sent miss costs two more eighths, leaving 32,795. In either case post to sell the one lot at 8189. After the three eighths for fee and submission, the gains are $13/4$ and $3$ respectively. The ordinary receipt check by itself would refuse the first report.
+
+**When the initial requirement exceeds equity.** On Volatile close mixed at ten, buy two at 8187 and let the seller create contracts. The new count is twelve, and a second customer offers the opposite side. The probability including both possible opening directions is $(1/2)(11025/16384)(7/8)(1/2)=77175/524288$. Initial margin for two is $2(8192)(7/15)$, above equity of $32845/8$. Maintenance is only $2(8192)/10$. The account can reduce. When long, the second instruction sells one at 8203. With the other sign reflect the order around par.
+
+| Second decision and result | Contracts outstanding | Residual in first direction | Gains for negative and positive news |
+|---|---:|---:|---|
+| Unsent | 12 | 2 | $-27/4,\ 85/4$ |
+| Sent but missed | 12 | 2 | $-55/8,\ 169/8$ |
+| Sent and filled | 11 | 1 | $97/8,\ 209/8$ |
+
+The first fill contributes $2(5-1/8)-1/8$. Each actual transmission consumes $1/8$, the second fill adds $11-1/8$, and each remaining lot adds $-1+7\xi-1/8$ before the closing ticket. Sending with hit probability $15/16$ changes the conditional mean from $29/4$ to $147/8$, variance from $196$ to $533/8$ and loss probability from $1/2$ to $1/32$. The score rises from $9/8$ to $8477/512$ after charging $49q^2/32$. The margin requirement never enters earnings.
+
+For a long with negative news, the first two rows require two sales at 8184 with equity of 32,717 and 32,716 eighths respectively. With a repeated customer the same 32,717 can occur because no expansion was allowed. In that case reject an asserted omission. There was no authorized second order to withhold. With a zero message charge an actual miss and an omission can give precisely the same equity and count. At certain execution only the omission can explain a nonfill.
+
+Across 1,458 plans, settlement at absolute prices and the [shared calculator](profile.py) agreed on 24,512 histories with the second appointment removed. The plans include both caps, all 27 joint forecasts at the stated costs, single errors at zero and maximum submission costs, and probability endpoints. The revised callback preserved 43,928 ordinary terminal decisions and accepted all 8,568 required closes following an omitted second order. The ordinary check alone would have refused 7,232, including all 5,120 cases on the three published schedules. Of the required closes, 5,536 followed withheld reductions and 3,032 withheld expansions. Checks rejected 68,544 malformed flags, 59,976 inconsistent statements and 12,256 premature flags.
+
+### How reliable must the second H17 appointment be?
+
+Let $s$ be the probability that the second appointment is available. Assume independence from both customers, initial stock and news, with availability unknown when the first choice is made. A missed appointment incurs no submission cost and leaves the final close intact. A dispatched ticket still faces its usual fill risk. At the second date the conditional value of attempting an order instead of waiting is multiplied by $s$ before availability is known. The ranking of the choices when the appointment is available is unchanged.
+
+For a positive first action $(i,n)$ write $Q_Z(i,n)$ for the [ordinary opening score](../hard/H17-reserving-initial-margin-for-changes-in-open-interest.md#4-policy). The score without the second appointment is
+$$
+ B(i,n)=-c+H_i\{n(g+i-2f-a-t)-c-v^2n^2/32\}.
+$$
+The missed first ticket costs its submission. A first fill requires the closing ticket, both execution fees, the terminal concession and exposure through news. Put $B(-1,0)=0$. Every choice has score $B+s(Q_Z-B)$. Evaluate the two endpoints with the same first instruction and the appropriate second decision. This reproduced 90 lines on 5,256 conditional histories. Comparing each candidate with the selected line at both ends of every interval between crossings gave 952 inequalities. The 18 combinations of market, mode and initial count have twelve changes of optimal first action.
+
+On Volatile close maker at ten the alternatives are as follows. Near and far indicate one and two ticks inside the contra touch.
+
+| Opening | $B$ | $Q_{10}-B$ |
+|---|---:|---:|
+| Skip | 0 | $71651/8192$ |
+| Near one | $6851/8192$ | $233383421/33554432$ |
+| Near two | $-803/1024$ | $32713837/4194304$ |
+| Far one | $673139/524288$ | $15838025069/2147483648$ |
+| Far two | $46933/65536$ | $2153257693/268435456$ |
+
+Equating the last two lines gives $s_1=110592/125899$. Equating the last with skipping gives $s_2=192237568/194602275$. Far one wins through $s_1$, far two on $(s_1,s_2)$ and waiting from $s_2$ onward. The two near lines trail at all four endpoints. An unreliable appointment leaves a larger opening exposed to both units of news. At intermediate reliability, selling one lot to an opposite customer can cut that exposure. At very high reliability, keeping the whole allowance for a richer customer wins. At eight the far single can be followed by either direction and wins throughout. In mixed at ten the ability to reduce immediately moves the first switch to $110592/132019$ and eliminates the switch to waiting. These are one-hour objective comparisons under specified availability, independent of the measured callback delays.
+
+### Can higher forecast risk make H17 take a worse price?
+
+On Volatile close mixed hold the slope and markdown fixed and write $T=\hat v^2$. From 80 to 100 the opening is a far single at either count. With a first fill and $e=-1$, selling the lot now avoids the last ticket and exposure to news. For an initial purchase, the opposing IOC sells at 8203 and the near post at 8204. The respective improvements over waiting, before the common $1/8$ submission charge, are
+$$
+ (15/16)(97/8+T/32),\qquad (225/256)(105/8+T/32).
+$$
+The immediate concession is eleven. The two alternatives pay the same fee as the avoided close and save an expected one tick of markdown plus the ticket. A far offer gains one more tick than the near post on a fill but multiplies its hit probability by $49/64$, leaving it behind throughout. Near minus immediate is $15(92-T)/8192$. Take at equality. The estimate 9.591663 gives the near post. Widening its binary32 representation before publication gives 9.591663360595703 and the IOC.
+
+The changed branch has probability $(11025/16384)/2$. A completed reduction at level $j$ earns $31/2+j$, and a miss leaves $27/8+7\xi$ at physical volatility seven. Switching from near to immediate lowers conditional mean by $345/2048$ but lowers the variance penalty by only $735/8192$. The true score falls by $645/8192$. The chance of a conditional loss also falls, from $31/512$ to $1/32$.
+
+**When the opening disappears.** Hold volatility seven and vary $\hat a$ from 1 to $3/2$. After a first miss, post near on either second side. After one fill use the near price if eligible. After two, take only the opposing side. Substituting those choices into the opening recursion gives
+$$
+\begin{aligned}
+ Q_8(2,1)&=730688309/67108864-(11025/16384)\hat a,\\
+ Q_{10}(2,2)&=1315262293/134217728-(540225/524288)\hat a,\\
+ Q_{10}(-1,0)&=71651/8192 .
+\end{aligned}
+$$
+The slopes are minus expected residual lots in the first direction. Conditional on filling two, the expected residual is $2-(1/2)(15/16)=49/32$. A flat account anticipating equally likely second sides has zero expected signed exposure. At eight post the far single throughout the interval. At ten post two far lots below $141332309/138297600$, then skip. Estimates 1.0219433 and 1.0219433307647705 give opposite actions.
+
+At ten the far bid fills with probability $11025/16384$. Following that fill a repeated side leaves $29/4+14\xi$. On the opposite side the reduction earns $153/8+7\xi$ if filled and $57/8+14\xi$ if missed. Hence the loss probability after the purchase is $17/64$. A missed first purchase costs an extra $1/8$ relative to skipping but leaves the same second choice, with loss probability $31/256$. Including the unaffected eight-contract starts, skipping reduces physical mean by $60048371/67108864$, the variance charge by $237158775/268435456$, the objective by $3034709/268435456$ and strict loss probability by $407925/8388608$ per hour.
+
+For both comparisons, the candidate scores after a first receipt are affine in $\hat a$ or $T$. Split at each change of maximizing second action and substitute the winners before comparing all opening lines. Checking both endpoints of each segment certifies the choices between them. With the [integer cash recursion](#can-a-late-h16-bid-raise-hourly-loss-risk-and-lower-daily-loss-risk), the new action in each example lowered unconditional loss probability at each horizon from one through 24 hours. At 24 hours the reduction switch gives $6.992\cdot10^{-11}$ versus $1.871\cdot10^{-10}$, and skipping at ten gives $1.363\cdot10^{-14}$ versus $6.173\cdot10^{-9}$. All probabilities are under the hourly renewal assumptions.
+
+For both forecast axes separately, leave the other inputs unchanged and the cap at two. Across three modes and three markets the selected policy on reachable reports changed 104 times as the estimate varied strictly between 0 and 32. Round each switching estimate to binary16 and binary32. Compare the published decimal before and after widening that number to binary64. At 31 switches one or both pairs straddled the threshold strictly. There were 40 such pairs including nine within the one-input 50% bands. The previous lookup reused the first result for the second number in both orders in all 40 cases. Normalizing forecasts before lookup passed all 80 comparisons against separate exact maximizations.
+
+### Which H17 deadlines affected a position?
+
+Three calls exceeded 10 ms on Rising margin during these changes. Two required closing orders. The first two calls preceded the removal of a repeated conversion of the physical tick counts. All 8,270 nominal inputs returned the same decisions after that change.
+
+| Mode and estimates | Input, repeat | Elapsed and thread ms | Result |
+|---|---|---|---|
+| Mixed, nominal | 782, 9 | 13.612125, .071875 | Buy two at 8190, reduce-only |
+| Taker, nominal | 502, 14 | 16.984792, .058750 | Refuse a report missing its touch |
+| Maker, $1.5\kappa$ | 396, 3 | 14.702584, .056833 | Sell one at 8194, reduce-only |
+
+In the first case, sell two at 8198 from ten, creating two contracts. The opposite customer escapes the IOC. A mark of 8190 gives equity of 32,892 eighths. Buying two at that mark costs another three eighths in fees and the submission. Gain is $121/8$. With a confirmed local omission of the IOC, the otherwise identical close requires 32,893 eighths. In the last case, buy one at 8187 from eight with no creation. A second near bid misses. The account at 8194 has 32,821 eighths. Selling at the mark costs two eighths and leaves $51/8$ gain. The respective history probabilities are $3087/2097152$ and $693/131072$ including opening counts, both signs and receipts. Neither measures the chance of a delay. Losing either final appointment invalidates a new flat start.
+
+The complete H17 repeat passed 1,066,176 timed decisions with a maximum elapsed time of 2.612 ms rounded up, 318 formula comparisons and 864 fixed-start comparisons. The largest discrepancy was below 1.449 standard errors. Both generated tables reproduced. A separate test of 1,312 reports confirmed the decisions under 2,624 calendar translations.
+
 ### Can H18 rely on a two-share limit without a common seller?
 
 A one percent chance that the two books serve separate sellers is enough to rule out both opening pairs in the [Durable limits comparison](metrics.md#what-is-the-value-of-quoting-for-the-routed-parent) if the desk must never hold more than two shares. On that illustrative market, a reliable statement of whether the seller is shared is worth .36055 tick-lots per visit in expected score at one percent. With a guarantee of one seller the statement is worth zero.

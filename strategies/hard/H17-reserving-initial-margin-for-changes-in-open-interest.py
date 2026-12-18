@@ -32,19 +32,16 @@ def additional_markets():
                 ("Reliable contact", 5, 13, 15/16, 15/16, 225/256, 7/8, 3/4, 1, 2, .25),
                 ("Volatile close", 3, 11, 15/16, 15/16, 49/64, 7/8, 1/2, 1, 7, .125))}
 
+
 def truth(env):
     return env.kappa, env.news_move, env.informed_move
 
 
 def _forecast(env, estimates):
-    slope, v, a = estimates
-    r = env.customer_demand.reach
-    if slope != env.kappa:
-        root = Fraction(math.isqrt(r.numerator), math.isqrt(r.denominator))
-        if root**2 != r or slope not in (env.kappa/2, env.kappa*1.5):
-            raise ValueError("require exact half or three-halves slope")
-        r = root if slope < env.kappa else root*r
-    return r, num(v), num(a)
+    slope, v, a = fw.execution_estimates(estimates)
+    if min(slope, v, a) <= 0:
+        raise ValueError("positive slope, innovation and selection estimates required")
+    return fw.forecast_reach(env.customer_demand.reach, env.kappa, slope), v, a
 
 
 def _tables(env, mode, estimates, clip):
@@ -115,14 +112,18 @@ def _solve(env, mode, estimates, clip):
 
 
 def policy(state, env, mode, *, clip=2, estimates=None):
-    law = env.customer_demand
-    if (not isinstance(law, fw.InterestSession) or mode not in fw.MODE_NAMES
-            or type(clip) is not int or clip not in (1, 2)):
+    if not isinstance(env, fw.Market):
         return ()
-    belief = truth(env) if estimates is None else tuple(estimates)
-    if len(belief) != 3 or any(not fw._band_input(v) or v <= 0 for v in belief):
-        raise ValueError("expected positive slope, volatility and adverse response")
-    plan = _solve(env, mode, belief, clip)
+    law = env.customer_demand
+    if (not isinstance(law, fw.InterestSession) or not isinstance(mode, str)
+            or mode not in fw.MODE_NAMES or type(clip) is not int or clip not in (1, 2)):
+        return ()
+    try:
+        # Physical moves are already whole ticks on the market. Normalize outside forecasts.
+        belief = truth(env) if estimates is None else fw.execution_estimates(estimates)
+        plan = _solve(env, mode, belief, clip)
+    except ValueError:
+        return ()
     return plan if state is law else plan(state, env, mode)
 
 
@@ -145,6 +146,8 @@ def _dispatch(state, env, mode, *, expected, estimates, clip, opening, second, f
             or state.side not in (-1, 1) or state.relative not in (-1, 1)):
         return ()
     stage = law.dates.index(state.source % PERIOD)
+    if type(state.omitted) is not bool or state.omitted and stage != 2:
+        return ()
     d, e, start = state.side, state.relative, state.opening
     z, q, wallet = state.contracts, d*state.position, state.equity8
     if (state.effective != state.source-law.dates[stage]+law.dates[min(1, stage)]
@@ -164,8 +167,14 @@ def _dispatch(state, env, mode, *, expected, estimates, clip, opening, second, f
         limit = PAR-side*(law.later_gap+j)
     else:
         move = state.mark-PAR
-        if (not q or abs(d*move+env.informed_move) != env.news_move
-                or (start, z, q, wallet-8*d*q*move, e) not in final):
+        if not q or abs(d*move+env.informed_move) != env.news_move:
+            return ()
+        receipt = start, z, q, wallet-8*d*q*move, e
+        if state.omitted:
+            # No second fee, fill or count change. Match the funded first receipt.
+            if second.get(receipt, -1) < 0:
+                return ()
+        elif receipt not in final:
             return ()
         side = -1 if state.position > 0 else 1
         size = abs(q)
@@ -528,6 +537,36 @@ def verification_cases():
             obj = evaluations[mode][name] = experiment(env, mode, trace=record)
             if name not in extra:
                 timing[mode].append((obj["model"].observe(0, env), env))
+    market = extra["Reliable contact"]
+    law = market.customer_demand
+    plan = robust_policy(market, "mixed", market.kappa/2, 2, 1)
+    terminal = fw.InterestWindow(2700, 2712, 1560, 8, 9, 1, 1, 1, 32797, 8189,
+                                 law.touch(2, 1, 8189), secured=True, omitted=True)
+    # The sent miss paid two eighths. Both histories still require one sale.
+    miss = terminal._replace(equity8=32795, omitted=False)
+    for case in (terminal, miss):
+        timing["mixed"].append((case, market))
+        sale = plan(case, market, "mixed")
+        if fw.InterestRound._order(market, "mixed", 2, case, sale) != (0, 1):
+            raise ArithmeticError("failed to close one lot on the reconciled account")
+        if plan(case._replace(omitted=not case.omitted), market, "mixed"):
+            raise ArithmeticError("unreconciled second charge")
+    if plan(terminal._replace(omitted=1), market, "mixed"):
+        raise ArithmeticError("unconfirmed local omission")
+
+    market = extra["Volatile close"]
+    law = market.customer_demand
+    sale = fw.InterestWindow(1560, 1572, 1560, 10, 11, 1, -1, 1, 32806, PAR,
+                             law.touch(1, -1, PAR), secured=True)
+    v, a = np.float32(9.591663), np.float32(1.0219433)
+    for value, level in ((v, 1), (float(v), 0), (v, 1)):
+        result = policy(sale, market, "mixed", estimates=(market.kappa, value, 1))
+        if fw.InterestRound._order(market, "mixed", 1, sale, result) != (level, 1):
+            raise ArithmeticError("wrong reduction at the volatility switch")
+    for value, expected in ((a, (2, 2)), (float(a), (-1, 0)), (a, (2, 2))):
+        plan = robust_policy(market, "mixed", market.kappa, 7, value)
+        if plan.keywords["opening"][10] != expected:
+            raise ArithmeticError("wrong opening at the markdown switch")
     return dict(definitions=definitions(), additional_markets=extra, unavailable={},
                 evaluations=evaluations, timing=timing, claims=claims(), prepare=gc.collect)
 

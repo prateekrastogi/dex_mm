@@ -61,7 +61,7 @@ Fees are $f=1/8$ per lot in both roles. The ordinary eight markets, including Co
 | $E,B$ | Equity in tick-lots and integer $B=8E$ | Active account marked at the current oracle, before the next instruction |
 | $t,\lambda_R$ | $0$ or $1$ tick and $1/32$ per tick-lot | Final concession paid by the dealer and coefficient on innovation variance |
 
-Use the physical state consisting of the previous endpoint price, clock, public and private account states, resting orders and receipts, customer marks and any draws already realized by the matcher. The dealer observes only delivered facts. Its opening state has $Z_0,d,P,E_0$, zero position and the book. By the next decision it also knows $Z_1,e,y,E$. At the last it knows the new oracle, interest, signed residual and marked account. It retains $Z_0,d$ for reconciliation. It never sees the next sign, execution outcome or first counterparty’s position in advance. It knows the second counterparty will close.
+Use the physical state consisting of the previous endpoint price, clock, public and private account states, resting orders and receipts, customer marks and any draws already realized by the matcher. The dealer observes only delivered facts. Its opening state has $Z_0,d,P,E_0$, zero position and the book. By the next decision it also knows $Z_1,e,y,E$. At the last it knows the new oracle, interest, signed residual and marked account. It retains $Z_0,d$ and its order transmission records for reconciliation. It never sees the next sign, execution outcome or first counterparty’s position in advance. It knows the second counterparty will close.
 
 Choose whether to serve, price and size. A customer order can add only on the eligible side. If it reduces, use reduce-only. A move from zero to the opposite sign on the second order is legal. A reversal through zero on one instruction is forbidden. The final order must restore zero. At every expansion test all possible fills, including quantities on unconfirmed tickets. Under this service only one ticket may be outstanding. No fee rebate, reward, transfer income, independent trade in the oracle or access to future cash is available.
 
@@ -114,6 +114,9 @@ This includes the cost of a missed attempt and assigns the two possible contract
 
 ```text
 prepare each market, mode, position cap and forecast
+    check physical news and adverse moves in whole ticks from 1 through 32
+    normalize positive published estimates before matching a saved plan
+    require the nominal reach slope or a supported half or three-halves forecast
     solve the closing and second values for every first action and report
     for Z in (8,10) choose the maximizing first action using Q_Z
     keep opening instructions only where Z0 has positive physical probability
@@ -140,7 +143,10 @@ on an appointment
     if second, require mark P, confirmed first expiry or execution and a valid e
         look up (Z0, Z1, d times actual position, 8E, e)
     if final, reconcile both prior receipts and verify the oracle change
-        remove signed variation from 8E and check the stored settlement key
+        remove signed variation from 8E
+        if a proved omission of the second order is recorded
+            require the unchanged first receipt to have prescribed a second order
+        otherwise check the stored settlement key
         require a full reduce-only close of any residual position
     if any required field is absent or inconsistent, withhold and suspend
     apply side, reservation, role, capacity, equity and message tests
@@ -152,6 +158,8 @@ at the hourly funding cutoff
 ```
 
 At second 600 the relative side field is the placeholder $+1$ regardless of $p$. At the next two reports $e$ records the actual second direction relative to the first. At $p=0$ require $-1$, at $p=1$ require $+1$. At $u=0$ require an initial eight on all three reports, at $u=1$ require ten. Even a correctly funded order must be withheld on an impossible history. The effective schedule timestamp is 600, 1560 and 1560 respectively, plus the hour origin. Each source and delivery timestamp includes that same origin. The solver may evaluate zero-mass alternatives when computing conditional values. Only the positive-probability histories belong in the live tables.
+
+**After a missed appointment.** Set `omitted=False` on ordinary statements. Use `True` only on the final report with proof that a prescribed second order never left. Verify unchanged interest and position since the first settlement and no second debit. Match the resulting pre-news account to the stored second decision. Require a nonzero holding for a closing order. A charged miss uses the ordinary settlement check. An unknown submission freezes the account until reconciled. If the first order was never sent, suspend further entry and confirm flatness. [Worked receipts and cash](../framework/hard-audit.md#can-h17-close-if-the-second-order-never-left)
 
 The receiver supplies one authenticated invocation per appointment. It must deduplicate by account, service hour and stage, and keep the submitted instruction until settlement. The Python function is a deterministic decision on the delivered record. Calling it twice on the same input returns the same instruction. The `secured` flag certifies the account, mandate, source sequence, current reservations and remaining service coverage. It cannot replace authentication or evidence of actual completion. Retain the observed terminal exposure on a suspended account.
 
@@ -422,9 +430,11 @@ Use the mean of $-dX_{\rm end}$ over enrolled hours for $a$ and the RMS of the c
 
 ## 10. Limits and failure modes
 
-The opening report loses its value if both dates allow unrestricted expansion or the future ticket has no incremental value. Customer concessions may still pay. At the other extreme, a low allocation can prevent trading even at the base rate. A forecast that leaves the nominal tickets in place when actual activity drops below the positive root incurs negative edge. In Rising margin mixed the baseline plan loses money above ten adverse ticks or above 31 fee eighths on the stated grids. A fee paid on failed messages, an uncertain passive exit or a different risk mark requires a new calculation. Shared reactions to a collateral change can also make the second customer distribution depend on the very interest report being priced. [T §19.3]
+The opening report loses its value if both dates allow unrestricted expansion or the future ticket has no incremental value. Customer concessions may still pay. At the other extreme, a low allocation can prevent trading even at the base rate. A forecast that leaves the nominal tickets in place when actual activity drops below the positive root incurs negative edge. In Rising margin mixed the baseline plan loses money above ten adverse ticks or above 31 fee eighths on the stated grids. An extra charge on failed messages, an uncertain passive exit or a different risk mark requires a new calculation. Shared reactions to a collateral change can also make the second customer distribution depend on the very interest report being priced. [T §19.3]
 
 **Operational stops.** Suspend on an unknown effective date, stale or conflicting stock and account, a pending ticket, a changed order limit, missing fee or mark evidence, a maintenance breach or a missed deadline. Never resend simply because confirmation failed. Keep the worst still executable quantity reserved until authoritative reconciliation. If exposure remains, withhold expansion. At a verified final source, reduce only a confirmed position with an eligible secured ticket. If that source or its settlement fails, carry the actual unmatched exposure, value it at the mark and stop enrollment. The renewal profile no longer applies. Negative free collateral immediately after the update calls for the reduction rule while maintenance remains covered. It does not create a liquidation fill.
+
+The [second appointment](../framework/hard-audit.md#how-reliable-must-the-second-h17-appointment-be) can change the opening twice as its availability rises. Preserve the [original forecast precision](../framework/hard-audit.md#can-higher-forecast-risk-make-h17-take-a-worse-price) until settlement. The [late decisions](../framework/hard-audit.md#which-h17-deadlines-affected-a-position) include two required reductions.
 
 **Forecast experiment.** Hold the physical market, prior, fees, reserve and all three clocks fixed. Multiply exactly one of $\kappa,v,a$ by $1/2$ or $3/2$ in the solve. The corresponding reach ratios for a slope error are $\sqrt r$ and $r\sqrt r$, exact rationals here. Recompute both choice tables, bind to possible physical receipts and evaluate all entries with the original event law. The six full profiles per active case follow. On Volatile close, halving the assumed slope makes mixed lead. Halving the forecast move dispersion gives a maker and mixed tie. Overstating markout by half gives another tie. On Reliable contact a low slope forecast cuts maker’s objective by about .293774 per visit. The [joint forecast tests](../framework/metrics.md#checking-the-interest-receipts) also let all three estimates change simultaneously.
 
