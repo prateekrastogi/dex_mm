@@ -3254,6 +3254,76 @@ To check the inequalities, for $a$ positive price codes enumerate silence, $a$ s
 
 For calibration, use first posts with $l<n$ and retain the stopped records. The fraction with $D_2=Hn$ estimates $(1-\rho)u$. On fully filled positive posts the fraction with $D_2=Hl$ estimates $1-\rho$. Their ratio identifies $u$ only with both kinds of observations, common recovery and positive persistence. When recovery is certain the effect is unobservable and has zero value here. A shift in demand following a displayed order would require a different contact law.
 
+### Which H10 hedge is authorized after a partial sale?
+
+There are two tests. A state can occur under *some* feasible sequence of orders, yet be impossible after the orders in the selected [hedge plan](../hard/H10-internalizing-client-inventory-versus-paying-transient-hedge-impact.md#5-algorithm). Even a state that passes both tests still needs a confirmed journal.
+
+**An extra receipt.** In Costly delay taker, a two-lot mandate sells at most one contract. At second 72 with mark 8195 a confirmed sale requires a one-lot spot order at 8197, with ceiling 8197.125 and expiry 102. The full value table also contains a best response to two contracts. A duplicate receipt incorrectly certified as two sales previously authorized a purchase of two. If every one-lot sale is counted twice, the chance of acquiring excess stock would be
+$$
+(3/4)(10/16)(7/16)(3/4)=315/2048 .
+$$
+The first factors are activity and sale contact. The last two are spot contact and availability of two. The portion with a positive opening pressure sign is $5/8$ of this, or $1575/16384$. This calculation stipulates the duplicate. It supplies no estimate of reporting reliability.
+
+**How to test the state.** Start with just $(s,y,D_0)=(0,0,0)$. For each supported state use only its chosen ticket. Advance the holdings through every allocation of positive mass, then apply the actual recovery law to the outstanding premium plus $H$ times new spot purchases. Union the resulting triples for the next date. By induction every included triple has a positive-probability path from flat, and every possible prefix of the selected plan is included. Store these keys through date three. The full value table remains available to price alternatives.
+
+On both caps, the three markets and three roles, take all 27 combinations of the three forecast levels. For each case use reported recovery, zero recovery and certain recovery. The 1,458 plans have 20,169 discretionary cells in aggregate. At each interior recovery the one- and two-lot grids have 11 and 22 cells respectively. At an endpoint the premium is determined by holdings at dates two and three, giving 9 and 16. The independent fee-date recursion reproduced every choice and value.
+
+Across 27,945 views including the close, 23,658 had a path under the chosen orders. The new test preserved all 7,995 optional and 5,463 closing responses on these views. Of the remaining 4,287, certifying the holdings alone used to produce 144 first hedges, 336 internal covers and 300 late hedges. All 780 are now withheld. The 855 nonempty terminal responses outside the selected paths require independent confirmation of the actual holdings and authority to close. A withheld hedge does not discharge either wallet.
+
+The plan constructor computes its own immutable table and permitted states. Replacing a clip recomputes both. Verification rejected 18 attempts to supply another order table, 54 restricted comparison plans presented for dispatch, 108 invalid caps and 144 Boolean movement forecasts. It also rejected 180 invalid physical movement inputs before reusing a market. A forecast can be fractional. The actual contract requires whole ticks.
+
+### Why can two shares at the close have one unit of impact?
+
+At date four the residual premium can be $0,H$ or $2H$ when both spot purchases filled one each. The earlier premium may have cleared before the second purchase. A check restricted to zero or $Hy$ would sometimes suppress a valid close in eight of nine ordinary market and mode combinations at cap two.
+
+On Slow refill mixed, consider tickets $(0,2),(1,1),(0,1),(1,1)$ and allocations $(2,1,0,1)$. Require the first response to clear at either intervening gate and the last to persist. The path mass over mark signs is
+$$
+\frac{27}{64}\frac{15}{16}\frac38
+\left[1-(3/4)^2\right]\frac{15}{16}\frac34
+=\frac{382725}{8388608}.
+$$
+Both closing orders have size two. The six-tick premium on the last ask lowers the spread component by six and raises the basis component by six. The sale price is unchanged. Both spot purchases cost one tick relative to the mark, the opening earns 36 before selection, eight executions in lot units cost one in fees, and six submissions cost $3/4$. Only one net lot faces the first news shock. Thus cash is $129/4-4o-11j$. With $E[o\mid\text{sale}]=1/4$ the mean is $125/4$. The physical score is $125/4-121/32=879/32$.
+
+### When does an H10 second hedge protect a losing hour?
+
+On Slow refill taker, two sales followed by an unfilled one-lot hedge and a missed internal cover leave $(t,s,y,D_t)=(3,2,0,0)$. With the ordinary slope and adverse amplitude two, consider news estimates near $\sqrt{104}$. The mass of this inventory is
+$$
+(3/4)(12/16)(3/4)(9/16)(6/16)=729/8192.
+$$
+The last two factors are misses. Both hedge orders beat silence near this boundary. The second share costs an additional two ticks now, one on sale, and two fees of $1/8$. Both sizes incur the same submissions when they fill. Conditional on the extra allocation the final squared exposure falls from one to zero. The advantage of requesting two is therefore
+$$
+(7/16)(3/4)(\hat v^2/32-13/4).
+$$
+The smaller request wins equality. These are the only differing decisions on the two grids for the following reports.
+
+The published binary32 decimal 10.198039 squares to less than 104. The widened decimal 10.198039054870605 squares to more. At $o=j=1$ the mark is 8205. The exact mass of this signed state is $(729/8192)(5/8)(1/2)=3645/131072$. At 192 the spot IOC has ceiling 8207.125 and expiry 222. Caching the unconverted inputs formerly made both sizes follow the first report. After normalization the short, widened, short sequence requests one, two, one. Reversing the starting precision gives two, one, two.
+
+**What changes in the account?** Couple both policies using the same contact and customer size. Only mass $21/64$ at this inventory changes the final allocation $m$ from one to two. With a positive purchase all six orders are sent. By the [paid gain identity](../hard/H10-internalizing-client-inventory-versus-paying-transient-hedge-impact.md#3-formal-problem),
+$$
+Y_m=131/4-4o-(13/4)m-22j-11k(2-m).
+$$
+Here $Y_2\ge1/4$ and $Y_1<0$ only for three positive signs. The opening sign conditional on two sales is positive with probability $5/8$. The two independent news signs remain fair. Before using the observed mark, strict loss falls by $(21/64)(5/8)(1/2)^2=105/2048$. At the particular mark 8205 the first two signs are known, giving a reduction of $21/128$.
+
+At this inventory the larger request costs $273/256$ in expected cash. At physical volatility eleven it reduces the risk charge by $2541/2048$, improving score by $357/2048$. Multiply each change by $729/8192$ for the full hour. Cash falls by $199017/2097152$, score rises by $260253/16777216$ and loss probability falls by $76545/16777216$. Reconstructing cash independently on all 120 and 136 paths matched the [shared calculator](profile.py).
+
+### What was due at the late H10 decision?
+
+The first individual verification of these revisions recorded a mixed Costly delay call taking 13.195791 ms elapsed and .096125 ms on its thread. The markout estimate was half the physical amplitude. The 10 ms limit applies to elapsed time. Replaying all 15,568 calls in the group took at most .054459 ms per decision.
+
+Input 476 at repetition five was a **pass**. At 132, two short contracts were matched by two shares. The marks had moved from 8192 to 8189 and then 8204. The two offers were 8218 on spot, with $D_2=12$, and 8200 on the perpetual. Even at that discount the internal buyer has no remaining right. A purchase would leave more spot than outstanding contracts. The next optional spot purchase is also barred for either recovery outcome.
+
+The report requires negative opening pressure, two contracts sold, two spot shares acquired, a surviving first premium and positive first news. Its exact mass is
+$$
+\tfrac12\left(\tfrac34\tfrac9{16}\tfrac34\tfrac34\right)
+\left(\tfrac7{16}\tfrac34\right)\tfrac12\tfrac12
+=5103/524288.
+$$
+The opening parentheses include activity, contact, pressure multiplier and size. If the journal confirms both earlier positions and the closing rights remain secured, the dealer must still sell two spot and buy two contracts at the final mark. The four possible pairs of mark and premium have conditional masses $3/8$ at each of $(8189,0),(8219,0)$ and $1/8$ at each of $(8189,12),(8219,12)$. Use the mark less $1/8$ for the spot floor and the mark plus $1/8$ for the contract ceiling through 282. Keep the orders and proofs separate.
+
+The spot entry was at 8190 and the contract sale at 8211. Each account pays $3/4$ for four executed lot units and two submissions. Spot and perpetual earnings are respectively $(-11/4,173/4)$ at 8189 or $(229/4,-67/4)$ at 8219. All six matching histories among 280 therefore earn $81/2$ conditional on both closes. A delayed pass costs no omitted trade here. Without a certified completion both obligations remain unresolved.
+
+The full individual repeat passed 974,400 timed decisions at a maximum of 9.314 ms rounded up, 351 formula comparisons and 864 simulation comparisons. Both generated blocks reproduced under the revised rule.
+
 ### What if H11 learns the rival’s capacity from an imperfect report?
 
 On **Residual sale**, the value of a capacity report depends on the decision it supports. The [first dealer](../hard/H11-pricing-a-firm-quote-against-a-competing-dealer-with-limited-capacity.md#4-policy) starts changing its maker order just above 58.13% accuracy. It beats the one-lot alternatives on Sharpe only above 85.87%. Using the same report to decide whether a fill is possible can leave a real contract open even at 99% accuracy.

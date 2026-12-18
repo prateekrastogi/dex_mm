@@ -850,13 +850,16 @@ class Market:
                 object.__setattr__(self, name, _grid_scalar(value))
             object.__setattr__(self, "size_at_depth", _count(self.size_at_depth))
         if isinstance(self.customer_demand, (DeliverySession, CarrySession, ClientSession,
-                                             PairSession, ExitScoreSession)):
+                                             PairSession, ExitScoreSession, ImpactSession)):
             # A replacement market is a cache key too. Enforce the physical grid
             # before a Boolean or float can compare equal to an admitted count.
             news, adverse = _count(self.news_move), _count(self.informed_move)
             if isinstance(self.customer_demand, DeliverySession):
                 if news % 2 or 3*news+2*adverse > 32:
                     raise ValueError("the repurchase mark must be on the bounded tick grid")
+            elif isinstance(self.customer_demand, ImpactSession):
+                if not 1 <= news <= 32 or not 1 <= adverse <= 32:
+                    raise ValueError("expected whole-tick hedge and selection moves")
             elif isinstance(self.customer_demand, (PairSession, ExitScoreSession)):
                 cap = 256 if isinstance(self.customer_demand, PairSession) else 64
                 if not 1 <= news <= 64 or not 1 <= adverse <= cap:
@@ -18524,14 +18527,33 @@ class ImpactSession(_ScheduledFIFO):
             return ((0, Fraction(1)),)
         return tuple((d,p) for d,p in ((0,self.recovery),(debt,1-self.recovery)) if p)
 
+    def after_fill(self, stage, short, stock, debt, lots):
+        """Possible holdings and surviving offer premium after an actual allocation."""
+        short = lots if stage == 0 else short-lots if stage == 2 else short
+        buy = lots if stage in (1,3) else 0
+        for remaining, p in self.after_gate(debt+buy*self.response):
+            yield (short, stock+buy, remaining), p
+
+    def supported_tickets(self, tickets):
+        """Propagate only the elected tickets up to the last discretionary order."""
+        current = {(0, 0, 0)}
+        for stage in range(4):
+            following = set()
+            for state in current:
+                key = (stage, *state)
+                yield key
+                if stage < 3:
+                    for n, p in enumerate(self.fills(stage, tickets[key])):
+                        if p:
+                            following.update(dest for dest, _ in self.after_fill(stage, *state, n))
+            current = following
+
 
 def impact_preset(name, *, news, adverse, fee=.125, cost=.125, **inputs):
     law = ImpactSession(**inputs)
-    news, adverse = _count(news), _count(adverse)
-    if (not 1 <= news <= 32 or not 1 <= adverse <= 32 or
-            any(not _reported_number(x) or not 0 <= x <= 16 or
-                (8*_band_number(x)) % 1 for x in (fee, cost))):
-        raise ValueError("expected bounded movements and charges in whole eighths")
+    if any(not _reported_number(x) or not 0 <= x <= 16 or (8*_band_number(x)) % 1
+           for x in (fee, cost)):
+        raise ValueError("expected bounded charges in whole eighths")
     base = _inventory_service_market(maker=fee, taker=fee, message=cost, decision=3600.)
     return replace(base, name=name, customer_demand=law, half_spread=2., size_benchmark=2.,
                    kappa=-log(float(law.reach)), informed_move=adverse, news_move=news,
@@ -18662,10 +18684,8 @@ class ImpactRound(_ScheduledRound):
                 for n,p in enumerate(law.fills(t,ticket,sign)):
                     if not p:
                         continue
-                    new_short = n if not t else short-n if t == 2 else short
-                    buy = n if t in (1,3) else 0
-                    for remaining,r in law.after_gate(debt+buy*law.response):
-                        step(t+1,new_mark,new_short,stock+buy,remaining,prob*p*r,
+                    for (new_short, new_stock, remaining), r in law.after_fill(t, short, stock, debt, n):
+                        step(t+1,new_mark,new_short,new_stock,remaining,prob*p*r,
                              tickets+(ticket,),fills+(n,),debts+((remaining,) if t else ()),
                              signs+((sign,) if sign else ()))
 

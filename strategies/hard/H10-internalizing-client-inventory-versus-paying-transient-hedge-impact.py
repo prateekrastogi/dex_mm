@@ -1,7 +1,7 @@
 """H10. Buy spot to hedge confirmed customer shorts, or wait for another customer."""
 
 import argparse
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from fractions import Fraction
 from functools import lru_cache
 import gc
@@ -37,16 +37,10 @@ def truth(env):
 
 
 def forecast(env, estimates):
-    k,v,a = estimates
-    if not all(map(fw._band_input,estimates)) or min(estimates) <= 0:
-        raise ValueError("invalid reach, innovation or selection estimate")
-    r = env.customer_demand.reach
-    if k != env.kappa:
-        root = Fraction(math.isqrt(r.numerator),math.isqrt(r.denominator))
-        if root*root != r or k not in (env.kappa/2,env.kappa*1.5):
-            raise ValueError("unsupported slope multiplier")
-        r = root if k < env.kappa else root*r
-    return r,num(v),num(a)
+    k, v, a = fw.execution_estimates(estimates)
+    if min(k, v, a) <= 0:
+        raise ValueError("positive slope, innovation and selection estimates required")
+    return fw.forecast_reach(env.customer_demand.reach, env.kappa, k), v, a
 
 
 @dataclass(frozen=True, eq=False)
@@ -55,14 +49,30 @@ class Plan:
     mode: str
     estimates: tuple
     clip: int
-    tickets: MappingProxyType
-    value: Fraction
+    rights: str = "full"
+    tickets: MappingProxyType = field(init=False)
+    value: Fraction = field(init=False)
+    authorized: frozenset = field(init=False)
+
+    def __post_init__(self):
+        if not isinstance(self.mode, str) or self.mode not in CODES:
+            raise ValueError("unknown execution role")
+        if self.rights not in ("full", "one", "fresh", "none"):
+            raise ValueError("unknown hedge rights")
+        fw.ImpactRound(clip=self.clip).states(self.env)
+        estimates = fw.execution_estimates(self.estimates)
+        tickets, value = _optimum(self.env, self.mode, self.clip, estimates, self.rights)
+        object.__setattr__(self, "estimates", estimates)
+        object.__setattr__(self, "tickets", MappingProxyType(tickets))
+        object.__setattr__(self, "value", value)
+        keys = self.env.customer_demand.supported_tickets(tickets) if tickets else ()
+        object.__setattr__(self, "authorized", frozenset(keys))
 
     def __call__(self, state, env, mode):
         return policy(state,env,mode,prepared=self)
 
 
-def solve(env, mode, clip, estimates, *, rights="full"):
+def _optimum(env, mode, clip, estimates, rights):
     """Backward values. A restricted right changes only the set of legal spot dates."""
     law = env.customer_demand
     r,v,a = forecast(env,estimates)
@@ -104,13 +114,14 @@ def solve(env, mode, clip, estimates, *, rights="full"):
         return best
 
     score = value(0,0,0,0)
-    return Plan(env,mode,estimates,clip,MappingProxyType(tickets),score)
+    return tickets, score
 
 
-@lru_cache(maxsize=128)
-def _prepare(env, mode, clip, estimates):
-    fw.ImpactRound(clip=clip).states(env)
-    return solve(env,mode,clip,estimates)
+def solve(env, mode, clip, estimates, *, rights="full"):
+    return Plan(env, mode, estimates, clip, rights)
+
+
+_prepare = lru_cache(maxsize=128)(solve)
 
 
 def _valid(view, plan):
@@ -135,17 +146,30 @@ def _valid(view, plan):
 
 def policy(state, env, mode, *, clip=None, estimates=None, prepared=None):
     law = env.customer_demand
-    if not isinstance(law,fw.ImpactSession) or mode not in CODES:
+    if not isinstance(law, fw.ImpactSession) or not isinstance(mode, str) or mode not in CODES:
         return ()
-    if prepared is None:
-        prepared = _prepare(env,mode,2 if clip is None else clip,
-                            truth(env) if estimates is None else tuple(estimates))
-    elif (prepared.env != env or prepared.mode != mode or
-          clip is not None and clip != prepared.clip or
-          estimates is not None and tuple(estimates) != prepared.estimates):
+    if clip is not None and (type(clip) is not int or clip not in (1, 2)):
+        return ()
+    try:
+        inputs = None if estimates is None else fw.execution_estimates(estimates)
+        if prepared is None:
+            if inputs is None:
+                inputs = fw.execution_estimates(truth(env))
+            prepared = _prepare(env, mode, 2 if clip is None else clip, inputs)
+        elif (type(prepared) is not Plan or prepared.rights != "full"
+              or prepared.env != env or prepared.mode != mode
+              or clip is not None and clip != prepared.clip
+              or inputs is not None and inputs != prepared.estimates):
+            return ()
+    except ValueError:
         return ()
     if state is law:
         return prepared
+    return _orders(state, env, mode, prepared=prepared)
+
+
+def _orders(state, env, mode, *, prepared):
+    law = env.customer_demand
     if not _valid(state,prepared):
         return ()
     t,mark,short,stock,debt = state[2:7]
@@ -157,7 +181,10 @@ def policy(state, env, mode, *, clip=None, estimates=None, prepared=None):
     if t == 4:
         return tuple(order(book,side,mark+side*int(mode == "taker"),n)
                      for book,side,n in ((0,-1,stock),(1,1,short)) if n)
-    code,n = prepared.tickets.get((t,short,stock,debt),SILENT)
+    key = t, short, stock, debt
+    if key not in prepared.authorized:
+        return ()
+    code,n = prepared.tickets[key]
     if not n:
         return ()
     book = int(t%2 == 0)
@@ -239,14 +266,15 @@ def _totals(rows):
 
 
 def supplement(env, mode, algorithm, profile):
-    cells = {"Time per event":"One book pair and ≤1 policy lookup, at most two orders",
-             "Memory":"≤22 stored decisions and one outstanding order per book",
-             "Offline cost":"≤22 discretionary states × ≤7 choices × ≤3 sizes × ≤2 recoveries"}
+    cells = {"Time per event":"One book pair, ≤1 support check and ≤1 ticket lookup, at most two orders",
+             "Memory":"≤22 decisions, ≤22 supported keys and one outstanding order per book",
+             "Offline cost":"≤22 states × (≤7 choices and one support pass) × ≤3 sizes × ≤2 recoveries"}
     law = env.customer_demand
     if not isinstance(law,fw.ImpactSession):
         for key in fw.PROFILE_METRICS[15:21]:
             cells[key] = "Zero gain, undefined E, no positive interval"
-        cells["Latency class"] = "none"
+        cells.update({"Latency class": "none", "Time per event": "1 service check, 0 orders",
+                      "Memory": "0 decision cells, 0 live orders", "Offline cost": "0 hedge solves"})
         return cells
     plan = algorithm(law,env,mode)
     one = _totals(_rows(env,mode,_smaller(env,mode,plan)))[0]
@@ -448,7 +476,9 @@ def _verify(name, mode):
 
     def frozen(**changes):
         other = replace(env,**changes)
-        return _totals(_rows(other,mode,replace(plan,env=other)))[0]
+        # The intervention changes execution costs or flow with decisions fixed.
+        fixed = fw.bind_policy(_orders, prepared=plan)
+        return _totals(fw.ImpactRound(clip=plan.clip).visits(other,mode,fixed))[0]
 
     tests["fee"] = paid-(z+h)/4,frozen(maker_fee=.25,taker_fee=.25)
     tests["adverse"] = paid-z/4,frozen(informed_move=a+1)
@@ -523,6 +553,31 @@ def verification_cases():
             obj = evaluations[mode][name] = experiment(env,mode,trace=record)
             if name not in extra:
                 timing[mode].append((obj["model"].observe(0,env),env))
+    env = extra["Slow refill"]
+    law = env.customer_demand
+    view = fw.ImpactWindow(0,12,0,8192,0,0,0,law.touches(0,8192,0),secured=True)
+    single = policy(law, env, "mixed", clip=1)
+    for prepared in (None, single):
+        for bad in (True, 1., np.uint8(1)):
+            if policy(view, env, "mixed", clip=bad, prepared=prepared):
+                raise ArithmeticError("invalid cap reused the one-lot plan")
+    expanded = replace(single, clip=2)
+    for plan in (single, expanded):
+        ((book, order),) = plan(view, env, "mixed")
+        if book != "P1" or order.size != plan.clip:
+            raise ArithmeticError("opening retained the wrong hedge rights")
+    short = np.float32(10.198039)
+    late = fw.ImpactWindow(180,192,3,8205,2,0,0,law.touches(3,8205,0),secured=True)
+    for v, n in ((short, 1), (float(short), 2), (short, 1)):
+        ((book, order),) = policy(late, env, "taker", estimates=(env.kappa, v, 2))
+        if book != "A1" or order.size != n:
+            raise ArithmeticError("hedge reused a different forecast")
+    env = extra["Costly delay"]
+    law = env.customer_demand
+    first = fw.ImpactWindow(60,72,1,8195,1,0,0,law.touches(1,8195,0),secured=True)
+    plan = policy(law, env, "taker")
+    if not plan(first,env,"taker") or plan(first._replace(short=2),env,"taker"):
+        raise ArithmeticError("first hedge must respect the elected opening size")
     return dict(definitions=definitions(),additional_markets=extra,unavailable={},
                 evaluations=evaluations,timing=timing,claims=claims(),prepare=gc.collect)
 
@@ -574,11 +629,11 @@ def definitions():
                                      "Zero E between jumps, positive Θ(M/Δ) rate at large Δ.", "exact"),
             "Latency class": ("Supremum of profitable admission intervals in seconds.",
                               "Unbounded interval by skipping hours, min. None idle.", "exact"),
-            "Time per event": ("Check current accounts, books and clock, look up the chosen order.",
+            "Time per event": ("Check current accounts, books, clock and support before looking up an order.",
                                "Positive Θ(1) expected on fixed-size keys.", "exact"),
-            "Memory": ("One action for each discretionary state, two account records.",
+            "Memory": ("One action and at most one support key per state, two account records.",
                        "Positive Θ(S) for S decision states.", "exact"),
-            "Offline cost": ("Compare A′ tickets at S states with ≤6 successors each.",
+            "Offline cost": ("Compare A′ tickets at S states, propagate support with ≤6 successors each.",
                              "Positive Θ(SA′) on this grid.", "exact")}
     return result
 
