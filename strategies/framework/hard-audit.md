@@ -2403,6 +2403,40 @@ For example at $33/16$, $\alpha=1275/8192$, $\beta=63/256$, $g_0=5491/131072$ an
 
 **Checks.** Enumerate direction, depth, follow-up and news in each slot. Match the joint law of signed ending lots, paid gain and price change at all five starting inventories, then check the four rational cumulant rates on the reachable class. The finite mean formula agreed to absolute error below $10^{-10}$ at 363 points. From flat, short one and long one, use 131,072 simulated paths each at $n=1,3,12$. Take the eight wealth tilts from H01 §8, also all four sign pairs with wealth and price tilts of magnitude .01. At one window check strict loss as well. With service index $s=0,1$ in the order above and starting index $j=0,1,2$, use seed $85100000+100000s+1000(16f)+100j+2n$. All 1,320 comparisons including the finite means passed within 2.736 standard errors on the first draw.
 
+### How often must H02 gain admission?
+
+On Selective demand the taker can earn positive expected cash by testing one lot when admission is only 7%. It still prefers silence. Just above the admission threshold at which it starts trading, it loses money on about 95.38% of visits. A denial costs one ticket and supplies no evidence for a second trade.
+
+Vary only $g$, the probability that the first ticket enters matching. A clip limits each ticket, with the two-lot position limit unchanged. At any positive initial price index $d$, an admission multiplies both types' hit and miss probabilities by the same factor. Thus $g$ does not change the posterior given either response. A denial leaves the prior and position unchanged. On that branch the best late order is the one after declining the test. For each feasible $d>0$, let $V_d^1$ be the [optimized score](../hard/H02-buying-information-with-a-small-firm-quote.md#4-policy) at certain admission, including charges, and $V_0$ the score after skipping the first opportunity. Then
+$$
+ V_d(g)=V_0-c+g L_d,\qquad L_d=V_d^1-V_0+c .
+$$
+Test precisely when $g\max_d L_d>c$. Choose the smallest maximizing $d$. At an endpoint, omit any impossible response. This gives all the switches below. Every unlisted combination of market, mode and cap declines the first trade throughout.
+
+| Market | Mode | Clip | Winning $d$ on admission above the boundary | Last $g$ favoring a pass |
+|---|---|---:|---:|---:|
+| Selective demand | maker | 2 | 2 | $2097152/29312175$ |
+| Selective demand | taker | 2 | 1 | $524288/5369317$ |
+| Selective demand | mixed | 2 | 2 | $524288/12567045$ |
+| Occasional contact | mixed | 2 | 2 | $1048576/1328643$ |
+| Deep concession | maker or mixed | 1 | 2 | $16384/61245$ |
+
+**Mean and risk.** Selective taker with clip two stops after either a denial or a hit, but requests two immediately after a confirmed miss. Conditional on admission, sum the [paid gains](../hard/H02-buying-information-with-a-small-firm-quote.md#what-changes-when-the-first-order-trades) over both signs, news and actual depth. The mean is $893533/524288$, the score $4845029/4194304$ and the probability of losing $17273/32768$. On denial both mean and score are $-1/8$. Hence positive cash requires $g>65536/959069$, below the score threshold. The probability of losing after activating the plan is $1-15495g/32768$.
+
+On Occasional contact the mixed opening becomes worthwhile even though it **reduces** expected cash. Its conditional means after denial and admission are $1859/1024$ and $1988639/1048576$, both below the mean $1987/1024$ from skipping. After denial or miss buy up to two lots immediately. A hit cancels that later purchase. The saving on the quadratic exposure charge can outweigh the missing cash.
+
+On Deep concession with a one-lot clip, maker and mixed still bid at distance one from the second touch after every report. The first post here buys access to an extra lot. Passing gives loss probability $23/128$ and signed five-percent shortfall $-1/8$. Posting gives just two negative outcomes. A hit against an adverse seller, bad news and no second fill give $-13/8$ with mass $(15/16)(1/4)(23/128)g=345g/8192$. No trade gives $-1/4$ with mass $(23/128)(1-75g/128)$. The first mass stays below .05 and the second exceeds .05. Thus loss probability falls to $23/128-1035g/16384$ while shortfall worsens to $-1/4-20(11/8)(345g/8192)$.
+
+**Choosing a mode.** On Selective demand maker and mixed tie for first until mixed begins testing. Mixed then leads strictly. At clip one they tie throughout. On Occasional contact maker leads mixed, which leads taker, at both clips. On Deep concession taker leads the tied alternatives for both clips.
+
+To verify, split each market and clip at its switches. For the policy on each interval take the right limit at the lower boundary and the value at the upper boundary. The mean $m$ and raw second moment $A$ are affine. Positive endpoint means and variances guarantee positive values throughout by concavity of $A-m^2$. Exclude constant accounts. On the interval normalized to $t\in[0,1]$, take the two endpoint values $a,b$ of $m_i$ and $d,e$ of $A_j$. The four coefficients of $m_i^2 A_j$ on $\binom3k t^k(1-t)^{3-k}$ are
+$$
+ a^2d,\qquad (2abd+a^2e)/3,\qquad (2abe+b^2d)/3,\qquad b^2e.
+$$
+Subtract the corresponding coefficients after interchanging modes. These weights are nonnegative and sum to one. Across eleven intervals, twenty comparisons have four differences of one strict sign and five have four zeros. Fresh evaluations of all three modes at both endpoints and the midpoint agreed, including the actual action on a tie.
+
+**Checks.** The independent ledger initially stored absolute quantity against the calculator's signed holding. Restoring the nominated direction made the joint law of wealth, price and exposure match across 90 settings covering 2,688 histories. Compare four exact cumulant rates and simulate one visit from flat at $g=0,1/2,3/4,1$ and at each applicable boundary with offsets $-10^{-8},0,10^{-8}$. Use market order as above, then maker, taker, mixed and within each mode clips one and two. Number the eighteen settings $i$ and the listed probabilities $j$ from zero. Start with 131,072 paths and seed $85200000+100i+2j$. Check the mean, eight wealth tilts $\pm k/800$ for $k=1,2,3,4$, four sign pairs of magnitude .005 in wealth and price, and strict loss. Two of 90 settings required a repeat. Selective maker at full admission and Occasional mixed at the exact switch, both at clip two, reached 3.508 and 3.190 standard errors rounded up. With seed increased by one and 524,288 paths the maxima fell below 1.004 and 2.332 respectively. All 1,260 accepted comparisons were within 2.662 standard errors.
+
 ### Can H02 lose money at the right fill rates?
 
 All three [Occasional contact policies](../hard/H02-buying-information-with-a-small-firm-quote.md#6-modes) decline the first trade. Their late quotes lose money if enough of the available lots arrive before adverse revisions. This can happen even when the frequencies of zero, one and two available lots are exactly right. The value of buying information then depends on **which frequencies the dealer can verify**.
