@@ -4952,6 +4952,178 @@ Finally take each of the 54 single forecast changes with the two-lot limit and p
 
 The full individual check passed 379,872 timed decisions with a maximum of 6.910 ms rounded up, 405 formula comparisons and 864 simulation comparisons. The baseline and robustness tables reproduced unchanged.
 
+### When can a higher H14 cash fee raise expected cash?
+
+Once in 2,304 adjacent fee changes. On Scarce refill mixed with two lots allowed, increasing the first cash fee from $39/8$ to $5$ moves the dealer from a distant passive bid for two to an immediate purchase of one. The dealer pays in D on the new order. Expected cash rises by $3255/131072$ per visit. The objective falls by $105/131072$ because the new position carries more expected squared exposure.
+
+Vary only the publicly known first fee $f=j/8$, $0\le j\le128$, with second fee $3f/2$. Use the same [customer and wallet laws](environment.md#two-customer-bids-with-a-fee-wallet) for each of three schedules, the two customer limits and the three modes. Recompute the [entire decision](../hard/H14-paying-trading-fees-from-a-scarce-second-currency.md#4-policy) before quoting. The [fixed-order sensitivity](../hard/H14-paying-trading-fees-from-a-scarce-second-currency.md#8-derivations) instead keeps the decisions and changes the charges.
+
+Fix the raw prices, sizes and fee elections on every history. Recompute the fee-inclusive reservation to implement each unchanged raw price. For this plan $p$, let $W_p=E[y(1-k_1)+3z(1-k_2)/2]$ count executed cash-paid volume in first-fee units. Neither the fill law nor the conditional news charge changes with the tariff under that plan. Its expected cash and score are lines with slope $-W_p$. Maximize the score lines. For $f'<f''$ and plans selected at those fees, evaluate each in the other's problem to get
+$$
+W_{p''}(f''-f')\ \le\ \mathcal J^*(f')-\mathcal J^*(f'')
+\ \le\ W_{p'}(f''-f').
+$$
+This proves a decreasing or constant score and decreasing or constant exposure to cash fees. The argument first allows all physically legal tickets. The [financing check](#which-h14-orders-can-the-account-finance-for-a-month) below certifies each selected plan on its own terms, so excluding unfunded alternatives cannot improve the answer or dislodge it.
+
+The following entries are the **last index $j$ with positive cash-fee exposure**. Above each endpoint, every positive-probability customer fill uses D. A D replenishment order can still fail.
+
+| Service | Cap | Maker | Taker | Mixed |
+|---|---:|---:|---:|---:|
+| Balanced fees | 1 | 29 | 36 | 29 |
+| Balanced fees | 2 | 41 | 38 | 41 |
+| Costly second fee | 1 | 26 | 33 | 26 |
+| Costly second fee | 2 | 42 | 36 | 42 |
+| Scarce refill | 1 | 24 | 29 | 24 |
+| Scarce refill | 2 | 46 | 32 | 39 |
+
+**The increase in cash.** At the lower tariff the dealer posts two for cash two ticks below the first ask. It takes two for D on the second opportunity regardless of the first execution. At the higher tariff it takes one for D, seeks a replacement after a fill by crossing at the cheap price and posting at the expensive one, then takes as many as its actual D balance permits up to two. The following lines come from multiplying each filled size by its reach and applying the conversion probability conditional on the first fill.
+
+| Opening | Score line | Cash line |
+|---|---|---|
+| Post two, cash | $1771409/131072-735f/1024$ | $2287649/131072-735f/1024$ |
+| Take one, D | $164083/16384$ | $229033/16384$ |
+
+The score lines intersect at $4369/896$. This is an interpolation boundary between legal fees. For both plans the continuation choices maximize the remaining score at both ends of $[39/8,5]$. Checking each fixed alternative at both ends proves those continuations throughout by affinity. For other openings compare the best attainable score at the left endpoint, intersection and right endpoint. The deficits exceed .152 at each. On each subinterval every fixed competitor lies below the same winning line at both ends. At equality take one because level zero comes first. The legal grid straddles that equality. Expected squared stock rises from $32265/4096$ to $32475/4096$. The risk price times $v^2$ is $1/2$, accounting for the difference between the two cash and score changes.
+
+**Keeping the old tariff's orders.** Freeze the plan solved at $f=5$, including its contingent conversion roles and the response to each possible fill. Pay the true tariff. In 1,026 settings a fresh solve strictly improves the score. It pays more cash in 1,002 and less in 24. The frozen plan loses money in 30 settings, all Balanced fees mixed with two permitted. Its gain is $23221/4096-(25/32)(f-5)$, negative from $j=99$. The optimized mean is positive in every setting. A fee change is visible before the first order here. Neither calculation permits retroactive fee elections.
+
+### What is an H14 price report worth before the conversion?
+
+Keep the same mode and size cap. Give the rival its best customer bids and allow its conversion limit to follow the correct midpoint automatically. It must pick the execution role, including the option to abstain, before learning that midpoint. Let $A$ denote an opening, $p_A$ its fill probability, $R_A$ the roles available after a fill and $V_{\ell r}(A)$ the conversion and second-customer score at midpoint $\ell$ under role $r$. On the miss no conversion is allowed. At a fixed opening the gain from seeing the price is
+$$
+p_A\left[\sum_\ell p_\ell\max_{r\in R_A} V_{\ell r}(A)
+-\max_{r\in R_A}\sum_\ell p_\ell V_{\ell r}(A)\right].
+$$
+It is zero at a positive fill probability precisely when the maximizing sets at all supported prices have a common role. To compare dealers, add the common opening and miss terms to the two values separately and optimize each over $A$. Evaluating the displayed gain just at the rival's opening gives a lower bound. Evaluating it at the informed opening gives an upper bound.
+
+The table gives all fee indices with a strict score advantage after both dealers optimize. A dash denotes an empty set.
+
+| Service | Cap | Maker | Taker | Mixed |
+|---|---:|---|---|---|
+| Balanced fees | 1 | 30–128 | 37–128 | 30–128 |
+| Balanced fees | 2 | 40–41 | 39–128 | — |
+| Costly second fee | 1 | 27–128 | 34–128 | 27–128 |
+| Costly second fee | 2 | — | 37–128 | 43–128 |
+| Scarce refill | 1 | 25–128 | 30–128 | 25–128 |
+| Scarce refill | 2 | 37–42 | — | 40–128 |
+
+Of 1,261 strict improvements, 133 change the opening and 90 reduce expected cash. At Balanced fees taker with two permitted and $j=39$, the informed dealer takes two for D and replaces one only if cheap. The rival takes two for cash and preserves both D. The informed dealer earns $265/512$ less but reduces its expected risk charge by $1075/2048$, a net advantage of $15/2048$. At $j=38$ both open for cash. The largest advantage across the grid is $135/256$, on Costly second fee taker with two permitted for all $39\le j\le128$.
+
+The [neighbour comparison](metrics.md#the-value-of-choosing-when-to-buy-the-fee-unit) also considers a stronger rival who can select any pair of roles except crossing when cheap and posting when expensive. This extra freedom eliminates 1,086 advantages and leaves the other 175 unchanged. Those surviving advantages are all mixed at cap two, on Costly second fee from $j=43$ and Scarce refill from $j=40$. On Scarce refill mixed at cap two and $j=39$, the informed dealer can tie a precommitted dealer by opening for cash. The strict comparison at $j=40$ therefore cannot be extended one fee step downward across the entire original rectangle.
+
+### Which H14 orders can the account finance for a month?
+
+All 2,322 optimized plans can fund 720 visits with the opening 65,528 in cash and two D. The greatest cash requirement is 35,617.875 at Balanced fees taker with two permitted and $j=38$. The rival committing to a conversion role needs at most 35,977.875. Keeping the entire $f=5$ plan but paying the new tariff needs at most 54,793.875. Solvency and profitability give different answers for this last plan.
+
+Use the [prefix and terminal requirements](metrics.md#cash-and-fee-units-needed-before-the-next-order) $H_c,D_c$ for each plan. Optimize at the stated charge, verify all supported outcomes, then apply $H_c+719D_c$. As an example, at $j=38$ the Balanced fees taker pays cash on the first two lots and D on the next two. The two full purchases require $2(8192-9+38/8)+2(8192-9)+3/8=32741.875$ through the stock sale request. With both fills and the adverse sign, four shares sold at 8187 and two D replaced at five leave a loss of four including all four dispatches. This event has probability $25/128$. Raising $j$ to 39 changes the opening to D. The new monthly requirement falls to 26,350.
+
+**Tariffs announced afresh.** Keep the service, cap and mode fixed but permit any of the 129 tariffs to be announced at the start of each visit. Recompute the orders at each announcement. A sufficient and sharp cash requirement against all sequences is
+$$
+\max_j H_c(j)+719\max_j D_c(j).
+$$
+The two maxima may use different charges. Choose a worst-loss tariff and a worst history in each of the first 719 visits, then choose the peak tariff and reach its most costly prefix. With the same stock and D restored each time, these histories are compatible. If all losses vanish, start with the peak. The largest such bound is 35,793.375, for Scarce refill taker with two permitted. It combines a peak of $261901/8$ at $j=27$ with a loss of $17/4$ at $j=33$. At one lot the largest bound is 18,526.5. These are financing tests. They attach no stochastic law to future fees.
+
+**Guaranteeing every legal choice.** Check a larger mandate under a fixed tariff. The desk may select a different permitted plan each hour, including an uneconomic one. The following are the first fee indices at which some sequence cannot be guaranteed. Each failure persists up to 128. The one-lot menus always pass.
+
+| Service, two permitted | Maker | Taker | Mixed |
+|---|---:|---:|---:|
+| Balanced fees | 111 | 98 | 105 |
+| Costly second fee | 121 | 108 | 114 |
+| Scarce refill | 111 | 98 | 104 |
+
+For a direct check write $i_*=\mathbf1_{\rm maker}$ and let $r_*=5$ in maker and $6$ otherwise be the largest possible interim D debit before the dispatch charge. The largest stock purchase price uses the nearest legal level. A D-paid opening can incur a refill debit but no first cash fee. A cash-paid opening keeps both D and cannot incur that debit. Taking both customer fills at the cap, paying the second fee in cash and reserving the sale ticket attains
+$$
+H_{\rm all}=K(2P-g_1-g_2-2i_*+3f/2)+3c+\max(Kf,r_*+c).
+$$
+Both routes are possible. Smaller or missed bids cannot increase the peak. Any final D replacement follows receipt of at least one stock sale if D is missing. The sale proceeds exceed the entire possible replacement and its dispatch. Testing each reservation confirms the peak.
+
+For $f\ge12$ the largest terminal loss is
+$$
+D_{\rm all}=K[2(a+v+t)-g_1-g_2-2i_*+5f/2]+3c.
+$$
+Even the first cash charge strictly exceeds the cost of replacing a surrendered D at the most expensive price including the extra messages. Each filled lot at the nearest level increases the loss under the adverse sign on these three services, so both orders are cash-paid, fully executed and sold at that sign. Below 12 every reservation and terminal debit of a fixed history is nondecreasing in $f$. The menus pass at 12. Applying the monthly test above 12 gives 191 failures. The independent check covered 21,888 legal histories before varying the fee. In each failing case one fixed map can realize both extrema, so the failure persists even with a single plan throughout the month.
+
+#### How soon would a cash-only desk actually have to stop?
+
+For a concrete stress case use Scarce refill taker, two lots at each ask, $f=16$, always pay cash and never buy D. This is a deliberately costly alternative. Require enough cash **before** each opening to fund any outcome of that visit. The dealer must hold 32,800.75 before starting. The first order needs 16,394 plus dispatch, the second 16,406 plus dispatch and the sale another quarter before cash arrives. Worst loss is 64.75, so complete coverage for a month would require 79,356.
+
+Let $B$ be the visit loss in quarter units. For first and second fills $y,z\in\{0,2\}$ and mark change $\Delta=-3+4\xi$,
+$$
+B=2+\mathbf1_{y+z>0}+4[y(6-\Delta)+z(12-\Delta)].
+$$
+Both hits have probability $15/16$ independently, with a common final sign. Summing the [shared matcher](environment.md#two-customer-bids-with-a-fee-wallet) payments gives
+
+| $B$ | 2 | 43 | 91 | 107 | 131 | 155 | 259 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Probability times 512 | 2 | 15 | 15 | 15 | 225 | 15 | 225 |
+
+Every visit loses cash. The probability of refusing **by** opening $n+1$ equals the mass strictly above $4(65528-32800.75)=130909$ in the $n$th power of this distribution. Extending the loss sequence after refusal for this calculation changes no crossing time. Equality still finances the next opening. The largest possible loss first breaches the limit after 506 visits. The probability of stopping by opening 507 is about $1.114\,10^{-178}$. By opening 701 it is .06381041 and by 720 it is .63868501. An additional .00009434 lands exactly on the boundary after 719 visits. Counting that mass as a refusal would charge the dealer for a trade it can still fund.
+
+The [integer coefficient calculation](metrics.md#checking-the-competition-return-distribution) checked seven horizons including both sides of the first possible refusal. A forward calculation kept only balances still eligible for the next opening and transferred all others into a stopped account. It agreed on the final probability within $2\,10^{-12}$ and gave 713.574 expected starts out of 720. The optimized H14 customer plan has zero probability of a funding refusal under these same initial terms.
+
+### What if a forecast is wrong when the H14 tariff changes?
+
+Announce the correct fee before quoting. At each of the 2,322 settings change one forecast by 50% in one direction, solve the whole policy again and pay it under the unchanged [physical law](../hard/H14-paying-trading-fees-from-a-scarce-second-currency.md#10-limits-and-failure-modes). Compare the resulting **physical** score to the optimized score at the same fee using the true news variance in both penalties. A changed opening includes any change to level, size or payment. A strict loss of score can also come entirely from the continuation. The final column is the greatest opening balance needed for 720 visits at fixed fee and forecast, excluding the two initial D.
+
+| Forecast multiplier | Different openings | Strictly worse scores | Idle | Maximum cash required |
+|---|---:|---:|---:|---:|
+| $\kappa/2$ | 548 | 648 | 0 | 35,617.875 |
+| $3\kappa/2$ | 296 | 345 | 0 | 35,617.875 |
+| $v/2$ | 62 | 172 | 0 | 36,325.75 |
+| $3v/2$ | 519 | 1,114 | 0 | 33,085.375 |
+| $a/2$ | 255 | 488 | 0 | 36,517.875 |
+| $3a/2$ | 686 | 1,212 | 184 | 33,092.125 |
+
+Of 13,932 forecast cases, 184 are idle. They are all Balanced fees taker with either cap, $\hat a=3$ and $j\ge37$. At 37 the best active opening evaluated with that estimate falls short of zero by $3/64$ and no later purchase from flat pays. Every fixed order plan under the same forecast has nonpositive fee slope. The option to stay flat continues to win at every higher fee. All other 13,748 cases have positive mean cash. The checks priced 1,439,640 terms using D marked at four instead of deferring its cost to restoration. A separate ledger checked both assets, the cash holds and the actual payments on 231,558 histories.
+
+**The largest loss of score comes from skipping the first seller.** Use Scarce refill taker at $j=11$, cap two. With $\hat v=6$, waiting for the second bid scores $1063/128$, beating the best active opening, a one-lot cash order, by only $1/1024$. The dealer still buys two for cash at the second release. With the true $v=4$ it should buy two for cash on both dates. For either program the actual fee is unchanged. The dealer buying twice receives expected cash $23353/1024$ and has $E[(y+z)^2]=465/32$. Waiting gives $1603/128$ and $15/4$. Deduct half the respective second moments. The score drops from $15913/1024$ to $1363/128$, a cost of $5009/1024$. The small margin between the top two forecast choices does not bound the loss against the true optimum, which was third under the forecast.
+
+**The largest monthly requirement occurs when the dealer saves D for later.** On Balanced fees taker at $j=43$ and cap two, estimating $\hat a=1$ leads to paying cash on the first two and spending D on the second two. The true optimum opens for D. The cash-first program has $H_c=261945/8$ and $D_c=21/4$, requiring $292143/8$ over the month. It remains solvent even though its true score of $297/512$ trails $2483/2048$.
+
+### When does an H14 zero gain change the preferred mode?
+
+On Costly second fee with $K=2$ and $j=15$, the chance of **strict loss** favours taker over mixed for one or two visits and mixed from visit three through a day. Counting a zero gain as a loss would give mixed the advantage even on the first visit.
+
+Both dealers buy two immediately on the first opportunity for cash. Taker tries again immediately on the second and crosses at the close. Mixed posts two ticks below the second ask and sells passively. For taker the two misses cost $1/4$ with probability $1/256$. A first miss followed by a full second purchase and adverse news gives exactly zero with probability $15/512$. That second purchase earns $2(9-3-2-1-45/16)=3/8$ before the three messages. Every positive result is at least eight. For mixed the only negative result is also $-1/4$, with probability
+$$
+p=\frac{1}{16}\left(1-\frac{15}{16}\frac78\frac{225}{256}\right)=\frac{9143}{524288}.
+$$
+There is no zero result and every positive result is at least six.
+
+For $1\le N\le25$, one positive outcome covers all other possible losses. Thus the two strict loss probabilities are
+$$
+P_T(N)=(17/512)^N-(15/512)^N,\qquad P_X(N)=p^N.
+$$
+Taker must have at least one negative result among its nonpositive outcomes. The ratio $P_T/P_X=(17/(512p))^N[1-(15/17)^N]$ increases strictly. It is below one at two and above one at three. On a day the probabilities are approximately $3.06341\,10^{-36}$ and $6.25823\,10^{-43}$. The mixed identity ends at 25 because a gain of six no longer covers 25 misses. The taker identity holds through 33. Direct coefficient checks covered both laws through 33. At one visit including zero would replace $1/256$ by $17/512$ for taker, already greater than $p$.
+
+Across 774 service, cap and fee combinations the sets of modes minimizing strict loss over one hour and one day are disjoint in only three cases. All are on Costly second fee, at $j=13,14$ with one permitted and at 15 with two. The daily minimum and highest Sharpe are disjoint in 39 cases.
+
+| Service | Cap | Fee indices with no shared Sharpe and daily loss winner |
+|---|---:|---|
+| Balanced fees | 2 | 40 |
+| Costly second fee | 1 | 5–12 and 24–33 |
+| Costly second fee | 2 | 5–14 and 23–32 |
+
+Compare squared mean divided by variance only after checking strictly positive mean and variance. Divide its square root by $\sqrt{3600}$ for the catalogue's Sharpe rate. At Balanced fees with two permitted and $j=40$, maker wins on Sharpe with .905801 per square root hour against mixed at .892144. Daily losses are about $1.01907\,10^{-9}$ and $1.58633\,10^{-12}$ respectively. The smaller mixed loss remains positive at 720 visits, with base-ten logarithm about $-328.204$.
+
+**Eleven daily ties separate over a month.** Every daily and monthly comparison has a common loss minimizer. On Balanced fees at $K=1$, $0\le j\le4$, and $K=2$, $0\le j\le5$, taker and mixed tie for the best daily probability. Only mixed wins for the month. Both buy for cash at the two asks in these cases. Mixed receives one more tick per share sold, so on identical fills and news its gain is weakly greater on every path.
+
+Measure payouts in sixteenths. An empty visit costs four. At cap one either mode loses over a day precisely with 24 empty visits or with 23 empty visits and a single purchase under adverse news. In the latter case even the largest single adverse gain, 74, falls short of 92. Two positive visits pay at least $2\cdot46>22\cdot4$, and two purchases in the same visit pay at least 102. A single purchase with good news pays at least 110. At cap two only 24 empty visits lose because the smallest positive visit pays 92. Equality counts as nonloss.
+
+Over 720 visits consider $k$ hours with only the second purchase and adverse news, all other hours empty. The gain over an empty visit is $d=K(64-3j)-2$ for taker and $d+16K$ for mixed. Choose $k=\lceil2880/(d+16K)\rceil$. In all eleven cases $kd<2880\le k(d+16K)$, with $k$ between 19 and 44. This positive-probability event turns a taker loss into a mixed nonloss. In combination with the pathwise ordering this proves the strict monthly advantage.
+
+#### How the H14 tariff checks were reproduced
+
+For each fee compare the maximizing ticket at every inventory and fee balance, including unreachable states, against an independent backward calculation. Check the realized law only on reachable branches. The comparisons covered 16,254 opening alternatives, 65,790 conversion alternatives and 103,329 second bids including abstentions. There were three tied openings and 33 tied second-bid states. The customer-limit and conversion choices agreed, including at ties. A separate enumeration priced 54,567 combinations of opening and conditional conversion roles, of which 26,703 precommitted to one role. The independent ledgers matched the calculator on 39,704 optimized histories, 40,140 histories with the role precommitted and 39,474 under the frozen orders.
+
+Use integer gains $16G$ because an odd fee index can be followed by an odd cash-paid second size. This finer grid was needed in 106 optimized settings. For each of 633 distinct paid laws combine equal outcomes, remove the common spacing and take the integer power for 1, 4, 24 and 720 visits. Recover the origin and spacing before testing strict loss. Check total mass, nonnegative coefficients and exact agreement of the first two moments with the visit cumulants times the number of visits. Compare mean, variance, strict loss, signed lower shortfall and the five quantiles with the shared calculator.
+
+Three short cases needed direct enumeration. For Costly second fee taker, one permitted, the tilted lattice calculation did not resolve the four-visit loss at $j=27,31$. At $j=31$ the daily loss also lacked a usable numeric value. With $16G$ the two supports are $(-2,70,134)$ and $(-2,62,126)$ with weights $(2,15,15)/32$. In all three cases strict loss requires a miss on every visit. The exact probabilities are $2^{-16}$ at four and $2^{-96}$ at 24. The calculator's finite discrete enumeration reproduced these probabilities and every other requested entry without changing the comparison tolerances.
+
+Across the 2,532 distributions all 12,660 quantiles matched exactly. The greatest absolute log loss discrepancy was below $1.14\,10^{-12}$. The largest relative shortfall and variance discrepancies were below $7.17\,10^{-12}$ and $2.23\,10^{-16}$ respectively. Every strict loss probability was positive. At 720 visits, 444 were too small to return a positive floating-point probability, so compare logarithms. The exact zero-gain mass was positive in 613 monthly laws and 208 daily laws.
+
+For an independent fixed-start check let $X$ denote the closing displacement and $A(s,b)=E[\exp(sG+bX)]$. At a start $x$ the $N$-visit transform is $e^{-bx}A(s,0)^{N-1}A(s,b)$ because holdings reset before the next visit. The public price change telescopes and only the last mark survives. At $N=1$ use $x=0$ and include strict loss. At $N=4$ start at $-a-v$. Compare the mean, eight wealth tilts $\pm i/1024$ for $i=1,\ldots,4$ and the four pairs $(\pm.002,\pm.012)$. Order the settings by service as in the tables, increasing cap, maker then taker then mixed, increasing fee. For each first occurrence with zero-based index $k$ in the full grid, use seed $89000000+4k$ for one visit and two higher for four. Eight trials needed the next seed and 524,288 paths after the initial 131,072. The 17,091 accepted comparisons were all within 2.978 standard errors. The largest absolute difference between the independent transform or mean and the shared kernel was below $2.23\,10^{-15}$.
+
 ### What if H14 owns a fee unit it cannot spend yet?
 
 Separate **owned D** from **spendable D**. On Scarce refill mixed, if just over $37/1200$ of successful interim purchases are locked through the next customer, the preferred opening changes from taking one for D to posting two for cash. The extra unit can still save a terminal purchase. Its invoice and ownership survive the lock.
