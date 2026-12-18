@@ -81,6 +81,7 @@ def _tables(env, mode, estimates, clip):
 def _bind(env, mode, estimates, clip, chosen):
     law = env.customer_demand
     f8, c8 = int(8*env.maker_fee), int(8*env.new_cost)
+    chosen = {k: chosen[k] for k, _ in law.tolls()}
     receipts = set()
     for k, pair in chosen.items():
         for z, q, _ in law.fills(pair, k, law.reach):
@@ -88,7 +89,7 @@ def _bind(env, mode, estimates, clip, chosen):
             for news in (-env.news_move, env.news_move):
                 receipts.add((k, q, debit, law.par+news-z*env.informed_move))
     return fw.bind_policy(_dispatch, expected=(env, mode), estimates=estimates, clip=clip,
-                          opening=MappingProxyType(dict(chosen)), receipts=frozenset(receipts))
+                          opening=MappingProxyType(chosen), receipts=frozenset(receipts))
 
 
 @lru_cache(maxsize=256)
@@ -221,16 +222,18 @@ def _loadings(rows):
 
 
 def supplement(env, mode, algorithm, profile):
-    pairs = {"maker": 25, "taker": 4, "mixed": 36}[mode]
-    cells = {"Time per event": "2 books, 1 table lookup, ≤2 orders",
-             "Memory": "2 joint openings, ≤28 closing receipts, ≤2 pending",
-             "Offline cost": f"2 tolls × {pairs} pairs × ≤25 customer outcomes"}
     law = env.customer_demand
     if not isinstance(law, fw.ParentSession):
+        cells = {"Time per event": "1 eligibility check, 0 orders",
+                 "Memory": "0 route tables or live orders", "Offline cost": "0 route solves"}
         cells.update({k: "No parent service, zero edge, undefined elasticity"
                       for k in fw.PROFILE_METRICS[15:21]})
         cells["Latency class"] = "none"
         return cells
+    pairs = {"maker": 25, "taker": 4, "mixed": 36}[mode]
+    cells = {"Time per event": "2 books, 1 table lookup, ≤2 orders",
+             "Memory": "≤2 joint openings, ≤28 closing receipts, ≤2 pending",
+             "Offline cost": f"2 tolls × {pairs} pairs × ≤25 customer outcomes, bind supported reports"}
     plan = algorithm(law, env, mode)
     one = policy(law, env, mode, clip=1, estimates=plan.keywords["estimates"])
     small = _summary(_rows(env, mode, one))[0]
@@ -270,6 +273,9 @@ def _residuals(env, mode, estimates, clip, chosen):
     r, v, a = _forecast(env, estimates)
     f8, c8 = int(8*env.maker_fee), int(8*env.new_cost)
     table = _tables(env, mode, estimates, clip)
+    possible = {k for k, p in ((0, 1-law.costly), (2, law.costly)) if p}
+    if set(chosen) != possible:
+        raise ArithmeticError("opening plan contradicts the split charge distribution")
     for k, scores in table.items():
         if len(scores) != ((1+int(mode != "maker")+2*clip*int(mode != "taker"))**2):
             raise ArithmeticError("incomplete menu")
@@ -283,6 +289,8 @@ def _residuals(env, mode, estimates, clip, chosen):
                                  -Fraction(paid+f8*q+charge, 8) for j in (-1, 1))
                 value += w*(sum(outcomes)/2-RISK*((outcomes[1]-outcomes[0])/2)**2)
             yield abs(value-score)
+        if k not in chosen:
+            continue
         optimum = min(scores, key=lambda pair: (-scores[pair], pair))
         if optimum != chosen[k]:
             raise ArithmeticError("wrong pair or tie order")
@@ -415,12 +423,18 @@ def _interaction(name, reverse, index):
             "cross": (x*s*w*(1-x*(1+b*(1-s))), joint-first*last)}
 
 
-@lru_cache(maxsize=12)
-def _preference(activity, wide, costly):
+def _comparison_market(activity, wide, costly):
     base = additional_markets()["Durable limits"]
     x, p, u = Fraction(activity, 8), Fraction(wide, 8), Fraction(costly, 4)
     law = replace(base.customer_demand, activity=x, wide_a=p, costly=u)
-    env = replace(base, customer_demand=law, informed_probability=float(x))
+    return replace(base, customer_demand=law, informed_probability=float(x))
+
+
+@lru_cache(maxsize=12)
+def _preference(activity, wide, costly):
+    env = _comparison_market(activity, wide, costly)
+    law = env.customer_demand
+    x, p, u = law.activity, law.wide_a, law.costly
     table = _tables(env, "mixed", truth(env), 2)
     a, b = ((1, 2), (0, 1)), ((2, 2), (1, 2))
     if any(max(table[k], key=table[k].get) != t for k, t in ((0, a), (2, b))):
@@ -442,6 +456,23 @@ def _preference(activity, wide, costly):
             "blind": (info, target-blind), "three": (first, capped(3)),
             "two": (x*((1-u)*Fraction(637, 32)+u*Fraction(10087, 512))-Fraction(1, 4), capped(2)),
             "one": (x*(644+637*p)/64-Fraction(1, 8), one)}
+
+
+def _omission(activity, wide, costly, numerator, denominator):
+    """Compare planned sizes when B may be withheld before submission."""
+    env = _comparison_market(activity, wide, costly)
+    law = env.customer_demand
+    x, p, u = law.activity, law.wide_a, law.costly
+    e = Fraction(numerator, denominator)
+    extra = (1-e)*(5152-4739*p)-e*(7364+7147*p)
+    formula = u*x*max(0, extra, (1-e)*(10605-15645*p))/16384
+    gap = 0
+    for k, row in _tables(env, "mixed", truth(env), 2).items():
+        # The surviving order sees the seller's new response to A alone.
+        scores = {ab: (1-e)*value+e*row[ab[0], (-1, 0)] for ab, value in row.items()}
+        restricted = max(v for (a, b), v in scores.items() if a[1]+b[1] <= 3)
+        gap += (u if k else 1-u)*(max(scores.values())-restricted)
+    return {"omission": (formula, gap)}
 
 
 @lru_cache(maxsize=32)
@@ -480,12 +511,23 @@ def claims():
     box.append(dict(activity=7, wide=6, costly=2))
     frontiers = [dict(name=name, numerator=d) for name in additional_markets()
                  for d in (0, 999767, 999768, 5758141, 5758142, 39797372, 39797373, 10**8)]
-    checks = ((_verify, cases), (_interaction, pairs), (_preference, box), (_frontier, frontiers))
+    misses = [dict(point, numerator=n, denominator=d) for point in box
+              for n, d in ((0, 1), (1149, 16712), (1, 10), (83, 744), (1, 2), (1, 1))]
+    checks = ((_verify, cases), (_interaction, pairs), (_preference, box), (_frontier, frontiers),
+              (_omission, misses))
     return {k: entry(k, fn, points) for fn, points in checks for k in fn(**points[0])}
 
 
 def verification_cases():
     extra = additional_markets()
+    for market in extra.values():
+        for u in (0, 1):
+            law = replace(market.customer_demand, costly=u)
+            trial = replace(market, customer_demand=law)
+            keys = policy(law, trial, "mixed").keywords
+            if (set(keys["opening"]) != {2*u} or not keys["receipts"]
+                    or any(row[0] != 2*u for row in keys["receipts"])):
+                raise ArithmeticError("unreachable split charge in the live plan")
     evaluations = {m: {} for m in fw.MODE_NAMES}
     timing = {m: [] for m in fw.MODE_NAMES}
     for name, env in fw.profile_markets(extra).items():

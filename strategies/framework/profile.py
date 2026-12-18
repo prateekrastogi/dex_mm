@@ -16532,6 +16532,10 @@ class ParentSession(_ScheduledFIFO):
         ask = mark-self.gap
         return Touch(ask-5, ask, 2, 1)
 
+    def tolls(self):
+        """Split charges observable under this customer schedule."""
+        return tuple((k, p) for k, p in ((0, 1-self.costly), (2, self.costly)) if p)
+
     @staticmethod
     def allocation(orders, residual, wide_a, discount2, toll):
         """Maximize proceeds over retention. Count only venues used in the new sweep."""
@@ -16688,9 +16692,7 @@ class ParentRound(_ScheduledRound):
             return orders
 
         rows = []
-        for toll, prior in ((0, 1-law.costly), (2, law.costly)):
-            if not prior:
-                continue
+        for toll, prior in law.tolls():
             orders = send(False, toll, law.par, zero, zero)
             entered = sum(n > 0 for i, n in orders)
             for z, q, p in law.fills(orders, toll, law.reach):
