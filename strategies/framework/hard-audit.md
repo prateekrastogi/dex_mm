@@ -2964,6 +2964,96 @@ The five conditional coefficients by mark count have signs $+,-,-,-,-$. Using $t
 
 **Verification at the boundary.** A separate backward calculation at each removal minimized and maximized the next score over a head trade and all available outside cancellations before averaging over later proposals. It recovered the mixed bounds. For the seven nonempty depth and ticket combinations, the original 33 positive-fill reports and 88 dated reports remain possible for $0\le\xi<1$. At one, two reports disappear. A full passive fill with $b=1,z=-1,U=1$ is impossible for either posted size. The last dealer lot can trade only when no outside lot remains on its side, so that trade itself stops the race. Tightening the receipt set rejected exactly those four directional views among 66 early checks. On Opposite depth mixed those four hypothetical states already called for full early disposal, leaving all 76 terminal checks unchanged. Preserve the verified contract and reconcile any conflicting report before placing another order. To identify cancellations later, require tagged events and order identities. Aggregate depth and the time and direction of every depletion cannot distinguish these laws.
 
+### What if an unrelated H13 trade prints at the mark?
+
+A print at the mark can **reduce** the payment when the second pricing window would have been empty and **increase** it when the dealer traded in that window. The same event can eliminate the benefit of knowing how many contracts traded before the dealer entered.
+
+Change one assumption of the [two-window service](environment.md#a-traded-premium-with-two-customer-opportunities). After the second ticket expires at 2395, withdraw all remaining external orders. Otherwise a better price could intercept the new trade. With probability $\pi$ an independent seller posts one lot at $P$ and an independent buyer takes that lot at 2399. Neither party is the dealer. Record the actual trade in the window ending at 2400. Its report arrives at 2411, before the 3600 settlement but too late to revise either order. Use an independent draw on every visit, including after silence. The dealer sends no additional ticket, pays no extra trading fee and receives no allocation.
+
+Let $B$ indicate this trade, $W$ be the completed first mean deviation and $e$ the dealer's early quantity. The second sample has signed deviation amount $-(b+j)e$ and unsigned volume $e+B$. Apply the [settlement rule](../hard/H13-supplying-perpetual-liquidity-when-trades-enter-the-funding-premium.md#cash-eligibility-and-the-empty-window) to the **realized** two samples. With $\mathcal B$ denoting clipping and rounding, the unit debit is
+$$
+ F_{e,B}=\begin{cases}
+ \mathcal B(W/24),&e+B=0,\\
+ \mathcal B((W-(b+j)e/(e+B))/48),&e+B>0.
+ \end{cases}
+$$
+On an early miss the added observation advances the last update, halving the uncapped first contribution. On an early match the elapsed time is unchanged and the negative second contribution halves. In the latter case the unrounded debit rises by $(b+j)/96$. Multiply the realized amount by $q=y-e$ only. With no change of policy, the effect on expected cash and on score is the same because inventory and news are unchanged.
+
+#### When does the dealer lose its closing instruction?
+
+Keep the baseline orders. Every positive residual with $B=1$ has a different debit on the three markets. Without an early execution the rounded decrease ranges from 17 to 46 units of $1/32$. After an early execution the increase ranges from one to three such units. For instance, on Thin sample with eight earlier lots and two filled at the far level, a missed early exit changes the unit debit from $96/32$ to $50/32$. An executed early post changes it from $47/32$ to $49/32$ on the one remaining contract.
+
+The [current dispatcher](../hard/H13-supplying-perpetual-liquidity-when-trades-enter-the-funding-premium.py) checks the bill implied by the contracted flow. It rejects a different debit even when the quantity and the new mark look valid. The table gives the coefficient of $\pi$ per visit. The first two columns concern the rejected instruction. The last assumes a separately authorized final reduction and keeps the original opening and early decisions.
+
+| Market and mode | Refusal probability | Mean contracts left open | Change in expected settled cash |
+|---|---:|---:|---:|
+| Thin sample maker | $343/1024$ | $5145/8192$ | $71687/131072$ |
+| Thin sample taker | $7/16$ | $7/8$ | $133/256$ |
+| Thin sample mixed | $1239/2048$ | $9569/8192$ | $115087/131072$ |
+| Early buyer maker | $21/64$ | $7/16$ | $525/2048$ |
+| Early buyer taker | 0 | 0 | 0 |
+| Early buyer mixed | $21/32$ | $21/32$ | $-21/1024$ |
+| Wide concession maker | $91/128$ | $91/64$ | $3549/2048$ |
+| Wide concession taker | $13/64$ | $13/32$ | $117/512$ |
+| Wide concession mixed | $91/128$ | $455/512$ | $2457/16384$ |
+
+For the three columns average $\mathbf1_{q>0}$, $q$ and $q(F_{e,0}-F_{e,1})$ over the original visits. For example, Early buyer mixed always reduces one of two on a fill. The opening chances are $7/8$ and $7/16$ at equal weights and the extra bill per remaining contract is $1/32$. At a refused close the marked gain exceeds the hypothetical settled gain by $c+q(f+t)$ with the inventory still open. Freeze enrollment and reconcile under the [failure procedure](../hard/H13-supplying-perpetual-liquidity-when-trades-enter-the-funding-premium.md#10-limits-and-failure-modes).
+
+For a service that permits the extra trade, authenticate both complete windows by event identity, including proof of completeness when no trade is reported. Check the exact count, price, quantity and time of the outside trade. Recompute the debit above, match it to the amount charged on the signed residual and keep the original tests of the journal, mark, position, cleared account and untouched new sample. Only then authorize the ordinary reduce-only close. Accepting whichever of two possible bills happens to match would conceal a missing or duplicated trade.
+
+An independent ledger matched all 152 baseline records at cap two. All 68 with a positive residual failed the original closing test on adding the trade. Across every legal intake and reduction, both directions and both news signs, an experimental journal replay checked 1,920 statements. It authorized 1,488 necessary closes through the [matcher](profile.py), left the other 432 flat and rejected 17,856 inconsistent inputs. The catalogue policy still requires that no unrelated trade enter the second window.
+
+#### How does the print change the optimal orders?
+
+Suppose the revised service can authorize those closes. Fix the first ticket $(i,z)$ and the reduction $j$ conditional on filling. The indicator $B$ is unknown at both decisions. For either value of $B$, insert $F_{e,B}$ in the [gain calculation](../hard/H13-supplying-perpetual-liquidity-when-trades-enter-the-funding-premium.md#cash-eligibility-and-the-empty-window). Average over the opening fill, early reduction and news, subtracting $v^2q^2/32$ from cash for the score. Write $A(0)$ and $A(1)$ for these two conditional scores. Independence gives
+$$
+ A(\pi)=A(0)+\pi\{A(1)-A(0)\}.
+$$
+Compute both bills **before** averaging. A fractional outside lot in the denominator would change the time weighting even on paths with no print. The first two raw cash moments obey the same interpolation for fixed orders. The variance also contains the dispersion of the two conditional means.
+
+At cap two the table lists every change from the [original tickets](../hard/H13-supplying-perpetual-liquidity-when-trades-enter-the-funding-premium.md#6-modes). Read down the table as $\pi$ increases. The second action applies only on a fill. Ties favor silence, then lower opening price code, then smaller size. At the early release prefer waiting, then posting, then crossing. No Early buyer order changes.
+
+| Service and mode | Prior lots | Condition | Opening and reduction |
+|---|---:|---|---|
+| Thin sample maker and mixed | 8 | $\pi\ge13/94$ | Far two, wait in place of the early post |
+| Thin sample maker | 1 | $\pi\ge7/45$ | Near two, wait |
+| Thin sample taker | 8 | $\pi>142/315$ | Leave silence for immediate two, wait |
+| Thin sample mixed | 8 | $\pi\ge1015/1753$ | Immediate two, wait |
+| Wide concession mixed | 8 | $\pi\ge3/19$ | Near two, wait in place of the early cross |
+| Wide concession taker | 8 | $\pi>189/520$ | Leave silence for immediate one, wait |
+
+For example the Thin sample taker at eight lots compares $-71/64+315\pi/128$ with zero. The Wide concession mixed dealer there compares $5937/4096-273\pi/4096$ for crossing early with $1143/1024+2093\pi/1024$ for waiting. To check completeness, intersect each candidate line's weak inequalities against all legal plans and resolve every surviving endpoint by the tie rule. At zero print probability the reconstructed distributions agreed with all 296 calculator records over both size limits.
+
+On each interval between switches keep its selected plans fixed. Average the raw moments at each endpoint over $n$, then use the [cubic comparison](metrics.md#which-mode-wins-when-the-opening-volume-changes) with interpolation weight $(\pi-\pi_{\rm left})/(\pi_{\rm right}-\pi_{\rm left})$. Both means are positive and both variances are positive in every comparison. For each leader against the other two, all four coefficients are positive, except for the identically zero maker versus mixed comparison on Wide concession from $3/19$ onward. Check the actual tie orders at each switch because equal scores need not imply equal gains. **Mixed leads Thin sample and taker leads Early buyer throughout.** Maker leads Wide concession strictly below $3/19$, then ties mixed with identical orders.
+
+#### When can a dealer ignore the earlier volume?
+
+Give a competitor the [same opportunities as in the H13 comparison](../hard/H13-supplying-perpetual-liquidity-when-trades-enter-the-funding-premium.md#11-neighbours-and-when-to-choose-it). It can use the earlier volume after committing its opening. Keep Thin sample terms with $1/4\le u\le3/4$, $3/4\le x\le1$, $15/32\le h\le17/32$, $23/32\le r\le25/32$ and $1/4\le w\le3/8$. Write $R=hr$ here for conditional far reach. At either cap $K$, after one prior lot the mixed dealer takes $K$ immediately and waits. After eight, compare the two full quantities followed by waiting. Adding back the opening ticket $c$ and dividing the score by $x$ gives
+
+| Cap | Far | Immediate |
+|---:|---:|---:|
+| 1 | $R(5/2+5\pi/4)$ | $1/2+39\pi/32$ |
+| 2 | $R(39/8+23\pi/8)$ | $7/8+45\pi/16$ |
+
+For instance the far pair earns $2(7-2f)$ before disposal. Subtract two adverse ticks, $4v^2/32$, the closing message and two debits of three. A print saves $2(3-50/32)=23/8$. Offering one early instead of waiting adds $R[w(29/32-47\pi/16)-1/8]$ to that column. Indeed a match saves two original debits and incurs one of $47/32$, saves one adverse tick and $3v^2/32$, and costs five ticks. A print lowers that saving by $2(46/32)+2/32$. The early post ceases to pay by $\pi=55/282$ even at the highest $w$.
+
+Here is a check that no other candidate changes the opening. Compare fixed plans at all 16 corners in $(x,h,r,w)$ and both endpoints of each probability interval. At $n=1$ the immediate order followed by waiting beats every alternative over $[0,1]$. At $n=8$ use $b_1=25/32$ and $b_2=18/25$.
+
+1. On $[0,1/4]$ the far order followed by waiting beats all alternatives except its possible early post at cap two.
+2. On $[1/4,b_K]$ waiting beats every other continuation of the full immediate order. The far order followed by waiting beats all remaining plans except that full immediate order.
+3. On $[b_K,1]$ the immediate order followed by waiting beats all alternatives.
+
+The least strict difference tested was $3633/524288$ in score before capital division. Each fixed difference is separately affine in the five variables because each independent event occurs at most once. Interpolating in each coordinate proves the inequalities throughout.
+
+Equating the two waiting columns gives the last switch for each cap,
+$$
+ \pi_1=\frac{80R-16}{39-40R},\qquad
+ \pi_2=\frac{78R-14}{45-46R}.
+$$
+Both denominators are positive. The derivative numerators are $2480$ and $2866$, so the respective ranges are $[1402/3267,2202/2867]$ and $[6287/15105,9407/13265]$. Both switches occur after the early post stops paying. Below $\pi_K$ the unique best openings disagree across reports. Every common opening then incurs strictly positive expected regret even with optimal later choices. Randomizing averages such regrets. At and above $\pi_K$ the immediate order followed by waiting attains both conditional maxima and the competitor can match the informed dealer.
+
+At the illustrative Thin sample inputs these thresholds are $234/379$ and $1015/1753$. For example at cap two, comparing every common order with separate reductions after each report gives a score advantage of $106491/262144$ at zero and $506891/1540096$ at $13/94$, falling to zero at $1015/1753$. Divide by the common capital of 73,728 to compare mandates. Even though mixed continues to lead the three modes, sufficiently frequent outside trading removes the reason to pay for earlier volume on this service.
+
 ## Individual checks before the tier audit
 
 The following historical counts cover one completed draft check for each of H01–H10, including the last wording review when available. These are historical results. The tier check below tests the edited implementations. The draft checks covered 338 distinct formula families within entries at 2,908 parameter points under the $10^{-6}$ relative test with exact agreement required at zero. The 5,420 additional certificate comparisons tested such details as optimal actions, probability mass and the derivatives of the cash transform. The H08 wording review repeated an identical list of formula checks. Count its 37 families and 291 points once.
