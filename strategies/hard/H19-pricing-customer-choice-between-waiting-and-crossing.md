@@ -105,6 +105,9 @@ The [reference policy](H19-pricing-customer-choice-between-waiting-and-crossing.
 
 ```text
 prepare(mode, market, estimates, cap):
+    require whole physical revisions on the declared grid
+    normalize external forecasts before matching a saved policy
+    require each forecast at its nominal, half or three-halves value
     for H in the two public reports:
         choose the first minimizing triple in §4 for this mode and cap
         if this report has zero physical probability, skip to the next H
@@ -140,6 +143,7 @@ on a delivered statement:
     at 600 post the selected bid if n is positive
     at 1560 send the bounded purchase IOC if k is positive
     at 2700 sell all confirmed stock in the selected closing role
+    require the exact fee-inclusive reservation for the selected price
     before dispatch reserve full cash or shares and mark this release used
     submit at most once with expiry source + 55, then record the charge
 
@@ -151,7 +155,7 @@ on trade, private fill, expiry or rejection:
     at hour end allow renewal only with zero position and no unsettled order
 ```
 
-Decode $H$ as the exact rational on the statement. Require the same $H$ on every report for the visit and reconcile the earlier orders, inventory and debit against the journal. A report of $H=0$ may be certain. It then authorizes the opening and any required sale, with no late ask. At $u=0$ suppress the entire high branch and at $u=1$ suppress the low one, even when a booking under that branch would otherwise be affordable. See [the support checks](../framework/hard-audit.md#which-seller-appointments-can-authorize-an-order).
+Decode $H$ as the exact rational on the statement, converting both components to ordinary integers before lookup. [Rounding the report](../framework/hard-audit.md#when-can-rounding-h19-access-reverse-the-sign-of-edge) can turn a profitable bid into a losing one. Require the same $H$ on every report for the visit and reconcile the earlier orders, inventory and debit against the journal. A report of $H=0$ may be certain. It then authorizes the opening and any required sale, with no late ask. At $u=0$ suppress the entire high branch and at $u=1$ suppress the low one, even when a booking under that branch would otherwise be affordable. See [the support checks](../framework/hard-audit.md#which-seller-appointments-can-authorize-an-order).
 
 A dealer bid fills in full or expires. A partial response, traded volume above the displayed cap or a missing guaranteed sale violates the law. The operational gate owns deduplication, the authenticated customer identity and the active-hour check. It sets `secured` only after those tests. A returned empty tuple means no new order. The dispatcher is stateless between calls and cannot itself detect a replay of an identical signed statement. Use the actual order log when deciding whether to suspend. Funding and transfer events are outside this spot account.
 
@@ -408,11 +412,11 @@ From cash at par before the first report compare $6M$ and $F(e^{\theta/8})^6$ at
 
 ## 10. Limits and failure modes
 
-The most fragile order can be the second one. On Patient sellers mixed, if all late purchases are definitely unsent, mean gain becomes $-28517/65536$. The first bid alone loses even after avoiding the late charge. A failed first send in the same mode invalidates the entire plan, since the resulting customer ask is drawn from a different population. In a zero-ticket variation a missing initial bid and a properly expired bid can leave identical stock and money. Revoke authorization from the send record itself. A lost sale appears to improve current marked wealth by avoiding charges while exposing the full position. Freeze the account and reconcile it before any further enrollment.
+The most fragile order can be the second one. On Patient sellers mixed, if all late purchases are definitely unsent, mean gain becomes $-28517/65536$. The first bid alone loses even after avoiding the late charge. A failed first send in the same mode invalidates the entire plan, since the resulting customer ask is drawn from a different population. In a zero-ticket variation a missing initial bid and a properly expired bid can leave identical stock and money. Revoke authorization from the send record itself. A [two-share example](../framework/hard-audit.md#what-if-the-h19-bid-expired-only-in-the-journal) shows how an erroneous late purchase can leave both shares without an authorized close. A lost sale appears to improve current marked wealth by avoiding charges while exposing the full position. Freeze the account and reconcile it before any further enrollment.
 
 The rules also fail if a customer can cross and later post the residual, reduce the size after observing a rival, exercise an early exit or withdraw after learning the buyer's priority. If the other buyer might not pay for every residual share, customer value depends on the anticipated dealer strategy. Recompute that response before quoting. Queue priority inferred from timestamps alone may conceal reordering. Require confirmed matching order or a validated lottery law. Skip any visit lacking access evidence, intact depth, cash, expiry or closing capacity. A missed live decision must be withheld. The tested per-decision limit is 10 ms with at most 8 GB working memory and 30 minutes of offline preparation on eight cores. The [local timing measurements](../framework/metrics.md#checking-the-seller-orders) cover exercised branches and give no bound on a future host interruption.
 
-**Robustness to ±50% misestimation.** Change only the forecast of $\kappa$, $v$ or $a$. Replace $r$ by its square root or its three-halves power for the slope changes. All three physical reaches are squares of rational numbers. The other two forecasts remain on the eighth-tick lattice even when volatility becomes half-integral. Solve exactly under that forecast, then apply the resulting orders to the original customers, priority, prices and payments. The clock and starting cash are identical. A changed policy can be more profitable on average while carrying more tail risk.
+**Robustness to ±50% misestimation.** Change only the forecast of $\kappa$, $v$ or $a$. Replace $r$ by its square root or its three-halves power for the slope changes. All three physical reaches are squares of rational numbers. In Brief opportunity the [reach thresholds](../framework/hard-audit.md#why-does-the-h19-loss-ranking-change-at-five-hours) explain why a slope error can reduce the chance of a five-hour loss and increase the chance of a daily loss. The other two forecasts remain on the eighth-tick lattice even when volatility becomes half-integral. Solve exactly under that forecast, then apply the resulting orders to the original customers, priority, prices and payments. The clock and starting cash are identical. A changed policy can be more profitable on average while carrying more tail risk.
 
 In Patient sellers maker the high markout forecast selects silence. The low forecast changes the opening to two shares. The true conditional share of toxic sellers on that bid is $32/39$ instead of $1/8$ on the smaller bid. At either public level a crossing then has probability $585/4096$. Mean gain is
 $$

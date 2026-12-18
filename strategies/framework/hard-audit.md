@@ -4473,6 +4473,55 @@ for silence to be optimal. This follows by setting $\ell(-1/8)[1-s_t+s_t E R_Z(0
 
 A binding commitment, an order the dealer would send on its own and a response at an impossible observation are separate claims. The [original service](../hard/H19-pricing-customer-choice-between-waiting-and-crossing.md#10-limits-and-failure-modes) requires the full outside purchase. It does not authorize these lotteries or an order after an inconsistent report.
 
+### When can rounding H19 access reverse the sign of edge?
+
+On Patient sellers take the mixed menu and reports $L=4/5$, $U=4/5+2^{-68}$. Both convert to the same binary64 number. Consider a clean seller facing a two-share bid one tick back. With low waiting cost the immediate surplus is $3$ against $5H-1$ from waiting. Equality gives the dealer both shares. At $U$ that seller waits. High-cost clean sellers and all adverse sellers still cross. At $L$ the same bid captures every attending seller.
+
+Write $ink$ for the [three decisions](../hard/H19-pricing-customer-choice-between-waiting-and-crossing.md#4-policy), including the late quantity even when the ask cannot arrive. At $L$ the solution $120$ has mean $3449/128$ per visit and probability $23/128$ of finishing down. Using that plan at $U$ leaves the dealer with the selected crossings and no later orders. Its mean is $-38221/32768$, with loss probability $3991/4096$. Only a clean crossing escapes a loss, with probability $(15/16)(7/8)(1/32)$. The actual solution $111$ at $U$ earns about 9.619415 per visit. These are conditional model comparisons. The live receiver requires the exact report.
+
+**Cost of losing the distinction.** Give a rival the correct prior $u=\Pr(U)$ and all the seller mechanics, but only the rounded opening observation. The rival can do better than mechanically copying $120$. Let $V_H$ denote the minimum conditional exponential loss and set
+$$
+ A=L_L(111)-V_L,\qquad B=L_U(122)-V_U .
+$$
+The lower envelope of the excess loss is $\min\{uB,(1-u)A\}$. A double with a two-share continuation is optimal below $A/(A+B)$, a single with one later share above it. This remains true even if the rival learns the precise level before choosing the late quantity. To see this, for each opening minimize over the three later quantities at each report separately. Subtract the respective $V_H$ and average the two differences. Each resulting line is affine in $u$. Compare all seven at zero, the switch and one. The two winning lines are attainable with the same continuations at both reports because $122$ ties $120$ at $L$ and $111$ uses one later share at either report. Taking arbitrary mixtures cannot lower the envelope.
+
+Resettling the 42 conditional plans gives $A\simeq .153824087443$ and $B\simeq .015869140514$. The switch is near .906483359974. Checking all line intersections gave 38 intervals with the same triple required at both reports and five with disclosure after opening. Both calculations give excess .007934570257 at equal prior weights. The edge discontinuity and the positive information cost survive an arbitrarily small positive increase from $4/5$ since the customer choices on its right are constant locally and the plan losses have finite right limits.
+
+In each market and mode put neighboring reports $2^{-68}$ apart immediately before or after each of $1/9,1/5,2/5,4/5,8/9$. In 17 of 90 cases the optimal triples differed. The dispatcher respected the two exact values on 1,788 releases and refused the rounded report each time. It now converts fixed-width components of a rational to native integers before hashing. Six such representations gave identical actions in 2,670 checks. The earlier lookup could raise an exception even on $3/8$.
+
+### What if the H19 bid expired only in the journal?
+
+On Patient sellers, take mixed at $H=7/8$ and change only the submission cost to zero. The intended plan is $122$. After a genuine expiration and after a confirmed failure to send, stock and debit can both be zero. The [admission rule](metrics.md#what-does-an-unsent-h19-order-cost) separates these histories using the send record.
+
+With the bid present every adverse seller crosses. An eligible ask occurs with probability $22785/32768$ and is clean. Without the bid the additional mass of adverse asks is $(15/16)(1/8)(7/8)=105/1024$. Even the impatient adverse seller would rather wait than retain. Conditional on the surviving ask the adverse fraction rises from zero to $32/249$. Winning priority multiplies this by $31/32$. The resulting probability of buying adverse stock is $31/249$ given the ask, or $3255/32768$ given the omission and the access level.
+
+An erroneous authorization buys two at 8175.125 including fees. At adverse marks 8163 and 8169 the closing table admits those shares at a debit of 130,786 eighths from the early bid. The actual debit is 130,802. The account freezes with two shares and marked losses of $97/4$ or $49/4$. No fictitious closing proceeds enter its ledger. Revoking authorization after the omitted bid keeps it flat.
+
+Even a new contract guaranteeing the missing closes would change the decision. Under that hypothetical contract the late gains, given the ask, are zero on lost priority and $k(17-1/4-26Z\pm3)$ on a win. Average the two signs with the revised posterior. For zero, one and two shares the exponential losses are respectively 1, .558037606833 and .567783596865. Two shares double the one-share mean of $414005/31872$ but increase expected loss. A live ask after a genuine bid gives a two-share loss factor of only .158135801231.
+
+Vary the submission cost over $0,1/8,1$ and use both caps, every market, mode and all 27 forecast triples. Compare ordinary settlement, confirmed opening omission and confirmed late omission. On 1,458 plans the 4,374 distributions included 98,270 rows. The 30,547 supported keys agreed, including all 11,902 required sales. At zero cost 648 plan and level combinations could produce an ask after an omitted bid. Deliberately leaving authorization on allowed 231 stale purchases, with 96 unsupported closing records in 48 cases. Positive ticket costs blocked each stale order in this test.
+
+### Why does the H19 loss ranking change at five hours?
+
+On Brief opportunity in mixed mode compare $C=120$ with $D=222$ as the physical guard reach $r$ varies. The cost of $C$ is constant since the first guard always passes. The second guard in $D$ passes with probability $r$. Its loss is affine because the customer makes one guard draw. Write $d(r)=L_H(C)-L_H(D)$ with the current report $H$. The table gives the continuous endpoint values and the switch $d(0)/(d(0)-d(1))$.
+
+| Report | $d(0)$ | $d(1)$ | Last reach favoring $C$ |
+|---|---:|---:|---:|
+| $3/8$ | −.225066262997 | .072933315950 | .755256983223 |
+| $5/8$ | −.199459625993 | .013431666687 | .936908332331 |
+
+For each other triple the guard masses $1-r,r-r^2,r^2$ give at most a quadratic loss. Recover each polynomial from values at $0,1/2,1$ and subtract the winning line on either side of the switch. Check the endpoints and any interior minimum. The gaps are nonnegative. The smaller triple $C$ wins equality. Rebuilding physical markets at both switches and $10^{-8}$ on either side confirmed all 252 conditional scores.
+
+At $49/64$ the report pair uses $(D,C)$. Overestimating the slope by half gives perceived reach $343/512$ and selects $(C,C)$. At the low report the physical mean falls from $25309359/4194304$ to $377/64$ while the chance of losing rises from $2509021/8388608$ to $51/128$. With fresh independent reports and equal prior weights the correct forecast has lower strict loss probability at **every whole hour through one day except hour five**.
+
+For $(C,C)$ one gain of at least $13/4$ covers four losses of at most $3/4$ each. There are no zero increments. Thus the five-hour probability of losing is $(51/128)^5$, about .010041556408. For $(D,C)$ a loss can reach $23/8$ and a win can be as small as $9/8$. Group all losing sums of five hours by the number of positive hours. Zero, one, two and three positive hours contribute .005160401582, .004920669230, .000307946241 and .000000859627. Higher counts cannot lose. Their total .010389876680 exceeds the result under the high slope. The [cash polynomial](metrics.md#checking-hourly-payments-over-one-and-thirty-days) with rational coefficients gives day losses of $2.07623837\cdot10^{-8}$ under the correct forecast and $6.02286151\cdot10^{-8}$ under the high slope. Both match the calculator. The policy minimizes conditional exponential loss per visit. The short-horizon ranking is a separate question.
+
+**Execution checks.** The prescribed high slope here is about .400594177874. A half-precision value expands to .400634765625. The short input compared equal to the prescribed value at low precision, then could supply a cached plan to its otherwise unsupported expansion. Across three markets, modes and slope choices, two caps and two short precisions, all 108 expansions failed cold and bound after the short input. The latter plans could send 144 opening bids across the two access levels. The policy now converts forecasts before looking up the solution and restricts physical revisions to whole ticks when constructing or replacing the market. With both input orders it refused all 432 unsupported calls and accepted all 216 subsequent prescribed values. Independent guard enumeration matched 7,290 scores, 972 choices including 93 ties, and 486 physical distributions.
+
+On 221 valid tickets move each reservation by a sixteenth of a tick in either direction. Rounding previously admitted 221 changes at the same limit and another 24 at a different legal bid. The seller service now enforces the exact fee-inclusive prices in its menu. It rejected all 442 changes and reproduced every ticket using four rational representations. The 445 original decisions also agreed on 890 time-shifted reports, including the last available releases below the clock bound.
+
+H19 passed 313,648 timed decisions with a maximum of 0.235 ms rounded up, 389 formula comparisons and 864 fixed-start comparisons. The largest discrepancy was below 1.420 standard errors. Both generated sections reproduced without a change.
+
 ### What if a settled sale misses the H20 volume fixing?
 
 On Balanced transfers a two-share sale to the end buyer can clear the dealer sector's entire overhang. In the original [participation schedule](environment.md#a-seller-responding-to-gross-volume), that sale always releases another share. Suppose instead that the dealer receives cash and gives up stock as before, while the seller counts the sale only if its public print reaches the final fixing. Announce the counted quantity at 2040 with no subsequent adjustment. This stress changes neither the dealer's actual sale nor the customer's earlier commitment. A [missing disposal instruction](metrics.md#what-if-the-disposal-instruction-never-leaves) changes both the cash and the shares.

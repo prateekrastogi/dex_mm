@@ -38,17 +38,12 @@ def truth(env):
 
 
 def _forecast(env, estimates):
-    slope, v, a = estimates
-    r = env.customer_demand.reach
-    if slope != env.kappa:
-        root = Fraction(math.isqrt(r.numerator), math.isqrt(r.denominator))
-        if root**2 != r or slope not in (env.kappa/2, env.kappa*1.5):
-            raise ValueError("expected half or three-halves of the physical slope")
-        r = root if slope < env.kappa else root*r
+    slope, v, a = fw.execution_estimates(estimates)
+    r = fw.forecast_reach(env.customer_demand.reach, env.kappa, slope)
     if v not in (env.news_move/2, env.news_move, 1.5*env.news_move) or a not in (
             env.informed_move/2, env.informed_move, 1.5*env.informed_move):
         raise ValueError("unsupported price forecast")
-    return r, num(v), num(a)
+    return r, v, a
 
 
 def _menu(mode, clip):
@@ -66,7 +61,6 @@ def _loss(y):
     return BASE**int(power)
 
 
-@lru_cache(maxsize=256)
 def _tables(env, mode, estimates, clip):
     law = env.customer_demand
     reach, v, a = _forecast(env, estimates)
@@ -120,14 +114,18 @@ def _solve(env, mode, estimates, clip):
 
 
 def policy(state, env, mode, *, clip=2, estimates=None):
-    law = env.customer_demand
-    if (not isinstance(law, fw.RoleSession) or mode not in fw.MODE_NAMES
-            or type(clip) is not int or clip not in (1, 2)):
+    if not isinstance(env, fw.Market):
         return ()
-    belief = truth(env) if estimates is None else tuple(estimates)
-    if len(belief) != 3 or any(not fw._band_input(v) or v <= 0 for v in belief):
-        raise ValueError("expected positive reach slope, news and adverse forecasts")
-    plan = _solve(env, mode, belief, clip)
+    law = env.customer_demand
+    if (not isinstance(law, fw.RoleSession) or not isinstance(mode, str)
+            or mode not in fw.MODE_NAMES or type(clip) is not int or clip not in (1, 2)):
+        return ()
+    try:
+        # Physical moves are already whole ticks on the market. Normalize outside forecasts.
+        belief = truth(env) if estimates is None else fw.execution_estimates(estimates)
+        plan = _solve(env, mode, belief, clip)
+    except ValueError:
+        return ()
     return plan if state is law else plan(state, env, mode)
 
 
@@ -141,14 +139,14 @@ def _dispatch(state, env, mode, *, expected, estimates, clip, opening, receipts)
             or type(state.pending) is not tuple or state.pending
             or type(state.source) is not int or not 0 <= state.source < 2**53-PERIOD
             or type(state.time) is not int or state.time != state.source+12
-            or type(state.access) is not Fraction or state.access not in opening
+            or type(state.access) is not Fraction
             or type(state.mark) is not int or not 0 < state.mark < 2*PAR
             or type(state.stock) is not int or not 0 <= state.stock <= clip
             or type(state.debit8) is not int or not 0 <= state.debit8 <= 8*law.capital
             or type(state.touch) is not fw.Touch):
         return ()
     when = state.source % PERIOD
-    key = when, state.access, state.mark, state.stock, state.debit8
+    key = when, num(state.access), state.mark, state.stock, state.debit8
     ticket = receipts.get(key)
     if not ticket or not ticket[2] or state.touch != law.touch(when, state.mark):
         return ()

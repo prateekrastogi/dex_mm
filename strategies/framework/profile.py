@@ -852,7 +852,7 @@ class Market:
         if isinstance(self.customer_demand, (DeliverySession, CarrySession, ClientSession,
                                              PairSession, ExitScoreSession, ImpactSession,
                                              CompetitionSession, RaceSession, PremiumSession,
-                                             _TwoLevelCustomer, InterestSession, ParentSession)):
+                                             _TwoLevelCustomer, InterestSession, ParentSession, RoleSession)):
             # A replacement market is a cache key too. Enforce the physical grid
             # before a Boolean or float can compare equal to an admitted count.
             news, adverse = _count(self.news_move), _count(self.informed_move)
@@ -860,7 +860,7 @@ class Market:
                 if news % 2 or 3*news+2*adverse > 32:
                     raise ValueError("the repurchase mark must be on the bounded tick grid")
             elif isinstance(self.customer_demand, (ImpactSession, RaceSession, PremiumSession,
-                                                   _TwoLevelCustomer, InterestSession, ParentSession)):
+                                                   _TwoLevelCustomer, InterestSession, ParentSession, RoleSession)):
                 if not 1 <= news <= 32 or not 1 <= adverse <= 32:
                     raise ValueError("expected whole-tick revisions between one and 32")
             elif isinstance(self.customer_demand, (PairSession, ExitScoreSession, CompetitionSession)):
@@ -16444,15 +16444,13 @@ class RoleSession(_ScheduledFIFO):
 
 def role_preset(name, *, news, adverse, fee=.125, cost=.125, **inputs):
     law = RoleSession(**inputs)
-    v, a = _count(news), _count(adverse)
-    if (not 1 <= min(v, a) <= max(v, a) <= 32
-            or any(not _reported_number(t) or not 0 <= t <= lim or (8*_band_number(t)) % 1
-                   for t, lim in ((fee, 16), (cost, 1)))):
-        raise ValueError("expected bounded integer moves and charges in eighths")
+    if any(not _reported_number(t) or not 0 <= t <= lim or (8*_band_number(t)) % 1
+           for t, lim in ((fee, 16), (cost, 1))):
+        raise ValueError("expected bounded charges in eighths")
     base = _inventory_service_market(maker=fee, taker=fee, message=cost, decision=3600.)
     return replace(base, name=name, customer_demand=law, capital_mark=law.par,
                    half_spread=4., size_benchmark=2., size_at_depth=2, size_law=((2, 1.),),
-                   kappa=-log(float(law.reach)), news_move=v, informed_move=a,
+                   kappa=-log(float(law.reach)), news_move=news, informed_move=adverse,
                    informed_probability=float(law.toxic), signal_rate=0., reversion=0.,
                    dislocation=0., snapshot_interval=60., message_window=60., observation_delay=12.,
                    effect_delay=12., max_messages=1, max_orders=1)
@@ -16517,11 +16515,14 @@ class RoleRound(_ScheduledRound):
                 or intent.expiry_clock != "time" or not _integer(intent.good_through)
                 or intent.good_through != view.source+55 or env.effect_at(view.time) != view.source+24):
             raise ValueError("invalid seller service ticket")
-        order = mode_order(mode, side, intent.reservation, intent.size, view.touch, env.grid,
+        reservation = _band_number(intent.reservation)
+        order = mode_order(mode, side, reservation, intent.size, view.touch, env.grid,
                            env.trading_fee("maker"), env.trading_fee("taker"), good_through=intent.good_through)
         take = step == 1 or (sell and mode == "taker")
         if order is None or (order.kind == "ioc") != take or order.lots != intent.size:
             raise ValueError("order role or size unavailable")
+        if reservation != order.limit + side*_band_number(env.maker_fee):
+            raise ValueError("reservation outside the seller menu")
         if sell:
             if order.lots != view.stock or order.limit != view.mark-int(take):
                 raise ValueError("failed to restore the spot wallet")
