@@ -2897,6 +2897,73 @@ For $D$ against $S$ the signs on $[1/2,1]$ are $-,-,+,+$. Dividing by $t$ gives 
 
 Exclude the two plans and silence. All four coefficients are strictly positive against each of the remaining 438 plans for $S$ up to the **upper** bracket endpoint and $D$ from the **lower** endpoint. For the actual maker, $S$ beats each of the first two policies on its closed interval. Against the two-level menu all 167 other active plans lose on the first interval, and all 168 lose on the next two. The [calculator](profile.py) reproduced the allocation moments with each opening held fixed across capacities and the appropriate charge for each exit. These tests passed at both endpoints of $s$ and each of the three $w$ values. Neither $S$ nor $D$ uses the immediate customer. For fixed reference moments, comparing against a mixture adds the reference second moment times the variance of challenger means to the weighted comparisons. This proves the same bounds for intermediate $s$ and independent private lotteries on the admitted plans.
 
+### Can H12 predict every queue change and still get the fill wrong?
+
+On Fast refill, post two behind the outside share. Let the first request trade that outside share, then let another supplier join behind us at 35 seconds. At 40 seconds the displayed quantity falls from three to two. A trade fills our first share. Cancellation by the last supplier leaves our two shares first in line with no fill. If the opposite queue empties next, the same history of displayed quantities and the same new midpoint lead to different inventory, fees and exit orders. [T §6.1] [T §6.3]
+
+Keep the [first request](environment.md#a-spot-book-until-either-best-queue-empties) a trade. At each of the four later proposals, keep the side and whether a unit is added or removed. For a removal flip an independent coin with probability $\xi$ of cancelling the newest **outside** share on that side. Trade at the head on the other outcome or when there is no outside share. No one can cancel the dealer's order. Each queue length, the first depletion date and side, redraw $U$ and price change $X$ agree path by path with the original law. This extends the [tagged order test](metrics.md#checking-a-tagged-order-against-both-queues) by separating two sources of removals. The original profiles use $\xi=0$.
+
+Track the outside shares ahead, dealer shares left and outside shares behind in FIFO order, together with the opposite depth. On a cancellation remove a share behind if possible and otherwise one ahead. On a trade remove the first available unit and append the time to the execution list only if it belongs to the dealer. Stop at the usual first zero or timeout. Keep the request sign even after an IOC has emptied the opposite touch. The [early and final controls](../hard/H12-quoting-through-a-race-to-empty-either-touch.md#4-policy) are unchanged conditional on the actual report because no later random input depends on these cancellation marks.
+
+#### Which results depend on the cause of a removal?
+
+For any fixed order let $C_k$ be the result averaged uniformly over the $\binom4k$ ways of placing exactly $k$ cancellation marks among the four later dates. Integrate proposals and outcomes as usual. A mark on a dormant date or addition has no effect. By independence the result is
+$$
+ \sum_{k=0}^4\binom4k \xi^k(1-\xi)^{4-k} C_k.
+$$
+Apply this to probabilities, expected opening fills, score and the first two **raw** cash moments separately. The five weights are nonnegative and sum to one. At the three presets the differences in score between the original winner and every other opening were positive for all five coefficients at each depth. The test covered 210 differences at cap two and 120 at cap one. The smallest across both was $3/256$ on Opposite depth taker. None of the opening orders changes.
+
+| Market and mode | Expected fills at $\xi=0\to1$ | Cash per visit | Score per visit | Probability of negative trading cash |
+|---|---:|---:|---:|---:|
+| Fast refill maker | .463357 → .310830 | .440490 → .251365 | .435454 → .248105 | .665890 → .773318 |
+| Firm exit maker | .176765 → .116391 | .373597 → .178223 | .199907 → .065513 | .408107 → .438564 |
+| Opposite depth maker | .500438 → .432918 | .219417 → .170319 | .153619 → .113636 | .265061 → .295045 |
+| Opposite depth mixed | .937938 → .870418 | .758990 → .670206 | .721954 → .635055 | .500109 → .539630 |
+
+The other five modes use only immediate orders or silence at opening. The four affected policies have decreasing coefficient sequences for expected fills, cash and score and increasing ones for loss. Replacing each mark by a uniform draw below $\xi$ couples the mark count in increasing order. This proves the stated monotonicity throughout. The table uses trading cash $G$. At a finite horizon the two endowed shares still add the [endpoint mark change](../hard/H12-quoting-through-a-race-to-empty-either-touch.md#cash-growth-and-finite-returns).
+
+On Opposite depth mixed the two endpoint laws have different opening dates with probability $605705415/2^{33}$ per visit, including $37059435/2^{33}$ where only dates change in the opening receipt. Expected absolute deviation falls from 61.834 to 58.551 share-seconds. Against par, including each stage's own costs, the changes in opening, early and final cash are respectively
+$$
+ (-17399721150,\ 9305406495,\ -4108050975)/2^{37}.
+$$
+The risk debit falls by $259163940/2^{37}$. The score loss is therefore $11943201690/2^{37}$. An independent queue list and signed settlement replay checked 208 grouped visit outcomes at each of $0,1/2,1$, including both reductions. At zero it matched the [calculator](profile.py) by cash, mark and calendar holdings.
+
+**Mode choice.** In Fast refill let $m,N$ be mean and raw second moment of maker cash, and $b,B$ the corresponding constants for mixed. Test $m^2 B-b^2 N$. Multiply the three degree-four polynomials for each term, using the same value at all five coefficients for any constant. With $t=\xi/(1-\xi)$ multiply through by $(1+t)^{12}$. In increasing powers the first seven coefficients are positive and the last six negative. After division by $t^6$ this is strictly decreasing for $t>0$. Rational evaluation brackets the unique crossing at
+$$
+ .56392974356369<\xi_*<.56392974356370.
+$$
+Maker leads below it and mixed above, with a tie at the crossing. Both beat taker. All thirteen coefficients have the same strict sign within each other pairwise comparison. Taker leads on Firm exit and mixed on Opposite depth throughout. As in the [depth calculation](metrics.md#which-queue-mode-leads-as-depth-changes), compare positive means and verify positive variances before squaring.
+
+#### When does joining the deeper book still beat the alternatives?
+
+Use the [Opposite depth comparison](../hard/H12-quoting-through-a-race-to-empty-either-touch.md#11-neighbours-and-when-to-choose-it) with the mixed role. Allow the choice between a trade and an outside cancellation to depend on the queue history, the current order and the proposal. Keep future arrivals, redraws and news independent as before. Even if the priority of the cancelled outside unit is unknown, the following bounds apply.
+
+* A trade at every removal maximizes the number of dealer fills path by path. The original outside unit must leave before any tagged fill and every fill requires another removal.
+* Removing outside shares whenever possible minimizes fills. At any time the remaining tagged quantity cannot exceed the minimum of the original tagged size and all same-side lengths so far. This upper bound on remaining size is attained by removing outside shares first. An addition never raises the running minimum. A removal reduces it only when no outside unit remains. This is the $\xi=1$ result for quantity.
+* For a join, conditional on $z,U$, value $y$ fills by $y(g+1-2f)+V^*(y,z,U)$ using the [early solution](../hard/H12-quoting-through-a-race-to-empty-either-touch.md#4-policy). With $z=-1$ the two marginal values are $(5/8,3/4)$ at $U=0$ and $(13/8,7/4)$ at $U=1$. For $z=1$ they are $(9/2,35/8)$ at both offsets. The adverse case $z=U=-1$ has **negative** increments, but a downward offset requires the dealer's whole side to empty. Both laws therefore fill the entire post on that event. These arguments bound the mixed score even though fewer fills need not reduce every maker score.
+
+For cap one, the worst advantage of the specified opening over any other choice at the same depth is at least $368545605/2^{33}$ over the whole comparison box. At cap two all differences except joining two versus taking two at depth three are at least $214072365591909/2^{51}$. Compare the lower score of the selected action to the upper score of the alternative. The endpoint laws are separately affine in $p,\phi,x$ for fixed orders, so the 32 and 48 inequalities at the corners suffice.
+
+For the remaining comparison let $D$ be the lower join score minus the immediate score, divided by activity $x$. The identical opening message cancels. Interpolate the following numerators bilinearly and divide by $2^{50}$.
+
+| First pressure $p$ | Refill $\phi=5/8$ | Refill $\phi=7/8$ |
+|---|---:|---:|
+| $23/32$ | 92,008,486,143,423 | −202,203,891,749,739 |
+| $25/32$ | 558,070,916,945,649 | 238,274,854,018,299 |
+
+Thus $D>0$ gives strict advantage against the enlarged neighbour class for any interior depth mixture by the original full-join probability bound. For example, $p>54871973625856/73413124294673$ suffices for the full refill range. The centre $p=3/4$ passes. Conversely, at $D\le0$ cancelling outside shares first lets a rival match the optimum by taking one at depth one and two at depth three. The rival never needs to join. This is a loss of strict preference, even at equality where H12 breaks the tie in favour of posting.
+
+For the independent marks at $p=23/32,\phi=7/8$, the actual deep join advantage divided by $x$ is
+$$
+ \frac{32783153278101}{2^{50}}-
+ \frac{20894211765}{2^{36}}\xi+
+ \frac{888454035}{2^{33}}\xi^2-
+ \frac{555891525}{2^{36}}\xi^3.
+$$
+The five conditional coefficients by mark count have signs $+,-,-,-,-$. Using $t$ as above gives a decreasing polynomial with a unique zero at $.09907796051924<\xi<.09907796051925$. The other 54 full-cap corner comparisons have strictly positive coefficients throughout. The two affected corners differ only in $x$.
+
+**Verification at the boundary.** A separate backward calculation at each removal minimized and maximized the next score over a head trade and all available outside cancellations before averaging over later proposals. It recovered the mixed bounds. For the seven nonempty depth and ticket combinations, the original 33 positive-fill reports and 88 dated reports remain possible for $0\le\xi<1$. At one, two reports disappear. A full passive fill with $b=1,z=-1,U=1$ is impossible for either posted size. The last dealer lot can trade only when no outside lot remains on its side, so that trade itself stops the race. Tightening the receipt set rejected exactly those four directional views among 66 early checks. On Opposite depth mixed those four hypothetical states already called for full early disposal, leaving all 76 terminal checks unchanged. Preserve the verified contract and reconcile any conflicting report before placing another order. To identify cancellations later, require tagged events and order identities. Aggregate depth and the time and direction of every depletion cannot distinguish these laws.
+
 ## Individual checks before the tier audit
 
 The following historical counts cover one completed draft check for each of H01–H10, including the last wording review when available. These are historical results. The tier check below tests the edited implementations. The draft checks covered 338 distinct formula families within entries at 2,908 parameter points under the $10^{-6}$ relative test with exact agreement required at zero. The 5,420 additional certificate comparisons tested such details as optimal actions, probability mass and the derivatives of the cash transform. The H08 wording review repeated an identical list of formula checks. Count its 37 families and 291 points once.
