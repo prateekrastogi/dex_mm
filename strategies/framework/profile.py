@@ -1463,8 +1463,12 @@ class TaggedQueue:
     behind: int
 
     def __post_init__(self):
-        for value in (self.ahead, self.own, self.behind):
-            _count(value)
+        # Mixed signed and unsigned feed counts can add as floats or wrap.
+        for name in ("ahead", "own", "behind"):
+            value = getattr(self, name)
+            lots = _count(value)
+            if type(value) is not int:
+                object.__setattr__(self, name, lots)
 
     def add_outside(self, lots):
         return TaggedQueue(self.ahead, self.own, self.behind + _count(lots))

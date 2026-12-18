@@ -3,7 +3,7 @@
 import argparse
 from dataclasses import replace
 from fractions import Fraction
-from functools import lru_cache, partial
+from functools import lru_cache
 import gc
 from itertools import product
 import json
@@ -122,7 +122,27 @@ def _solve(env, mode, forecast, clip=2, restriction=None):
 def _bind(env, mode, estimates, clip):
     fw.SplitRound(env.decision).states(env)
     plan = _solve(env, mode, _forecast(env, estimates), clip)
-    return fw.bind_policy(policy, estimates=estimates, clip=clip, plan=plan, expected=(env, mode))
+    return _prepare(env, mode, plan, estimates, clip)
+
+
+def _prepare(env, mode, plan, estimates, clip):
+    """Keep only releases consistent with the elected orders and confirmed omissions."""
+    law = env.customer_demand
+    n = abs(plan.opening)
+    current = {law.fresh()} if n else set()
+    routes = {}
+    for t in (1, 2, 3):
+        following = set()
+        for lines in current:
+            key = t, n, lines
+            actions = routes[key] = plan.controls[key]
+            if t == 3:
+                continue  # Restoration uses actual reconciled holdings, even after a shock.
+            for sent in product(*((a, 0) if a else (0,) for a in actions)):
+                following.update(pair for pair, _ in law.outcomes(t, lines, sent, law.reach))
+        current = following
+    return fw.bind_policy(_dispatch, expected=(env, mode), estimates=estimates, clip=clip,
+                          plan=plan, routes=MappingProxyType(routes))
 
 
 def _valid(state, law):
@@ -162,27 +182,36 @@ def _valid(state, law):
     left, right = state.lines
     if (sum(s.done+s.queue.own for s in state.lines) > n
             or state.holdings != (2+e*(n-int(left.done)), 2-e*int(right.done))
-            or (t < 2 and state.lines != law.fresh())):
+            or ((t < 2 or not n) and state.lines != law.fresh())):
         return False
     return state.touches == law.touches(t, e, mark, state.lines)
 
 
-def policy(state, env, mode, *, clip=2, estimates=None, plan=None, expected=None):
+def policy(state, env, mode, *, clip=2, estimates=None):
     """Bind the controller offline. Live decisions require a reconciled joint release."""
     law = env.customer_demand
-    if not isinstance(law, fw.SplitSession) or (expected is not None and expected != (env, mode)):
+    if not isinstance(law, fw.SplitSession):
         return ()
     if mode not in fw.MODE_NAMES or not fw._integer(clip) or clip not in (1, 2):
         raise ValueError("invalid role or clip")
+    belief = truth(env) if estimates is None else tuple(estimates)
     if state is law:
-        return _bind(env, mode, truth(env) if estimates is None else tuple(estimates), clip)
+        return _bind(env, mode, belief, int(clip))
+    try:
+        bound = _bind(env, mode, belief, int(clip))
+    except ValueError:
+        return ()
+    return bound(state, env, mode)
+
+
+def _dispatch(state, env, mode, *, expected, estimates, clip, plan, routes):
+    if expected != (env, mode):
+        return ()
+    law = env.customer_demand
+    if state is law:
+        return _prepare(env, mode, plan, estimates, clip)
     if not _valid(state, law):
         return ()
-    if plan is None:
-        try:
-            plan = policy(law, env, mode, clip=clip, estimates=estimates).keywords["plan"]
-        except ValueError:
-            return ()
     t, e, m, n = map(int, (state.stage, state.side, state.mark, state.target))
     if n and n != abs(plan.opening):
         return ()
@@ -191,7 +220,7 @@ def policy(state, env, mode, *, clip=2, estimates=None, plan=None, expected=None
     elif t == 4:
         actions = tuple((1 if mode != "taker" else -1)*abs(int(q)-2) for q in state.holdings)
     else:
-        actions = plan.controls.get((t, n, state.lines), (0, 0))
+        actions = routes.get((t, n, state.lines), (0, 0))
     result = []
     for i, action in enumerate(actions):
         if not action:
@@ -442,7 +471,8 @@ def _verify(name, mode):
         tests[key] = payments[k], sum(row.weight*row.cash[k] for row in rows)
 
     def changed(physical):
-        return _amounts(physical, mode, partial(policy, plan=plan))[0]
+        frozen = _prepare(physical, mode, plan, truth(env), 2)
+        return _amounts(physical, mode, frozen)[0]
 
     tests["fees-up"] = m-volume/16, changed(replace(env, maker_fee=3/16, taker_fee=3/16))
     tests["tox-up"] = m-residual, changed(replace(env, informed_move=env.informed_move+1))
@@ -465,7 +495,7 @@ def _comparison(name, restriction):
     model = fw.SplitRound(env.decision)
     plan = _solve(env, "mixed", _forecast(env, truth(env)), restriction=restriction)
     # Grant every comparator the same paid two-lot passive acquisition.
-    dealer = partial(policy, plan=plan._replace(opening=2))
+    dealer = _prepare(env, "mixed", plan._replace(opening=2), truth(env), 2)
     result = sum(r.weight for r in model.visits(env, "mixed", dealer) if r.target and not r.residual)
     return plan.values[1, 2, law.fresh()][0], result/(law.activity*law.offer)
 
@@ -530,10 +560,25 @@ def verification_cases():
                 for v in (view, view._replace(pending=(1,)), view._replace(stopped=True),
                           view._replace(time=view.time+6, lag=6), view._replace(time=view.time+6.001)):
                     timing[mode].append((v, env))
+                if any(actions):
+                    lines = tuple(fw.DisposalLine(fw.TaggedQueue(np.uint64(q.ahead), q.own,
+                                                                np.int64(q.behind)), done)
+                                  for q, done in view.lines)
+                    if policy(view._replace(lines=lines), env, mode) != policy(view, env, mode):
+                        raise ArithmeticError("queue integer type changed dispatch")
 
             case = evaluations[mode][name] = experiment(env, mode, trace=record)
             if name not in extra:
                 timing[mode].append((case["model"].observe(case["states"][0], env), env))
+    # Busy mixed posts both lots on A1. Even a confirmed omission cannot leave an A2 child.
+    env = extra["Busy second queue"]
+    lines = (fw.DisposalLine(fw.TaggedQueue(2, 0, 0), 0), fw.DisposalLine(fw.TaggedQueue(2, 1, 1), 0))
+    for t in (2, 3):
+        touches = env.customer_demand.touches(t, 1, 100, lines)
+        bad = fw.SplitWindow(t*48, t*48+12, 0, t, 1, 100, 2, lines, touches, (4, 2))
+        if policy(bad, env, "mixed"):
+            raise ArithmeticError("instruction against an unsubmitted child")
+        timing["mixed"].append((bad, env))
     return dict(definitions=definitions(), additional_markets=extra, unavailable={}, prepare=gc.collect,
                 evaluations=evaluations, timing=timing, claims=claims())
 

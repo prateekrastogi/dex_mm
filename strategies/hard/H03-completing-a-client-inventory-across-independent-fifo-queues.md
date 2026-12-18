@@ -101,6 +101,11 @@ offline
         evaluate deadline pairs, then slots 3, 2 and 1 by section 4
         store one ordered action pair and its two values per state
     choose opening by signed role, size and score, including abstention
+    if entering, start the live index with the elected size and fresh ranks in slot 1
+    for each indexed state in slots 1 and 2
+        take the selected pair from the solution
+        for each subset of that pair that could actually leave the dealer
+            index every positive-probability successor under the physical queue law
 
 on registration
     check funding and stock locally and reserve the appointment controls
@@ -131,7 +136,7 @@ on authorized slot release at source + 12 + lag
     reject stale timestamps, changed terms, stop, missing rank or pending outcome
     verify target, cumulative fills, holdings and recorded live reservations
     if intake missed, bypass allocations and still mark the endowment
-    for slots 1 to 3 look up the confirmed state and both actions together
+    for slots 1 to 3 require the confirmed state in the live index, then read both actions
     for slot 4 restore each actual local deviation using the delivered mark
     form fee-inclusive intents and retain the original expiry of surviving posts
     check whole group against free lots and local stock, cash, fees and rate limits
@@ -151,6 +156,8 @@ There is no block or funding callback. Dates advance in seconds. Each dealer ins
 Use `(None, None)` for the two touches at the cancellation review and omit the A2 touch with `None` at intake. In the final allocation window, remove the dealer's remaining size from aggregate displayed depth. The external touch reports the outside prefix plus suffix. Keep the dealer's own size separately in its queue record. When both sites fill at one timestamp, record A1 first for intermediate inventory extrema. Neither side can rely on proceeds or confirmation from the other.
 
 `CancelIntent(1)` identifies the first disposal child under the visit and book key. A1's intake has a different key. The adapter must retain the venue order ID for each. A confirmed active child appears in its line and can coexist with an empty unresolved-report list. A lost cancel acknowledgement makes that list nonempty. All still-executable quantities remain reserved. A numeric callback cannot authenticate an old, otherwise well-formed statement. The dispatcher verifies sequence, account and originality. A second outstanding obligation or unrelated wallet user violates these assumptions.
+
+The solver prices alternatives the dealer declined. Their successor states alone cannot authorize a ticket. On **Busy second queue** mixed, the first allocation posts both lots on A1. A review showing an A2 child requires reconciliation even if holdings and total reservations balance. The [live index](../framework/hard-audit.md#which-of-the-two-queues-can-have-a-live-order) includes confirmed local omissions so that an unsent cancellation can leave a child in place. To use a subset, verify from the journal exactly which orders went out and reconcile both queues. Silence supplies no such evidence. Slot 4 uses the separate restoration authority in §10.
 
 Each release checks two records, reads at most one action pair and prepares at most two tickets. For $S$ reachable decision states with $M$ combined action and successor terms, offline work is $\Theta(M)$ for bounded rational widths. Values and actions require $\Theta(S)$ storage. The shared queue transition cache holds at most 32,768 local distributions. The submitted finite menu uses at most 113 states per mode, eleven actions in a cell and sixteen joint successors per action. Two simultaneous first orders are possible. All unsettled commitments share one cap. The [dispatch tests](../framework/metrics.md#checking-the-two-queue-dispatcher) cover late, malformed and mixed-role inputs.
 
