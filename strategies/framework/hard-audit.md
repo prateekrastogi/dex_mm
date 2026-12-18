@@ -2500,6 +2500,61 @@ Costly delay taker needs no second wallet cash. Its one-lot mandate uses A1 thro
 
 Use zero failure probability at and above a cash cutoff $U\ge4001$ with $z_i^{U-B_i+1}<2^{-60}$. At the first exit across this cutoff the conditional probability of a later failure is below $2^{-60}$ by the marginal moment test. This error applies once. The largest cutoff used was 11,958 eighths. Apply the joint inequality to the resulting lower and upper probabilities, rounding the subtracted product up to the next multiple of $2^{-60}$. For any split already below a required starting balance, use the larger marginal as the lower bound. For each split take the largest lower and largest upper bound across mandates. The winning upper bound lies below every competing lower bound in all four tests. None of the 144,036 cases needed an assumption of independent account outcomes. An independent forward count on Durable taker A2 using quarter units and the two actual disposal attempts recovered the day probabilities .011540960697 and .007559979309 at 250. The small additional chance of A1 failing is included in the first table.
 
+### What if both immediate orders fill together?
+
+The advantage of [H03 on Durable bids](../hard/H03-completing-a-client-inventory-across-independent-fifo-queues.md#11-neighbours-and-when-to-choose-it) survives arbitrary dependence between simultaneous IOC fills. The minimum advantage is **16.12 percentage points** to two decimals of completion probability over the best policy allowed one new child at a time. On Costly delay the same kind of dependence can change the amount of client inventory a dealer should accept.
+
+Use the mixed [two-book appointment](../hard/H03-completing-a-client-inventory-across-independent-fifo-queues.md#2-environment-and-assumptions) with 900 funded. Keep the two individual IOC probabilities $u=s_1,v=s_2$, all FIFO draws and the original inventory, charges, news and restoration. Change only the chance of two fills when both immediate orders are sent in one release. Call it $a$ at the first allocation and $b$ at the last. For either joint probability $w$, the probabilities of both, A1 only, A2 only and neither are
+$$
+w,\quad u-w,\quad v-w,\quad 1-u-v+w,\qquad
+\max(0,u+v-1)\le w\le\min(u,v).
+$$
+Use a fresh draw at each release, independent of the sweeps and past history. Both probabilities are known when solving the altered model. Independence in the published profile sets $a=b=uv$. Completion always conditions on a paid intake. The [entry score](../hard/H03-completing-a-client-inventory-across-independent-fifo-queues.md#4-policy) includes the chance of a miss.
+
+#### A sharp guarantee on Durable bids
+
+Take $31/64\le u\le33/64$, $47/64\le v\le49/64$. After intake of two, post one on A1 and send one immediate order on A2. Request cancellation of the A1 order if still outstanding at review. A fill before cancellation counts. Its chance of selling is $q=3/16+(13/16)(1/4)=25/64$ from the early sweep and the cancellation race. At the last release use A2 for one remaining lot and both immediate orders for two. This fixed plan guarantees at least
+$$
+F=qv+(q+v-2qv)v+(1-q)(1-v)(u+v-1)\ \ge\ 11913/16384.
+$$
+The terms count two early sales, one with a successful retry, and none with two later sales using the lowest possible $b$. The expression increases in $u$ and $v$. In particular the derivative of $(1-v)(u+v-1)$ in $v$ is $2-u-2v$, and adding the first two terms gives $2q+2v(1-2q)+(1-q)(2-u-2v)>0$.
+
+With at most one new child per release the optimum is $P=v^2+(1-v)/16$. Try A2, repeat on success, and after a miss post two on A1 for the large sweep. The best alternative after one sale succeeds with probability at most $v$. From no sales and no working child the best single fresh two-lot order has success $1/16$. To check the first decision, a single A1 IOC obtains $uv+(1-u)/16$. For first actions wait, post one on A1, post two on A1, post one on A2 and post two on A2, the largest optimized probabilities at the four corners are respectively
+$$
+1/16,\quad6811/16384,\quad713/2048,\quad61/256,\quad79/256.
+$$
+Each is below even the minimum $2277/4096$ of $P$. A fixed continuation after these first actions uses at most one immediate draw. Its success is affine in $u,v$, so the corners suffice. This competitor includes both fixed-site restrictions.
+
+Subtract to get
+$$
+F-P=(1-v)\left[2qv+(1-q)(u+v-1)-1/16\right]\ \ge\ 21135/131072.
+$$
+The difference increases in $u$ and decreases in $v$ on this rectangle. The two bounds are attained in different markets. For the smallest success set $(u,v)=(31,47)/64$, and for the smallest gap use $(31,49)/64$. In both take $a=u,\ b=u+v-1$. Comparing all eleven first allocations with their optimized continuations yields the stated post and IOC pair with probabilities $11913/16384$ and $99887/131072$. The runner-up in both cases uses two immediate orders, giving $1487/2048$ and $1553/2048$. Thus the original $47/64$ lower bound on success needs its independence assumption. The fixed plan attains both worst-case guarantees even without knowing $a,b$.
+
+The original passive two-lot intake still occurs. Replace the completion bound in [the opening comparison](../hard/H03-completing-a-client-inventory-across-independent-fifo-queues.md#11-neighbours-and-when-to-choose-it) to get a score of at least $(49/64)[14-3-10(1-11913/16384)]-1/8=3254557/524288$. This exceeds the one-lot upper bound $3023/512$. The passive advantage over immediate intake remains at least $7/256$.
+
+#### When does better completion reduce intake?
+
+On Costly delay set $u=v=1/4$, so $0\le a,b\le1/4$. Conditional on two lots, only two first allocations can win. Let $l=\max(b,1/16)$.
+
+| First disposal orders | Best probability of finishing two lots |
+|---|---:|
+| Post one on A1 and take one on A2 | $P_S=301/1024+(21/64)(l-1/16)$ |
+| Take one on each | $P_T=a+(1/2-2a)/4+(1/2+a)l$ |
+
+For the split choice, cancel at review. The A1 fill chance up to cancellation is $1/8+(7/8)(1/2)=9/16$. For the second choice the first fills follow the joint table. With one left either site can take with probability $1/4$. With two left and no working order, take on both for probability $b$ or post two on A1 for $1/16$. No other combination beats these. Each individual one-lot sale has probability at most $1/4$, two separate orders other than paired IOCs are independent, and a passive two-lot sale needs the large sweep. A surviving A1 child cannot improve those bounds. These cases give both rows.
+
+At $b=0,1/16,1/4$, the other nine first allocations achieve at most $1075/4096,1075/4096,337/1024$ respectively. A fixed plan starting with any of those nine sees a joint draw only at the last release. Its completion probability is affine in $b$, so it stays below $P_S$ on both segments.
+
+**The dealer offers two lots precisely when $P_S\ge P_T$.** The two-lot economic score breaks a completion tie in favor of the split. To see the size decision, the best one-lot opening scores $55687/16384$ with success $43/64$. The following bounds include all opening, disposal and closing charges.
+
+* With the split, follow the cancellation rule above. Use an immediate A1 order for one remaining lot. For two use the two-lot post below $b=1/16$ and paired IOCs above it. With the post the opening score is $505121/131072$. With paired IOCs it is affine in $b$, taking values $568121/131072$ and $1093/256$ at $1/16$ and $1/4$. Even the lowest score beats one lot.
+* With paired IOCs first, the best two-lot score subject to completion priority is at most $23681/8192$, below one lot. After two misses, at $b=1/16$ both final routes tie on success. At lower $b$ any completion-maximizing choice after those two misses still maximizes completion at equality. At higher $b$ the paired route is compulsory and its economic score decreases. The two expected quantities and local charges stay fixed, while raising $b$ by $\delta$ raises $E[R^2]$ by $2\delta$. Thus equality gives an upper bound. There the score is affine in $a$, with endpoint values $23681/8192$ and $43447/16384$. In each size, posting at intake earns one more tick per lot at the same fill rate as crossing.
+
+For $a=b$ the change occurs at $(\sqrt{4281}-43)/128\approx.1752293063$, the positive root of $128a^2+86a-19=0$. At full coincidence $a=b=1/4$ the two-lot service would finish with probability $7/16$, up from $301/1024$ at independence. The obligation to choose the route most likely to finish makes that larger assignment less attractive before the client trades.
+
+**Verification.** In the [shared matcher](profile.py) multiply each simultaneous IOC branch mass by the new joint probability for that fill pair divided by its original probability. This preserves the conditional queue and news law. A separate calculation added the four possible fill pairs to the two zero-order queue transitions. All 143 optimized comparisons across the two markets agreed on entry, conditional probability and the first allocation. The 159 settlement checks included forced two-lot service where the dealer elected one. They reconciled 31,068 histories, the realized cash in both wallets and the expected score. Seven exact ties and perturbations of $10^{-6}$ on both sides confirmed the boundary. With equal joint probabilities the selection changed between .1752293063 and .1752293064. Twelve further checks of the explicit cancellation plans covered 1,608 histories.
+
 ### When do two H04 prints carry only one signal?
 
 On Thin immediate depth the [second taker buy](metrics.md#a-three-way-execution-test-with-the-same-sign-forecast) at $w=0$ after two buys barely pays for the risk. It ceases to be optimal when the probability of repeating the first symbol reaches about .00004986. The **whole policy** still earns positive cash until that probability reaches $6515/12499$. These are different reasons to change a decision.
