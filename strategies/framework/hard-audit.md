@@ -3366,6 +3366,66 @@ Hold fixed the two mixed openings in the Rising margin example and consider outs
 
 A separate test expanded the first receipts and priced every subsequent order through the [shared matcher](profile.py), including reductions at the two new endpoints. Across the three services and three modes, five independent outside laws and four additional dependent cases on Rising margin mixed gave 506 opening scores and 36,640 settlement histories. Summing over the actual reports reproduced the joint order, inventory and cash law under the effective probability in every case. The published implementation accepts only the original calendar. Suspend and reconcile if unrelated trades can change interest. A refusal leaves all outstanding exposure on the account.
 
+### Can H18 rely on a two-share limit without a common seller?
+
+A one percent chance that the two books serve separate sellers is enough to rule out both opening pairs in the [Durable limits comparison](metrics.md#what-is-the-value-of-quoting-for-the-routed-parent) if the desk must never hold more than two shares. On that illustrative market, a reliable statement of whether the seller is shared is worth .36055 tick-lots per visit in expected score at one percent. With a guarantee of one seller the statement is worth zero.
+
+Keep the [two books and local cash accounts](environment.md#two-spot-books-serving-one-routed-seller). Change only the seller arrangement. Independently of attendance and the charge, draw separate sellers with probability $\rho$, otherwise the original single seller. With no attendance both asks disappear. Conditional on attendance, each separate seller owns two shares and uses only its own book. Each offers one at the ask, with the original survival probability $s$. Each can sell up to two in its later sweep, subject to the local balance. The two retention draws are independent with the original law. There is no split to charge. Keep one adverse move on attendance and a common innovation. The initial books, published toll and delivery clock are identical for both arrangements.
+
+For a local seller, an immediate order buys one with probability $s$, a near bid buys its full size with probability $h$, and a far bid buys its full size with probability $hr$. There is one instruction per book. Given two active sellers these draws are independent. Hence for **any** $\rho>0$ all displayed and immediate commitments can fill together with positive probability. Of the 36 mixed pairs, only the 20 with total size at most two are safe. Randomizing cannot admit an unsafe pair with positive weight.
+
+At charge zero the original $(N_2,I)$ can give three shares with probability $hs=105/128$ conditional on separate active sellers. At two the pair $(F_2,N_2)$ can give four with probability $h^2r=11025/16384$. Including attendance and both charges, the probability of exceeding two at the center is $171255\rho/262144$. These outcomes are reasons to withhold the bids before dispatch. A subsequent refusal to sell leaves the excess in the wallets.
+
+#### What should the dealer submit with uncertain ownership?
+
+Let $x,p,u$ denote attendance, probability of the larger child cap at A for a common seller, and probability of charge two. Use the [same comparison box](../hard/H18-quoting-across-books-that-compete-for-the-same-routed-customer.md#11-neighbours-and-when-to-choose-it). For pair $b$ and toll $K$ write $m_b$ for opening tickets. The next table gives scores conditional on activity before those tickets. Maximize
+$$
+ V_K(b)=x[(1-\rho)L_K(b)+\rho L_s(b)]-m_b/8.
+$$
+
+| Pair | One seller, $L_0$ | One seller, $L_2$ | Separate, $L_s$ |
+|---|---:|---:|---:|
+| $N=(N_1,N_1)$ | $637/32$ | $153307/8192$ | $5103/256$ |
+| $J=(I,N_1)$ or its reverse | $10087/512$ | $10087/512$ | $10087/512$ |
+| $D=(N_2,-)$ | $(644+637p)/64$ | $(644+637p)/64$ | $1281/64$ |
+
+For $N$ one near fill earns 11.5 after sale and risk, two split fills 22.75. At charge zero the common seller trades twice with probability $h$. At two it trades once with probability $h(1-r)$ and twice with $hr$. Separate sellers give $2h(1-h)$ and $h^2$. For $J$ the immediate purchase leaves at least one available share even from a common seller. Each arrangement therefore gives the same independent opportunities with probabilities $s,h$. For $D$ two fills earn 22.875 on a single book. A separate local seller always has the larger cap. Each omitted safe pair is weakly dominated by a fixed row at each toll. Check the difference against each row at the eight $(x,p,\rho)$ corners. At least one row has all eight differences nonnegative for that pair. Interpolation in each variable proves the bound. At $\rho=1$ either site can supply $D$.
+
+At zero charge choose the better of $N,D$. At two compare all three. At the center, in increasing order of $\rho$, the switches are
+
+| Charge | Change | Equality at |
+|---|---|---:|
+| Two | $J$ to $N$ | $1155/1427$ |
+| Two | $N$ to $D$ | $59869/72765$ |
+| Zero | $N$ to $D$ | $4007/4410$ |
+
+Each equality follows by subtracting the two affine scores. Thus the toll report first matters, loses its value, matters again and finally loses its value. At each of these three equalities the two charge states have a common maximizing pair. Over the full box, for $\rho>0$, the report has strictly positive value everywhere exactly for $\rho<1487/1869$. The earliest free switch follows by minimizing $V_0(N)-V_0(D)$ at $x=3/4,p=7/8$ near its zero. Equivalently check all four corners at zero and at the proposed cutoff. Until that point $J$ still beats $N$ at charge two. At that corner from the cutoff onward $D$ wins or ties at both charges, since it already beats $J$ and gains faster than $N$. For every positive $\rho$ the two-lot competitor can use the same safe menu, eliminating the original advantage over it.
+
+#### What can a pair of receipts prove?
+
+A guarantee of ownership before dispatch and evidence from execution have different values. Let $U_K$ be the original optimum with the single seller. If an authentic statement identifies the arrangement before bidding without disclosing activity, it allows $U_K$ in the shared case and $D$ in the separate case. For $\rho>0$ its value at a given charge is
+$$
+ (1-\rho)U_K+\rho(x\,1281/64-1/8)-\max_{b\in\{N,J,D\}} V_K(b).
+$$
+Weight by $1-u,u$. At the center this gives $37806339/104857600$ at $\rho=.01$ and $691681/2097152$ at $\rho=1/2$. As $\rho$ tends to zero from above, the value tends to $378721/1048576$, the original gap to a dealer allowed to submit two lots in total. At zero itself all 36 pairs are feasible without a statement. Any indication still allowing separate sellers with positive probability leaves the two-lot submission limit in force on that indication.
+
+An execution impossible for one seller is evidence against the single-seller assumption. Consider the local quantities after both expiries, with the stated prices, fees and activity mark. Write $f_r=hr$. The table gives the probability that a correct receipt lies outside the original support **conditional on two active sellers**.
+
+| Safe pair | Toll zero | Toll two |
+|---|---:|---:|
+| Two near singles | $2h(1-h)$ | $h(1-h)$ |
+| One near and one far single | $f_r(1-h)$ | $f_r$ |
+| Two far singles | $2f_r(1-f_r)$ | $f_r$ |
+| Every other safe pair | 0 | 0 |
+
+At zero charge both near bids stand or fall together for one seller. A far sale requires the near sale too when the prices differ. At two, a common seller with a discount of $3/2$ sells only to A when both bids are near. At a discount of four it sells to both. Thus a B-only purchase contradicts the model. With different bids at four, splitting gives $3+2-2=3$, tying the near sale alone. The customer chooses one destination. With two far bids the same tie selects A. In either case any fill on the excluded far bid proves inconsistency. Each remaining safe pair either faces a single venue with both caps possible, or has independently attainable fills from zero to one at each used site. An ordinary receipt never proves that the next parent is shared.
+
+For example, at $\rho=.01$ and charge two the best safe $J$ cannot reveal separate sellers by a single impossible receipt. A mixed-price pair of single posts maximizes that detection probability at $x\rho f_r=441/65536$ per appointment given this charge. It sacrifices $17513727/2097152$ tick-lots of expected score relative to $J$ at the center. At charge zero two far singles give the highest probability, $208593/67108864$, at a cost of about .76323. These are comparisons among genuine funded orders with the changed settlement law. No frequency of past agreement supplies the hard quantity guarantee.
+
+For an authorized change of protocol, rebuild the [closing records](../hard/H18-quoting-across-books-that-compete-for-the-same-routed-customer.md#5-algorithm) from all positive-weight fill vectors of both arrangements. Keep each coupled to its actual debit pair, charge and closing mark. For example $N$ respects the cap but a single-parent table would refuse a legitimate sale with conditional probability $7/32$ or $7/64$ on the two separate active sellers, depending on the toll. The original strategy requires confirmed linkage. Suspend on loss of that evidence and reconcile any prior orders before releasing the reservations.
+
+An independent replay checked 360 distributions under each arrangement, 2,736 conditional scores and 10,902 settlements under 760 safe policies using the [shared matcher](profile.py) with the altered fill law. A second calculation coupled local payments to the original closing decisions over all three markets and modes and checked every safe pair for a receipt outside the original support.
+
 ## Individual checks before the tier audit
 
 The following historical counts cover one completed draft check for each of H01–H10, including the last wording review when available. These are historical results. The tier check below tests the edited implementations. The draft checks covered 338 distinct formula families within entries at 2,908 parameter points under the $10^{-6}$ relative test with exact agreement required at zero. The 5,420 additional certificate comparisons tested such details as optimal actions, probability mass and the derivatives of the cash transform. The H08 wording review repeated an identical list of formula checks. Count its 37 families and 291 points once.
