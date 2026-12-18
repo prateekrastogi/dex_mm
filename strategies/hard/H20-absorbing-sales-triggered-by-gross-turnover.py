@@ -267,15 +267,17 @@ def _loadings(rows, support):
 
 
 def supplement(env, mode, algorithm, profile):
+    law = env.customer_demand
+    if not isinstance(law, fw.ParticipationSession):
+        cells = {"Time per event": "1 eligibility check, 0 orders",
+                 "Memory": "0 participation tables or live orders", "Offline cost": "0 participation solves"}
+        cells.update({k: "No mandate, zero edge, undefined elasticity" for k in fw.PROFILE_METRICS[15:21]})
+        cells["Latency class"] = "none"
+        return cells
     limit = {"maker": 5, "taker": 3, "mixed": 7}[mode]
     cells = {"Time per event": "1 receipt lookup, ≤1 order",
              "Memory": "19 controls, ≤31 receipt keys, 1 pending",
              "Offline cost": f"19 decisions × ≤{limit} tickets, ≤20 paid paths"}
-    law = env.customer_demand
-    if not isinstance(law, fw.ParticipationSession):
-        cells.update({k: "No mandate, zero edge, undefined elasticity" for k in fw.PROFILE_METRICS[15:21]})
-        cells["Latency class"] = "none"
-        return cells
     plan = algorithm(law, env, mode)
     one = policy(law, env, mode, clip=1, estimates=plan.keywords["estimates"])
     small = _summary(_rows(env, mode, one))[0]
@@ -526,6 +528,32 @@ def _preference(u4, r256):
     return result
 
 
+@lru_cache(maxsize=144)
+def _disposal_access(name, mode, clip, i, n, available):
+    """Price a fixed opening with the disposal slot available or confirmed unused."""
+    env = additional_markets()[name]
+    law = env.customer_demand
+    tables = _tables(env, mode, truth(env), clip)
+    choices = dict(_choose(tables))
+    choices[()] = (i, n)
+    if not available:
+        for key in choices:
+            if len(key) == 2:
+                choices[key] = (0, 0)
+
+    def future(q):
+        return sum(w*tables[q, b][choices[q, b]] for b, w in law.transfers_law)
+
+    p = law.reach**i
+    hit = _loss(n*(law.first+i-2*num(env.maker_fee)))*future(n)
+    loss = _loss(-num(env.new_cost)*bool(n))*((1-p)*future(0)+p*hit)
+    fixed = _bind(env, mode, truth(env), clip, choices)
+    rows = _rows(env, mode, fixed)
+    if not available and any(r.sold or r.orders[1][1] for r in rows):
+        raise ArithmeticError("a disabled sale cannot contribute turnover or a ticket")
+    return {"disposal_access": (loss, _risk(rows))}
+
+
 @lru_cache(maxsize=32)
 def _frontier(name, numerator):
     """Change only transfer frequency. Compare frozen conditional moments to a fresh solve."""
@@ -562,10 +590,13 @@ def claims():
              for name, q, b, t in product(markets, (1, 2), range(2), range(2))
              for i, n in _menu("taker" if t else "mixed", q) if n]
     box = [dict(u4=u, r256=r) for u, r in product((1, 2, 3), (223, 225, 227))]
+    access = [dict(name=name, mode=mode, clip=c, i=i, n=n, available=on)
+              for name, mode, c, on in product(markets, fw.MODE_NAMES, (1, 2), (False, True))
+              for i, n in _menu(mode, c)]
     frontiers = [dict(name=name, numerator=d) for name in markets
                  for d in (0, 15566069, 15566070, 28562214, 28562215, 50000000, 83332452, 83332453, 10**8)]
     checks = ((_verify, cases), (_pressure, reports), (_standalone, sales),
-              (_preference, box), (_frontier, frontiers))
+              (_preference, box), (_disposal_access, access), (_frontier, frontiers))
     return {k: entry(k, fn, points) for fn, points in checks for k in fn(**points[0])}
 
 
@@ -577,6 +608,17 @@ def verification_cases():
         for mode in fw.MODE_NAMES:
             def record(view, action):
                 timing[mode].append((view, env))
+                if action[1]:
+                    step = env.customer_demand.dates.index(view.source)
+                    ticket, = policy(view, env, mode)
+                    for change in (15, 1/16, -1/16):
+                        price = ticket.reservation+ticket.side*change
+                        altered = replace(ticket, reservation=price)
+                        try:
+                            fw.ParticipationRound._order(env, mode, step, view, (altered,))
+                        except ValueError:
+                            continue
+                        raise ArithmeticError("accepted a clipped or rounded participation price")
                 invalid = (dict(secured=False), dict(pending=(1,)), dict(time=view.time+1),
                            dict(gross=float(view.gross)), dict(mark=0), dict(stock=-1),
                            dict(debit8=-1), dict(touch=None), dict(stock=True), dict(source=-1),

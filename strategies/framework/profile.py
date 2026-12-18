@@ -16161,6 +16161,10 @@ class ParticipationRound(_ScheduledRound):
         if order is None or order.lots != intent.size:
             raise ValueError("order not available in this mode")
         take = order.kind == "ioc"
+        # The participation menu quotes exact ticks including the common fee.
+        # Clipping or rounding a different reservation can change the fill law.
+        if _band_number(intent.reservation) != order.limit + side*_band_number(env.maker_fee):
+            raise ValueError("reservation outside the participation menu")
         if step == 3:
             if (take != (mode == "taker") or order.lots != view.stock
                     or order.limit != view.mark-int(take)):

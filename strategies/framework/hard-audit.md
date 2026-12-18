@@ -1,8 +1,8 @@
 # Hard strategies compared in pairs
 
-The expanded [catalogue](../catalogue.md#strategies) calls for 20 Hard strategies. Its Hard audit covers 190 pairs within Hard and 800 against earlier tiers. The tables below cover H01–H19, with 180 internal pairs and 760 against Easy and Medium. The [Easy audit](easy-audit.md#structural-comparisons) covers 190 more and the [Medium audit](medium-audit.md#pairs) covers 590.
+The [catalogue](../catalogue.md#strategies) has 20 Hard strategies. The tables below cover all 190 pairs within Hard and 800 against Easy and Medium. The [Easy audit](easy-audit.md#structural-comparisons) covers 190 more and the [Medium audit](medium-audit.md#pairs) covers 590.
 
-The [pair tables](#pairs) separate two questions. Could one dealer reproduce the other's policy by fixing parameters, taking a limit or simplifying the calculation? On which funded opportunity would a dealer choose one over its closest alternatives? Of the 940 pairs, 18 have a listed preference in both directions, 38 in one direction and 884 in neither. The 74 comparisons consist of 57 choices by Hard strategies and 17 earlier choices tested again with the implemented Hard controls. A pair with two preferences uses two different experiments.
+The [pair tables](#pairs) separate two questions. Could one dealer reproduce the other's policy by fixing parameters, taking a limit or simplifying the calculation? On which funded opportunity would a dealer choose one over its closest alternatives? Of the 990 pairs, 18 have a listed preference in both directions, 41 in one direction and 931 in neither. The 77 comparisons consist of 60 choices by Hard strategies and 17 earlier choices tested again with the implemented Hard controls. A pair with two preferences uses two different experiments.
 
 ## What distinguishes the decisions
 
@@ -39,6 +39,7 @@ The **Common** table answers a different question. It includes the risk of holdi
 | [H17](../hard/H17-reserving-initial-margin-for-changes-in-open-interest.md#11-neighbours-and-when-to-choose-it) | One Rising margin hour, 163,840 including 4,096 accessible. Maximize paid gain less the terminal innovation variance charge. | Mixed beats a common opening for both contract counts (M09, M11, H01) by at least $1685397/16777216$ on the stated box. The [count's value](#when-does-the-contract-count-change-the-first-order) can vanish even if creation still increases margin. |
 | [H18](../hard/H18-quoting-across-books-that-compete-for-the-same-routed-customer.md#11-neighbours-and-when-to-choose-it) | One Durable limits hour, 163,840 per book. Maximize gain less the variance charge on aggregate exposure to news. | The mixed pair beats a single opening location (M05, M06) by at least $2080385/2097152$. It beats a two-lot target (H03) by $422163/2097152$ or more. Even an [average limit of three](#how-many-lots-must-the-dealer-be-allowed-to-offer) leaves a margin of at least $24129/2097152$. |
 | [H19](../hard/H19-pricing-customer-choice-between-waiting-and-crossing.md#11-neighbours-and-when-to-choose-it) | One Changing access hour with 163,840. Minimize expected exponential loss on the funded gain. | The initial two-share bid changes which sellers cross and which post. Even granting E03, M02 and H02 [perfect hindsight](#can-information-replace-a-second-opening-lot) and free trading, their one-lot first order leaves a loss gap above .02101892 throughout the stated region. |
+| [H20](../hard/H20-absorbing-sales-triggered-by-gross-turnover.md#11-neighbours-and-when-to-choose-it) | One Balanced transfers hour, 327,680 each. Minimize expected exponential loss on gain after sales and restoration. | A sale can make the parent release a second child. H20 beats E19, E14 and E18 under the one-purchase restriction even with all commissions and tickets waived for the rival. Allowing [three shares in total](#how-valuable-is-the-fourth-share) and free tickets still leaves a gap above .00239116 with ordinary execution fees. |
 
 Two examples make the information tests reproducible from the policies. The codes and histories use the individual entries’ notation.
 
@@ -585,6 +586,107 @@ $$
 $$
 On $[1/2,7/8]$ even the best of all 594 alternatives to the unique winner has the second deficit. The result uses 7,735 score comparisons across the three markets and 113,456 funded outcomes for 1,814 plans. The denial restriction costs nothing on Occasional contact and Deep concession, where the optimal first action is silence.
 
+### Does hiding the transfer count require the same sale on every history?
+
+Consider [H20’s comparison with a common sale](metrics.md#how-much-does-distinguishing-a-transfer-from-a-sale-buy). A dealer can randomize its first price. Even after the same $Q$ fills, paid cash can therefore differ. Requiring the same **distribution** of intermediate orders given $Q$ under both transfer reports might still allow different correlations between the earlier price and the sale. Exponential utility makes those correlations relevant. Here the stated bound survives this extra freedom.
+
+For a fixed complete plan let $p_2$ be the probability it buys two at the opening and $s_0,s_1$ the two sale decisions following that fill, indexed by the transfer indicator $B$. Write $H_0(s)$ for the conditional loss after a filled opening $(2,2)$ with $B=0$, including all charges, sale action $s$ and a last bid $(2,1)$ on any positive sale, silence otherwise. These last bids minimize loss at all 128 corners. Add to the plan's expected loss the correction
+$$
+ (1-u)p_2[H_0(s_1)-H_0(s_0)].
+$$
+Use zero if $p_2=0$. The opening is chosen without information on $B$. In any lottery the weights of the constituent plans after $Q=2$ are proportional to their original weights times $p_2$ under either report. Thus equality of the sale distributions cancels the correction on average. For each fixed plan $p_2$ uses only the first pair of reach draws. $H_0$ uses only later ones. The corrected loss stays affine separately in the seven independent probabilities.
+
+At each corner grant the optimal final bid after each actual sale or miss. For opening $(2,2)$ the correction replaces the no-transfer sale by $s_1$ in the score. Group by its distance if it is for two shares. Put every other plan into the last group, leaving the two sale actions unrestricted after a one-share opening. For each endpoint of $u$, average the corner minima in each group by the number of high reaches as in the [interpolation proof](metrics.md#how-much-does-distinguishing-a-transfer-from-a-sale-buy). There are $1+3\cdot4^2+3\cdot7^2=196$ combinations of opening and two sale choices after a fill, hence 25,088 comparisons.
+
+| Group | Least corrected excess at $u=1/4$ among seven averages | At $u=3/4$ |
+|---|---:|---:|
+| Immediate double | .013105573533 | .004368524511 |
+| Near double | .004102471351 | .005297159055 |
+| Far double | .004806083323 | .014418249970 |
+| Other | .034966899491 | .036684384176 |
+
+The grouped lower bounds extend to every fixed plan, then to the lottery. The least is attained at $u=1/4,r=223/256$ by using the near double at either report. Information predictive of transfers **before the opening** would invalidate the weighting argument.
+
+### How valuable is the fourth share?
+
+Keep the [Balanced transfers region and interpolation weights](metrics.md#how-much-does-distinguishing-a-transfer-from-a-sale-buy). All competitors can see the count and ignore the sale guard. With a two-share position limit and a cumulative limit of three, a second purchase remains possible. Only the last double when $(Q,B,R)=(2,1,2)$ is excluded. For example, $(1,1,1)$ permits both shares of the new child.
+
+| Rival’s restriction | Least excess loss at independent corners | Least grouped average for $u=1/4$ | For $u=3/4$ |
+|---|---:|---:|---:|
+| One purchase, all charges waived | .062672984814 | .062672984814 | .091484380187 |
+| Three cumulative lots, free tickets | .000932503999 | .002391166345 | .036006246907 |
+| Exclude only the far double on that history, normal charges | .003705820381 | .003718853858 | .011156561574 |
+
+The middle bound at common reach is attained at $u=1/4,r=227/256$. Bid two at distance two, dispose of both at distance two after no transfers or at distance one after transfers, and bid for one at distance two whenever eligible. The other two common-reach minima occur at $u=1/4,r=223/256$. At that point refunding tickets in the last test permits a near double after immediate disposal and reverses the difference to $-.011474606412$. The checks reweighted 16,576 paid histories on 1,024 plans, including the original comparisons.
+
+For the free-ticket rival capped at three, grant the missing fourth lot independently with probability $\alpha$ **after disposal**. Mix the optimized final losses with and without permission before optimizing the sale and opening. At the middle row's minimizing corner keep the stated opening and sales and bid two at the far price when allowed on the affected history. This fixed plan's loss is $D_0=.6762475127744315$ on denial and $G_0=.6602356592959086$ on permission, to displayed precision. With $L$ the paid H20 loss there, the switch is
+$$
+ \alpha_*=(D_0-L)/(D_0-G_0)\simeq.149337261206.
+$$
+At the exact ratio the seven grouped lower bounds at $u=1/4$ are .000243969, .000207315, .000169094, .000129280, .000087844, .000044760 and zero. At $u=3/4$ they all exceed .02883274. For common reach the sharp minimum gap from zero through $\alpha_*$ is $(1-\alpha/\alpha_*)(D_0-L)$. Indeed every fixed plan is affine in $\alpha$ with the two proved endpoint bounds, and the same plan attains both. Above the switch it beats H20 at that corner. At the preset the tie occurs at .608268694613 since the alternative switches to immediate disposal after transfers. Replays used 430 plans and 7,444 rows with the same earlier decisions on grant and denial.
+
+A limit of three **in expectation** lets H20 itself through. Put $w=r^2$. The opening succeeds with probability $w$. Given the fill, it sells both with probability $w$ at $B=0$ and with certainty at $B=1$. An opening miss allows another bid only at $B=1$. Each later bid fills with probability $w$. Thus
+$$
+ \Pr(Q+K=4)=uw^2,\qquad E[Q+K]=2w+(1-u)w^3+uw(1+w).
+$$
+The mean increases in both coordinates and peaks at 2.747430567 to displayed precision. At the preset the mean is 2.460026022 and the fourth share is acquired with probability .298359737.
+
+### How much repeat buying would erase the advantage?
+
+Return to the [one-purchase comparison](metrics.md#how-much-does-distinguishing-a-transfer-from-a-sale-buy). Keep free tickets for the rival, execution fees of $1/8$, the actual gross report and a two-share limit at every instant. Charge an allowance only for actual later purchases following a successful first purchase. Set $x=E[K\mathbf1_{Q>0}]$. A bid after an opening miss is free of this restriction. A bid after selling out uses allowance on every share it receives.
+
+With loss $L$ and paid H20 benchmark $V$, any rival matching or beating H20 satisfies, for $\lambda>0$,
+$$
+ x\ge x+(L-V)/\lambda\ge\min_{\rm plans}\{x'+(L'-V)/\lambda\}.
+$$
+To compute the minimum use **full terminal loss** plus the quantity charge $\lambda K\mathbf1_{Q>0}$. Dropping the earlier wealth factor from the exponential alone would change the relative price of another purchase. Optimize by successive minimization over the new child, sale and initial order.
+
+The following two plans attain the minimum together at the prices below. Both open with a far double and on a miss submit a far single if $B=1$. After buying two, both try to sell both shares and only bid again after selling out. Plan A offers two at distance two, then bids for one at distance two. Plan B uses the same choices unless transfers occur, when it offers both at distance one, then bids for two at distance two. Consequently $x_A=r^6$ and $x_B=(1-u)r^6+2ur^5$. Use $\lambda=(L_A-L_B)/(x_B-x_A)$ and mix in B with probability $(L_A-V)/(L_A-L_B)$ to attain equality.
+
+| $u,r$ | $L_A$ | $L_B$ | $\lambda$ | Probability of B | Least allowance for a tie |
+|---|---:|---:|---:|---:|---:|
+| $1/4,223/256$ | .7002512530 | .6841214920 | .1139476987 | .2425050959 | .4712349702 |
+| $3/8,7/8$ | .6945703121 | .6703667995 | .1118547277 | .5191837252 | .5611380880 |
+| $1/2,225/256$ | .6889417741 | .6566672462 | .1097830263 | .6466829486 | .6510664693 |
+
+For a uniform bound fix the first row’s $\lambda$. At each of 128 independent corners minimize the displayed expression, then group by number of high reaches as before. At $u=1/4$ the seven averages are .4712349702, .4769761960, .4828708315, .4889238180, .4951402328, .5015252925 and .5080843562. At $u=3/4$ all exceed .79239141. Each fixed plan has a value at least this large after averaging. The least is attained by the first lottery on the physical box. Thus H20 wins throughout for an allowance below .4712349702. An independent search of 96,200 final, 19,760 intermediate and 1,820 opening values agreed with the lower boundary of attainable quantity and loss pairs. Direct checks of the adjacent policies covered 264 plans and 4,752 paid rows.
+
+**What can foresight replace?** Reinstate $K=0$ after a positive $Q$. Draw the three price tolerances $J_1,J_2,J_3$, transfers and news once. Reveal everything to the free-ticket rival except $J_1$. After a purchase dispose of any $R\le Q$ at the best reachable distance $J_2$. After a miss buy up to $B$ at distance $J_3$. A smaller successful distance only lowers proceeds. For each allowed quantity compute
+$$
+ Y=Q(1+i-1/4)+R(J_2-1)+K(5+J_3-1/4)+(Q-R+K)(3\xi-D)
+$$
+with the actual $D=2+B-\mathbf1_{R=2}$. Let $W(i,Q)$ be the minimum of $\ell(Y)$ after that initial execution result. Before seeing the first tolerance minimize $r^i W(i,n)+(1-r^i)W(0,0)$ over opening orders and average, giving $U$. If even $J_1$ is disclosed, minimize the realized loss before averaging, giving $A$. These are hypothetical bounds on opportunities.
+
+At the preset $U=.702811303494$, $A=.667388431604$, $V=.668070387192$. The second grant can reverse the result. If the last disclosure occurs independently with probability $t$, the switch is $(U-V)/(U-A)$, about .98074816 here. With separate reaches, each fixed contingent plan has separately affine loss. The corner tests give $U-V\ge.021081072508$ and a smallest switch .463240047528 to displayed precision, both attained when all seven probabilities are at their low endpoints. Binding each of 136 alternatives before splitting into draws matched 14,688 elementary outcomes to 1,276 calculator records. The paid plan matched 108 outcomes to 16 records.
+
+### How much short selling would reverse the Easy comparisons?
+
+Keep the [three signed markets](metrics.md#when-is-a-short-opening-worth-more-than-the-turnover-schedule) with each dealer’s actual fees and capital. In each let $\Delta$ be the enlarged rival's excess loss over the Easy policy before the additional right below. Let $\beta$ bound the expected newly authorized short lots **executed** per visit. A passive miss uses zero allowance but still costs the submission charge. Allocate by saving in expected loss per additional expected fill. Replacing any lower ratio by a higher available one saves loss at unchanged use. A lottery at the last report used attains fractional quantities.
+
+* **E19.** Count only the second short lot at the opening. At either negative displacement the first permitted lot already posts. The extra passive lot fills on a four-lot order with probability $r$. A two-lot IOC costs more in loss and uses at least as much allowance. Conditional on a four-lot customer, substitute the opening gain $q(d+3/8)-1/16$ for $q=1,2$ in the earlier continuation, taking $2-q$ at volume two and posting two at four or eight. The shortfall savings at distances three and two are $11829/4096$ and $31/16$ respectively. Each displacement has mass $1/4$. The tie solves $(11829/4096)\min(\beta,r/4)+(31/16)\min((\beta-r/4)^+,r/4)=48693r/16384-35/16$. The second state first becomes necessary above $r=35/36$. At $r=31/32,63/64,1$ the thresholds are $362603/1514112,2065/7936,35/124$.
+* **E14.** Count only opening short fills after two sell signs. The passive fill probability there is $h=(7/8)[1-(1+\rho)/16]$. Let $P,T$ be the passive and immediate conditional exponential losses with optimal reduction on alignment. At both endpoints of $[15/16,31/32]$ the affine losses and fill rates give $(1-P)/h>.2137$ and $1-T<.1841$, by bounding numerator and denominator separately. Use a passive short with probability $4\beta/h$ on this report. The saving reaches $\Delta$ at $\beta=\Delta h/(1-P)$ before exhausting the state. At $\rho=15/16,61/64,31/32$ the thresholds are .04019684, .04979371 and .05920636.
+* **E18.** On Thin follow-up permit every passive short and count only opening IOC sales. At $1/16\le r\le1/8$ replacing a passive sale by a cross saves $A_i=(39/16)(1-r)+(15/4)rp_i-(31/8+r)p_i$ after buy sweeps of 16 and 17. This decreases in news probability $p_i$, and after 18 even the immediate short loses to silence. Use the first size with $p_0=7/64$. Its mass $1/8$ exceeds the tie allowance $(65/1024-179r/512)/A_0$. At $r=1/16,3/32,1/8$ this is $341/15402,503/29710,81/7154$.
+
+The earlier dealer wins below the stated threshold. Slightly more allowance permits a strict reversal. The checks matched 3,840 turnover, 2,592 continuation and 384 recovery settlements.
+
+### Can a second program replace an intake on the same mandate?
+
+[M17](metrics.md#what-is-the-disposal-schedule-worth-before-a-block-trade) accepts one block and then reduces it. On Balanced transfers allow the rival a fresh program with probability $\theta$ after selling out from positive stock. Reveal the independent permission after disposal. With inventory remaining forbid another purchase. After no opening fill preserve the late opportunity. Use free submissions, both fees of $1/8$ and both roles. For each opening and pair of sales optimize the last bid separately after denial and permission. Interpolate the resulting losses, using the same decisions up to the grant.
+
+The 196 lines have the following lower envelope at the preset. Open at $(2,2)$ and after success offer two at distance two if $B=0$. If $B=1$ offer two at the distance below. Use the cheaper line on either side of an intersection.
+
+| Sale distance | Loss when $\theta=0$ | Slope | Where the line minimizes |
+|---|---:|---:|---|
+| Two | .765965409015 | −.100775487113 | Through .501356549059 |
+| One | .774534456281 | −.117867210124 | From .501356549059 through .815032675524 |
+| Immediate | .792503223920 | −.139913893868 | From .815032675524 to one |
+
+Subtract the paid loss .668070387192 from the last intercept and divide by the magnitude of the slope. Permission on more than .889352967658 of eligible visits beats H20 here. Removing execution fees too lowers the tie to .738668812367. Endpoint comparisons against every line verify each piece. Replaying both endpoints over five markets and three charge treatments gave 65,880 paid histories.
+
+On **Frequent blocks**, fund 80 and enlarge the competing menu to both entry directions, sizes one through four, known schedule, either role and retries after a miss. Keep only one successful interim reduction. In M17's recursion include the number of interim reductions still permitted, decrementing on a fill alone. Skip positive orders if none remain. The dealer can still close all residual stock. Conditional on discount four, the rival saves .100613230 or .059231233 in exponential loss for schedules $(0,1,3)$ or $(3,2,0)$. At seven it loses .072230785 or ties respectively. Denote these three positive differences by $x,y,z$ and the probabilities of seven and the second schedule by $a,b$. M17 wins for $a(1-b)z>(1-a)((1-b)x+by)$. At $b=1/2$ the threshold for $a$ is .68876136. At $a=63/64$ M17 gives .29312570 versus .32742801. Allowing two successful interim reductions alongside resizing yields .29187692 and reverses the result. All three rules were checked on 512 outcomes each.
+
+[M18](metrics.md#what-is-the-value-of-knowing-whether-other-dealers-will-refill) can affect a supplier by displaying an order that never fills. On Balanced transfers give a single-share rival full hindsight and no charges. With the tolerance notation above, its best gain is the largest of zero, $1+J_1+3\xi-2-B$, $J_1+J_2$ and, only at $B=1$, $5+J_3+3\xi-2-B$. These choices hold, resell or defer the only purchase. Weighting the loss on all 108 draws at all 128 corners gives a minimum excess .09333946 over H20. Conversely, on **Costly retry** fund 20 and give a buyer access to either entry date and even the supplier response to its display. Allow foresight and waive its costs. On buy nominations it can earn at most $g=\max(0,D+2z-\mathbf1_{\rm late,\ U<L(3)})$ with the earlier experiment's discount $D$, closing sign $z$ and supplier draw $U$. A late customer with a rival ahead even after a full display requires paying the extra tick to guarantee purchase. No sale nomination can be served without a short. For hurdle $H$ let $C(H)=E[\min(g,H)]$ conditional on a buy. With permission to short on an independent fraction $w$ of sell nominations the loss is $H-(1+w)C(H)/2$ by symmetry. At $H=21/4$, paid M18 has shortfall 3.15710449 versus 3.36914825 without permission. The tie occurs at $w=27793/246527$. Replays covered 384 settlements.
+
 ## Implementation checks
 
 The event review followed each entry from a fresh account through a missed order, a fill, the last possible trade and the next boundary. A market observation is an input to a decision. The surrounding journal must authenticate it, consume its release once, keep unconfirmed quantities reserved and check the clock again before transmission. An empty tuple is a possible valid decision. It cannot tell the caller that an input was valid. A late or contradictory report needs reconciliation even when the previous order would now be undesirable.
@@ -610,6 +712,7 @@ The event review followed each entry from a fresh account through a missed order
 | [H17](../hard/H17-reserving-initial-margin-for-changes-in-open-interest.md#5-algorithm) | Bind only possible opening counts and second directions. The first relative side is always +1. After the second decision subtract actual variation before looking up the closing balance. Require the correct dated schedule and an exact reduce-only order for each nonzero residual. |
 | [H18](../hard/H18-quoting-across-books-that-compete-for-the-same-routed-customer.md#5-algorithm) | Validate one opening pair against the same seller and split charge. Reconcile both local accounts against the original submissions. Each immediate purchase removes a share before routing. Sell each positive balance where it was acquired. Leave an empty book alone. |
 | [H19](../hard/H19-pricing-customer-choice-between-waiting-and-crossing.md#5-algorithm) | Check the appointment against the physical distribution. After a confirmed early purchase skip the late order. A seller can post after planned silence or a bid that expired unfilled. Require a live appointment and confirmed debit before taking. Reconcile priority and sell exactly the stock purchased. |
+| [H20](../hard/H20-absorbing-sales-triggered-by-gross-turnover.md#5-algorithm) | Exclude the parent’s trades in both roles. Count completed sales to the independent buyer and the pair of separate transfers once each. Freeze the total at the last fixing. Check the new quantity against residual stock, allow a negative signed debit and sell the confirmed holding at close. |
 
 ### Replaying prepared decisions
 
@@ -759,6 +862,25 @@ A possible announcement of $H=0$ can justify a firm opening bid. A probability-z
 Test the three markets in all modes at both size caps and $u=0,1/2,1$. For each use the truth and each single forecast change. Also use all 16 endpoint settings of attendance, type, delay cost probability and priority, then the additional access pairs $(0,1),(1/5,2/3),(1/4,3/8)$ with the normal forecast. Enumerate customer choices, both signs of news and debits. The 1,404 plans produced 12,534 possible statements and 6,267 with impossible reports. All 5,140 valid orders were preserved. Previously 360 opening, 226 IOC and 1,984 sale instructions could follow impossible reports. The corrected dispatcher issued none on those statements.
 
 For the [complete access table](../hard/H19-pricing-customer-choice-between-waiting-and-crossing.md#when-does-a-change-in-access-change-the-optimal-order), split $[0,1]$ at the customer thresholds. Check zero separately. On each of 14 intervals use the midpoint and included right endpoint to form each affine loss. Intersect every pair of lines and split at the interior crossings on the lower envelope. Check each proposed optimum against all lines at both ends of its piece, using the right limit at an excluded left end. The 2,688 inequalities passed. Independent scores and the policy agreed in 267 trials covering 2,823 scores and 2,896 paid records. In mixed mode the differences at offsets of one millionth from the two interior switches have magnitudes $2.40062222\cdot10^{-8}$ and $2.71141400\cdot10^{-7}$ respectively. Both vanish exactly at the switch.
+
+### Which orders can advance the participation counter?
+
+Keep the parent’s sales and the purchases by its backup dealers out of the counter. Add the two intermediary prints once each and the actual sale $R$ to the independent buyer. Freeze at the final fixing. The [second child](../hard/H20-absorbing-sales-triggered-by-gross-turnover.md#the-volume-counter-and-a-dealers-inventory) and the available position limit are separate constraints. With $Q=2$ the following cases are possible under the appointment rules.
+
+| Transfer pair | Sale $R$ | Gross | Due | Sector increase $D$ | Largest new bid |
+|---|---:|---:|---:|---:|---:|
+| No | 0 | 5 | 0 | 2 | 0 |
+| No | 1 | 6 | 1 | 2 | 1 |
+| No | 2 | 7 | 1 | 1 | 1 |
+| Yes | 0 | 7 | 1 | 3 | 0 |
+| Yes | 1 | 8 | 2 | 3 | 1 |
+| Yes | 2 | 9 | 2 | 2 | 2 |
+
+At seven, the same one-share offer can leave the dealer with either two shares or none. Its conditional expected closing mark differs by $2a$. For $Q<2$ use the same rows with $R\le Q$ and replace the last column by $\min(N,2-Q+R)$. In particular $(1,1,0)$ permits a second purchase without a sale. In all 12 states test each of the six positive tickets. Maker, taker and mixed admit 20, 10 and 30 of their respective 72 possibilities. The exhaustive order histories numbered 238, 22 and 542 per news sign. All 7,149 out-of-tree variations withheld the order. A report feasible on another history still needs the [gateway's journal check](../hard/H20-absorbing-sales-triggered-by-gross-turnover.md#5-algorithm).
+
+**Reservation and release checks.** On Balanced transfers an opening maker bid at 8189 costs 8189.125 per share. Changing that reservation to 8204.125 led the general maker rule to retreat one tick from the ask at 8191. Pricing the resulting bid at 8190 would use a different reach probability. Even 8189.1875 rounded back to the original tick without matching its invoice. The participation service now checks the exact fee-adjusted limit before admitting the instruction. The general passive placement rule is unchanged.
+
+At both deterministic transfer probabilities use the three markets, three modes, both caps, the truth and six single forecast errors. Repeat for ordinary charges, zero charges and maximum fees and tickets. Across 756 plans, 6,458 supported reports included 852 with negative debits and produced 3,229 orders. The handler withheld on 5,702 impossible transfer histories and 232,488 altered records. With the earlier price check 1,356 of the 15-tick changes passed through maker repricing. The new check rejected all 32,290 changes to orders, including both signs of a sixteenth of a tick. No supported order changed.
 
 ## What the numerical checks cover
 
@@ -1001,7 +1123,7 @@ The two calculations returned identical instructions on 141,227 comparisons incl
 
 The probability of this statement can be checked independently. Each mark has gained four over two moves, with news steps of ten and adverse steps of two. This requires both customers to buy on each date and each news sign to reverse. The directions have probability $1/16$. With correlation $\rho=7/8$ the reversal probability is $2((1+\rho)/4)^2+2((1-\rho)/4)^2$. On both paths through the required holdings the half-slope policy takes on both books at both dates. B fills twice and A exactly once, with conditional probability $2p^3(1-p)$ at $p=27/32$. Multiplying gives $11120895/2147483648$, about .518%. Summing the joint law of both marks and holdings gave the same fraction. It measures how often these inputs reach the policy, not the probability of a timing failure. Replaying the input 4,096 times took at most .037958 ms per call and all 15,136 calls in the full group took at most .050083 ms each. Loss of authorization, outstanding messages or a change of mode withheld both requests.
 
-**Subsequent individual checks.** H01 and H07 each passed a complete rerun including their 33 baseline cases and 54 changed forecasts. All 491,600 H01 calls met the deadline, with a maximum of 5.18525 ms. The 1,031,952 H07 calls took at most 5.73279 ms. Each measurement spans three ordinary groups and 63 forecast groups including their controls. The earlier misses still constrain use of the timely profiles. These results complete the individual reruns for the first ten entries. The expanded tier still requires verification through H20.
+**Subsequent individual checks.** H01 and H07 each passed a complete rerun including their 33 baseline cases and 54 changed forecasts. All 491,600 H01 calls met the deadline, with a maximum of 5.18525 ms. The 1,031,952 H07 calls took at most 5.73279 ms. Each measurement spans three ordinary groups and 63 forecast groups including their controls. The earlier misses still constrain use of the timely profiles. These results complete the individual reruns for the first ten entries. The next ten sections record the checks of H11 through H20.
 
 ### H11 after retaining the opening journal
 
@@ -1070,6 +1192,19 @@ In the first run, taker input 588 on repetition six took 14.965959 ms elapsed an
 The unchanged retry passed 313,648 decisions in 66 groups, with maximum elapsed and thread times .072417 and .063209 ms. Preparation took at most .575857 s and resident memory reached 235,405,312 bytes. All 389 formula checks passed and 864 finite comparisons came within 1.420 standard errors. The check of the linked article reproduced these counts and financial results. Its peaks were 1.88275 ms elapsed, .094666 ms of thread time, .394218 s of preparation and 217,235,456 bytes of resident memory. The regenerated tables changed 27 computing rows, with no changes to financial results.
 
 The independent calculation covered 486 plans under joint forecast errors, 7,290 scores, 41,606 histories and 86,208 cash components. The maximum discrepancy across 4,374 transform checks was below $1.349\cdot10^{-15}$. The dispatcher reproduced 5,649 orders and 5,985 decisions to abstain and refused 118,872 altered statements. For the ordinary and six separate errors at both caps, the [integer distributions](metrics.md#checking-hourly-payments-over-one-and-thirty-days) matched all 1,260 quantiles. Absolute errors were below $3.066\cdot10^{-13}$ for log loss and $2.786\cdot10^{-13}$ of capital for shortfall. The 26 distinct laws include one constant and one negative-mean law. Across 123 positive-mean cases relative errors were below $7.121\cdot10^{-17}$ for the loss exponent and $3.117\cdot10^{-13}$ for the drawdown root.
+
+### H20 after checking reservations and transfers
+
+The [disposal availability calculation](../hard/H20-absorbing-sales-triggered-by-gross-turnover.md#how-reliable-must-the-disposal-appointment-be) matched all 144 opening scores on 1,336 paid outcomes. There are 37 pieces across the 18 markets, modes and caps. Checking both ends of each piece gave 308 comparisons. The 19 interior crossings were checked at their rational values and a millionth on either side. The ordinary and six single-error panels retained all financial results. Nine resource rows now distinguish inactive markets. An independent calculation reproduced 1,575 active cells and checked 2,383 changes in volume frequency, price response, news and charges.
+
+The joint replay agreed on [all 18,162 scores and 5,436 histories](metrics.md#verifying-participation-and-settlement), including 43,488 paid components and 1,151 inventory probabilities. Both caps matched all 1,260 day and month quantiles. Log loss errors were below $3.956\cdot10^{-13}$ and signed shortfall errors below $6.270\cdot10^{-14}$ of capital. Across 47 distinct laws, one constant and four strictly positive, the 119 finite-root comparisons gave relative errors below $9.767\cdot10^{-17}$ and $4.606\cdot10^{-13}$ on loss and drawdown exponents respectively.
+
+**Two missed deadlines.** Both late calls correctly refused invalid reports. A late valid order would still require suppression at the sender.
+
+* Mixed on Balanced transfers, input 711 at repetition seven, took 16.761417 ms elapsed and .118 ms of thread time. At source 1320 the report gave four due instead of zero. With five counted lots, two shares and debit 131,027 eighths, the corrected statement authorizes a passive two-share sale at 8193, net floor 8192.875, expiry 1375. This history occurs with probability $50625/131072$. Conditional on reaching it, the normal continuation earns 9.11640422 in expectation. Confirmed omission with continued service leaves gains $-19/4,29/4$ with equal probabilities, two shares through the news and no new child. A missing acknowledgement cannot justify that continuation.
+* On Deep passive reach mixed with estimated adverse response halved, input 44 at repetition eight took 12.373375 ms elapsed and .053291 ms of thread time. At source 2040 the debit was Boolean true. It compares equal to the correct integer one in Python. Check the type before using the record as a key. The legitimate record for an opening miss without transfers has no child either. Only that valid record can support normal continuation.
+
+Replaying each damaged input and its valid counterpart 16,384 times gave respective elapsed maxima of .076500 and .060208 ms in the first case and .034167 and .048250 ms in the second. The exact cause of the long elapsed times remains unresolved. The unchanged complete run passed 329,008 decisions in 66 groups, reaching .092959 ms elapsed and .106541 ms thread time, .469324 s preparation and 231,751,680 bytes of resident memory. All 612 formula tests passed and all 864 finite comparisons were within 1.574 standard errors. A final run after linking the comparisons reproduced those results and the same number of decisions. Its maxima were .067375 ms elapsed, .056500 ms thread time, .421853 s preparation and 225,624,064 bytes of resident memory.
 
 ## Pairs
 
@@ -2109,3 +2244,58 @@ The final column links to each dealer's preferred region in §11. A dash means n
 | H19 / H09 | H09 can reprice the next acquisition after observing exit costs on dates it declined to trade. H19 knows the resale terms and can use an eligible ask as evidence about who declined the first bid. | — |
 | H19 / H10 | H10 can hedge after a client fill or defer while its earlier hedge stops affecting prices. H19 can take a later ask only without an earlier purchase and faces the same committed resale terms after either trade. | — |
 | H19 / H20 | H20 can sell stock and receive another child from the same parent as turnover advances. H19’s seller gives up its later chance to post even if the first bid bought only one of its two shares. | — |
+
+### H20 against the remaining entries
+
+| Pair | Decision that separates the mechanisms | Preferred region in §11 |
+|---|---|---|
+| H20 / E01 | E01 lets a larger order reach a second price after exhausting the first. H20 can buy a second block after selling the first to someone else. | — |
+| H20 / E02 | E02 raises its resale target when the opening invoice increases. H20 can lower its sale price at the same purchase cost when another dealer trades. | — |
+| H20 / E03 | E03 moves the inside midpoint to change which way a customer trades. H20 can increase the quantity a seller owes by selling one share to a different buyer. | — |
+| H20 / E04 | E04 can sell through flat at a fixed price. H20 can sell only its confirmed shares and a second sale lot can reduce the pressure on its next purchase. | — |
+| H20 / E05 | E05 needs inventory to return inside a band to restore a blocked side. H20 can become eligible to bid while still flat when two outside transfers cause a sale to fall due. | — |
+| H20 / E06 | E06 can cut its purchase when the visible exit loses depth. H20 can sell sooner with the same buyer and depth when transfers increase the quantity due at the next fixing. | — |
+| H20 / E07 | E07 can withdraw its exposed bid after a sweep. H20 can take another offer from the parent after two transfers leave total dealer holdings unchanged. | — |
+| H20 / E08 | E08 charges the marginal share for the adverse mark of a large fill. H20 can face greater pressure on its first purchase even if another dealer takes every later share. | — |
+| H20 / E09 | E09 can move both prices with the last trade sign. H20 counts a pair of opposite trades toward the next sale regardless of which side traded last. | — |
+| H20 / E10 | E10 can improve by a tick only with enough old depth behind it. H20 can pay for an immediate sale to make room for a child that sale helps release. | — |
+| H20 / E11 | E11 can restore a price lost to a cancellation. H20 can buy after other dealers trade but a canceled order adds nothing to the quantity due. | — |
+| H20 / E12 | E12 changes its fair value as a public sign ages. H20 can change the forecast at one instant by offering a second share to the independent buyer. | — |
+| H20 / E13 | E13 can value a return toward a fixed anchor without trading. H20 can lift its expected closing mark by selling two shares instead of one to the same buyer. | — |
+| H20 / E14 | E14 uses signed volume to choose one opening direction. H20 can change the disposal price and buy again after trades that add nothing to signed volume. | [H20](../hard/H20-absorbing-sales-triggered-by-gross-turnover.md#11-neighbours-and-when-to-choose-it) |
+| H20 / E15 | E15 can open on a local price discrepancy alone. H20 cannot buy at the second release until the qualifying count makes another share due. | — |
+| H20 / E16 | E16 reduces its clip when recent mark changes exhaust the volatility allowance. H20 can double its second bid at unchanged volatility after two outside transfers. | — |
+| H20 / E17 | E17 can choose an opening sale after timely opposite flow. H20 starts with cash and can sell to the intermediate buyer only after acquiring shares from the parent. | — |
+| H20 / E18 | E18 opens one restoration trade after a sweep and then allows only a reduction. H20 can buy a second time after a sale advances the customer’s volume count. | [H20](../hard/H20-absorbing-sales-triggered-by-gross-turnover.md#11-neighbours-and-when-to-choose-it) |
+| H20 / E19 | E19 spends outside volume credit on its own reductions. H20 adds an executed sale to another seller's count and can bid for the newly released shares. | [H20](../hard/H20-absorbing-sales-triggered-by-gross-turnover.md#11-neighbours-and-when-to-choose-it) |
+| H20 / E20 | E20 can reduce an opening purchase to preserve room for a whole late order. H20 can buy to its limit then free two places by a sale that creates one more share due. | — |
+| H20 / M01 | M01 prices a fill for the future value of a free inventory slot. H20 can sell one share to free a slot yet leave sector holdings unchanged because the sale releases another share from the parent. | — |
+| H20 / M02 | M02 prices the forced and informed shares reaching each queue. H20 knows the seller’s mandate and counts opposing transfers that create a child order even though their signed volumes cancel. | — |
+| H20 / M03 | M03 can keep an incumbent ticket to preserve its rank. H20 starts each appointment with a fresh order and uses a record of completed lots to establish how much the seller owes. | — |
+| H20 / M04 | M04 enters a vacant tick to intercept the balance of a sweep. H20 can receive a second offer after the first child was entirely filled because other dealers have since traded with each other. | — |
+| H20 / M05 | M05 waits for a confirmed purchase before selling remotely. H20 sells to a local end buyer whose trade can trigger another acquisition in the same wallet. | — |
+| H20 / M06 | M06 chooses a single location for both sides of a customer service interval. H20 can switch the same local sale from passive to immediate after two offsetting prints on that book. | — |
+| H20 / M07 | M07 forecasts a delayed price change from a move on a related book. H20 anticipates an additional sale from two transfers even when the local disposal quote is unchanged. | — |
+| H20 / M08 | M08 prices the position that will earn or owe funding on a settlement date. H20 values a sale for its effect on the quantity another participant must offer at a volume fixing. | — |
+| H20 / M09 | M09 cuts the order that could force a collateral close. H20 buys only against available cash and can accelerate disposal after other dealers trade without any change in its own collateral. | — |
+| H20 / M10 | M10 selects a whole hedge quantity in a correlated contract after a client fill. H20 can lower aggregate selling pressure by releasing two shares of the original asset while releasing one leaves it unchanged. | — |
+| H20 / M11 | M11 funds simultaneous bids for two different assets out of one cash balance. H20 can buy four shares over an hour under a two-share limit by selling the first pair before the next fixing. | — |
+| H20 / M12 | M12 counts eligible fills toward a lower future tariff. H20 excludes the parent’s own trades from its volume counter and can receive a new offer on two independent transfers with fees unchanged. | — |
+| H20 / M13 | M13 prices a larger executed share of a fixed reward pool. H20 values a second share sold for the extra relief from inventory pressure even when the parent must deliver the same number as after selling one. | — |
+| H20 / M14 | M14 can save a scarce placement for a later opportunity. H20 reserves all four appointments yet can forgo a later purchase when a failed disposal leaves no room to hold more. | — |
+| H20 / M15 | M15 selects the last eligible match on a standing order. H20 uses fixed expiries and adds a disposal to qualifying turnover only when the buyer actually receives shares. | — |
+| H20 / M16 | M16 infers the risk of disappearing depth from successive book images. H20 can change a disposal from passive to immediate at identical depth because the certified count predicts a larger next child. | — |
+| H20 / M17 | M17 accepts one nominated block and uses the remaining dates only for reductions. H20 can sell out to a real buyer, count that sale and purchase a second child before its final close. | — |
+| H20 / M18 | M18 can alter a supplier’s next order with a display that expires unfilled. H20’s expired offer adds zero to the counter while a completed sale can release another child. | — |
+| H20 / M19 | M19 pays to overtake eligible recent arrivals. H20 can lead every passive queue and still choose an immediate sale because a miss would preclude buying the next child at full size. | — |
+| H20 / M20 | M20 limits replacement while the executed quantity on an earlier order remains uncertain. H20 acts on confirmed purchases and disposals and can buy again only after the sales mandate releases new stock. | — |
+| H20 / H01 | H01 can reduce both closing sizes when an earlier peak makes another loss costly. H20 can accept another block after selling out because that sale also advances the seller’s schedule. | — |
+| H20 / H02 | H02 can distinguish a denied order from an eligible miss and post again. H20 can bid again after a full purchase if an intervening sale frees room for the newly due shares. | — |
+| H20 / H03 | H03 divides an existing sale target among two queues and can retry after both orders miss. H20’s disposal to an independent buyer can increase the quantity a separate seller must offer. | — |
+| H20 / H04 | H04 can change a bid after earlier trades reveal a temporary price distortion. H20 can change a sale at the same price and signed flow when two offsetting transfers have increased gross volume. | — |
+| H20 / H05 | H05 can send its own stock to the wallet where buyers may need it. H20 can change its sale after transfers among other dealers that leave its own stock and aggregate dealer inventory unchanged. | — |
+| H20 / H06 | H06 can establish a spot position to support a short through a funding date. H20 can sell its spot position and free room for a second purchase from the same seller. | — |
+| H20 / H07 | H07 can offset a customer’s risk by taking an opposite position in another product. H20 can sell one share and face the original price pressure because the parent must release one more share. | — |
+| H20 / H08 | H08 can privately randomize opposite quotes before either executes. H20 must confirm an actual purchase before it can offer stock to an independent buyer. | — |
+| H20 / H09 | H09 can price a new purchase using earlier public exit costs observed while idle. H20 can price a new sale using completed transfers even when they leave the buyer’s price and signed volume unchanged. | — |
+| H20 / H10 | H10 can defer another hedge while the effect of its first hedge on the supplier’s price decays. H20 can sell stock to free room and increase another seller’s next quantity without changing its price. | — |
