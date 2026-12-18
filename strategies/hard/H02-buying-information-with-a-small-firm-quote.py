@@ -37,16 +37,8 @@ def truth(env):
 
 
 def _forecast(env, estimates):
-    kappa, j, a = estimates
-    if not all(map(fw._band_input, estimates)) or min(estimates) < 0:
-        raise ValueError("invalid forecast")
-    r = env.customer_demand.reach
-    if kappa != env.kappa:
-        root = Fraction(math.isqrt(r.numerator), math.isqrt(r.denominator))
-        if root*root != r or kappa not in (env.kappa/2, env.kappa*1.5):
-            raise ValueError("expected a published half or one-and-a-half slope")
-        r = root if kappa < env.kappa else root*r
-    return r, num(j), num(a)
+    k, j, a = fw.execution_estimates(estimates)
+    return fw.forecast_reach(env.customer_demand.reach, env.kappa, k), j, a
 
 
 def _prices(mode):
@@ -112,7 +104,8 @@ def _response(record, env, side, opening, source, distance, size, stage, lag):
     o = record.order
     post = distance > (law.distance if stage else 1)
     tick = opening-side*distance
-    if (type(record.denied) is not bool or not all(map(fw._reported_number,
+    if (not isinstance(o.kind, str) or not isinstance(o.expiry_clock, str)
+            or type(record.denied) is not bool or not all(map(fw._reported_number,
             (record.submitted, record.final, record.fee, o.good_through)))
             or not all(map(fw._integer, (o.side, o.limit, o.lots, o.priority_rate)))
             or o.reduce_only is not False or num(record.submitted) != num(t)
@@ -138,17 +131,25 @@ def _response(record, env, side, opening, source, distance, size, stage, lag):
     return "hit", n
 
 
-def policy(state, env, mode, *, clip=2, estimates=None, plan=None, expected=None):
-    """Bind the forecast before dispatch. Live calls only see dated books and reconciled reports."""
-    if mode not in fw.MODE_NAMES or not fw._integer(clip) or clip not in (1, 2):
+def policy(state, env, mode, *, clip=2, estimates=None):
+    """Bind one admission plan to the actual contract, role, clip and forecasts."""
+    if not isinstance(mode, str) or mode not in fw.MODE_NAMES or not fw._integer(clip) or clip not in (1, 2):
         raise ValueError("invalid order role or clip")
-    law = env.customer_demand
-    if not isinstance(law, fw.ProbeSession) or (expected is not None and expected != (env, mode)):
+    if not isinstance(env.customer_demand, fw.ProbeSession):
         return ()
+    clip = int(clip)
+    est = fw.execution_estimates(truth(env) if estimates is None else estimates)
+    chosen = _solve(env, mode, _forecast(env, est), clip)
+    return _dispatch(state, env, mode, estimates=est, plan=chosen, clip=clip, expected=(env, mode))
+
+
+def _dispatch(state, env, mode, *, plan, expected, clip=2, estimates=None):
+    """Only the private comparison runs may hold a different plan fixed."""
+    if not isinstance(mode, str) or expected != (env, mode):
+        return ()
+    law = env.customer_demand
     if state is law:
-        est = truth(env) if estimates is None else tuple(estimates)
-        chosen = _solve(env, mode, _forecast(env, est), clip)
-        return fw.bind_policy(policy, estimates=est, plan=chosen, clip=clip, expected=(env, mode))
+        return fw.bind_policy(_dispatch, estimates=estimates, plan=plan, clip=clip, expected=expected)
     if (not isinstance(state, fw.ProbeWindow) or state.stopped is not False
             or not isinstance(state.pending, tuple) or state.pending or not fw._band_input(state.lag)
             or not isinstance(state.history, tuple) or len(state.history) > 2
@@ -166,8 +167,6 @@ def policy(state, env, mode, *, clip=2, estimates=None, plan=None, expected=None
             or not law.in_window(source, fw._grid_scalar(state.time), env)
             or state.touch != law.touch(i, m, e) or (i != 2 and m != initial)):
         return ()
-    if plan is None:
-        plan = _solve(env, mode, _forecast(env, truth(env) if estimates is None else estimates), clip)
     _, d, follow = plan
     distance, size = d, int(d > 0)
     q = 0
@@ -182,10 +181,12 @@ def policy(state, env, mode, *, clip=2, estimates=None, plan=None, expected=None
                 return ()
             a, size = follow[label]
             distance = law.distance+a
-    if state.inventory != e*q or q > 2:
+    if int(state.inventory) != e*q or q > 2:
         return ()
     if i == 2:
         distance, size, e = -int(mode == "taker"), q, -e
+    elif size > min(clip, 2-q):
+        return ()
     if not size:
         return ()
     if mode == "maker" and i != 2 and distance <= (law.distance if i else 1):
@@ -509,7 +510,7 @@ def _verify(name, mode):
         checks[key] = targets[i], sum(t.weight*t.cash[i] for t in physical)
 
     def changed(market, chosen=plan):
-        frozen = partial(policy, plan=chosen)
+        frozen = partial(_dispatch, plan=chosen, expected=(market, mode))
         return sum(row.weight*sum(row.cash) for row in model.visits(market, mode, frozen))
 
     checks["capacity"] = (sum(p*y for p, y, *_ in _distribution(
@@ -533,7 +534,7 @@ def _preference(p):
     _, best = _audit_menu(env, mode, _forecast(env, truth(env)))
     checks = {}
     for key, plan in best.items():
-        actual = fw.ProbeRound(env.decision).visits(env, mode, partial(policy, plan=plan))
+        actual = fw.ProbeRound(env.decision).visits(env, mode, partial(_dispatch, plan=plan, expected=(env, mode)))
         checks["score-"+key] = (plan[0], sum(t.weight*(sum(t.cash)-RISK*9*t.exposure**2) for t in actual))
     checks["veto-gap"] = (Fraction(7275, 524288)*num(p), best["full"][0]-best["veto"][0])
     return checks
@@ -557,8 +558,27 @@ def claims():
     return result
 
 
+def _check_clip(env):
+    """A reconciled nonfill can warrant two new lots only under the larger clip."""
+    law = env.customer_demand
+    role = "mixed"
+    plan = policy(law, env, role)
+    start = fw.ProbeWindow(20, 0, 1, 100, 100, law.touch(0, 100, 1), 0, ())
+    order, _ = fw.ProbeRound._order(start, env, role, plan(start, env, role))
+    miss, _, _ = fw.ProbeRound._match(start, env, order, False, 0)
+    late = fw.ProbeWindow(100, 80, 1, 100, 100, law.touch(1, 100, 1), 0, (miss,))
+    large, = plan(late, env, role)
+    if large.size != 2 or policy(late, env, role, clip=1):
+        raise ArithmeticError("opening clip or first price ignored on a reported miss")
+    for field in ("kind", "expiry_clock"):
+        bad = replace(order, **{field: np.array([getattr(order, field)])})
+        if plan(late._replace(history=(miss._replace(order=bad),)), env, role):
+            raise ArithmeticError("unverified order admitted a second opening")
+
+
 def verification_cases():
     extra = additional_markets()
+    _check_clip(extra["Selective demand"])
     evaluations = {mode: {} for mode in fw.MODE_NAMES}
     timing = {mode: {} for mode in fw.MODE_NAMES}
     for name, env in fw.profile_markets(extra).items():

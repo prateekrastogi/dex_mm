@@ -1,7 +1,7 @@
 """H09. Learn the cost of a second disposal lot even on dates without an opening."""
 
 import argparse
-from dataclasses import replace
+from dataclasses import dataclass, field, replace
 from fractions import Fraction
 from functools import lru_cache
 import gc
@@ -10,7 +10,6 @@ import json
 import math
 from pathlib import Path
 import sys
-from typing import NamedTuple
 
 import numpy as np
 
@@ -36,21 +35,11 @@ def truth(env):
     return env.kappa, env.news_move, env.informed_move
 
 
-def _valid_estimates(estimates):
-    return len(estimates) == 3 and all(map(fw._band_input, estimates)) and min(estimates) > 0
-
-
 def forecast(env, estimates):
-    if not _valid_estimates(estimates):
+    k, v, a = fw.execution_estimates(estimates)
+    if min(k, v, a) <= 0:
         raise ValueError("positive slope, news scale and selection move required")
-    k, v, a = estimates
-    r = env.customer_demand.reach
-    if k != env.kappa:
-        root = Fraction(math.isqrt(r.numerator), math.isqrt(r.denominator))
-        if root*root != r or k not in (env.kappa/2, env.kappa*1.5):
-            raise ValueError("expected a supported reach forecast")
-        r = root if k < env.kappa else root*r
-    return r, num(v), num(a)
+    return fw.forecast_reach(env.customer_demand.reach, env.kappa, k), v, a
 
 
 def prediction(history, cue):
@@ -85,12 +74,26 @@ def menu(env, mode, estimates, clip):
     return lines
 
 
-class Schedule(NamedTuple):
+@dataclass(frozen=True)
+class Schedule:
     env: object
     mode: str
     estimates: tuple
     clip: int
-    lines: tuple
+    lines: tuple = field(init=False)
+
+    def __post_init__(self):
+        if not isinstance(self.mode, str) or self.mode not in CODES:
+            raise ValueError("invalid execution role")
+        fw.ExitScoreRound(clip=self.clip).states(self.env)
+        if not self.env.customer_demand.activity:
+            raise ValueError("enrollment requires positive customer activity")
+        estimates = fw.execution_estimates(self.estimates)
+        lines = menu(self.env, self.mode, estimates, self.clip)
+        unit = math.lcm(*(x.denominator for row in lines.values() for x in row))
+        scores = tuple((key, int(a*unit), int(b*unit)) for key,(a,b) in lines.items())
+        object.__setattr__(self, "estimates", estimates)
+        object.__setattr__(self, "lines", scores)
 
     def select(self, q):
         return max(self.lines, key=lambda row: row[1]*q.denominator-row[2]*q.numerator)[0]
@@ -99,16 +102,10 @@ class Schedule(NamedTuple):
         return policy(state, env, mode, prepared=self)
 
 
-@lru_cache(maxsize=128)
-def _prepare(env, mode, estimates, clip):
-    fw.ExitScoreRound(clip=clip).states(env)
-    lines = menu(env, mode, estimates, clip)
-    unit = math.lcm(*(x.denominator for row in lines.values() for x in row))
-    return Schedule(env, mode, estimates, clip, tuple(
-        (key, int(a*unit), int(b*unit)) for key,(a,b) in lines.items()))
+_prepare = lru_cache(maxsize=128)(Schedule)
 
 
-def _phase(view, plan):
+def _phase(view, env, clip):
     if (type(view) is not fw.ExitScoreWindow or type(view.touch) is not fw.Touch
             or view.secured is not True or type(view.pending) is not tuple or view.pending
             or type(view.history) is not tuple or len(view.history) > 3
@@ -118,7 +115,6 @@ def _phase(view, plan):
             or not 0 <= view.source < 2**53-3600 or view.time != view.source+12
             or view.direction not in (-1,1)):
         return None
-    env = plan.env
     slot, lag = divmod(view.source % 3600, 360)
     if slot >= 8 or lag not in (0,60,120):
         return None
@@ -129,7 +125,7 @@ def _phase(view, plan):
               and view.cue in (0,1))
     else:
         ok = (slot >= 4 and not view.history and view.cue == -1 and view.bad in (0,1)
-              and 0 <= view.position*view.direction <= plan.clip+1-phase
+              and 0 <= view.position*view.direction <= clip+1-phase
               and abs(view.mark-env.capital_mark) <= 128)
     if ok and view.touch == env.customer_demand.touch(view.mark, view.direction, phase, view.bad):
         return phase
@@ -139,25 +135,30 @@ def _phase(view, plan):
 def policy(state, env, mode, *, estimates=None, clip=None, prepared=None):
     """A bounded recomputation from the completed dated records in this stream only."""
     law = env.customer_demand
-    if not isinstance(law, fw.ExitScoreSession) or mode not in CODES:
+    if not isinstance(law, fw.ExitScoreSession) or not isinstance(mode, str) or mode not in CODES:
         return ()
-    # Validate before a cache lookup or comparison. True, 1 and 1.0 share a key.
     if clip is not None and (type(clip) is not int or clip not in (1, 2)):
         return ()
-    if estimates is not None:
-        estimates = tuple(estimates)
-        if not _valid_estimates(estimates):
+    try:
+        belief = None if estimates is None else fw.execution_estimates(estimates)
+        if prepared is None:
+            if belief is None:
+                belief = fw.execution_estimates(truth(env))
+            prepared = _prepare(env, mode, belief, 2 if clip is None else clip)
+        elif (type(prepared) is not Schedule or prepared.env != env or prepared.mode != mode
+              or clip is not None and clip != prepared.clip
+              or belief is not None and belief != prepared.estimates):
             return ()
-    if prepared is None:
-        prepared = _prepare(env, mode, truth(env) if estimates is None else estimates,
-                            2 if clip is None else clip)
-    elif (prepared.env != env or prepared.mode != mode or
-          clip is not None and clip != prepared.clip or
-          estimates is not None and estimates != prepared.estimates):
+    except ValueError:
         return ()
     if state is law:
         return prepared
-    phase = _phase(state, prepared)
+    return _orders(state, env, mode, prepared=prepared)
+
+
+def _orders(state, env, mode, *, prepared):
+    law = env.customer_demand
+    phase = _phase(state, env, prepared.clip)
     if phase is None:
         return ()
     if not phase:
@@ -262,14 +263,16 @@ def experiment(env, mode, algorithm=policy):
 
 
 def supplement(env, mode, algorithm, profile):
-    cells = {"Time per event": "≤3 label updates of four weights, ≤7 lines, one ticket",
-             "Memory": "Two streams of four records and ≤7 score lines, one live order",
-             "Offline cost": "≤6 affirmative scores plus withdrawal"}
     law = env.customer_demand
     if not isinstance(law, fw.ExitScoreSession):
-        cells.update({k: "Zero edge, undefined elasticity, no break" for k in fw.PROFILE_METRICS[15:21]})
-        cells["Latency class"] = "none"
+        cells = {k: "Zero edge, undefined elasticity, no break" for k in fw.PROFILE_METRICS[15:21]}
+        cells.update({"Latency class": "none", "Time per event": "1 service check, 0 orders",
+                      "Memory": "0 score lines, 0 pending orders", "Offline cost": "0 tickets priced"})
         return cells
+    lines = 1+2*len(CODES[mode])
+    cells = {"Time per event": f"≤3 updates of 4 weights, {lines} lines, ≤1 ticket",
+             "Memory": f"2 streams of 4 records and {lines} score lines, ≤1 live order",
+             "Offline cost": f"{lines-1} affirmative scores plus withdrawal"}
     plan = algorithm(law, env, mode)
     smaller = policy(law, env, mode, estimates=plan.estimates, clip=1)
     one = sum(_terms(env, mode, smaller)[0])
@@ -471,7 +474,12 @@ def _verify(name, mode):
 
     def gain(**changes):
         other = replace(env, **changes)
-        return sum(_channels(_hour(other, mode, plan._replace(env=other))))
+        # Reprice the elected lines without treating the counterfactual
+        # service (possibly zero activity) as a new live enrollment.
+        decision = fw.bind_policy(_orders, prepared=plan)
+        match = fw.ExitScoreRound(clip=plan.clip)
+        pairs = match.instructions(other, mode, decision)
+        return sum(_channels(match.hour(other, mode, pairs)))
 
     tests["fee"] = m-z/4, gain(maker_fee=.25,taker_fee=.25)
     tests["adverse"] = m-z, gain(informed_move=a+1)
@@ -530,6 +538,18 @@ def verification_cases():
                     raise ArithmeticError("noninteger or unapproved limit type")
             if policy(view, env, "maker", prepared=prior, clip=cap, estimates=(*inputs[:2],True)):
                 raise ArithmeticError("Boolean forecast matched an earlier estimate")
+    env = extra["Shallow retreat"]
+    law = env.customer_demand
+    view = fw.ExitScoreWindow(1440, 1452, 1, 8192, law.touch(8192, 1, 0, 0), 0, (1, 0), 0, secured=True)
+    short = np.float32(2.7509212)
+    for v, n in ((short, 2), (float(short), 1), (short, 2)):
+        ticket, = policy(view, env, "taker", estimates=(env.kappa, v, 1))
+        if ticket.size != n:
+            raise ArithmeticError("forecast precision changed the second lot")
+    small = replace(law, gap=np.int8(law.gap), retreat=np.uint8(law.retreat))
+    if small.touch(8192, -1, 0, 0) != law.touch(8192, -1, 0, 0) or small.touch(
+            8192, -1, 2, 1) != law.touch(8192, -1, 2, 1):
+        raise ArithmeticError("narrow inputs changed the depth schedule")
     return dict(definitions=definitions(), additional_markets=extra, unavailable={},
                 evaluations=evaluations, timing=timing, claims=claims(), prepare=gc.collect)
 

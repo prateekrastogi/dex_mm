@@ -4601,6 +4601,24 @@ $$
 $$
 Averaging the four equally likely sign pairs gives mean $9309/2048$ with trading available and $67/16$ stopped. The [dated account](profile.py) also gives probabilities of terminal loss $41/128$ and $1/4$. Both have breach probability $9/128$. Stopping loses $733/2048$ in mean gain and all of the $21/256$ chance of finishing flat. Here a late pass affects the next decision even though it suppresses no current ticket.
 
+### What passed after the H01 through H09 changes?
+
+The following individual checks used the revised controllers. H01 through H06 used the shared calculator through the H07 changes. H07 and H08 also included the paired-market checks. H09 added the disposal-market checks. The controller sources and both generated blocks matched the files integrated from those checks. The largest reported times and memory below are rounded up. A pass on one controller does not certify a combined run with later changes to the calculator.
+
+| Entry | Timed decisions | Max elapsed ms | Max preparation s | Peak MB | Formula comparisons | Simulation comparisons |
+|---|---:|---:|---:|---:|---:|---:|
+| H01 | 491,600 | 6.727 | 5.217 | 203.375 | 202 | 864 |
+| H02 | 99,424 | 0.203 | 0.379 | 188.613 | 219 | 864 |
+| H03 | 375,712 | 0.454 | 0.837 | 190.530 | 281 | 864 |
+| H04 | 726,240 | 5.311 | 1.040 | 242.271 | 296 | 864 |
+| H05 | 357,504 | 1.727 | 0.985 | 172.803 | 340 | 864 |
+| H06 | 657,536 | 0.131 | 0.880 | 178.439 | 324 | 864 |
+| H07 | 1,032,064 | 6.494 | 1.924 | 212.485 | 307 | 864 |
+| H08 | 186,752 | 0.255 | 0.636 | 214.549 | 291 | 864 |
+| H09 | 1,078,656 | 7.828 | 1.527 | 221.873 | 297 | 864 |
+
+H01 and H09 use the full repeats after the recorded misses. Each entry reproduced 33 ordinary profiles and the three Common headlines. Each also checked nine active controls and 54 shocks, with 25 values per shock. Compared with the preceding draft, 117 generated rows changed, all for time, memory or offline work. The changes include zero preparation for services that are unavailable, the cost of binding valid orders before use and the work of checking reports against their mandate. None of these revisions changed an ordinary or stressed financial result on the published inputs.
+
 ## Pairs
 
 The final column links to each dealer's preferred region in §11. A dash means neither lists the other among its three nearest neighbours. A link in just one direction gives no claim about the reverse market.

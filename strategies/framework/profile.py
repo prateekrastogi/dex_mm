@@ -28,8 +28,16 @@ def _decimal(value):
     return Decimal(str(value))
 
 
+def _native_ratio(value):
+    """Keep fixed-width components out of Fraction arithmetic and dictionary keys."""
+    n, d = value.numerator, value.denominator
+    return value if type(n) is int and type(d) is int else Fraction(int(n), int(d))
+
+
 def _grid_scalar(value):
     """Use signed integer arithmetic and the published decimal of a short float."""
+    if isinstance(value, Fraction):
+        return _native_ratio(value)
     if isinstance(value, np.timedelta64):
         raise ValueError("a duration cannot specify a grid unit")
     if isinstance(value, np.integer):
@@ -51,8 +59,8 @@ def _covers(available, required):
 
 def _posted_cash(value):
     """Exact value of a posted amount, including short NumPy scalars."""
-    if isinstance(value,Fraction):
-        return value
+    if isinstance(value, Fraction):
+        return _native_ratio(value)
     return Fraction(value.item() if isinstance(value,np.generic) else value)
 
 
@@ -809,6 +817,11 @@ class Market:
     anchor_session: Optional[AnchorSession] = None
 
     def __post_init__(self):
+        # A cached plan hashes the entire market, including unchanged clock
+        # and margin inputs. A NumPy denominator can fail during that hash.
+        for name, value in vars(self).items():
+            if isinstance(value, Fraction):
+                object.__setattr__(self, name, _native_ratio(value))
         # Normalize charges and flow inputs before signed arithmetic, probability sums
         # and caching. A short NumPy float and its binary64 expansion can
         # compare equal despite having different printed decimal values.
@@ -836,6 +849,26 @@ class Market:
                     raise ValueError("scheduled market requires finite numerical inputs")
                 object.__setattr__(self, name, _grid_scalar(value))
             object.__setattr__(self, "size_at_depth", _count(self.size_at_depth))
+        if isinstance(self.customer_demand, (DeliverySession, CarrySession, ClientSession,
+                                             PairSession, ExitScoreSession)):
+            # A replacement market is a cache key too. Enforce the physical grid
+            # before a Boolean or float can compare equal to an admitted count.
+            news, adverse = _count(self.news_move), _count(self.informed_move)
+            if isinstance(self.customer_demand, DeliverySession):
+                if news % 2 or 3*news+2*adverse > 32:
+                    raise ValueError("the repurchase mark must be on the bounded tick grid")
+            elif isinstance(self.customer_demand, (PairSession, ExitScoreSession)):
+                cap = 256 if isinstance(self.customer_demand, PairSession) else 64
+                if not 1 <= news <= 64 or not 1 <= adverse <= cap:
+                    raise ValueError("expected bounded positive whole-tick movements")
+            elif isinstance(self.customer_demand, ClientSession):
+                if not 1 <= news <= 24 or not 1 <= adverse <= 32:
+                    raise ValueError("expected positive whole-tick customer moves")
+                if not _band_input(self.correlation) or abs(_band_number(self.correlation)) >= 1:
+                    raise ValueError("expected interior customer correlation")
+                object.__setattr__(self, "correlation", _band_number(self.correlation))
+            elif news % 2 or not 0 < news <= 18 or not 0 < adverse <= 8:
+                raise ValueError("unsupported spot or perpetual movement")
         if self.anchor_session is not None:
             if not isinstance(self.anchor_session,AnchorSession) or any((
                     self.vacancy_session, self.customer_demand, self.trade_sign_response,
@@ -3983,6 +4016,20 @@ def verify_service_clock():
         fractional = replace(law, slot=.004)
         if not fractional.supports_visit(fractional.at(law.slots*21599)):
             raise ArithmeticError("a millisecond delivery grid was lost at a later visit")
+
+    # The same appointment must index the same plan when a feed supplies
+    # exact ratios backed by small integers, including its probability law.
+    baseline = drawdown_preset("check", arrival=.75, second=.5, follow=.875)
+    slot = Fraction(np.int16(240), np.int16(1))
+    half = Fraction(np.int8(1), np.int8(2))
+    equivalent = replace(baseline, decision=slot, size_law=((1, half), (2, half)))
+    if (equivalent not in {baseline} or _band_number(half) != Fraction(1, 2)
+            or type(_band_number(Fraction(np.int8(1))).numerator) is not int):
+        raise ArithmeticError("integer width changed a scheduled market or exact input")
+
+    if (_bounded_lag(Fraction(np.int8(1), np.int8(30)), 6) != Fraction(1, 30)
+            or _bounded_lag(Fraction(6), 6) != 6 or _bounded_lag(Fraction(601, 100), 6) is not None):
+        raise ArithmeticError("dispatch lag lost its inclusive cutoff")
 
     # Decimal subtraction of the rounded callback gives an apparent overrun.
     # Both tickets actually reach the matcher at their inclusive deadlines.
@@ -7334,10 +7381,17 @@ class PathObservation(NamedTuple):
     confirmed_stop: bool = False
 
 
-@lru_cache(maxsize=128, typed=True)
 def _band_number(value):
-    """Reuse exact price, size and date ratios on the fixed-band order path."""
-    return value if isinstance(value, Fraction) else Fraction(str(value))
+    """Normalize exact ratios before hashing or arithmetic on the order path."""
+    if isinstance(value, Fraction):
+        return _native_ratio(value)
+    return _band_decimal(value)
+
+
+@lru_cache(maxsize=128, typed=True)
+def _band_decimal(value):
+    """Reuse the feed's published decimal representation of each scalar."""
+    return Fraction(str(value))
 
 
 def _reported_number(value):
@@ -7351,6 +7405,38 @@ def _reported_number(value):
 def _band_input(value):
     """An exact ratio or a finite numerical feed value."""
     return isinstance(value, Fraction) or _reported_number(value)
+
+
+def execution_estimates(values):
+    """Validate slope and two nonnegative movement inputs before hashing a policy."""
+    try:
+        slope, news, adverse = values
+    except (TypeError, ValueError) as exc:
+        raise ValueError("expected slope, news and adverse forecasts") from exc
+    if not all(map(_band_input, (slope, news, adverse))):
+        raise ValueError("expected three numerical forecasts")
+    result = _grid_scalar(slope), _band_number(news), _band_number(adverse)
+    if any(x < 0 for x in result):
+        raise ValueError("negative execution forecast")
+    return result
+
+
+def forecast_reach(reach, baseline, slope):
+    """Exact one-tick reach for the nominal slope and the two published shocks."""
+    if slope == baseline:
+        return reach
+    root = Fraction(math.isqrt(reach.numerator), math.isqrt(reach.denominator))
+    if root*root != reach or slope not in (baseline/2, baseline*1.5):
+        raise ValueError("expected a published half or one-and-a-half slope")
+    return root if slope < baseline else root*reach
+
+
+def _bounded_lag(value, maximum):
+    """Compare the exact lag to the cutoff without fixed-width cross products."""
+    if not _band_input(value):
+        return None
+    lag = _band_number(value)
+    return lag if 0 <= lag <= maximum else None
 
 
 def _report_date(value, exact):
@@ -15050,10 +15136,9 @@ class PairSession(_ScheduledFIFO):
 
 def pair_preset(name, *, news, adverse, fee=.125, cost=.125, **inputs):
     law = PairSession(**inputs)
-    news, adverse = _count(news), _count(adverse)
-    if (news > 64 or adverse > 256 or any(not _reported_number(x) or not 0 <= x <= 64
-                                      or (8*_band_number(x)) % 1 for x in (fee, cost))):
-        raise ValueError("expected bounded marks and charges in eighths")
+    if any(not _reported_number(x) or not 0 <= x <= 64 or (8*_band_number(x)) % 1
+           for x in (fee, cost)):
+        raise ValueError("expected bounded pair charges in eighths")
     base = _inventory_service_market(maker=fee, taker=fee, message=cost, decision=3600.)
     return replace(base, name=name, customer_demand=law, half_spread=2., size_benchmark=2.,
                    kappa=-log(float(law.reach)), informed_move=adverse, news_move=news,
@@ -15236,8 +15321,10 @@ class ExitScoreSession(_ScheduledFIFO):
 
     def __post_init__(self):
         for key in ("gap", "retreat"):
-            if not 1 <= _count(getattr(self, key)) <= 32:
+            ticks = _count(getattr(self, key))
+            if not 1 <= ticks <= 32:
                 raise ValueError("expected a positive bounded displacement")
+            object.__setattr__(self, key, ticks)
         for key in ("passive", "immediate", "reach", "activity"):
             p = getattr(self, key)
             if (not _band_input(p) or not 0 <= p <= 1 or
@@ -15281,11 +15368,9 @@ class ExitScoreSession(_ScheduledFIFO):
 def exit_score_preset(name, *, news, adverse, fee=.125, cost=.125, **inputs):
     """An hourly scoring contract on one linear perpetual, with one exit callback per lot."""
     law = ExitScoreSession(**inputs)
-    news, adverse = _count(news), _count(adverse)
-    if (not 1 <= news <= 64 or not 1 <= adverse <= 64 or
-            any(not _reported_number(x) or not 0 <= x <= 16 or
-                (8*_band_number(x)) % 1 for x in (fee, cost))):
-        raise ValueError("bounded positive amplitudes and eighth-grid charges required")
+    if any(not _reported_number(x) or not 0 <= x <= 16 or (8*_band_number(x)) % 1
+           for x in (fee, cost)):
+        raise ValueError("bounded eighth-grid charges required")
     base = _inventory_service_market(maker=fee, taker=fee, message=cost, decision=3600.)
     return replace(base, name=name, customer_demand=law, half_spread=2., size_benchmark=2.,
                    kappa=-log(float(law.reach)), informed_move=adverse, news_move=news,
@@ -15528,15 +15613,13 @@ class ClientSession(_ScheduledFIFO):
 
 def client_preset(name, *, news, adverse, rho, fee=.125, cost=.125, **inputs):
     law = ClientSession(**inputs)
-    news, adverse = map(_count, (news, adverse))
-    if (not _band_input(rho) or abs(rho) >= 1 or news > 24 or adverse > 32
-            or any(not _reported_number(v) or not 0 <= v <= 16 or (8*_band_number(v)) % 1
-                   for v in (fee, cost))):
-        raise ValueError("unsupported covariance, mark size or charge in eighths")
+    if any(not _reported_number(v) or not 0 <= v <= 16 or (8*_band_number(v)) % 1
+           for v in (fee, cost)):
+        raise ValueError("expected a customer charge in eighths")
     base = _inventory_service_market(maker=fee, taker=fee, message=cost, decision=3600.)
     return replace(base, name=name, customer_demand=law, half_spread=2., size_benchmark=1.,
                    kappa=-log(float(law.reach)), informed_move=adverse, news_move=news,
-                   correlation=_band_number(rho), informed_probability=1., size_law=((2,1.),),
+                   correlation=rho, informed_probability=1., size_law=((2,1.),),
                    size_at_depth=2, dislocation=0., signal_rate=0., reversion=0., cancel_cost=cost,
                    max_orders=1, max_messages=1, snapshot_interval=60., message_window=60.,
                    observation_delay=12., effect_delay=12., shared_venue1_spot_quote=False,
@@ -18681,9 +18764,9 @@ class CarrySession(_ScheduledFIFO):
 
 def carry_preset(name, *, news, adverse, cap, fee=.125, cost=.125, **inputs):
     law = CarrySession(**inputs)
-    news, adverse, cap = map(_count, (news, adverse, cap))
-    if news % 2 or not 0 < news <= 18 or not 0 < adverse <= 8 or not 0 < cap <= 12:
-        raise ValueError("unsupported movement or transfer cap")
+    cap = _count(cap)
+    if not 0 < cap <= 12:
+        raise ValueError("unsupported transfer cap")
     if any(not _reported_number(v) or not 0 <= v <= 1 or (8*_band_number(v)) % 1 for v in (fee,cost)):
         raise ValueError("use charges in eighths of a tick")
     base = _inventory_service_market(maker=fee, taker=fee, message=cost, decision=3600.)
@@ -18928,9 +19011,6 @@ class DeliverySession(_ScheduledFIFO):
 
 def delivery_preset(name, *, news, adverse, fee=.125, cost=.125, **inputs):
     law = DeliverySession(**inputs)
-    news, adverse = _count(news), _count(adverse)
-    if news % 2 or 3*news+2*adverse > 32:
-        raise ValueError("the repurchase mark must be on the bounded tick grid")
     if any(not _reported_number(v) or not 0 <= v <= 1 or (8*_band_number(v)) % 1 for v in (fee, cost)):
         raise ValueError("use whole eighths for per-share fees and order charges")
     base = _inventory_service_market(maker=fee, taker=fee, message=cost, decision=240.)
@@ -19402,9 +19482,9 @@ class SplitRound:
         """Replay both directions. Dates, fees and signed local cash are retained through settlement."""
         self.states(env)
         law = env.customer_demand
-        if not _band_input(lag) or not 0 <= lag <= 6:
+        lag = _bounded_lag(lag, 6)
+        if lag is None:
             raise ValueError("the secondary order must arrive before the customer")
-        lag = _band_number(lag)
         f, c = map(_band_number, (env.maker_fee, env.new_cost))
         fresh = law.fresh()
 
@@ -19704,9 +19784,10 @@ class LocalPriceRound:
 
     def visits(self, env, mode, decision, *, lag=0, trace=None):
         self.states(env)
-        if not _band_input(lag) or not 0 <= lag <= 6:
+        lag = _bounded_lag(lag, 6)
+        if lag is None:
             raise ValueError("appointments require lag in [0,6]")
-        law, lag = env.customer_demand, _band_number(lag)
+        law = env.customer_demand
         maker, taker, cost = map(_band_number, (env.maker_fee, env.taker_fee, env.new_cost))
         news, adverse = int(env.news_move), int(env.informed_move)
 

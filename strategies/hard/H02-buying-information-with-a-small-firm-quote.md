@@ -164,6 +164,8 @@ First delivery in slot $i$ follows the source time $s_i$ by 20 seconds. Compute 
 
 Use the actual final amount if only one of two lots trades. A nominally correct price with unknown admission, an unresolved balance or a missing terminal notice blocks a fresh decision. Reconcile independently of the stopped trading policy. The normal reduction requires complete records and an executable closing book. A mark outside the assumed shock support disables subsequent service. If the delivered mark and account are authentic and the closing book is valid, still send the funded reduction at the actual level. A late or failed reduction leaves the account exposed under §10.
 
+Prepare the [policy](H02-buying-information-with-a-small-firm-quote.py) with the session, mode, opening clip and forecast triple. Keep that bound callable unchanged through the visit. Each recorded order must name its role and expiry clock as strings. A one-lot clip limits the second opening even after a miss. If the test and that second opening both fill, the closing order must nevertheless reduce two lots.
+
 Each live event reads at most two records, a touch and one plan entry and sends at most one order. For fixed-size fields time and working memory are constant. Preparation compares up to four first choices, ten action and report combinations and seven continuations each. Store only the winning root and its at most three follow-ups. No event needs a matrix solve, order search, statistical fit or simulation. Time per event must remain within 10 ms, working memory within 8 GB and offline preparation within 30 minutes on at most eight cores. The [implementation tests](../framework/metrics.md#verifying-the-information-purchase) include late decisions and corrupted inputs.
 
 ## 6. Modes

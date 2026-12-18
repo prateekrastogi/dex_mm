@@ -36,16 +36,10 @@ def truth(env):
 
 
 def _forecast(env, estimates):
-    k, j, a = estimates
-    if not all(map(fw._band_input, estimates)) or min(estimates) < 0:
-        raise ValueError("invalid forecast")
-    r = env.customer_demand.reach
-    if k != env.kappa:
-        root = Fraction(math.isqrt(r.numerator), math.isqrt(r.denominator))
-        if root*root != r or k not in (env.kappa/2, env.kappa*1.5):
-            raise ValueError("unsupported reach forecast")
-        r = root if k < env.kappa else root*r
-    return r, num(j), num(a)
+    k, j, a = fw.execution_estimates(estimates)
+    if 3*j+2*a > 48:
+        raise ValueError("movement exceeds the 50% stress of the physical grid")
+    return fw.forecast_reach(env.customer_demand.reach, env.kappa, k), j, a
 
 
 @lru_cache(maxsize=2048)
@@ -132,7 +126,7 @@ def _solve(env, mode, n, forecast):
 def _bind(env, mode, n, estimates):
     fw.DeliveryRound(n).states(env)
     plan = _solve(env, mode, n, _forecast(env, estimates))
-    return fw.bind_policy(policy, size=n, estimates=estimates, plan=plan, expected=(env, mode))
+    return fw.bind_policy(_dispatch, size=n, estimates=estimates, plan=plan, expected=(env, mode))
 
 
 def _valid(view, law, n):
@@ -145,7 +139,7 @@ def _valid(view, law, n):
     if (not all(type(x) is int for x in (view.source, t, i, k, view.mark, view.request, *view.holdings))
             or t not in range(4) or i not in (0,1) or view.request not in (0,1)
             or not 0 <= k <= n or (k and (t != 3 or view.in_flight))
-            or view.source < 0 or view.source % 240 != 60*t or view.source+240 >= 2**53
+            or view.source < 0 or view.source % 240 != 60*t or view.source-60*t+240 >= 2**53
             or not fw._reported_number(view.time) or float(view.time) != view.source+12
             or not 84 <= view.mark <= 116 or (t != 3 and view.mark != 100)
             or type(view.touch) is not (fw.Touch if t else type(None))
@@ -155,22 +149,31 @@ def _valid(view, law, n):
     return view.holdings == (free*(1-i), free*i)
 
 
-def policy(state, env, mode, *, size=1, estimates=None, plan=None, expected=None):
-    """Compile at admission. Each delivered report authorizes at most one instruction."""
+def policy(state, env, mode, *, size=1, estimates=None):
+    """Admit only the order plan for these delivery and execution terms."""
     law = env.customer_demand
-    if not isinstance(law, fw.DeliverySession) or (expected is not None and expected != (env, mode)):
+    if not isinstance(law, fw.DeliverySession):
         return ()
-    if mode not in ACTIONS or type(size) is not int or size not in (1,2):
+    if not isinstance(mode, str) or mode not in ACTIONS or type(size) is not int or size not in (1, 2):
         raise ValueError("invalid order role or delivery mandate")
+    try:
+        belief = fw.execution_estimates(truth(env) if estimates is None else estimates)
+        bound = _bind(env, mode, size, belief)
+    except ValueError:
+        if state is law:
+            raise
+        return ()
+    return bound if state is law else bound(state, env, mode)
+
+
+def _dispatch(state, env, mode, *, plan, expected, size=1, estimates=None):
+    if not isinstance(mode, str) or expected != (env, mode):
+        return ()
+    law = env.customer_demand
     if state is law:
-        return _bind(env, mode, size, truth(env) if estimates is None else tuple(estimates))
+        return _bind(env, mode, size, estimates)
     if not _valid(state, law, size) or state.in_flight:
         return ()
-    if plan is None:
-        try:
-            plan = policy(law, env, mode, size=size, estimates=estimates).keywords["plan"]
-        except ValueError:
-            return ()
     t, i = state.stage, state.location
     mismatch = i != state.request
     if t == 0:
@@ -452,7 +455,7 @@ def _rival(env):
     law = env.customer_demand
     dealer = policy(law, env, "mixed")
     hold = dealer.keywords["plan"]._replace(send=(False, False))
-    actual = _operating(env, "mixed", partial(policy, plan=hold))[0]
+    actual = _operating(env, "mixed", partial(_dispatch, plan=hold, expected=(env, "mixed")))[0]
     total = sum(p*_loss(g) for _,g,x,p in actual)
     _, (early, _, other) = _quotes(env, "mixed", 1, _forecast(env, truth(env)))
     return (early+other)/2, total
@@ -529,7 +532,7 @@ def _verify(name, mode):
     tests["curvature"] = j*j*(cov-3*a*k-5*a*adverse/2)/(fourth+v*v), fit["gamma"]
     tests["timer"] = _interval_mean(rows,w,2), _rates_skipping(rows,w)
     def changed(market):
-        return _rates(_operating(market, mode, partial(policy, plan=plan)))[0]*240
+        return _rates(_operating(market, mode, partial(_dispatch, plan=plan, expected=(market, mode))))[0]*240
     tests["fee"] = m-k/4, changed(replace(env,maker_fee=.25,taker_fee=.25))
     tests["news"] = m, changed(replace(env,news_move=j+2))
     tests["adverse"] = m-adverse, changed(replace(env,informed_move=a+1))
@@ -592,8 +595,41 @@ def claims():
     return result
 
 
+def _check_admission(env):
+    law = env.customer_demand
+    sale = fw.DeliveryWindow(60, 72, 1, 0, 0, False, (1, 0), 0, 100, law.touch(1, 100))
+    lower = tuple(x/2 for x in truth(env))
+    base, = policy(sale, env, "maker")
+    changed, = policy(sale, env, "maker", estimates=lower)
+    if changed.intent.reservation != base.intent.reservation+1:
+        raise ArithmeticError("sale reused the old forecast")
+    plan = policy(law, env, "maker", estimates=(*lower[:2], 1))
+    if (plan(sale, env, np.array(["maker"]))
+            or policy(sale, env, "maker", estimates=(*lower[:2], True))):
+        raise ArithmeticError("invalid role or markout admitted a sale")
+    for changes in (dict(news_move=float(env.news_move)), dict(informed_move=True)):
+        try:
+            replace(env, **changes)
+        except ValueError:
+            continue
+        raise ArithmeticError("untyped physical movement admitted to the cache")
+    if policy(sale, env, "maker", estimates=(env.kappa, 16, 1)):
+        raise ArithmeticError("forecast exceeded the stressed payment grid")
+    origin = (2**53-241)//240*240
+    for stage in range(4):
+        source = origin+60*stage
+        i = int(stage > 0)
+        sold = int(stage == 3)
+        mark = 100 if not sold else 100+int(next(law.marks(env.news_move, env.informed_move))[1])
+        view = fw.DeliveryWindow(source, source+12, stage, i, 1, False, (1-i, i-sold),
+                                 sold, mark, law.touch(stage, mark))
+        if not plan(view, env, "maker") or plan(view._replace(source=source+240, time=source+252), env, "maker"):
+            raise ArithmeticError("delivery clock must admit or reject a whole visit")
+
+
 def verification_cases():
     extra = additional_markets()
+    _check_admission(extra["Dear late stock"])
     evaluations = {mode:{} for mode in fw.MODE_NAMES}
     timing = {mode:[] for mode in fw.MODE_NAMES}
     for name, env in fw.profile_markets(extra).items():

@@ -50,8 +50,6 @@ def _solve(env, mode, clip, forecast, divisions):
     model = fw.DrawdownRound(law.at(3))
     states = model.states(env)
     unit = fw._band_number(env.grid.cash_unit)
-    if divisions not in (16, 32, LEVELS):
-        raise ValueError("use the two comparison grids or the exact deficit lattice")
     # A slot selects direction, customer activation, second lot, follow-up and news.
     mass = 4*law.arrival.denominator*forecast[0].denominator*law.follow.denominator
     scale = 1
@@ -100,33 +98,66 @@ def _solve(env, mode, clip, forecast, divisions):
     return MappingProxyType(actions), MappingProxyType(values), mass
 
 
-def policy(state, env, mode, *, clip=2, forecast=None, divisions=LEVELS, table=None, expected=None):
-    """Offline binding at the window boundary. Live calls use delivered statements only."""
-    if mode not in fw.MODE_NAMES or not fw._integer(clip) or clip not in (1, 2):
+def policy(state, env, mode, *, clip=2, forecast=None, divisions=LEVELS):
+    """Validate settings before cache lookup. Bind the selected table before admission."""
+    if not isinstance(mode, str) or mode not in fw.MODE_NAMES or not fw._integer(clip) or clip not in (1, 2):
         raise ValueError("invalid mode or lot limit")
+    if not fw._integer(divisions) or divisions not in (16, 32, LEVELS):
+        raise ValueError("use the two comparison grids or the exact deficit lattice")
     law = env.customer_demand
-    if not isinstance(law, fw.DrawdownSession) or (expected is not None and expected != (env, mode)):
+    if not isinstance(law, fw.DrawdownSession):
         return ()
+    clip, divisions = int(clip), int(divisions)
     if forecast is None:
         forecast = fw.DrawdownRound.forecast(env)
+    else:
+        if (not isinstance(forecast, (tuple, list)) or len(forecast) != 3
+                or not all(map(fw._band_input, forecast))):
+            raise ValueError("expected second-lot probability, news and adverse move")
+        forecast = tuple(map(fw._band_number, forecast))
+        reach, news, adverse = forecast
+        if not 0 < reach <= 1 or min(news, adverse) < 0:
+            raise ValueError("invalid reach or movement forecast")
+        _units(news)
+        _units(adverse)
+    table = _solve(env, mode, clip, forecast, divisions)[0]
+    return _dispatch(state, env, mode, clip=clip, forecast=forecast, divisions=divisions,
+                     table=table, expected=(env, mode))
+
+
+def _dispatch(state, env, mode, *, clip, forecast, divisions, table, expected):
+    """A prepared plan can evaluate the same mandate without a new solve."""
+    if not isinstance(mode, str) or expected != (env, mode):
+        return ()
+    law = env.customer_demand
     if state is law:
-        actions = _solve(env, mode, clip, forecast, divisions)[0]
-        return fw.bind_policy(policy, clip=clip, forecast=forecast, divisions=divisions,
-                              table=actions, expected=(env, mode))
-    if (not isinstance(state, fw.DrawdownWindow) or state.stopped is not False or state.pending != ()
-            or not isinstance(state.earlier, tuple) or len(state.earlier) > 2
-            or not isinstance(state.served, bool) or not isinstance(state.touch, fw.Touch)
+        return fw.bind_policy(_dispatch, clip=clip, forecast=forecast, divisions=divisions,
+                              table=table, expected=expected)
+    if (not isinstance(state, fw.DrawdownWindow) or state.stopped is not False
+            or type(state.pending) is not tuple or state.pending
+            or not isinstance(state.earlier, tuple) or len(state.earlier) > 2):
+        return ()
+    # Two earlier statements require the anonymous close, where takers cannot act.
+    if mode == "taker" and len(state.earlier) == 2:
+        return ()
+    if (not isinstance(state.served, bool) or not isinstance(state.touch, fw.Touch)
             or not fw._reported_number(state.time)
             or not all(map(fw._band_input, (state.source, state.mark, state.inventory,
                                             state.equity)))):
         return ()
     num = fw._band_number
-    source = num(state.source)
-    h = law.slot
-    if (source < 0 or source % h or not law.supports_visit(source, int(source//h) % 3)
-            or not law.in_window(source, state.time, env)):
+    stamp = num(state.source)
+    if stamp.denominator != 1:
         return ()
-    i = int(source//h) % 3
+    # The appointment clock has whole seconds even for a fractional poll lag.
+    source, h = stamp.numerator, law.slot
+    slot, offset = divmod(source, h)
+    if slot < 0 or offset:
+        return ()
+    i = slot % 3
+    if (not law.supports_visit(source, i)
+            or not law.in_window(source, fw._grid_scalar(state.time), env)):
+        return ()
     if len(state.earlier) != i or (not i and state.served) or (i == 2 and not state.served):
         return ()
     tick, lot = num(env.grid.tick), num(env.grid.lot)
@@ -154,12 +185,10 @@ def policy(state, env, mode, *, clip=2, forecast=None, divisions=LEVELS, table=N
         peak = amount if j == 0 else max(peak, amount)
         breached |= peak-amount > LEVELS
     k = divisions+1 if breached else _index(peak, divisions)
-    if table is None:
-        table = _solve(env, mode, clip, forecast, divisions)[0]
     sizes = table[i, side, q, not state.served][k]
-    if sizes is None:
+    if sizes is None or sizes == (0, 0):
         return ()
-    expiry = float(source+3*h/4)
+    expiry = float(source+3*h//4)
     distance = 2*tick-num(env.maker_fee)
     return tuple(fw.QuoteIntent(e, m*tick-e*distance, env.grid.units(n), good_through=expiry)
                  for e,n in zip((1, -1), sizes) if n)
@@ -172,17 +201,10 @@ def truth(env):
 
 def robust_policy(env, mode, kappa, volatility, markout):
     """A fixed decision forecast. All reported balances and physical marks remain actual."""
-    r = env.customer_demand.second
-    base = truth(env)
-    if not all(map(fw._band_input, (kappa, volatility, markout))) or min(kappa, volatility, markout) < 0:
-        raise ValueError("invalid forecasts")
-    if kappa != base[0]:
-        root = Fraction(math.isqrt(r.numerator), math.isqrt(r.denominator))
-        if root**2 != r or kappa not in (base[0]/2, 3*base[0]/2):
-            raise ValueError("expected a published half or one-and-a-half reach slope")
-        r = root if kappa == base[0]/2 else r*root
+    k, news, adverse = fw.execution_estimates((kappa, volatility, markout))
+    r = fw.forecast_reach(env.customer_demand.second, env.kappa, k)
     tick = fw._band_number(env.grid.tick)
-    est = r, fw._band_number(volatility)/tick, fw._band_number(markout)/tick
+    est = r, news/tick, adverse/tick
     return policy(env.customer_demand, env, mode, forecast=est)
 
 
@@ -311,7 +333,7 @@ def _mean(rows):
 def _frozen_rows(model, physical, mode, bound):
     """Evaluate unchanged tickets on the authorized flow or movement intervention."""
     settings = dict(bound.keywords, expected=(physical, mode))
-    return model.mean_rows(physical, mode, fw.bind_policy(policy, **settings))
+    return model.mean_rows(physical, mode, fw.bind_policy(_dispatch, **settings))
 
 
 def _changes(env, mode, bound):
@@ -661,8 +683,28 @@ def definitions():
     return result
 
 
+def _check_preparation(env):
+    """A warm table must preserve the same input checks as a new solve."""
+    law = env.customer_demand
+    plan = policy(law, env, "maker", divisions=np.int16(LEVELS), clip=np.uint8(2),
+                  forecast=(float(law.second), 4., 1.))
+    view = fw.DrawdownWindow(60, 0, 100, 0, Fraction(500), law.touch(100, 1), (), False)
+    # The narrow clock below rounds to a time before the 35,340 s delivery.
+    early = view._replace(source=35280, time=np.float16(35328))
+    if (type(plan.keywords["divisions"]) is not int or not plan(view, env, "maker")
+            or plan(view._replace(pending=np.array([1])), env, "maker")
+            or plan(early, env, "maker")):
+        raise ArithmeticError("invalid grid, pending report or early delivery")
+    try:
+        policy(law, env, "maker", forecast=(law.second, 4, True))
+    except ValueError:
+        return
+    raise ArithmeticError("a Boolean forecast reused the numeric table")
+
+
 def verification_cases():
     extra = additional_markets()
+    _check_preparation(extra["Persistent offers"])
     evaluations = {mode: {} for mode in fw.MODE_NAMES}
     timing = {mode: {} for mode in fw.MODE_NAMES}
     for name, env in fw.profile_markets(extra).items():

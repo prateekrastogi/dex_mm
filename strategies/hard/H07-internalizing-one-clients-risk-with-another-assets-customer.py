@@ -35,21 +35,11 @@ def truth(env):
     return env.kappa, env.news_move, env.informed_move
 
 
-def _valid_estimates(estimates):
-    return len(estimates) == 3 and all(map(fw._band_input, estimates)) and min(estimates) > 0
-
-
 def _forecast(env, estimates):
-    if not _valid_estimates(estimates):
+    k, v, a = fw.execution_estimates(estimates)
+    if min(k, v, a) <= 0:
         raise ValueError("invalid customer forecast")
-    k, v, a = estimates
-    r = env.customer_demand.reach
-    if k != env.kappa:
-        root = Fraction(math.isqrt(r.numerator), math.isqrt(r.denominator))
-        if root*root != r or k not in (env.kappa/2, env.kappa*1.5):
-            raise ValueError("unsupported reach forecast")
-        r = root if k < env.kappa else root*r
-    return r, num(v), num(a)
+    return fw.forecast_reach(env.customer_demand.reach, env.kappa, k), v, a
 
 
 class Plan(NamedTuple):
@@ -185,25 +175,22 @@ def policy(state, env, mode, *, size=1, estimates=None):
     law = env.customer_demand
     if not isinstance(law,fw.ClientSession):
         return ()
-    if mode not in ACTIONS or type(size) is not int or size not in (1,2):
+    if not isinstance(mode, str) or mode not in ACTIONS or type(size) is not int or size not in (1,2):
         raise ValueError("invalid execution role or size")
-    belief = truth(env) if estimates is None else tuple(estimates)
-    # An invalid Boolean can match a numeric forecast in the plan cache.
-    if estimates is not None and not _valid_estimates(belief):
-        if state is law:
-            raise ValueError("invalid customer forecast")
-        return ()
-    if state is law:
-        return _bind(env, mode, size, belief)
     try:
+        # Numeric equality is insufficient for two feeds with different
+        # published decimal precisions on opposite sides of a price switch.
+        belief = fw.execution_estimates(truth(env) if estimates is None else estimates)
         callback = _bind(env, mode, size, belief)
     except ValueError:
+        if state is law:
+            raise
         return ()
-    return callback(state, env, mode)
+    return callback if state is law else callback(state, env, mode)
 
 
 def _dispatch(state, env, mode, *, size, estimates, plan, expected, support):
-    if expected != (env, mode):
+    if not isinstance(mode, str) or expected != (env, mode):
         return ()
     law = env.customer_demand
     if state is law:
@@ -340,6 +327,9 @@ def supplement(env, mode, algorithm, profile):
              "Memory": "40 action pairs, ≤794 joint states, ≤2 pending tickets",
              "Offline cost": "40 decisions × ≤16 pairs, ≤4160 support transitions"}
     if not isinstance(env.customer_demand,fw.ClientSession):
+        cells.update({"Time per event": "1 service check, 0 orders",
+                      "Memory": "0 customer plans, 0 pending tickets",
+                      "Offline cost": "0 customer decisions"})
         for key in fw.PROFILE_METRICS[15:21]:
             cells[key] = "Zero edge, undefined E, no positive interval"
         cells["Latency class"] = "none"
@@ -624,6 +614,15 @@ def verification_cases():
         raise ArithmeticError("missing customer orders")
     if policy(opening, env, "maker", estimates=(env.kappa, 10, True)):
         raise ArithmeticError("Boolean markout matched a cached customer plan")
+    env = extra["Overlapping risks"]
+    law = env.customer_demand
+    marks, sides = (8196, 8196), (-1, 1)
+    view = fw.ClientWindow(60, 72, 1, marks, sides, law.start, law.quotes(marks, sides), (), True)
+    short = np.float32(8.515307)
+    for news, books in ((short, ("P1", "B1")), (float(short), ("P1",)), (short, ("P1", "B1"))):
+        orders = policy(view, env, "maker", estimates=(env.kappa, news, 2))
+        if tuple(order.book for order in orders) != books:
+            raise ArithmeticError("different customer forecasts reused the same order")
     return dict(definitions=definitions(),additional_markets=extra,unavailable={},prepare=gc.collect,
                 evaluations=evaluations,timing=timing,claims=claims())
 

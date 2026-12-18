@@ -1,7 +1,7 @@
 """H08. A private quote lottery against a single joint fill and price law."""
 
 import argparse
-from dataclasses import replace
+from dataclasses import dataclass, field, replace
 from fractions import Fraction
 from functools import lru_cache
 import gc
@@ -39,16 +39,10 @@ def truth(env):
 
 
 def _forecast(env, estimates):
-    k, v, a = estimates
-    if not all(map(fw._band_input, estimates)) or min(estimates) <= 0:
+    k, v, a = fw.execution_estimates(estimates)
+    if min(k, v, a) <= 0:
         raise ValueError("positive slope, news scale and selection move required")
-    r = env.customer_demand.reach
-    if k != env.kappa:
-        root = Fraction(math.isqrt(r.numerator), math.isqrt(r.denominator))
-        if root*root != r or k not in (env.kappa/2, env.kappa*1.5):
-            raise ValueError("expected a supported reach forecast")
-        r = root if k < env.kappa else root*r
-    return r, num(v), num(a)
+    return fw.forecast_reach(env.customer_demand.reach, env.kappa, k), v, a
 
 
 def menu(mode, clip):
@@ -103,12 +97,28 @@ def solve(rows, compatible=None):
     return best
 
 
-class Dispatch(NamedTuple):
+@dataclass(frozen=True)
+class Dispatch:
     env: object
     mode: str
     estimates: tuple
     clip: int
-    solution: Solution
+    solution: Solution = field(init=False)
+
+    def __post_init__(self):
+        # Only a fresh solve can create a live commitment. Replacing an
+        # enrollment field reprices it, even when copied from another plan.
+        if not isinstance(self.mode, str) or self.mode not in CODES:
+            raise ValueError("unknown paired execution role")
+        fw.PairRound(clip=self.clip).states(self.env)
+        law = self.env.customer_demand
+        if not law.activity or not all(0 < p < 1 for p in (*law.contact, law.immediate)):
+            raise ValueError("expected positive activity and uncertain contact")
+        estimates = fw.execution_estimates(self.estimates)
+        forecast = _forecast(self.env, estimates)
+        rows = {key: scores(self.env, self.mode, forecast, key) for key in menu(self.mode, self.clip)}
+        object.__setattr__(self, "estimates", estimates)
+        object.__setattr__(self, "solution", solve(rows))
 
     @property
     def first(self):
@@ -116,28 +126,37 @@ class Dispatch(NamedTuple):
 
     def draw(self, randrange):
         """Use an independent uniform integer prepared privately before sending either side."""
-        return int(randrange(self.first.denominator) >= self.first.numerator)
+        word = randrange(self.first.denominator)
+        if not fw._integer(word) or not 0 <= int(word) < self.first.denominator:
+            raise ValueError("private draw outside the uniform integer range")
+        return int(int(word) >= self.first.numerator)
 
     def __call__(self, state, env, mode):
         return policy(state, env, mode, prepared=self)
 
 
-@lru_cache(maxsize=192)
-def _prepare(env, mode, estimates, clip):
-    fw.PairRound(clip=clip).states(env)
-    f = _forecast(env, estimates)
-    rows = {key: scores(env, mode, f, key) for key in menu(mode, clip)}
-    return Dispatch(env, mode, estimates, clip, solve(rows))
+_prepare = lru_cache(maxsize=192)(Dispatch)
 
 
-def _valid(view, plan):
+class _FixedPair(NamedTuple):
+    """Settle the original choices at changed terms for the sensitivity proofs."""
+    plan: Dispatch
+
+    @property
+    def first(self):
+        return self.plan.first
+
+    def __call__(self, state, env, mode):
+        return _orders(state, env, mode, self.plan)
+
+
+def _valid(view, e, plan):
     if (type(view) is not fw.PairWindow or type(view.touch) is not fw.Touch
             or view.secured is not True or type(view.pending) is not tuple or view.pending
             or any(type(x) is not int or x.bit_length() > 53 for x in (*view[:4], view.touch.bid, view.touch.ask,
                            view.touch.bid_lots, view.touch.ask_lots, *view[5:7]))
             or not 0 <= view.source < 2**53-3600 or view.time != view.source+12):
         return False
-    e = plan.env
     if view.source % 3600 == 0:
         valid = (view.direction in (-1, 1) and view.mark == e.capital_mark and not view.position
                  and 0 <= view.ticket < len(plan.solution.pairs))
@@ -152,19 +171,35 @@ def _valid(view, plan):
 def policy(state, env, mode, *, estimates=None, clip=None, prepared=None):
     """Bind offline on the service description. A live view carries only the private ticket index."""
     law = env.customer_demand
-    if not isinstance(law, fw.PairSession) or mode not in CODES:
+    if not isinstance(law, fw.PairSession) or not isinstance(mode, str) or mode not in CODES:
         return ()
-    if prepared is None:
-        prepared = _prepare(env, mode, truth(env) if estimates is None else tuple(estimates),
-                            2 if clip is None else clip)
-    elif (prepared.env != env or prepared.mode != mode or
-          clip is not None and clip != prepared.clip or
-          estimates is not None and tuple(estimates) != prepared.estimates):
+    if clip is not None and (type(clip) is not int or clip not in (1, 2)):
+        if state is law and prepared is None:
+            raise ValueError("expected integer pair clip one or two")
+        return ()
+    try:
+        belief = None if estimates is None else fw.execution_estimates(estimates)
+        if prepared is None:
+            if belief is None:
+                belief = fw.execution_estimates(truth(env))
+            prepared = _prepare(env, mode, belief, 2 if clip is None else clip)
+        elif (type(prepared) is not Dispatch or prepared.env != env or prepared.mode != mode
+              or clip is not None and clip != prepared.clip
+              or belief is not None and belief != prepared.estimates):
+            return ()
+    except ValueError:
+        if state is law and prepared is None:
+            raise
         return ()
     if state is law:
         return prepared
-    if not _valid(state, prepared):
+    return _orders(state, env, mode, prepared)
+
+
+def _orders(state, env, mode, prepared):
+    if not _valid(state, env, prepared):
         return ()
+    law = env.customer_demand
 
     def ticket(side, gap, n):
         limit = state.mark-side*gap
@@ -256,14 +291,17 @@ def _terms(env, mode, plan):
 
 
 def supplement(env, mode, algorithm, profile):
-    cells = {"Time per event": "One private index, ≤2 opening orders or one reduction",
-             "Memory": "≤2 pairs live, ≤29 offline score pairs, 2 pending orders",
-             "Offline cost": "≤29 rows × 2 scores, ≤406 pairs"}
+    cells = {}
     law = env.customer_demand
     if not isinstance(law, fw.PairSession):
         cells.update({k: "Zero edge, undefined elasticity, no break" for k in fw.PROFILE_METRICS[15:21]})
-        cells["Latency class"] = "none"
+        cells.update({"Latency class": "none", "Time per event": "1 service check, 0 orders",
+                      "Memory": "0 private tickets, 0 pending orders", "Offline cost": "0 payoff rows"})
         return cells
+    rows = len(menu(mode, 2))
+    cells.update({"Time per event": "1 private index, ≤2 opening orders or 1 reduction",
+                  "Memory": f"≤2 live pairs, {rows} payoff pairs offline, ≤2 pending orders",
+                  "Offline cost": f"{rows} rows × 2 scores, {rows*(rows-1)//2} row pairs"})
     plan = algorithm(law, env, mode)
     smaller = policy(law, env, mode, estimates=plan.estimates, clip=1)
     one = sum(_terms(env, mode, smaller)[0])
@@ -389,7 +427,7 @@ def _comparison(level):
         values = []
         for vertex in (0, 1):
             market = replace(env, customer_demand=replace(law, primary_risk=1-vertex))
-            paths = fw.PairRound().visits(market, mode, d._replace(env=market))
+            paths = fw.PairRound().visits(market, mode, _FixedPair(d))
             values.append(sum(r.weight*(sum(r.cash)-Fraction(env.news_move**2*(r.fills[0]-r.fills[1])**2,64))
                               for r in paths))
         if min(values) <= max(x.value for x in rivals):
@@ -442,7 +480,7 @@ def _verify(name, mode):
 
     def gain(**changes):
         other = replace(env, **changes)
-        return _summary(model.visits(other, mode, plan._replace(env=other)))[0]
+        return _summary(model.visits(other, mode, _FixedPair(plan)))[0]
 
     tests["fee"] = m-volume/8, gain(maker_fee=.25,taker_fee=.25)
     tests["adverse"] = m-response, gain(informed_move=a+1)
@@ -465,6 +503,23 @@ def claims():
 
 def verification_cases():
     extra = additional_markets()
+    env = extra["Competing exposures"]
+    law = env.customer_demand
+    plan = policy(law, env, "mixed")
+    n, d = plan.first.numerator, plan.first.denominator
+    if not n < d or plan.draw(lambda _: n-1) != 0 or plan.draw(lambda _: n) != 1:
+        raise ArithmeticError("private ticket boundary moved")
+    for bad in (-1, True, d, 0.5):
+        try:
+            plan.draw(lambda _: bad)
+        except ValueError:
+            continue
+        raise ArithmeticError("malformed private integer selected a ticket")
+    view = fw.PairWindow(0, 12, 1, 8192, law.touch(8192, 1), 0, 0, secured=True)
+    one = policy(law, env, "maker", clip=1)
+    if (policy(view, env, "maker", clip=True) or policy(view, env, "maker", prepared=one, clip=True)
+            or policy(view, env, "mixed", prepared=_FixedPair(plan))):
+        raise ArithmeticError("unapproved opening commitment")
     evaluations = {m:{} for m in fw.MODE_NAMES}
     timing = {m:[] for m in fw.MODE_NAMES}
     for name,env in fw.profile_markets(extra).items():

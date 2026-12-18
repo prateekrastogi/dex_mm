@@ -92,7 +92,7 @@ Once the finite menu has been optimized, use the tightest fee-inclusive reservat
 
 ## 5. Algorithm
 
-Prepare the controller before the intake timer goes live. Call `policy(env.customer_demand, env, mode)` on the service law, retaining the returned callback and the frozen market and mode. The ordinary presets return the empty action. A production dispatcher supplies one authenticated `SplitWindow` per release, after applying the message stream below. The appointment date, market and account must agree across venues. There is no discretionary rescheduling inside an admitted visit.
+Prepare the controller before the intake timer goes live. Call `policy(env.customer_demand, env, mode)` on the service law, retaining the returned callback and the frozen market and mode. The ordinary presets return the empty action. A production dispatcher supplies one authenticated `SplitWindow` per release, after applying the message stream below. The appointment date, market and account must agree across venues. There is no discretionary rescheduling inside an admitted visit. Supply three nonnegative numeric estimates in the order $(\kappa,J,A)$. Validate the role and clip, exclude Boolean estimates and convert the two movement forecasts to their exact input ratios before consulting the plan cache. Compare the lag to the inclusive six-second cutoff using integer arithmetic wide enough for the cross products. Round the scheduled departure once to the reporting clock.
 
 ```text
 offline

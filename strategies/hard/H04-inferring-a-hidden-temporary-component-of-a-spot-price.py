@@ -39,18 +39,16 @@ def truth(env):
     return env.kappa, env.news_move, env.informed_move
 
 
-def _forecast(env, estimates):
-    k, j, a = estimates
-    if (not all(map(fw._band_input, estimates)) or min(estimates) < 0 or j % 1 or a % 1
-            or int(j)+int(a)+env.customer_demand.gap > 24):
+def _estimates(env, values):
+    k, j, a = fw.execution_estimates(values)
+    if j % 1 or a % 1 or j+a+env.customer_demand.gap > 24:
         raise ValueError("invalid forecast on the funded tick grid")
-    r = env.customer_demand.reach
-    if k != env.kappa:
-        root = Fraction(math.isqrt(r.numerator), math.isqrt(r.denominator))
-        if root*root != r or k not in (env.kappa/2, env.kappa*1.5):
-            raise ValueError("expected a published half or one-and-a-half slope")
-        r = root if k < env.kappa else root*r
-    return r, int(j), int(a)
+    return k, int(j), int(a)
+
+
+def _forecast(env, estimates):
+    k, j, a = _estimates(env, estimates)
+    return fw.forecast_reach(env.customer_demand.reach, env.kappa, k), j, a
 
 
 def _sign(x):
@@ -149,7 +147,8 @@ def _solve(env, mode, forecast, clip=2, feed="both"):
 def _bind(env, mode, estimates, clip, feed, lots):
     fw.LocalPriceRound(env.decision).states(env)
     plan = _solve(env, mode, _forecast(env, estimates), clip, feed)
-    return fw.bind_policy(policy, clip=clip, estimates=estimates, plan=plan, expected=(env, mode), feed=feed, lots=lots)
+    return fw.bind_policy(_dispatch, clip=clip, estimates=estimates, plan=plan,
+                          expected=(env, mode), feed=feed, lots=lots)
 
 
 def _valid(state):
@@ -159,7 +158,8 @@ def _valid(state):
             or type(state.touch) is not fw.Touch or type(state.time) not in (int, float)
             or type(state.lag) not in (int, float, Fraction)):
         return False
-    if state.lag and not 0 <= state.lag <= 6:
+    lag = fw._bounded_lag(state.lag, 6)
+    if lag is None:
         return False
     for i, r in enumerate(state.reports):
         if (type(r) is not fw.LocalReport or type(r.source) is not int or type(r.center) is not int
@@ -180,32 +180,41 @@ def _valid(state):
     depth = 2 if i == 3 else 1
     # Integer release times are exact. For fractional lag round once on the feed clock.
     release = r.source+12
-    if state.lag:
-        release = float(release+num(state.lag))
+    if lag:
+        release = float(release+lag)
     book = state.touch
     return (state.time == release and book.bid == m-1 and book.ask == m+1
             and book.bid_lots == depth and book.ask_lots == depth)
 
 
-def policy(state, env, mode, *, estimates=None, clip=2, feed="both", plan=None, expected=None, lots=1):
-    """Prebind on the market description. Dispatch only on a reconciled dated prefix."""
+def policy(state, env, mode, *, estimates=None, clip=2, feed="both", lots=1):
+    """Bind the decision table to the current feed, market, role and inventory limits."""
     law = env.customer_demand
-    if not isinstance(law, fw.LocalPriceSession) or (expected is not None and expected != (env, mode)):
+    if not isinstance(law, fw.LocalPriceSession):
         return ()
-    if mode not in fw.MODE_NAMES or not fw._integer(clip) or clip not in (1, 2):
+    if not isinstance(mode, str) or mode not in fw.MODE_NAMES or not fw._integer(clip) or clip not in (1, 2):
         raise ValueError("invalid trading role or inventory band")
     if not fw._integer(lots) or lots not in (1, 2):
         raise ValueError("scale opening tickets to one or two lots")
-    clip, lots = int(clip), int(lots)
-    if state is law:
-        return _bind(env, mode, truth(env) if estimates is None else tuple(estimates), clip, feed, lots)
+    try:
+        if not isinstance(feed, str):
+            raise ValueError("expected an information set")
+        belief = _estimates(env, truth(env) if estimates is None else estimates)
+        bound = _bind(env, mode, belief, int(clip), feed, int(lots))
+    except ValueError:
+        if state is law:
+            raise
+        return ()
+    return bound if state is law else bound(state, env, mode)
+
+
+def _dispatch(state, env, mode, *, plan, expected, estimates=None, clip=2, feed="both", lots=1):
+    if not isinstance(mode, str) or expected != (env, mode):
+        return ()
+    if state is env.customer_demand:
+        return _bind(env, mode, estimates, clip, feed, lots)
     if not _valid(state) or len(state.reports) == 1:
         return ()
-    if plan is None:
-        try:
-            plan = policy(law, env, mode, estimates=estimates, clip=clip, feed=feed).keywords["plan"]
-        except ValueError:
-            return ()
     rows = state.reports
     w, o = int(rows[0].center)-100, int(rows[1].trade)
     code = plan.first[w, o]
@@ -224,6 +233,8 @@ def policy(state, env, mode, *, estimates=None, clip=2, feed="both", plan=None, 
         return ()
     if len(rows) < 4:
         size = min(lots, clip-_sign(code)*(rows[-1].shares-2))
+        if size <= 0:
+            return ()
     side = _sign(code)
     role = abs(code)
     price = int(rows[-1].center)+side*((role == 3)-(role == 2))
@@ -361,7 +372,7 @@ def _served(interval):
 
 
 def _mean(env, mode, plan, *, lots=1):
-    dealer = partial(policy, plan=plan, lots=lots)
+    dealer = partial(_dispatch, plan=plan, expected=(env, mode), lots=lots)
     rows = fw.LocalPriceRound(env.decision).visits(env, mode, dealer)
     return sum(r.weight*r.gain for r in rows)
 
@@ -554,8 +565,27 @@ def claims():
     return result
 
 
+def _check_admission(env):
+    law = env.customer_demand
+    reports = (fw.LocalReport(0, 99, 0, 2), fw.LocalReport(60, 100, -1, 2))
+    lag = Fraction(np.int8(1), np.int8(30))
+    view = fw.LocalWindow(float(Fraction(2161, 30)), lag, reports, fw.Touch(99, 101, 1, 1))
+    maker = policy(law, env, "maker")
+    if not maker(view, env, "maker") or policy(view, env, "maker", feed="neither"):
+        raise ArithmeticError("the first order used the wrong feed or release time")
+    limited = policy(law, env, "maker", clip=1)
+    second = view._replace(time=132, lag=0, reports=reports+(fw.LocalReport(120, 100, -1, 1),))
+    if limited(second, env, "maker"):
+        raise ArithmeticError("second sale exceeded the one-lot band")
+    policy(law, env, "maker", estimates=(env.kappa, env.news_move, 1))
+    if (policy(view, env, "maker", estimates=(env.kappa, env.news_move, True))
+            or maker(view, env, np.array(["maker"]))):
+        raise ArithmeticError("invalid input reused the first order")
+
+
 def verification_cases():
     extra = additional_markets()
+    _check_admission(extra["Costly resting orders"])
     evaluations = {mode: {} for mode in fw.MODE_NAMES}
     timing = {mode: [] for mode in fw.MODE_NAMES}
     for name, env in fw.profile_markets(extra).items():

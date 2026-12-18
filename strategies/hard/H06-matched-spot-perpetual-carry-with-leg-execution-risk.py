@@ -37,16 +37,10 @@ def truth(env):
 
 
 def _forecast(env, estimates):
-    k, v, a = estimates
-    if not all(map(fw._band_input, estimates)) or min(estimates) <= 0:
-        raise ValueError("invalid execution forecast")
-    r = env.customer_demand.reach
-    if k != env.kappa:
-        root = Fraction(math.isqrt(r.numerator), math.isqrt(r.denominator))
-        if root*root != r or k not in (env.kappa/2, env.kappa*1.5):
-            raise ValueError("unsupported reach forecast")
-        r = root if k < env.kappa else root*r
-    return r, num(v), num(a)
+    k, v, a = fw.execution_estimates(estimates)
+    if not 0 < v <= 27 or not 0 < a <= 12:
+        raise ValueError("movement outside the stressed carry grid")
+    return fw.forecast_reach(env.customer_demand.reach, env.kappa, k), v, a
 
 
 @lru_cache(maxsize=4096)
@@ -112,59 +106,76 @@ def _solve(env, mode, size, forecast):
 
 @lru_cache(maxsize=192)
 def _bind(env, mode, size, estimates):
-    fw.CarryRound(size).states(env)
+    model = fw.CarryRound(size)
+    model.states(env)
     law = env.customer_demand
     if min(law.activity, *law.immediate) <= 0:
         raise ValueError("each carry window needs a positive chance of execution")
-    plan = _solve(env, mode, size, _forecast(env,estimates))
-    return fw.bind_policy(policy, size=size, estimates=estimates, plan=plan, expected=(env,mode))
+    plan = _solve(env, mode, size, _forecast(env, estimates))
+    # Traverse only physical outcomes of the selected orders, even if the
+    # prices were solved under a different forecast.
+    support = set()
+
+    def record(view, orders):
+        support.add(_key(view))
+
+    model.visits(env, mode, partial(_tickets, plan=plan, size=size), record)
+    return fw.bind_policy(_dispatch, size=size, estimates=estimates, plan=plan,
+                          expected=(env, mode), support=frozenset(support))
 
 
-def _valid(view, env, size):
+def _key(view):
+    return view.stage, view.spot, view.basis, view.premium, view.stock, view.short
+
+
+def _valid(view, law, support):
     if (type(view) is not fw.CarryWindow or type(view.pending) is not tuple or view.pending
             or view.secured is not True or type(view.touches) is not tuple or len(view.touches) != 2):
         return False
-    law = env.customer_demand
-    t, B, s, k = view.stage, view.basis, view.stock, view.short
-    if (not all(type(x) is int for x in (view.source,t,view.spot,B,s,k))
+    t = view.stage
+    if (not all(type(x) is int for x in (view.source, t, view.spot, view.basis, view.stock, view.short))
             or t not in range(4) or view.source < 0 or view.source % 3600 != 60*t
-            or view.source+3600 >= 2**53 or not fw._reported_number(view.time)
-            or float(view.time) != view.source+12 or not 0 <= k <= s <= size
-            or (t == 0 and s) or (t < 2 and k)
-            or any(type(q) is not fw.Touch or not all(type(x) is int for x in
-                   (q.bid,q.ask,q.bid_lots,q.ask_lots)) for q in view.touches)
-            or view.touches != law.quotes(t,view.spot,B)):
+            or view.source-60*t+3600 >= 2**53 or not fw._reported_number(view.time)
+            or float(view.time) != view.source+12
+            or (type(view.premium) is not int if t == 1 else view.premium is not None)
+            or _key(view) not in support):
         return False
-    if t == 1:
-        if type(view.premium) is not int or view.premium not in law.samples:
+    for q in view.touches:
+        if type(q) is not fw.Touch or not all(type(x) is int for x in
+                                             (q.bid, q.ask, q.bid_lots, q.ask_lots)):
             return False
-    elif view.premium is not None:
-        return False
-    if B not in (law.basis if t < 2 else (1,5) if t == 2 else (3,)):
-        return False
-    v, a = env.news_move, env.informed_move
-    return any(view.spot == env.capital_mark+o+j+l
-               for o in ((-a,a) if t else (0,))
-               for j in ((-v,v) if t >= 2 else (0,))
-               for l in ((-v//2,v//2) if t == 3 else (0,)))
+    return view.touches == law.quotes(t, view.spot, view.basis)
 
 
-def policy(state, env, mode, *, size=2, estimates=None, plan=None, expected=None):
-    """Bind at admission. Price tickets only on reconciled private and public views."""
+def policy(state, env, mode, *, size=2, estimates=None):
+    """Only the current enrollment, market, mode and forecast may price an order."""
     law = env.customer_demand
-    if not isinstance(law, fw.CarrySession) or (expected is not None and expected != (env,mode)):
+    if not isinstance(law, fw.CarrySession):
         return ()
-    if mode not in ACTIONS or type(size) is not int or size not in (1,2):
+    if not isinstance(mode, str) or mode not in ACTIONS or type(size) is not int or size not in (1, 2):
         raise ValueError("invalid role or enrollment")
-    if state is law:
-        return _bind(env,mode,size,truth(env) if estimates is None else tuple(estimates))
-    if not _valid(state,env,size):
+    try:
+        belief = fw.execution_estimates(truth(env) if estimates is None else estimates)
+        bound = _bind(env, mode, size, belief)
+    except ValueError:
+        if state is law:
+            raise
         return ()
-    if plan is None:
-        try:
-            plan = policy(law,env,mode,size=size,estimates=estimates).keywords["plan"]
-        except ValueError:
-            return ()
+    return bound if state is law else bound(state, env, mode)
+
+
+def _dispatch(state, env, mode, *, size, estimates, plan, expected, support):
+    if not isinstance(mode, str) or expected != (env, mode):
+        return ()
+    if state is env.customer_demand:
+        return _bind(env, mode, size, estimates)
+    if not _valid(state, env.customer_demand, support):
+        return ()
+    return _tickets(state, env, mode, size=size, plan=plan)
+
+
+def _tickets(state, env, mode, *, size, plan):
+    law = env.customer_demand
     t, B, s, k = state.stage, state.basis, state.stock, state.short
 
     def ticket(i, side, n, concession):
@@ -264,9 +275,9 @@ def _smaller(env, mode, decision):
 
 
 def supplement(env, mode, algorithm, profile):
-    cells = {"Time per event": "Validate two books, ≤1 table read, ≤2 protected tickets",
-             "Memory": "16 price choices, 2 balances, ≤2 live orders",
-             "Offline cost": "≤16 rows × 4 actions × 8 local outcomes, exact comparisons"}
+    cells = {"Time per event": "Check two books and one report key, ≤1 price lookup, ≤2 tickets",
+             "Memory": "≤16 choices and 122 report keys, 2 balances, ≤2 live orders",
+             "Offline cost": "≤16 rows × 4 actions × 8 local outcomes, ≤2304 settlement paths"}
     absent = not isinstance(env.customer_demand, fw.CarrySession)
     text = lambda x: fw.number(float(x))
     if not absent:
@@ -280,6 +291,9 @@ def supplement(env, mode, algorithm, profile):
         best = "1" if one > m else "2" if m > one else "1 and 2"
         size = f"1, 2 lots earn {text(one)}, {text(m)} per hour, best {best}, cap 2"
         cells["Capacity"] = size+(f", left E={text(2*(m-one)/m)}" if m else ", undefined E")
+    if absent:
+        cells.update({"Time per event": "1 service check, 0 orders", "Memory": "0 carry states",
+                      "Offline cost": "0 control rows"})
     if absent or not volume:
         for key in fw.PROFILE_METRICS[15:21]:
             cells.setdefault(key, "Zero gain, undefined E, no positive interval")
@@ -438,7 +452,7 @@ def _verify(name,mode):
     tests["capacity"] = sum(_coefficients(env,mode,smaller)[0]),_metrics(smaller)[0]
 
     def changed(market):
-        fixed = partial(policy,plan=plan)
+        fixed = partial(_tickets, plan=plan, size=2)
         return model.visits(market,mode,fixed)
 
     def gain(market):
@@ -475,8 +489,24 @@ def claims():
     return {key:claim(key) for key in names}
 
 
+def _check_admission(env):
+    law = env.customer_demand
+    maker = policy(law, env, "maker")
+    report = fw.CarryWindow(60, 72, 1, 8189, 9, -24, 1, 0, law.quotes(1, 8189, 9), (), True)
+    if maker(report, env, "maker") or maker.keywords["plan"].first[9]:
+        raise ArithmeticError("a short followed a withheld spot purchase")
+    high = report._replace(basis=25, touches=law.quotes(1, 8189, 25))
+    if not maker(high, env, "maker") or maker(high, env, np.array(["maker"])):
+        raise ArithmeticError("invalid role or supported purchase mishandled")
+    est = (*truth(env)[:2], 1)
+    policy(law, env, "maker", estimates=est)
+    if policy(high, env, "maker", estimates=(*est[:2], True)):
+        raise ArithmeticError("a Boolean forecast matched a numerical plan")
+
+
 def verification_cases():
     extra = additional_markets()
+    _check_admission(extra["Wide funding"])
     evaluations = {mode:{} for mode in fw.MODE_NAMES}
     timing = {mode:[] for mode in fw.MODE_NAMES}
     for name,env in fw.profile_markets(extra).items():
@@ -539,10 +569,10 @@ def definitions():
                               "Minutes, no finite break on extended grid. Idle none.", "exact"),
             "Time per event": ("Validate statement, look up action and issue ≤2 legs.",
                                "Θ(1) for two books.", "exact"),
-            "Memory": ("Basis, fixing, stock, contract, early reduction table and two live tickets.",
-                       "Θ(S) words for S states with bounded precision.", "exact"),
-            "Offline cost": ("Evaluate each feasible price for each reached control state.",
-                             "Θ(SA) operations for A actions and bounded outcomes. Idle Θ(1).", "exact")}
+            "Memory": ("Decision table, feasible reports and at most two live tickets.",
+                       "Θ(S+R) live for S decisions and R reports, Θ(P+S+R) preparing P paths. Idle Θ(1).", "exact"),
+            "Offline cost": ("Evaluate each price and trace the selected orders under physical fills.",
+                             "Θ(SA+P) for A actions, bounded local outcomes and P paths. Idle Θ(1).", "exact")}
     return result
 
 

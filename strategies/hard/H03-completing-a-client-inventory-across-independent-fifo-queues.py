@@ -40,16 +40,8 @@ def truth(env):
 
 
 def _forecast(env, estimates):
-    k, j, a = estimates
-    if not all(map(fw._band_input, estimates)) or min(estimates) < 0:
-        raise ValueError("invalid forecast")
-    r = env.customer_demand.reach
-    if k != env.kappa:
-        root = Fraction(math.isqrt(r.numerator), math.isqrt(r.denominator))
-        if root*root != r or k not in (env.kappa/2, env.kappa*1.5):
-            raise ValueError("expected a published half or one-and-a-half slope")
-        r = root if k < env.kappa else root*r
-    return r, num(j), num(a)
+    k, j, a = fw.execution_estimates(estimates)
+    return fw.forecast_reach(env.customer_demand.reach, env.kappa, k), j, a
 
 
 class Plan(NamedTuple):
@@ -150,7 +142,6 @@ def _valid(state, law):
             or not isinstance(state.pending, tuple) or state.pending
             or not all(map(fw._integer, (state.stage, state.side, state.target, state.mark)))
             or not fw._reported_number(state.source) or not fw._reported_number(state.time)
-            or not fw._band_input(state.lag) or not 0 <= state.lag <= 6
             or not isinstance(state.holdings, tuple) or len(state.holdings) != 2
             or not all(map(fw._integer, state.holdings))
             or not isinstance(state.lines, tuple) or len(state.lines) != 2
@@ -162,12 +153,15 @@ def _valid(state, law):
         return False
     # Slot boundaries are whole seconds. Compare the reported instant with
     # the exact scheduled departure rounded once to the feed clock.
+    lag = fw._bounded_lag(state.lag, 6)
+    if lag is None:
+        return False
     source = int(state.source)
     origin = source-t*law.slot
     if (origin < 0 or origin % (law.slot*law.slots) or source > 2**42-240
             or source != state.source or source != num(state.source)
             or float(state.time) != float(num(state.time))
-            or float(state.time) != float(source+12+num(state.lag))
+            or float(state.time) != float(source+12+lag)
             or (t != 4 and mark != 100) or abs(mark-100) > 16
             or (not t and n) or (0 < t < 4 and not n)):
         return False
@@ -192,20 +186,20 @@ def policy(state, env, mode, *, clip=2, estimates=None):
     law = env.customer_demand
     if not isinstance(law, fw.SplitSession):
         return ()
-    if mode not in fw.MODE_NAMES or not fw._integer(clip) or clip not in (1, 2):
+    if not isinstance(mode, str) or mode not in fw.MODE_NAMES or not fw._integer(clip) or clip not in (1, 2):
         raise ValueError("invalid role or clip")
-    belief = truth(env) if estimates is None else tuple(estimates)
-    if state is law:
-        return _bind(env, mode, belief, int(clip))
     try:
+        belief = fw.execution_estimates(truth(env) if estimates is None else estimates)
         bound = _bind(env, mode, belief, int(clip))
     except ValueError:
+        if state is law:
+            raise
         return ()
-    return bound(state, env, mode)
+    return bound if state is law else bound(state, env, mode)
 
 
 def _dispatch(state, env, mode, *, expected, estimates, clip, plan, routes):
-    if expected != (env, mode):
+    if not isinstance(mode, str) or expected != (env, mode):
         return ()
     law = env.customer_demand
     if state is law:
@@ -550,8 +544,24 @@ def claims():
     return result
 
 
+def _check_admission(env):
+    law = env.customer_demand
+    book = law.fresh()
+    lag = Fraction(np.int8(1), np.int8(30))
+    view = fw.SplitWindow(0, float(Fraction(361, 30)), lag, 0, 1, 100, 0,
+                          book, law.touches(0, 1, 100, book), (2, 2))
+    prepared = policy(law, env, "mixed", estimates=(env.kappa, 0, 0))
+    orders = prepared(view, env, "mixed")
+    if not orders or orders != prepared(view._replace(lag=Fraction(1, 30)), env, "mixed"):
+        raise ArithmeticError("equivalent lags changed the intake")
+    if (policy(view, env, "mixed", estimates=(env.kappa, False, 0))
+            or prepared(view, env, np.array(["mixed"]))):
+        raise ArithmeticError("invalid role or forecast reused the intake plan")
+
+
 def verification_cases():
     extra = additional_markets()
+    _check_admission(extra["Busy second queue"])
     evaluations = {mode: {} for mode in fw.MODE_NAMES}
     timing = {mode: [] for mode in fw.MODE_NAMES}
     for name, env in fw.profile_markets(extra).items():
