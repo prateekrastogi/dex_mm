@@ -3484,6 +3484,68 @@ for silence to be optimal. This follows by setting $\ell(-1/8)[1-s_t+s_t E R_Z(0
 
 A binding commitment, an order the dealer would send on its own and a response at an impossible observation are separate claims. The [original service](../hard/H19-pricing-customer-choice-between-waiting-and-crossing.md#10-limits-and-failure-modes) requires the full outside purchase. It does not authorize these lotteries or an order after an inconsistent report.
 
+### What if a settled sale misses the H20 volume fixing?
+
+On Balanced transfers a two-share sale to the end buyer can clear the dealer sector's entire overhang. In the original [participation schedule](environment.md#a-seller-responding-to-gross-volume), that sale always releases another share. Suppose instead that the dealer receives cash and gives up stock as before, while the seller counts the sale only if its public print reaches the final fixing. Announce the counted quantity at 2040 with no subsequent adjustment. This stress changes neither the dealer's actual sale nor the customer's earlier commitment. A [missing disposal instruction](metrics.md#what-if-the-disposal-instruction-never-leaves) changes both the cash and the shares.
+
+Let $B$ indicate the two unrelated transfers and $Q,R,K$ be the first purchase, disposal and second purchase. A completed sale has one print for the entire execution. Let $A$ indicate timely inclusion. Keep the two earlier transfers timely. Now
+$$
+ V_{\rm settled}=5+2B+R,\quad V_{\rm counted}=5+2B+AR,\quad
+ N=B+A\mathbf1_{R>0},\quad D=2-R+N,\quad q=Q-R+K.
+$$
+The dealer, other dealers, end buyer and parent have $q,2-Q+N-K,R,2-N$ additional or remaining shares respectively. They still sum to four. With $Q=R=2,B=A=0$ the dealer's account is flat, $N=D=0$ and the closing displacement is $\pm v$. Add those endpoint marks to the [return calculation](../hard/H20-absorbing-sales-triggered-by-gross-turnover.md#8-derivations) before computing price regressions. On Balanced transfers neither mark belongs to the original endpoint set. Losing the print has no direct cash cost, but changes who can buy next and the mark carried into the following hour.
+
+Retain the [sale guard](../hard/H20-absorbing-sales-triggered-by-gross-turnover.md#4-policy). When selling $n$ shares in place of holding them all, the pressure relief on unsold shares now adds $a(n-A)(Q-n)$ on a fill, before any further intake. It is nonnegative. The only new positive case is $Q=2,n=1,A=0$. The original guard remains conservative at the same forecast. Continue to reserve and reconcile the full sale before crediting any prospective purchase.
+
+#### How early must the sale print?
+
+Let $x$ be the inclusion probability on an immediate execution and $y$ on a passive one, independently of other draws conditional on the order. The immediate sale occurs thirty seconds earlier, so consider $0\le y\le x\le1$. With common reporting delay $T$ and eligibility through the fixing, these probabilities are $\Pr(T\le696)$ and $\Pr(T\le666)$ seconds. The calendar reports the result after the disposal decision. It gives no dealer a choice of which trades to count.
+
+At 2040 optimize under the confirmed $N,D$ and actual cash. At 1320 average the resulting continuation factors for $A=0,1$ **before** choosing the sale. In [H20's recursion](../hard/H20-absorbing-sales-triggered-by-gross-turnover.md#4-policy) this replaces the final value following a sale by $(1-z)W_3^0+zW_3^1$, with $z=x$ for immediate and $y$ for passive. A miss has the same continuation for either flag. The message charge and disposal proceeds enter once. At 600 integrate the optimized values over $B$ as usual.
+
+At the Balanced transfers preset in mixed mode open with two at distance two, and after a miss sell nothing. After a full opening, compare selling both immediately with selling both passively at distance $2-B$. The table gives the intermediate expected exponential factors before credit for the opening. Use the exact recursion for ties.
+
+| $B$ | Immediate if omitted $I_0$ | Immediate if counted $I_1$ | Passive if omitted $P_0$ | Passive if counted $P_1$ |
+|---|---:|---:|---:|---:|
+| 0 | 1.142631593 | .898181730 | 1.005096092 | .858178114 |
+| 1 | .898181730 | .791448483 | .888409041 | .805663939 |
+
+Comparing each role against all other sizes and distances at its two endpoints establishes these two choices throughout. Sell immediately precisely for
+$$
+ x\ge b_B(y)=\frac{I_0-P_0+(P_0-P_1)y}{I_0-I_1}.
+$$
+The two lines are approximately $.562632758+.601014773y$ at zero and $.091561810+.775251426y$ at one. The first stays above the second. At equality the lower distance wins. On the diagonal only the second line is crossed, at .40739662206. At $x=1$ a passive sale at $B=0$ must have inclusion probability above .72771462743 to beat selling immediately.
+
+To verify the opening, enumerate the seven first tickets. On an opening miss there is no intermediate sale. After one or two shares there are four or seven choices at each of the two transfer reports. Optimize the last bid for each actual fixing. This gives $1+3(4^2)+3(7^2)=196$ plans with losses affine in $x,y$. The three vertices of the triangle and four intersections of the lines with its edges give 1,372 comparisons. At each vertex the stated sale choices attain minimum loss and every other first bid strictly trails. Linear interpolation within each piece proves the claim. At $x\ge b_0(y)$ a single sale instruction works at both transfer reports. Even full knowledge of the transfers then adds nothing at 1320.
+
+#### Can the dealer still beat a single purchase?
+
+Keep the [original comparison region](../hard/H20-absorbing-sales-triggered-by-gross-turnover.md#11-neighbours-and-when-to-choose-it) and the same realization of each service opportunity for the competing policies. Put $x=y=z$ for the next table. Both paid plans bid two at distance two, sell both at distance two without transfers and make the largest feasible later bid at distance two. They differ only in the disposal after transfers. Values are conditional on the inclusion rule, averaging over all events from the start at the preset. Interpolate each column pair linearly.
+
+| Sale after transfers | Mean at zero | Mean at one | Loss at zero | Loss at one |
+|---|---:|---:|---:|---:|
+| Near post | 5.711759 | 7.954254 | .735299905006 | .671989134008 |
+| Immediate | 5.423137 | 7.801118 | .737993923088 | .668070387192 |
+
+Switching to immediate execution sacrifices mean income and lowers the loss factor above the crossing. To extend the comparison, use the [six independent reach probabilities](metrics.md#how-much-does-distinguishing-a-transfer-from-a-sale-buy) and both endpoints for transfer probability $u$ and timely reporting $z$. At each last decision a far bid for the maximum feasible size minimizes loss at every reach corner. The conditional comparisons extend by interpolation. Against each of the other 194 opening and sale plans, compute the smallest excess loss over the near plan and separately over the immediate plan on the 256 vertices. The larger of these minima always exceeds .00026224. Thus each competitor loses to at least one fixed plan throughout. This argument concerns sales after the chosen opening, which fills zero or two. Optimal sales after an alternative single purchase can vary.
+
+At $z=0$ the near plan always wins, at $z=1$ the immediate plan. If $d_z$ is the loss of immediate less near, the switch is $d_0/(d_0-d_1)$. It ranges from .10016916 to .74223721 on the expanded box. These are extrema at the vertices because each interior numerator and denominator is an interpolation with the same weights and the denominator is strictly positive. The smallest threshold takes low reach on both opening and disposal passes and high reach on both later passes. The largest reverses them.
+
+**One purchase, free tickets.** The sharp minimum advantage on the common-reach region is .008936942588 in loss factor, rounded. This bound survives **unequal** inclusion probabilities. Consider the entire rival menu with no purchase after an opening fill. A credited sale can only increase pressure on the remaining shares. It supplies no additional eligible purchase. Thus evaluating the rival at $x=y=0$ gives a lower bound on its loss. An opening miss has no sale to count.
+
+For a paid upper bound on loss use the near plan. Its disposal either misses or sells both shares. On a success, $D=N$ and the new bid is for $N$ shares. With reach $w$ at distance two, its subsequent expected factors for $N=1,2$ are
+$$
+ (1-w)\ell(-1/8)+\tfrac w2\sum_{s=\pm1}
+ \ell\big(N(27/4-N+3s)-1/4\big).
+$$
+For $N=0$ use one. At both endpoints of $w\in[(223/256)^2,(227/256)^2]$ these three values decrease strictly with $N$. At the lower endpoint they are $1,.789990,.698233$ to six decimals. Therefore using zero inclusion for the paid plan is conservative too.
+
+At zero inclusion the best free plan bids and sells two at distance two for either transfer report and buys the available single after a miss. The least excess over the paid near plan on the 128 independent corners exceeds .00779781. For common reach average corner gaps by number of high passes, using the nonnegative [group weights](metrics.md#how-much-does-distinguishing-a-transfer-from-a-sale-buy). The seven averages at $u=1/4$ begin at .008936942588 and increase to .009974210242. At $u=3/4$ they start at .050482323456 and increase to .053304395570. The smallest value is attained at $r=223/256,u=1/4,x=y=0$.
+
+**A common sale after either transfer report.** For equal inclusion rates this rival also trails throughout the original region. Group plans opening with a far double by the distance of their two-share disposal, putting every remaining plan in a fourth group. At each vertex take the best rival in the group before averaging by number of high passes. Compare distances zero and one and the fourth group against the immediate plan, distance two against the near plan. The respective lower bounds in order zero, one, two, other are .004368524511, .001287630837, .000991568334 and .035187648510 to displayed precision. The third is attained at $u=1/4,r=227/256,z=0$. A lottery of common sales preserves the bound. The example $x=1,y=0$ above explains why identical inclusion rates matter for this result.
+
+The [calculator](profile.py) replayed 1,424 settlements for 90 endpoint policies. A separate calculation checked six points on the reporting triangle using 180 histories, weighting each branch by its chosen disposal role. The overhang check caught a test that had counted a sale of two as two new releases. Replacing the quantity by the indicator in the release identity reconciled all marks and payments. The original service requires a complete counter. To apply a changed rule, record both volume totals, the inclusion evidence and the settled debit, reserve all confirmed purchases and use the actual pressure at closing. An unexplained missing print still requires suspension.
+
 ## Individual checks before the tier audit
 
 The following historical counts cover one completed draft check for each of H01–H10, including the last wording review when available. These are historical results. The tier check below tests the edited implementations. The draft checks covered 338 distinct formula families within entries at 2,908 parameter points under the $10^{-6}$ relative test with exact agreement required at zero. The 5,420 additional certificate comparisons tested such details as optimal actions, probability mass and the derivatives of the cash transform. The H08 wording review repeated an identical list of formula checks. Count its 37 families and 291 points once.
