@@ -852,7 +852,7 @@ class Market:
         if isinstance(self.customer_demand, (DeliverySession, CarrySession, ClientSession,
                                              PairSession, ExitScoreSession, ImpactSession,
                                              CompetitionSession, RaceSession, PremiumSession,
-                                             _TwoLevelCustomer, InterestSession)):
+                                             _TwoLevelCustomer, InterestSession, ParentSession)):
             # A replacement market is a cache key too. Enforce the physical grid
             # before a Boolean or float can compare equal to an admitted count.
             news, adverse = _count(self.news_move), _count(self.informed_move)
@@ -860,7 +860,7 @@ class Market:
                 if news % 2 or 3*news+2*adverse > 32:
                     raise ValueError("the repurchase mark must be on the bounded tick grid")
             elif isinstance(self.customer_demand, (ImpactSession, RaceSession, PremiumSession,
-                                                   _TwoLevelCustomer, InterestSession)):
+                                                   _TwoLevelCustomer, InterestSession, ParentSession)):
                 if not 1 <= news <= 32 or not 1 <= adverse <= 32:
                     raise ValueError("expected whole-tick revisions between one and 32")
             elif isinstance(self.customer_demand, (PairSession, ExitScoreSession, CompetitionSession)):
@@ -16685,15 +16685,13 @@ class ParentSession(_ScheduledFIFO):
 
 def parent_preset(name, *, news, adverse, fee=.125, cost=.125, **inputs):
     law = ParentSession(**inputs)
-    v, a = _count(news), _count(adverse)
-    if (not 1 <= min(v, a) <= max(v, a) <= 32
-            or any(not _reported_number(t) or not 0 <= t <= lim or (8*_band_number(t)) % 1
-                   for t, lim in ((fee, 16), (cost, 1)))):
-        raise ValueError("expected bounded integer moves and charges in eighths")
+    if any(not _reported_number(t) or not 0 <= t <= lim or (8*_band_number(t)) % 1
+           for t, lim in ((fee, 16), (cost, 1))):
+        raise ValueError("expected bounded charges in eighths")
     base = _inventory_service_market(maker=fee, taker=fee, message=cost, decision=3600.)
     return replace(base, name=name, customer_demand=law, capital_mark=law.par,
                    half_spread=2.5, size_benchmark=2., size_at_depth=2, size_law=((2, 1.),),
-                   kappa=-log(float(law.reach)), news_move=v, informed_move=a,
+                   kappa=-log(float(law.reach)), news_move=news, informed_move=adverse,
                    informed_probability=float(law.activity), signal_rate=0., reversion=0.,
                    dislocation=0., snapshot_interval=60., message_window=60., observation_delay=12.,
                    effect_delay=12., second_effect_delay=12., shared_venue1_spot_quote=False,
@@ -16710,6 +16708,7 @@ class ParentWindow(NamedTuple):
     debit8: tuple
     pending: tuple = ()
     secured: bool = False
+    omitted: int = 0  # At closing only. Bits 1 and 2 identify unsent A and B bids.
 
 
 class ParentVisit(NamedTuple):

@@ -4330,6 +4330,91 @@ For an authorized change of protocol, rebuild the [closing records](../hard/H18-
 
 An independent replay checked 360 distributions under each arrangement, 2,736 conditional scores and 10,902 settlements under 760 safe policies using the [shared matcher](profile.py) with the altered fill law. A second calculation coupled local payments to the original closing decisions over all three markets and modes and checked every safe pair for a receipt outside the original support.
 
+### How does an unsent H18 bid redirect the sale?
+
+A fee adjustment alone can miss a new allocation. Consider [Durable limits](../hard/H18-quoting-across-books-that-compete-for-the-same-routed-customer.md#4-policy) in mixed mode with $K=2$. The instruction is $(F_2,N_2)$. If both bids leave, the possible holdings are $(0,0),(0,1),(0,2),(2,0)$. In particular, when A has room for only one share, B has room for two and offers the better price. A lone share on A is impossible.
+
+With B proved unsent, a single share on A occurs precisely on attendance, an A cap of one and retention discount four. This has probability $(7/8)(1/4)(7/8)(225/256)=11025/65536$. A debits $8(8192-12-2)+1+1=65426$ eighths. The close posts at 8189 or 8193, earning $21/2$ or $29/2$ after fees and both messages. A now needs a sale that no outcome of the original pair could authorize.
+
+| Received shares at $K=2$ | Both bids sent | Only A sent |
+|---|---:|---:|
+| $(0,0)$ | $15/64$ | $5359/16384$ |
+| $(0,1)$ | $4557/65536$ | 0 |
+| $(0,2)$ | $49/256$ | 0 |
+| $(1,0)$ | 0 | $11025/65536$ |
+| $(2,0)$ | $33075/65536$ | $33075/65536$ |
+
+To recover the first column, no attendance or no contact gives zero. With contact, a wide B takes two. A wide A wins two only at discount four. At $3/2$, B alone wins one. A split pays two and never improves the seller's proceeds here. In the last column contact must reach the far level. Apply the [paid cash equation](../hard/H18-quoting-across-books-that-compete-for-the-same-routed-customer.md#cash-law-and-tails) to the two equiprobable news signs. Omitting B lowers the conditional mean from $4676341/262144$ to $3881107/262144$ and the news penalty from $187033/524288$ to $143325/524288$. Yet variance increases from $8462876725639/2^{36}$ to $9456564525975/2^{36}$. The chance of a negative gain rises from $15/64$ to $5359/16384$. Failed attempts lose the submission costs.
+
+At $K=0$ the planned bids are $(N_2,I)$. A purchase of two A shares at 8179 debits 130,867 eighths. It can occur after B misses or after B was never sent. The B debit is one eighth in the first case and zero in the second. With no message charges, only the journal can distinguish these two paths. Removing the bid and recomputing demand remains necessary even at zero cost.
+
+**Checks and storage.** Enumerate the [routing possibilities](#which-routed-reports-are-reachable) again for each subset of the intended positive orders. At each toll, take every feasible pair and every valid omission mask. Enumerate the two ask survivals separately, both cap assignments, three retention discounts, attendance and both news signs. For each actual submitted pair and stock the debit is deterministic. At full support, count distinct keys with the mask included. Endpoint probabilities can only remove outcomes. Maximum size for one charge is as follows.
+
+| Local cap | Maker | Taker | Mixed |
+|---|---:|---:|---:|
+| One | 24 | 26 | 26 |
+| Two | 30 | 26 | 30 |
+
+Durable limits mixed at cap two attains both maxima of 30. The four mask counts in order 0 through 3 are $(12,6,8,4)$ at zero toll and $(10,8,8,4)$ at two. Thus both charges together can require 60 distinct closing keys. Timing, expiry and order capacity still depend on at most two instructions at each decision.
+
+For 1,704 plans the independent solver enumerated all legal allocations to maximize the seller's proceeds. The actual local principals, fees, charges, marks and weights agreed with the calculator on 52,708 histories in 4,942 laws. The controller matched 20,056 ordinary statements and 32,484 with confirmed omissions. Of 9,540 required sale instructions in the latter group, the original table would have refused 7,838. In 3,374 cases even the stock and mark combination was absent. All 9,540 are now authorized. Checks rejected 324,840 malformed masks, 259,872 corrupt reports, 8,496 premature claims and 125,084 incompatible combinations of receipts and masks. The tests include the three active markets with all 27 forecasts, endpoint probabilities, zero or maximum submission costs and every alternative pair on the three active markets.
+
+### Which H18 order should be sent first?
+
+Consider an extension of the [B omission test](../hard/H18-quoting-across-books-that-compete-for-the-same-routed-customer.md#how-reliable-must-the-second-submission-be). The dealer commits to the pair and a transmission order at the same decision, before any response. The first active ticket always leaves. The other leaves independently with probability $w_s$. Both still have the same effect time. A single order always leaves. Require authoritative knowledge of the submitted subset at closing. No decision uses the result of the first ticket to revise the second.
+
+Let $B$ be the conditional score for the first ticket alone and $U$ the score for both. The score is $B+w_s(U-B)$. Therefore, for a fixed pair and $w_s<1$, send the ticket with the better standalone score first. Reoptimize the pair using those lines. Compare all lines at the endpoints of each segment. Four of the 18 cases have an interior switch. The table uses the local order notation of the strategy and lists intended actions in A, B order. In a tie between pairs use the original lexicographic rule. For tied first tickets prefer A.
+
+| Market, mode, charge | Lower reliability | Switch | Higher reliability |
+|---|---|---:|---|
+| Costly split, mixed, 0 | $(N_2,N_2)$, A first | $196/197$ | $(I,F_2)$, B first |
+| Durable limits, maker, 2 | $(N_2,F_2)$, A first | $7271/8829$ | $(F_2,N_2)$, A first |
+| Durable limits, mixed, 2 | $(N_2,I)$, A first | $661/744$ | $(F_2,N_2)$, A first |
+| Fleeting limits, maker, 2 | $(N_2,F_2)$, A first | $991/1509$ | $(F_2,N_2)$, A first |
+
+The table describes the open intervals. At zero choose the best single using the stated pair tie rule. At one transmission order has no effect. On Costly split the two lines are $1949/512+w_s(59/512)$ and $118121/32768+w_s(41699/131072)$. Sending the IOC first in the latter pair would lower its intercept to $637/256$. At the switch $(I,F_2)$ wins the tie. In each other row the lower-reliability pair wins its tie. The Durable limits mixed cutoff reproduces the earlier maximum omission probability $1-661/744=83/744$ even with transmission order free.
+
+Check all possible transmission orders with the actual customer response. With $m$ local actions including silence, there are $1+2(m-1)+2(m-1)^2$ ordered plans. Maker, taker and mixed have $m=5,2,6$ respectively. For three schedules and two tolls the 660 plans produced 9,816 conditional histories under the two submission outcomes. The [calculator](profile.py) reproduced every intercept and slope. The 1,736 endpoint inequalities verified the four switches and constant winners on the other 14 open intervals.
+
+### When does H18 cross on one book instead of posting on both?
+
+On Costly split mixed with both lots available, keep the true reach and put $T=\hat v^2$. For each pair compute $M$ under the actual physical settlement law, $Q=E[q]$ and $D=E[q^2]/32$. A purchase implies attendance. Varying only markdown and news forecasts therefore gives score $M+(1-\hat a)Q-TD$. Using the [customer response to each pair](../hard/H18-quoting-across-books-that-compete-for-the-same-routed-customer.md#4-policy) gives these winning candidates. Each row conditions on the stated charge.
+
+| $K$ | Pair | $M$ | $Q$ | $D$ |
+|---|---|---:|---:|---:|
+| 0 | $(N_2,N_2)$ | $611/64$ | $45/32$ | $45/512$ |
+| 0 | $(I,F_2)$ | $1104223/131072$ | $42885/32768$ | $73755/1048576$ |
+| 0 | $(-,N_2)$ | $3749/512$ | $135/128$ | $225/4096$ |
+| 2 | $(N_2,F_2)$ | $309547/32768$ | $10845/8192$ | $21015/262144$ |
+| 2 | $(-,F_2)$ | $206321/32768$ | $6615/8192$ | $11025/262144$ |
+
+At zero toll, two near bids buy two with probability $45/64$ and nothing otherwise. With an IOC and a far bid, sum over the IOC fill $d_A$, then fill $\min(2-d_A,b_B)$ at B on an active far contact. Count a disposal charge at each positive location. This gives the second row. For the last two rows the two-unit toll rules out a split whenever a single destination gives equal proceeds or better.
+
+In the rectangle $3/4\le\hat a\le5/4$, $63\le T\le65$, the second score less the first is
+$$
+ \frac{45}{1048576}(2272\hat a+409T-28424).
+$$
+Cross on A and post far on B for a nonnegative difference. Otherwise post near on both. The boundary cuts the lower and upper edges at markdowns $2657/2272$ and $1839/2272$. Each candidate difference is affine, so it suffices to compare the 36 pairs at the four vertices of each resulting region. After grouping equal planes, the winning score exceeds every plane other than these two by at least $1395/1048576$. At toll two $(N_2,F_2)$ ties its reversal and beats all other pairs by at least $95895/262144$ at the four corners. The tie order gives A the near price. The calculator reproduced 4,680 scores at 65 forecast points. For $\hat v=8+j/128$, $j=-6,\ldots,6$, test both markdown endpoints and the boundary with offsets $0,\pm1/10000$.
+
+With $\hat a=1$, compare the second and third rows on $64\le T\le79$. At zero toll remove the IOC and bid near only on B for $T\ge1155832/16155$. At toll two on $80\le T\le84$, remove the near order and bid far only on B for $T\ge412904/4995$. Each comparison was checked against all pairs at the two endpoints and the tie. All three switches are inside the prescribed forecast stress range.
+
+**Why forecast precision matters.** At $T=64$ the first switch is $\hat a=281/284$. Published decimals .9894366 and .9894366264343262 select different pairs. The first is a single-precision value and the second its expansion before publication. The two news switches have corresponding pairs of estimates $(8.45851,8.458510398864746)$ and $(9.09,9.09375)$. The last starts in half precision. Normalize the published values before looking up the policy. A second cache of unnormalized action scores could still reproduce the wrong orders after clearing the policy cache alone.
+
+Across the three schedules, three modes, two caps and two charges, vary each movement forecast separately between zero and 32, keeping the slope fixed. Compare adjacent open intervals on the highest score among the lines. There are 233 changes of optimal pair. At 92 of them a nearest half- or single-precision value and its widened representation have decimal values on strictly opposite sides. This yields 100 test pairs, including 16 for switches inside the 50% bands. Testing both orders of lookup, with and without retaining the first plan, gave 400 wrong second decisions before correction. One normalized plan cache matched both independent maximizations in all 400 tests.
+
+**Does reducing the chance of loss survive aggregation?** For the two markdown estimates the pair changes at zero toll only, of probability $1/4$. Moving to $(I,F_2)$ lowers mean by $147105/524288$ and lowers the physical penalty by $18405/65536$, raising the score by just $135/524288$. Under the two near bids the conditional losses are $-2,-1$ with masses $45/128,19/64$. With the IOC and far bid the worst loss becomes $-11/4$ with mass $4905/32768$, and a gain of exactly zero occurs with mass $2205/65536$. A zero outcome counts in wealth and never in strict losses.
+
+| Horizon | Near on both when $K=0$ | IOC on A, far on B when $K=0$ |
+|---|---:|---:|
+| One hour | .5475006104 | .5222663879 |
+| Ten hours | .0134250567 | .0123270389 |
+| Eleven hours | .0092326250 | .0093505934 |
+| One day | .0001465650 | .0001722596 |
+
+Form the complete cash distribution with both tolls before applying the [integer recursion](#can-a-late-h16-bid-raise-hourly-loss-risk-and-lower-daily-loss-risk). The second policy reduces loss probability through hour ten and increases it at every hour from eleven through 24. At one hour it also lowers the average of the worst 5% of gains from $-2$ to approximately $-2.68711$. Across both sides of all three switches, the calculator reproduced the 144 strict-loss probabilities with absolute error below $1.12\cdot10^{-15}$.
+
+H18 passed 273,216 timed decisions with a maximum of 0.284 ms rounded up, 474 formula comparisons and 864 fixed-start comparisons. The largest discrepancy was below 1.857 standard errors. All 24 changed generated rows were memory or preparation costs. The 356 tested decisions also agreed at 712 shifted appointment times.
+
 ### Would H19 actually buy the quantity it promised?
 
 On Brief opportunity, a dealer facing a seller who has already waited wants both shares. Yet promising **less** can give it a better opening. The distinction arises when nobody guarantees to buy the shares the dealer leaves behind.

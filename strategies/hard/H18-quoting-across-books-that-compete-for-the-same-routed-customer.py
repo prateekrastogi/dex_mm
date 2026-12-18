@@ -38,14 +38,10 @@ def truth(env):
 
 
 def _forecast(env, estimates):
-    slope, v, a = estimates
-    r = env.customer_demand.reach
-    if slope != env.kappa:
-        root = Fraction(math.isqrt(r.numerator), math.isqrt(r.denominator))
-        if root**2 != r or slope not in (env.kappa/2, env.kappa*1.5):
-            raise ValueError("require exact half or three-halves slope")
-        r = root if slope < env.kappa else root*r
-    return r, num(v), num(a)
+    slope, v, a = fw.execution_estimates(estimates)
+    if min(slope, v, a) <= 0:
+        raise ValueError("positive slope, innovation and selection estimates required")
+    return fw.forecast_reach(env.customer_demand.reach, env.kappa, slope), v, a
 
 
 def _menu(mode, clip):
@@ -57,7 +53,6 @@ def _menu(mode, clip):
     return tuple(product(actions, repeat=2))
 
 
-@lru_cache(maxsize=256)
 def _tables(env, mode, estimates, clip):
     """Price each pair against its own routing response."""
     law = env.customer_demand
@@ -84,10 +79,15 @@ def _bind(env, mode, estimates, clip, chosen):
     chosen = {k: chosen[k] for k, _ in law.tolls()}
     receipts = set()
     for k, pair in chosen.items():
-        for z, q, _ in law.fills(pair, k, law.reach):
-            debit = law.debit8(pair, q, f8, c8)
-            for news in (-env.news_move, env.news_move):
-                receipts.add((k, q, debit, law.par+news-z*env.informed_move))
+        # Removing a bid can redirect the customer. Reprice the actual pair.
+        for mask in range(4):
+            if any(mask & (1 << i) and not n for i, (_, n) in enumerate(pair)):
+                continue
+            sent = tuple((-1, 0) if mask & (1 << i) else order for i, order in enumerate(pair))
+            for z, q, _ in law.fills(sent, k, law.reach):
+                debit = law.debit8(sent, q, f8, c8)
+                for news in (-env.news_move, env.news_move):
+                    receipts.add((k, mask, q, debit, law.par+news-z*env.informed_move))
     return fw.bind_policy(_dispatch, expected=(env, mode), estimates=estimates, clip=clip,
                           opening=MappingProxyType(chosen), receipts=frozenset(receipts))
 
@@ -101,14 +101,18 @@ def _solve(env, mode, estimates, clip):
 
 
 def policy(state, env, mode, *, clip=2, estimates=None):
-    law = env.customer_demand
-    if (not isinstance(law, fw.ParentSession) or mode not in fw.MODE_NAMES
-            or type(clip) is not int or clip not in (1, 2)):
+    if not isinstance(env, fw.Market):
         return ()
-    belief = truth(env) if estimates is None else tuple(estimates)
-    if len(belief) != 3 or any(not fw._band_input(v) or v <= 0 for v in belief):
-        raise ValueError("expected positive slope, volatility and adverse response")
-    plan = _solve(env, mode, belief, clip)
+    law = env.customer_demand
+    if (not isinstance(law, fw.ParentSession) or not isinstance(mode, str)
+            or mode not in fw.MODE_NAMES or type(clip) is not int or clip not in (1, 2)):
+        return ()
+    try:
+        # Physical moves are already whole ticks on the market. Normalize outside forecasts.
+        belief = truth(env) if estimates is None else fw.execution_estimates(estimates)
+        plan = _solve(env, mode, belief, clip)
+    except ValueError:
+        return ()
     return plan if state is law else plan(state, env, mode)
 
 
@@ -130,6 +134,8 @@ def _dispatch(state, env, mode, *, expected, estimates, clip, opening, receipts)
     if when not in law.dates:
         return ()
     final = when == law.dates[1]
+    if type(state.omitted) is not int or not 0 <= state.omitted <= 3 or state.omitted and not final:
+        return ()
     for pair in (state.stock, state.debit8):
         if type(pair) is not tuple or len(pair) != 2:
             return ()
@@ -137,7 +143,7 @@ def _dispatch(state, env, mode, *, expected, estimates, clip, opening, receipts)
             if type(n) is not int or not 0 <= n <= 8*law.wallet:
                 return ()
     if final:
-        if (state.toll, state.stock, state.debit8, state.mark) not in receipts:
+        if (state.toll, state.omitted, state.stock, state.debit8, state.mark) not in receipts:
             return ()
     elif state.stock != (0, 0) or state.debit8 != (0, 0) or state.mark != PAR:
         return ()
@@ -231,9 +237,10 @@ def supplement(env, mode, algorithm, profile):
         cells["Latency class"] = "none"
         return cells
     pairs = {"maker": 25, "taker": 4, "mixed": 36}[mode]
+    receipt_limit = 52 if mode == "taker" else 60
     cells = {"Time per event": "2 books, 1 table lookup, ≤2 orders",
-             "Memory": "≤2 joint openings, ≤28 closing receipts, ≤2 pending",
-             "Offline cost": f"2 tolls × {pairs} pairs × ≤25 customer outcomes, bind supported reports"}
+             "Memory": f"≤2 joint openings, ≤{receipt_limit} closing receipts, ≤2 pending",
+             "Offline cost": f"2 tolls × {pairs} pairs × ≤25 customer outcomes, bind ≤8 sent pairs"}
     plan = algorithm(law, env, mode)
     one = policy(law, env, mode, clip=1, estimates=plan.keywords["estimates"])
     small = _summary(_rows(env, mode, one))[0]
@@ -554,6 +561,26 @@ def verification_cases():
             obj = evaluations[mode][name] = experiment(env, mode, trace=record)
             if name not in extra:
                 timing[mode].append((obj["model"].observe(0, env), env))
+    # Removing B changes the seller response. The one-share receipt on A is new.
+    market = extra["Durable limits"]
+    law = market.customer_demand
+    for k, n, debit in ((0, 2, 130867), (2, 1, 65426)):
+        view = fw.ParentWindow(2700, 2712, k, 8189, (law.touch(True, 8189),)*2,
+                               (n, 0), (debit, 0), secured=True, omitted=2)
+        timing["mixed"].append((view, market))
+        tickets = policy(view, market, "mixed")
+        if fw.ParentRound._orders(market, "mixed", True, view, tickets) != ((0, n), (-1, 0)):
+            raise ArithmeticError("missing sale of an actual routed purchase")
+        for flag in (0, 1, 3, False, 2.):
+            if policy(view._replace(omitted=flag), market, "mixed"):
+                raise ArithmeticError("unsupported omitted bid")
+    market = extra["Costly split"]
+    law = market.customer_demand
+    a = np.float32(.9894366)
+    for value, pair in ((a, ((1, 2), (1, 2))), (float(a), ((0, 1), (2, 2)))):
+        plan = robust_policy(market, "mixed", market.kappa, 8, value)
+        if plan.keywords["opening"][0] != pair:
+            raise ArithmeticError("incorrect routing at the markout switch")
     return dict(definitions=definitions(), additional_markets=extra, unavailable={},
                 evaluations=evaluations, timing=timing, claims=claims(), prepare=gc.collect)
 
