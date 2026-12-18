@@ -5581,6 +5581,174 @@ Pricing both plans under the original physical volatility of four gives these ef
 
 The full individual check passed 308,896 timed decisions with a maximum of 2.570 ms rounded up, 291 formula comparisons and 864 simulation comparisons. The baseline and robustness tables reproduced unchanged.
 
+### Why can a worse B sale improve H16’s Sharpe?
+
+On Costly deadline with a two-lot limit, a maker earns **more** on average at eleven ticks of B cost than at ten. It has stopped selling B. The remaining A inventory is less often unmatched, but the dealer carries a larger expected squared imbalance. Both the probability of a loss and the Sharpe rate rise.
+
+Keep the [two-spot service](environment.md#two-spot-books-with-a-stationary-price-difference) fixed and let the cost $b$ of opening the B sale run from one through 32 ticks. Use both intake limits $K$ and all three modes. A higher cost lowers the sale price. Write $k$ for the B fill, $Y$ for net gain, $U=Q_A-Q_B$ for the exposure to common news at the last reversal and $J=E[Y]-v^2 E[U^2]/16$ for the [score](../hard/H16-quoting-entry-and-exit-for-a-stationary-spread-between-nonconvertible-assets.md#3-formal-problem). Keep the stock endowment outside $U$. Only deviations from the initial shares need closing.
+
+**Between decisions.** Interpolate the cost for the purpose of comparing scores. Only integer prices produce orders. For any fixed policy $Y=Y_0-bk$ with the same receipts at all costs. Its score is a line of slope $-E[k]$. Thus the best score is convex and nonincreasing, and the expected number of B shares sold cannot increase. For mean $M$ and variance $V>0$ per hour,
+$$
+ \frac{dV}{db}=-2\operatorname{Cov}(Y,k),\qquad
+ V^{3/2}\frac{d(M/\sqrt V)}{db}
+ = M E[Yk]-E[k]E[Y^2].
+$$
+The second identity follows by differentiating the ratio and substituting the first identity. On substituting $Y_0-bk$, the quadratic terms cancel. Both right sides are affine. On the 85 intervals with positive B volume they were strictly negative at both ends. The other 18 intervals were flat.
+
+**At a change of orders.** Compare the policies optimal on each side at the very same cost. Equality of score gives $\Delta M=(v^2/16)\Delta E[U^2]$. In all 85 such comparisons the higher-cost policy has lower variance and higher Sharpe. Mean rises at the 58 switches that change just the B order and falls at the 27 that change A. A one-tick move combines that jump with the decline on both sides. Of 558 adjacent whole-tick comparisons, 74 changed orders. Sharpe rose on 36 and fell on 38. Mean rose on twelve. Expected squared exposure rose on 51. Strict loss rose on 39, fell on 28 and tied on seven.
+
+To reconstruct the intervals apply the [pricing recursion](../hard/H16-quoting-entry-and-exit-for-a-stationary-spread-between-nonconvertible-assets.md#4-policy) at the later entry first. Intersect each joint A bid and contingent B offer line against all alternatives, including abstention, then use that maximizing retry value in the first entry. On each interval the advantage over every fixed alternative is affine. Compare at both ends. There were 48 switches at first entry and 37 at the retry. Each had just two tied choices. The ordering in §4 picks the lower-cost side of 36 and the higher-cost side of 49. The 1,236 endpoint and state checks priced 20,952 choices, including 19,716 alternatives. A nonnegative relative level never called for entry at either date.
+
+Seven intermediate choices contain no whole tick and four one-tick steps change both dates. For example, on Responsive pair taker with $K=2$ at a late negative level, the scores of no order, a matched one and a matched two are
+$$
+ 0,\qquad (825-392b)/512,\qquad (1623-784b)/512.
+$$
+The remaining sizes $(1,0),(2,0),(2,1)$ give $-141/64,-519/64,(-435-392b)/512$. Thus one wins on $[57/28,825/392)$ in the interpolation. The actual order jumps from two at two ticks to none at three.
+
+#### Does a lower probability of imbalance make the exposure safer?
+
+Return to Costly deadline maker with $K=2$. Only the first opportunity at $Z_0=-1$ calls for a bid, two A at level two. Write $p=10125/16384$ for the hit probability of that bid and of the far B sale. Conditional on buying A, the holding scores for zero or one B before the sale concession are $2465/256$ and $9779/512$. The extra B ticket has value
+$$
+ -1/8+p(5617/512-b).
+$$
+Sell one B below $55823549/5184000$ and skip at equality and above. At ten, the crossing and eleven the other fifteen first-entry pairs trail by at least $52699865625/137438953472$. All sixteen late submissions trail abstention by at least $63143/262144$ at these prices.
+
+Wait at the interim level $-1$. At either other level attempt to reverse the full holdings with an independent half chance on each leg. For A alone, $U$ is two with probability $7/16+(9/16)/2=23/32$ and otherwise zero. After buying two A and selling one B, $U$ is one if the desk waits. With two reversal attempts it is equally likely to be $0,-1,2,1$. This gives
+
+| Filled at entry | Chance of unmatched shares | Expected squared imbalance | Strict loss at ten ticks |
+|---|---:|---:|---:|
+| Two A only | $23/32$ | $23/8$ | $103/256$ |
+| Two A and one B | $55/64$ | $41/32$ | $569/2048$ |
+
+For the loss column, sum the negative cash outcomes after both common signs, weighting the final level by its transition probability from the interim level. On an A-only fill at ten the paid but missed B submission changes the amount without changing any loss indicator. Dropping B at eleven therefore lowers imbalance frequency by $(p^2/4)9/64$, raises expected squared imbalance by $(p^2/4)51/32$ and raises the loss probability by $(p^2/4)255/2048$. The B fill had cost $389/256$ in expected cash before its submission charge, offset by $(25/16)(51/32)$ of risk savings. Mean rises from 1.213526 to 1.377916. The score falls from .757260 to .683894. Variance falls from 70.701934 to 55.123428.
+
+#### When should H16 give up an immediate fill to keep a retry?
+
+On Costly deadline mixed at two lots, a change in $b$ from three to four makes the later B sale **more** frequent. An unsuccessful A bid preserves a second entry date. At $Z_0=-1$ let $x=15/16$ and $p=10125/16384$. The best B sale after a first two-lot A purchase takes two. Its continuation including the A holding is $J_B=3129/128-15b/8$. After missing that first purchase, retry only at the negative level with far two-lot orders on both legs. Substitution in the second-date score gives
+$$
+ W=\frac7{16}\left[-\frac18+p\left(\frac{1583733}{131072}-\frac{10125}{8192}b-5\right)\right].
+$$
+Compare taking A and posting far by subtracting the common $W-1/8$. Their residual values are $x(J_B-W-9)$ and $p(J_B-W-5)$. Take when $J_B-W\ge5841/349$. The price crossing is $70134056813221/18477023044560$, about 3.795744. At three, the crossing and four every other first pair trails by at least $170555625/4294967296$ and every other retry pair by $259250625/2147483648$.
+
+Ignoring $W$ at four incorrectly selects two immediate orders. Conditional on the first negative level it costs $56610530475285/562949953421312$ in score to make that mistake. The chance of a negative second level is $1/4$. Subtract $7P_A/64$ for an earlier purchase on histories with that second level, where $P_A$ is the conditional hit probability of the first bid. Expected late B sales are $2p^2(1/4-7P_A/64)$. As $P_A$ falls from $x$ to $p$, late B volume rises from .112631 to .139324 while total B volume falls from .552084 to .429002.
+
+### When does H16 change mode as the spread persists?
+
+Vary the persistence $0\le\rho<1$ of absolute levels, keeping the expected signed next level at one quarter of the current one. At fixed $b$ the [moment comparison](metrics.md#when-does-persistence-change-the-winning-mode) gives more than the rankings near each baseline. Every fixed last action has value independent of $\rho$ conditional on the interim level $w$, since its linear mark uses only $E[Z_2\mid w]=w/4$. The independent common news charge is unchanged. Thus all interim reversal values and retry values are independent of $\rho$. The first decision has to average across $w$. Its fixed-action score is affine in $\rho$.
+
+Price each first bid with every possible B ticket after a fill and the best retry on a miss. For each starting level take the greatest of those lines and abstention. Evaluate at zero and one half to get the coefficients. Keep all intersections on the upper envelope. Of 576 mode settings, 477 have one interval, 83 have two, fourteen have three and two have four. The companion's order at each of the 117 interior boundaries agreed with the selected side after applying the tie rules.
+
+On each of the resulting 693 intervals use the [two transitions](../hard/H16-quoting-entry-and-exit-for-a-stationary-spread-between-nonconvertible-assets.md#2-environment-and-assumptions) to recover moments. Take the history weights at an interior point and replace each transition probability by its affine expression, holding all instructions fixed. The first raw moment $M$ and score have zero quadratic coefficient. The second raw moment $S$ can be quadratic. Mean is positive at both endpoints of every piece. Variance is positive at both endpoints and its polynomial has no root inside. Intersect the three modes’ intervals and isolate the roots of the nonzero factors $M_i^2 S_j-M_j^2 S_i$ in rational intervals of width at most $10^{-13}$. Compare the signs between roots and at the actual decision boundaries. There were 77 distinct order boundaries counting each market, cap and B cost separately. Fourteen changed the set of winners. Ten further changes came from smooth crossings.
+
+**How to read the switches.** Begin at zero. Maker leads on Costly deadline for $b=1,2,3$ and shares first with mixed for all larger costs. On Responsive pair, mixed leads at one, then maker leads alone through six at cap one or five at cap two. At higher costs maker and mixed share first. On Fleeting exits taker leads everywhere at zero. Apply only the changes in the table, in increasing $\rho$. Multiple costs use thresholds in the same order. Thresholds are rounded. A smooth crossing ties the modes at equality. An order switch uses the new winner at equality except for the Fleeting exits row.
+
+| Market | Cap | B costs | Persistence at change | Winner after change | Reason |
+|---|---:|---|---|---|---|
+| Costly deadline | 1 | 1 | .93651212 | Mixed | Crossing |
+| Costly deadline | 1 | 4, 5, 6 | .04253717, .47907390, .84459320 | Maker | Order |
+| Costly deadline | 2 | 1 | .96090820 | Mixed | Crossing |
+| Costly deadline | 2 | 4, 5 | .17927989, .81709882 | Maker | Order |
+| Responsive pair | 1 | 2, 3, 5, 6 | .23304331, .86991301, .37482941, .38969692 | Mixed | Crossing |
+| Responsive pair | 1 | 5 | .60175439 | Maker | Order |
+| Responsive pair | 1 | 7, 8, 9 | .17585140, .42942044, .74033711 | Maker | Order |
+| Responsive pair | 1 | 7 | .57816213 | Mixed | Crossing |
+| Responsive pair | 2 | 2, 3 | .06591055, .53697786 | Mixed | Crossing |
+| Responsive pair | 2 | 6, 7, 8 | .05447604, .39300387, .72227866 | Maker | Order |
+| Responsive pair | 2 | 10 | .92093304 | Taker | Order |
+| Fleeting exits | 2 | 10 | .77732042 | Mixed | Order, taker at equality |
+| Fleeting exits | 2 | 10 | .85526368 | Taker | Crossing |
+
+For instance, at two lots and ten ticks on Fleeting exits, taker buys two A immediately on a negative first report. The B offer changes from zero to one above $119569/218490$ and to two above $9631/12390$. At the latter tie, one B gives hourly mean 2.501845 and variance 348.377822. Two give 2.440627 and 591.461850. Their scores tie because the second B reduces the common exposure. The hourly Sharpe falls from .134040 to .100355 across that boundary. Mixed stays at .103788 there and takes the lead until the next smooth crossing. A frontier computed solely by solving for equal Sharpe would miss the start of this interval.
+
+### Can a dealer with extra information match H16?
+
+Compare the two-lot mixed policy with the better of two alternatives in the [expanded comparison](metrics.md#what-is-the-second-flexible-reversal-worth). Both can choose either intake size independently, including zero, and observe the result of one interim reversal before deciding the other. In the first alternative either intake can be priced after the other receipt, but one interim leg and its size must be chosen before seeing the interim level. In the second, both interim sizes are adaptive but both entry tickets must be selected together. Retain the same markdown accounting, passive reversal terms and retry following no intake. Write $\Delta$ for H16’s score minus the better alternative.
+
+| Market | Costs with $\Delta>0$ for every $\rho$ | Least advantage there, as an infimum | Other strict wins |
+|---|---|---:|---|
+| Costly deadline | 7–10 | $9146287125/274877906944$ | 3 above .5408139, 4 above .7716619, 11–12 as below |
+| Responsive pair | 2–10 | $62636259/2147483648$ | 11–12 as below |
+| Fleeting exits | 5, 6, 8, 9 | $5021297267/2199023255552$ | None |
+
+On Costly deadline the cutoffs at three and four are respectively $50949734711/94209366150$ and $5039760980311245179/6531048287932098990$. H16 ties at the boundary and loses below. Costs one, two, five and six lose throughout. Responsive pair loses at one. Fleeting exits loses at one through four and seven, then ties from ten on.
+
+**When the second ticket is optional.** For $b\ge11$ on the first two schedules, both alternatives earn the A-only score. H16 can still offer one B far after a far two-lot A fill. Let $p=xhr$ and let $V_{2,k}$ be the optimal value of carrying $(2,k)$ after the first negative report before the B concession. A B execution adds $V_{2,1}-V_{2,0}+2-f-b$. Charge the ticket even if it misses. The initial level and A fill contribute $p/4$. Hence
+$$
+ \Delta=\frac{p^2}{4}[T(\rho)-b]_+,\qquad
+ T(\rho)=V_{2,1}-V_{2,0}+2-f-c/p .
+$$
+Averaging the three optimal interim values gives $T=26823337/2592000+(215/128)\rho$ on Costly deadline and $1377991/131712+(315/128)\rho$ on Responsive pair. Both upper limits are below thirteen. The offers tie with abstention at $T=b$.
+
+**Why exit permissions matter.** On Fleeting exits give the competitors the extra option of taking an early reversal one tick worse at the actual immediate fill probability. Every strict H16 advantage disappears. To see why, buy two A immediately only on the initial negative level. Never retry or sell B. Wait at $w=-1$ and attempt to take out both at nonnegative $w$. Restore any remainder passively at the deadline. The three continuation scores after marking are $49/8,-723/128,-879/128$. Multiply by the transition probabilities, add the first marked gain and charge for the initial attempt. The resulting score $(137947+40530\rho)/65536$ exceeds H16 at five ticks at both zero and the limit one, where H16 gives $491765300831/274877906944$ and $540633261641/274877906944$. The latter policy's optimized score is convex in persistence and nonincreasing in cost, so the inequality holds from five onward. At lower costs the simultaneous entry alternative already wins.
+
+The comparison priced both terminal news signs at absolute marks and deducted the squared half-difference of those gains divided by sixteen in the score only. For each candidate retain its values at zero and in the limit at one. Form sums for successive cash flows, probability-weighted sums for receipts and upper envelopes for choices. Split intervals at each change of maximizer and each equality between dealers. An independent check at 536 admissible settings, including interior boundaries, matched 66,726 histories and the 116 H16 mixed value segments. No service ran with persistence one.
+
+### How much cash must H16 have before buying B back?
+
+On Fleeting exits taker at two lots and $b=8$, a two-share purchase at 8181.5 per A can be followed by a two-share sale netting 8194.5 per B. On levels $(-1,0,-1)$ let both early orders miss and the common shock be positive. A terminal B purchase costs 8212.5 per share while each A sells for 8173.5. The dealer needs $2(8181.5-8194.5+8212.5)+.75=16399.75$ before crediting A. The eventual loss is 52.75. The [monthly requirement](metrics.md#funding-the-four-sides-of-a-spot-pair) is therefore $16399.75+719(52.75)=54327$, the largest across the 576 selected plans. Using sale receipts too soon would understate the peak by 36.25. At nine ticks the dealer offers only one B and needs 46,401 for the month. From ten on it stops selling B and needs 36,765.
+
+Among 62,646 histories, 8,706 involved simultaneous reversals. Premature credit understated the peak on 1,826 histories and reduced the maximum on all 152 plans using B. The initial endowment provides shares. It supplies no proceeds for an unconfirmed sale.
+
+**Reserving for any legal instruction.** Let $i$ indicate maker and $t$ indicate taker. Use $K$ as the intake cap. For these three schedules the greatest prefix requirement $H$ and worst loss $D$ over the whole menu satisfy
+$$
+ H=K(P+3d+g+b+\ell+t+v+3f-2i)+6c,
+$$
+$$
+ D=K(4d+g+b+2\ell+2t+4f+a-2i)+6c
+       +\max\{0,K(v+e-\ell)-c\}.
+$$
+Reserve the highest A purchase and give B its lowest opening proceeds. Each repurchase, settled or reserved, replaces a previously sold share. Its highest paid price is $P-a+d+\ell+t+v+f$. Dropping any A resale credit can only increase the bound. Both maximum purchases bind when the initial level is positive, the final level negative, news positive and both early orders miss. The B markdown cancels between its sale and repurchase.
+
+For $D$, start with the largest relative loss on each share held all the way to the end. Each extra A or B adds more than the possible common news saving of $v$, so use both full sizes. Reversing $I,O$ shares early changes the bound by $v|O-I|-(\ell-e)(I+O)$, less a ticket for each leg completely closed. Use an adverse sign and an interim level of $-1$ to attain the price terms. If $v\le\ell-e$ both attempts can miss. Otherwise maximize the difference by fully reversing one leg while the other misses. Only full reversal removes the final ticket on that leg. The last unit adds at least one tick before its $c=1/8$ saving is deducted from the loss. This proves the extra term.
+
+At standard fees every menu fits. Change the fee through all eighths from zero to sixteen, holding the selected orders fixed. Across 74,304 cases the selected mandates still fit within 229,376 cash, with a maximum of 143,576. The unrestricted menu fails in 703 cases, all at cap two. On Fleeting exits taker with $b=32$ each additional eighth raises $H+719D$ by 719.75. A fee of $95/8$ requires 229,264.25 while $96/8$ requires 229,984. Checking both mandates at every fee produced 148,608 binding histories. After 719 worst visits the final reversal could be financed with the exact requirement and failed with one eighth less.
+
+### What happens when H16 underprices the open leg?
+
+Recompute all orders after changing one forecast, then restore the true law for settlement. An opening change includes either A bid at any allowed level report. An accurate and a mistaken dealer can send identical A bids and still value the later B completion or the interim reversals differently.
+
+| Estimate relative to truth | A bid changes | Lower score | Idle | Negative score |
+|---|---:|---:|---:|---:|
+| Reach slope × .5 | 85 | 94 | 0 | 0 |
+| Reach slope × 1.5 | 119 | 134 | 0 | 0 |
+| News scale × .5 | 225 | 276 | 0 | 27 |
+| News scale × 1.5 | 384 | 423 | 104 | 0 |
+| Markout × .5 | 182 | 182 | 0 | 1 |
+| Markout × 1.5 | 289 | 289 | 54 | 0 |
+
+Each row covers 576 settings. All 3,456 plans had nonnegative expected cash. The 28 negative scores arise from pricing the common exposure at the physical variance. The 580,608 checks of the forecast decisions and 365,244 settled histories also gave a maximum monthly requirement of 55,767.
+
+On Costly deadline taker at two lots and $b=6$, halving the forecast news scale leads to buying two A at the negative initial level and declining B. Never retry. The chance of buying is $15/64$. Conditional on purchase, keep both across the negative interim level and try to reverse both otherwise. The unsuccessful or deferred fraction is $7/16+(9/16)/2=23/32$, so $E[U^2]=(15/64)4(23/32)=345/512$.
+
+The first relative gain after buying averages fifteen. The entry concession, markdown and purchase fee cost nine. The expected later relative gain is $165/32$ since the signed interim level times remaining inventory averages $-11/16$ and the signed drift multiplier is $-15/2$. The expected quantities sold early and at expiry are $9/16$ and $23/16$. Consequently the conditional gain before the first ticket is
+$$
+ 15-9+165/32-(5/2)(9/16)-(9/2)(23/16)-(9/16+23/32)/8=799/256.
+$$
+After allowing for the first attempt, expected cash is $(15/64)(799/256)-1/32=11473/16384$. Its physical score is $11473/16384-(25/16)(345/512)=-5777/16384$. The accurate dealer buys one and offers one B on a fill. It earns less cash, $45163/262144$, but its squared exposure averages $1185/16384$ and the resulting score is positive at $7769/131072$.
+
+### Which H16 mode is least likely to lose after a month?
+
+Use the standard persistence and all 32 costs. The highest Sharpe and lowest strict daily loss give the same winners throughout this grid. At four settings mixed has the smaller daily loss probability and maker the smaller monthly one. All four occur on Responsive pair. The changed ranking agrees with the larger loss exponent for maker. The table uses probabilities at the actual horizons. The exponent is reported per hour for comparison.
+
+| Cap | $b$ | Mode | Daily loss | Monthly loss | Hourly loss exponent |
+|---|---:|---|---:|---:|---:|
+| 1 | 2 | Maker | .09476747 | $9.49511\,10^{-15}$ | .04087847 |
+| 1 | 2 | Mixed | .09379824 | $2.01978\,10^{-14}$ | .03980419 |
+| 1 | 5 | Maker | .15718507 | $2.98311\,10^{-9}$ | .02358371 |
+| 1 | 5 | Mixed | .15549861 | $3.82190\,10^{-9}$ | .02322821 |
+| 1 | 6 | Maker | .16829579 | $1.56734\,10^{-8}$ | .02133395 |
+| 1 | 6 | Mixed | .16711135 | $1.88105\,10^{-8}$ | .02107076 |
+| 2 | 2 | Maker | .09429746 | $4.30479\,10^{-15}$ | .04198329 |
+| 2 | 2 | Mixed | .08959197 | $4.33526\,10^{-15}$ | .04192072 |
+
+On Costly deadline, maker has the lowest monthly loss for costs one through four and shares first with mixed from five onward at either size. On Responsive pair mixed wins at one. Maker wins alone at two through eight for cap one and two through seven for cap two. Maker and mixed tie at all higher costs. On Fleeting exits taker wins throughout. Across all 192 settings, hourly and daily strict loss have disjoint minimizing sets in 128. Daily strict loss and the signed bottom 5% mean give disjoint choices in 27.
+
+**Verification.** Independent prices and probabilities reproduced 62,646 histories, 1,601 joint inventory weights and four cash cumulants per setting. For the regression, combine each last relative level with an independent opening reference drawn from the stationary law of the previous close. The reference move $X$ takes five values and is symmetric. The slope is $E[XY]/E[X^2]$ and the curvature is $2\operatorname{Cov}(X^2,Y)/\operatorname{Var}(X^2)$ since the odd and centered even terms are orthogonal. Both calculations agreed with the physical clock and the joint kernel. The order comparisons covered 13,824 A offers, 19,008 contingent B sales, 25,920 reversal pairs and 23,328 holding or terminal values.
+
+There were 148 joint laws of cash and terminal relative price. At one and four hours use the [fixed-start transform](#how-the-h14-tariff-checks-were-reproduced) with closing displacement $dZ_2$, starting at zero and $-d$ respectively. Order the markets as above, then the two caps, maker, taker and mixed, then increasing B cost. Use the first occurrence in the 576 settings at zero-based index $k$ with seeds $91000000+4k$ and two higher. Include strict loss at one hour. The largest absolute error of the analytical means or transforms against the kernel was below $2.00\,10^{-15}$. Four of 296 trials needed the next seed at 524,288 paths after the first 131,072. All 3,996 comparisons then agreed within 2.985 standard errors.
+
+For one, four and 24 hours compute the [integer coefficients](metrics.md#checking-the-competition-return-distribution) directly in eighths. At 24 and 720 hours apply the [lower bounds for each atom](metrics.md#checking-the-stationary-spread-distribution). The missing masses were at most $38891/10^{60}$ and $1965755/10^{60}$ respectively. Every daily bound contained its direct result. In each strict monthly comparison the winner's upper loss bound lay below every rival lower bound for a different law. Even the closest pair in the table is separated by more than $3\,10^{-17}$. All 2,960 quantiles across 592 distributions matched the calculator. Relative errors were below $2.60\,10^{-13}$ in loss probability and $5.07\,10^{-9}$ in nonzero signed shortfall. The absolute shortfall error was below $8.42\,10^{-14}$ of capital.
+
 ### What if H16 opens at the previous spread?
 
 Restoring both stocks does not erase the closing prices. On Costly deadline taker, if the closing spread becomes the next opening half the time, daily skew is positive and monthly skew is negative. The same strategy keeps its original drawdown exponent. These results use the same orders and the same one-hour gain distribution.
