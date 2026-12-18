@@ -1399,6 +1399,31 @@ For instance, with a 5% flip rate, mixed can still beat $R$ by .00044401 tick-lo
 
 The fixed lotteries were checked over 9,984 settlement histories. The second calculation priced every pure row at both endpoints, 3,312 histories across 21 maker and 29 mixed rows. It verified either an adverse response capping all rows or a strict winning lottery for 2,146 mode and signal combinations. For each mode use both binary report laws on a grid of sixteenths and both three-outcome laws on a grid of sixths. Further checks covered equality and offsets $\pm10^{-6}$ at each cutoff.
 
+#### Can biased ticket selection erase the H08 advantage?
+
+Even if the other side sees nothing, the method of [drawing the private ticket](../hard/H08-two-sided-quotes-against-one-adverse-joint-law.md#5-algorithm) matters. On Rare second buyer take a two-lot maker with estimated slope $1.5\kappa$, leaving all physical inputs unchanged. The chosen pair of instructions has the following scores at the two endpoints of the actual uncertainty set. A row specifies price code and size on each side. [H08 payment and exposure equations](../hard/H08-two-sided-quotes-against-one-adverse-joint-law.md#4-policy)
+
+| Primary and secondary | Score at A | Score at B |
+|---|---:|---:|
+| $1{:}1/1{:}2$ | $490993/131072$ | $460465/131072$ |
+| $1{:}2/1{:}1$ | $472561/131072$ | $604465/131072$ |
+
+The two rows both post at the near price on each side, which makes their scores independent of the slope forecast. A steeper forecast changes how they compare with deeper alternatives. The best single row under physical conditions is $2{:}2/1{:}1$, worth $498478795/134217728$ in its worse column. Weight the first displayed row by $w$ and the second by $1-w$. Column A increases by $18432/131072$ per unit increase of $w$, while B decreases by $144000/131072$. Requiring *both* to beat the single row gives
+$$
+ \frac{4858777}{6291456}<w<\frac{8032891}{9830400}.
+$$
+Equalizing gives $w=229/282$ and score $22913855/6160384$, a lead of about .00559335 tick-lots.
+
+Suppose a uniform integer from zero to 511 is reduced modulo 282. Residues zero through 229 occur twice, all others once. Selecting the first row on residues strictly below 229 gives it mass $458/512=229/256$. This exceeds the upper endpoint. The B score falls to $951305/262144$, about .08501586 below the best pure guarantee. The error occurs even when every opening reaches the venue on time.
+
+**Exact draw before admission.** Write the desired probability as $n/m$ in lowest terms. For a uniform word on $0,\ldots,W-1$, put $W=qm+r$ with $q\ge1$ and $0\le r<m$. Using every residue would give $(qn+\min(n,r))/W$ because each of the first $r$ residues occurs once more. Reject words at least $qm$. Each residue now has exactly $q$ representatives. With independent words the probability of $j$ rejections followed by the first row is $(r/W)^j qn/W$. Conditional on success the first-row probability is $n/m$, even when the number of permitted trials is fixed. If no draw is ready before enrollment, decline the appointment. Preparing each order separately from a fresh draw would change both the gross authorization and the joint risk.
+
+For a strict lottery the smallest power of two $W\ge m$ has $r/W<1/2$. The expected number of attempts is $1/(1-r/W)$ from summing the survival probabilities. At a cap of $b$ attempts the failure probability is $(r/W)^b$. These formulas require independent uniform source words. Bounds checks alone cannot establish uniformity, independence or privacy.
+
+**Verification.** Solve the three markets in all three modes at both sizes and all 27 forecast combinations. There are 366 pure plans and 120 strict lotteries. The largest denominator is 32,796,977. The greatest one-attempt rejection probability is $32447/65536$. Using the smallest word with uncorrected residues loses the strict forecast advantage in seven cases. Under physical inputs, 95 exact lotteries beat the best single physical row and only 86 biased ones do. All nine losses of preference were verified by pricing the same rows under both selection laws. For each lottery, using both weight rules at both endpoints produced 43,136 [settlement histories](profile.py) in total. Every physical score equalled its linear combination of the two row scores.
+
+**Closing authority.** Across those 486 plans the ordinary paths use 1,212 opening reports and 7,680 distinct closing reports counted within plan. A mechanical test of every in-band position and permitted mark includes 96 additional closes. They all belong to Competing exposures taker with a two-lot cap and only a one-lot primary IOC elected. Omitting a ticket cannot create that extra lot. A contradictory account must stop. After a definitive reconciliation the operator can authorize a reduce-only recovery of the actual exposure within the enrolled cap, subject to funding and final depth. Keep that recovery outside the profile. The original branch index must never be reused to infer the amount still at risk.
+
 **H09.** On Shallow retreat, mixed leads sixteen of the twenty new comparisons and taker four. On Noisy disposal, mixed leads six, maker three, and they tie eleven times. On Costly second lot, taker leads twelve and mixed eight. Mixed has the highest minimum Sharpe on all three markets over the full 27 estimates.
 
 On Noisy disposal taker, high volatility and high markout eliminate the order at **each** slope estimate. In the [ticket score](../hard/H09-online-insurance-against-a-changing-exit-depth-predictor.md#price-the-whole-ticket), a one-lot IOC scores $-4973/16384$. Two lots score $-89417/65536-(945/128)\rho$ at forecast probability $\rho$. The value of withdrawal is zero. The dealer continues recording the disposal outcomes but bears no position or message charge. The price still changes. The initial contour check divided a numerical residual by a zero target. The corrected check uses absolute residuals at zero and retains relative error elsewhere. Every one of the 60 transition gains over these three cases was exactly zero. The largest absolute residual across the first four derivatives at two radii was below $3.47\cdot10^{-42}$.
@@ -4521,6 +4546,18 @@ Before reset add $2(6+6k)$ for the original shares marked from par. At the secon
 | Both | $287/64$ | $9639/256$ | $63833/16384$ | $455/8192$ | $4375/8192$ |
 
 The single sales have equal expected cash. Selling B directly removes more exposure than offsetting it with the correlated short. Under both sales at least one buyback is due with probability $231/256$. Enumerating the four possible fill pairs and the news signs gave the same changes in holdings, gain and B displacement as the [calculator](profile.py) with each delivery restriction applied only to this report. If the closing service is unavailable the cash comparison no longer applies.
+
+#### Can a delayed pass prevent a later H01 order?
+
+An individual recheck on the revised calculator recorded an 18.795459 ms maker response on Thin passive follow-up with the reach slope halved. The enclosing thread used .131917 ms. This was input 289 on repetition one. A replay of the 8,400 calls peaked at .699916 ms.
+
+Start one short. The first invitation permits a buy. The customer is active and negative news follows, but the passive order misses. This occurs with probability $(1/2)(3/4)(1/2)(3/4)=9/64$. Equity rises by five less the initial ticket to $8079/16$. At 300 seconds the timely policy declines to sell. A late response also sends nothing but [stops further submissions](../hard/H01-inventory-under-a-running-drawdown-service-budget.md#10-limits-and-failure-modes).
+
+With the position unchanged the next mark is 91, 92, 99 or 100 with respective probabilities $(1,3,1,3)/8$. The uninterrupted plan bids for two and offers one on the first two marks. It stays silent on the other two. The stopped plan cannot place either order. For an independent payment check, let $m$ denote that next mark, $e$ the hidden closing sign, $j$ the independent news sign and $N$ the closing depth with masses $(16,21,27)/64$ at zero, one and two. Put $I=1$ only on the two low marks with the plan still active. The fill is $z=I\min(N,2)$ for a buy and $z=I\min(N,1)$ for a sale. The gain from inception is
+$$
+ 79/16+95-m-I/8+15z/8+(-1+ez)(4j-e\mathbf1_{N>0}).
+$$
+Averaging the four equally likely sign pairs gives mean $9309/2048$ with trading available and $67/16$ stopped. The [dated account](profile.py) also gives probabilities of terminal loss $41/128$ and $1/4$. Both have breach probability $9/128$. Stopping loses $733/2048$ in mean gain and all of the $21/256$ chance of finishing flat. Here a late pass affects the next decision even though it suppresses no current ticket.
 
 ## Pairs
 
