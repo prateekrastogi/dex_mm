@@ -2755,6 +2755,80 @@ For each word pair, use the [ticket mean](../hard/H09-online-insurance-against-a
 
 **Checks.** On Shallow mixed, an independent sum over 65,536 word pairs matched the stopped laws. The [order reader](profile.py) checked 640 openings and 5,120 signed reductions, including both exits after a full fill. All those reductions were withheld on removing genuine clearance. The baseline matched 1,390 hourly outcomes. At $s=1/2,1/3,1/4$, direct enumeration of first failures with the actually observable weights matched the paid moments and both inverse probability calculations for all nine policies. The current ladder and the previous stream's validation retained separate identities throughout.
 
+### What if displaying the first H10 bid changes the next offer?
+
+On **Slow refill**, after selling one contract the dealer can bid for a share at the index. The mixed controller does so even though it will get another chance to buy. The value of showing the bid depends on what the supplier learns from it. If an unexpected offer stops further discretionary trades, the optimal first bid disappears at a display response probability of about **1.84%**. A dealer authorized to keep trading on the new information can keep bidding until about **21.09%**. The difference is the value of retaining the other client's order and the second hedge opportunity.
+
+Use [H10’s five appointments](environment.md#a-hedge-supplier-that-reprices-the-next-offer) with both wallets, clip two and $x=3/4$. Change just the first supplier response, borrowing the idea of [supply conditioned on a firm display](environment.md#one-refill-before-a-two-lot-sweep) from M18. After a **passive** first bid for $n$ lots with allocation $l$, the supplier uses $n$ in place of $l$ with independent probability $u$. Immediate purchases always use actual size. With $B$ the unobserved response indicator, the published premium is
+$$
+ D_2=I_2H[l+B(n-l)],\qquad D_3=I_3 D_2,\qquad D_4=I_4(D_3+Hm).
+$$
+Take $B=0$ on silence or an immediate order. The usual recovery indicators are independent of $B$. Nothing changes in the distribution of current fills or in the mark. This experiment measures a possible failure of the execution-only law. The published profiles retain $u=0$.
+
+#### What does the original controller refuse?
+
+At second 132, $D_2>Hl$ contradicts the confirmed allocation. The [original callback](../hard/H10-internalizing-client-inventory-versus-paying-transient-hedge-impact.py) refuses that image even with clearance set. Freeze all optional trading. A subsequent zero premium cannot reinstate the mandate. For the stopped calculation assume separate, already secured authority to sell the $l$ shares and cover the $z$ shorts at the final index after checking both journals. These are passive closing prices. Verify the depth, time and actual balances again. An unexplained premium can also invalidate the original closing image. Without independent authority and execution evidence the two positions remain open and the following settlement cannot be booked.
+
+For a posted underfill, the probability of stopping given $n,l$ is $u(1-\rho)$. All other outcomes have probability zero of this stop. Conditional on stopping, the first two tickets have already cost $2c$. There is no internal cover and no second purchase. Both news signs act on $z-l$. Subtract the purchase principal from the final spot sale and the final cover from the contract sale to obtain
+$$
+ Y_{\rm stop}=z(g+i_0-ao)+l(i_1-2)-v(j+k)(z-l)
+              -2f(z+l)-c(3+\mathbf1_{l>0}).
+$$
+The score subtracts $2R(z-l)^2$ from this cash. The table uses the original mixed orders up to the stop. All entries are per started hour. Cash and score are tick-lots. For intermediate $u$, interpolate **each** column between its baseline and the $u=1$ outcome, starting the stop column at zero. The only changed draw is a single Bernoulli choice.
+
+| Service | Stop at $u=1$ | Cash, baseline → stopped law | Score, baseline → stopped law | Strict loss, baseline → stopped law |
+|---|---:|---:|---:|---:|
+| Slow refill | $4563/65536$ | 17.753272 → 17.557900 | 15.248936 → 14.586884 | .438406 → .455133 |
+| Narrow response | $27/1024$ | 19.196845 → 19.121914 | 15.761749 → 15.244654 | .439461 → .445622 |
+| Costly delay | $4455/32768$ | 13.373733 → 13.025187 | 6.510241 → 3.928420 | .603566 → .623188 |
+
+For example, Costly delay mixed opens with a two-lot post. After a sale of one or two it posts for that many shares. The stop probability divided by $u$ is
+$$
+ \frac{27}{64}\frac12
+ \left[\frac14\frac9{16}+\frac34\left(\frac9{16}+\frac7{16}\frac14\right)\right]
+ =\frac{4455}{32768}.
+$$
+The last summand includes the **partial** purchase. Conditional on the alert, cash averages $1387/44$ but the exposure charge averages $7335/176$. The dealer can lose score even while earning a substantial spread.
+
+#### When should the desk change the bid?
+
+Compare two contracts agreed **before** the opening. The first requires the stop above. The second permits trading against a supplier who can react to the full display. In the latter, validate $D_2$ against the first ticket as well as its receipt. At date 3 accept only persistence or clearing of the actual $D_2$. At date 4 accept only clearing or $D_3+Hm$. The largest legal premium at that last date is $4H$ because the first two-lot post can miss and the next two-lot purchase can fill. Among the winning mixed orders $D_4>2H$ occurs with probability zero, $567u/524288$ and $15309u/8388608$ in preset order. Even though $D_4$ cancels out of the sale proceeds, discarding such a closing instruction can leave both legs open.
+
+Use the [accrued fee convention](../hard/H10-internalizing-client-inventory-versus-paying-transient-hedge-impact.md#continue-from-actual-inventory) and let $p_l$ denote the unconditional allocation law of the proposed first spot bid given $z$. Compute the later values on the admitted premium grid. To the original value of a positive passive bid add
+$$
+ u(1-\rho)\sum_{l<n}p_l\,[W(z,l,n)-V_2(z,l,Hl)].
+$$
+Under the stop rule, $W=V_4(z,l,0)-R(z-l)^2$. With the additional authority, $W=V_2(z,l,Hn)$. The subtraction removes exactly the original continuation conditional on persistence. A recovery at date 2 already leads to the correct zero-premium state. Neither the first news exposure nor the opening receipt changes. The original expected value of silence therefore remains the comparison point.
+
+For Slow refill at $z=1$, subtract silence from the value of posting one at code 2. With $(1-p_A r)(1-\rho)=(1-135/256)3/4$ multiplying the lost continuation, the two differences are
+$$
+ \frac{46993}{1048576}-u\frac{10207923}{4194304}
+ \quad\text{and}\quad
+ \frac{46993}{1048576}-u\frac{3564297}{16777216}.
+$$
+The first gives $187972/10207923$ and the second $751888/3564297$. At either threshold choose silence. Equal score need not imply equal cash. At the first boundary, withholding gives 18.033266 per started hour against 17.749675 for displaying. The expected sum of squared residuals rises from .664577 to .739576. Multiplying the increase by $121/32$ accounts for the entire difference before rounding.
+
+Keep the stop rule and optimize all orders again. The mixed opening stays fixed on each market. The table gives the first hedge as (code, lots) after each possible positive sale. Code zero buys immediately. At each lower boundary the new row applies.
+
+| Service and range of $u$ | Opening sale | After one | After two |
+|---|---|---|---|
+| Slow refill below $187972/10207923$ | (0,2) | (2,1) | (1,1) |
+| Slow refill from $187972/10207923$ | (0,2) | Skip | (1,1) |
+| Narrow response throughout | (1,2) | Skip | (1,1) |
+| Costly delay below $3670016/34898789$ | (1,2) | (1,1) | (1,2) |
+| Costly delay from $3670016/34898789$ to below $114688/691569$ | (1,2) | (1,1) | (0,2) |
+| Costly delay from $114688/691569$ | (1,2) | (0,1) | (0,2) |
+
+On Costly delay the three candidate scores have intercepts $(55922548211,53841649139,53445287411)/2^{33}$ and slopes $(-22177675827,-128\cdot18672363,0)/2^{33}$. Equating consecutive lines gives the two switches. After the second, taking on the first hedge date removes the risk of this stop. The dealer can still post on the client book and on the final sale. With full authority to recognize display responses instead, the original mixed hedge choices remain optimal on both Narrow response and Costly delay throughout. Only Slow refill switches at the higher boundary above.
+
+#### Can the one-date rival win?
+
+Give the [one-successful-date dealer](metrics.md#what-is-a-second-hedge-date-worth) the same stop rule, customer prices and independent closing rights. Let it optimize from the start. Against the **unchanged** H10 mixed plan it wins strictly above $4538752/10207923$ on Slow refill and above $3848933/34898789$ on Costly delay. It never wins on Narrow response. Even H10 taker beats the unchanged mixed score on Costly delay for $u>320765705/821395401$. Taker never displays a first hedge. With **both** mixed plans optimized, H10 retains a strictly positive advantage. The minimum gaps in preset order are .049698, .195148 and .011388 tick-lots to six places. The other two rivals remain inside the one-date menu because a fresh internal fill following a positive spot purchase exhausts the two-lot cap.
+
+To check the inequalities, for $a$ positive price codes enumerate silence, $a$ single-lot openings with $1+a$ possible responses and $a$ two-lot openings with $(1+a)(1+2a)$ contingent responses. This gives 37 maker, 9 taker and 97 mixed plans. With no spot rights just seven mixed openings remain. Each plan has an affine score after the later decisions have been solved. Intersect its weak inequalities against every competing line with $[0,1]$. Compare surviving lines at every endpoint of either dealer's intervals, breaking ties by smaller size then smaller code. At zero response probability on Narrow response the one-date rival ties between bidding for one and two after two sales. Use one. For the stop rule, 108 evaluations of winning plans at $u=0,1/2,1$ checked the scores against 26,080 histories, settling each stopped path from its original principal and actual mark revisions. A separate sum over 10,472 histories for the two mixed mandates with continued authority matched all 27 scores including ties. The original unrestricted laws also matched the [shared calculator](profile.py).
+
+For calibration, use first posts with $l<n$ and retain the stopped records. The fraction with $D_2=Hn$ estimates $(1-\rho)u$. On fully filled positive posts the fraction with $D_2=Hl$ estimates $1-\rho$. Their ratio identifies $u$ only with both kinds of observations, common recovery and positive persistence. When recovery is certain the effect is unobservable and has zero value here. A shift in demand following a displayed order would require a different contact law.
+
 ## Individual checks before the tier audit
 
 The following historical counts cover one completed draft check for each of H01–H10, including the last wording review when available. These are historical results. The tier check below tests the edited implementations. The draft checks covered 338 distinct formula families within entries at 2,908 parameter points under the $10^{-6}$ relative test with exact agreement required at zero. The 5,420 additional certificate comparisons tested such details as optimal actions, probability mass and the derivatives of the cash transform. The H08 wording review repeated an identical list of formula checks. Count its 37 families and 291 points once.
