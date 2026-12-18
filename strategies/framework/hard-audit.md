@@ -2392,6 +2392,68 @@ Thus even the joint law of $(w,o,v,y)$ agrees. The hidden busy probabilities can
 
 **Verification.** The nine full and three mixed prints-only envelopes have 49 pieces in total. Solving again at both ends and the midpoint of each piece gave identical values and tie-resolved instructions in 147 comparisons. For each piece's interior tree and each of the twelve solutions taken directly at one, apply the [shared matcher](profile.py) at both endpoint laws. All 122 gain distributions matched a separate 32-bin integration and cash replay over 65,040 paid histories. The alternative dependence calculation matched every public and hidden-sign cell at $\alpha=.01,.12,.25$ on each market. Each of the 18 optimal maker losses at those points agreed with the matcher.
 
+### Can H05 trust a route with the right mean delay?
+
+Even a route with the right mean **and** the right probability of meeting each deadline in the first visit can reverse the shipment decision. In Durable first bid mixed, one lot, the following change leaves the long-run mean at 3.886858 tick-lots per visit and raises variance from 21.675486 to only 21.702705. Yet it raises the exponential loss factor from .815957 to .894831. Holding the stock at one site costs .865736 on that scale. A lower factor is better.
+
+**Change only the delay after a missed opening.** Keep the [delivery law](environment.md#what-is-known-when-a-delivery-is-due) up to the first 240-second boundary. Conditional on no report there, let $K$ be the number of further whole visits lost before the visit containing the report. Put $u=w_D^8$. The original probability of $K=k$ is $(1-u)u^k$ for $k\ge0$. Within the completing visit use the original report time conditional on arrival in that visit. It is independent of $K$ since shifting the exponential density by $240k$ multiplies it by $u^k$. Actual delivery still precedes the report by 12 seconds.
+
+Move mass $\delta=(1-u)u$ from $K=1$ to $K=0$ and $K=m$ in proportions $1-1/m$ and $1/m$, for an integer $m\ge1$. Use $m=120$ in the example above. The mean of $K$ is unchanged. Its second moment rises by $\delta(m-1)$. Every shipment still completes. The dealer knows this law but cannot observe the branch before receipt. No stock can be used without its report. No additional order is permitted during the stall.
+
+**Price the wait.** For [H05's rule](../hard/H05-restocking-a-depleted-trading-location-by-delivery.md#the-cost-of-stock-in-transit) that ships only on a mismatch, write the original two rows of expected loss by destination as $(a,b)$ from ready and $(c_p,u)$ from pending. Here $b$ includes the charged shipment, $c_p$ includes every completing sale and replacement weighted by its original probability, and $C_p=c_p/(1-u)$ is the factor conditional on completion. The unweighted probability of going from ready to pending is $s=w_D^7/2$. An entire pending visit with no report has operating gain zero. For a trial growth factor $y>u$, the value of a fresh pending state relative to a ready state is
+$$
+h_m(y)=C_p E[y^{-1-K}]
+=\frac{c_p}{y-u}
++\frac{c_p u}{y}\left(1-\frac1m+\frac{y^{-m}}m-y^{-1}\right).
+$$
+The first term sums the original geometric series. The second replaces the mass at one. The factor of the fixed shipping policy solves $y=a+b h_m(y)$. The right side decreases from infinity, and at one is strictly below one in every case. Thus there is a unique root in $(u,1)$. For $y<1$ the correction increases strictly with $m$ because $(y^{-m}-1)/m$ equals $({y^{-1}-1})$ times the mean of the first $m$ increasing powers starting at one.
+
+Let $L$ be [the best factor without shipment](metrics.md#checking-the-delivery-decision-independently) in the same mode. A local customer with ready stock costs $E$ and a mismatch costs $O$, giving $L=(E+O)/2>u$. A shipment away from a matching customer costs strictly more than $E$ even if all future losses on a still missing receipt are set to zero. The lower bound $z^{-8F}[(1-w_D^3)O+w_D^3-w_D^7]$ exceeds $E$ on all 18 rows. Therefore only the mismatch needs a comparison. Take the smaller of $L$ and the shipping root. At this value the two possible ready rows give a minimum equal to the value itself. For pending age $j$, use the positive column
+$$
+C_p E[y^{-1-(K-j)}\mid K\ge j].
+$$
+It obeys the pending recursion by splitting on $K=j$, and is constant beyond $m$ by geometric survival. There are finitely many values. The [positive-column argument](../hard/H05-restocking-a-depleted-trading-location-by-delivery.md#verification-of-the-controller) now proves the optimum against history-dependent dispatch, even with an observed pending age. The sale decisions on receipt have the same ready continuation for all outcomes. Holding wins equality.
+
+Each cell below gives two first losing integers $m$. The first compares the published shipping rule with the strongest **mixed** dealer unable to ship. The second compares it with the best holder **in its own mode**, where the optimal dispatch changes. For each benchmark $y$ test the sign of $a+b h_m(y)-y$. A positive sign favours holding. Every sign comparison was strict at the reported integer and its predecessor.
+
+| Illustrative service | Lots | Maker | Taker | Mixed |
+|---|---:|---:|---:|---:|
+| Dear late stock | 1 | 128 / 133 | 104 / 200 | 129 / 129 |
+| Dear late stock | 2 | 98 / 100 | 83 / 152 | 99 / 99 |
+| Durable first bid | 1 | 87 / 88 | 81 / 103 | 87 / 87 |
+| Durable first bid | 2 | 63 / 67 | 60 / 74 | 64 / 64 |
+| Fading premium | 1 | 144 / 173 | 132 / 210 | 150 / 150 |
+| Fading premium | 2 | 103 / 127 | 95 / 153 | 108 / 108 |
+
+Moving only a fraction $\xi$ of the specified mass multiplies the correction by $\xi$. At $m=120$ for Durable mixed one lot, the same-mode tie comes at $\xi=(L-a-b h_1(L))/(b[h_{120}(L)-h_1(L)])\simeq .01156469$. The extra mass at $K=120$ per new shipment is only $w_D^7\xi\delta/120\simeq2.93\cdot10^{-9}$. An average transfer time and short record of successful deliveries give little information about this tail. The [calibration interface](../hard/H05-restocking-a-depleted-trading-location-by-delivery.md#9-calibration-interface) needs the unresolved ages as well as the completed receipts. These numbers are a stress on the exponential objective, with no estimate of a live network's failure probability.
+
+**Why mean cash misses it.** Take one cycle from a ready opening to the next ready opening. Its length $T$ is one visit unless the shipment remains pending, in which case it is $K+2$. Its gain $Z$ includes the dispatch bill and the actual eventual sale and repurchase. The distribution of $Z$ is independent of $K$ conditional on entering pending. Let $\psi(\theta)$ be the log growth per visit for cash tilt $\theta$. Substituting the payment factors $e^{\theta G}$ and $y=e^{\psi(\theta)}$ in the ready equation gives $E e^{\theta Z-\psi T}=1$ by summing the two cycle types. The geometric tail and bounded operating cash allow two derivatives near zero, and the derivative in $\psi$ at zero is $-ET<0$. Differentiate once and twice to obtain
+$$
+\bar g=\frac{EZ}{ET},\qquad V=\frac{E[(Z-\bar g T)^2]}{ET},\qquad
+V_m-V_1=\frac{s\bar g^2\delta(m-1)}{1+s/(1-u)}.
+$$
+Only the second moment of $T$ changes. The unchanged means are positive in all 18 cases. The bounded endowment revaluation leaves the growth rates unchanged. The original per-second convention divides both mean and variance by 240.
+
+#### Does a shorter mandate always favour shipping?
+
+Use $m=120$ and the full mass shift. Count only **operating** payments through the last visit. There is no terminal location requirement or penalty for outstanding stock, and the dealer still owns every unit in transit. With $j$ visits remaining write $R_j$ for optimal expected loss starting ready and $P_j$ starting just pending. Set $R_0=P_0=1$. Use $W_i=C_p R_i$ for $i\ge0$ and $W_i=1$ otherwise. The negative subscript denotes a completion outside the mandate. Put $D_i=1$ for $i\le0$ and $D_i=c_pR_{i-1}+uD_{i-1}$ otherwise. This last quantity prices an ordinary geometric wait followed by the same ready policy. Then for $j\ge1$,
+$$
+\begin{aligned}
+P_j&=[1-u+\delta(1-1/m)]W_{j-1}
++\frac{\delta}{m}W_{j-1-m}+u^2 D_{j-2},\\
+R_j&=\min\{L R_{j-1},\,aR_{j-1}+bP_{j-1}\}.
+\end{aligned}
+$$
+The first line counts completion with no whole missed visit, the new long stall, and the original geometric mass at $K\ge2$. The ready alternatives differ only on a mismatch. To evaluate the fixed dispatch rule always take the second expression. Compare either result with $L^j$ for a ready nonshipper.
+
+* **Durable mixed, one share.** The fixed rule first loses at 99 visits. Its loss divided by $L^j$ rises from .963003 at 98 to 1.111710 at 99. At one day the ratio is 9,592.81, with absolute operating loss factor $2.7590\cdot10^{-19}$. Both factors are small. They measure the expected exponential criterion. A probability of cash loss requires the gain distribution. When dispatch can depend on the time left, hold for 66 or more remaining visits and ship on a mismatch for the final 65. The one-day ratio falls to .029523.
+* **Dear mixed, one share.** Ship on mismatches with 185 or more remaining, hold with 80 through 184 and ship again with 1 through 79. The apparent exception arises because there can be enough time to earn after a long delay, or so little time that few later sales are at stake.
+* **Fading mixed, two shares.** The fixed shipping rule loses with 115–157, 231–324 and 345–360 visits in a one-day comparison, winning at the other positive horizons through 360. At 360 the ratio is 10.18420. The optimal dispatch holds with at least 72 remaining and ships on a mismatch with 71 or fewer, bringing the ratio to .002297.
+
+The adaptive ranges were checked through 10,800 visits. They are conditional on being ready. Keep waiting on a missing receipt even on the first date where a new shipment would be worthwhile.
+
+**Verification.** Rebuild the two payment rows with the [calculator](profile.py), removing the bounded stock revaluation. Independently compare all 174 local sale maps across sizes, modes and markets without shipment. Exact rational signs and a separate recursion conditional on the age of a pending shipment agreed on both sides of the 36 switches. Direct cycle moments recovered the original two-state derivatives and the variance increments. For the finite problem all coefficients in the displayed recursion are positive. Evaluate twice with coefficients converted from fractions and all operations rounded down or up at 48 significant digits. The two runs separated every decision and fixed-rule comparison through 10,800 visits, with final relative interval widths below $10^{-38}$. For the three adaptive examples, a second implementation compared all four dispatch maps, pricing completion at age $k$ using $\Pr(K=k\mid K\ge k)$. It rounded the loss relative to holding outward on a $2^{-224}$ grid. It agreed on the switching dates, including all five reversals in the one-day Fading comparison.
+
 ## Individual checks before the tier audit
 
 The following historical counts cover one completed draft check for each of H01–H10, including the last wording review when available. These are historical results. The tier check below tests the edited implementations. The draft checks covered 338 distinct formula families within entries at 2,908 parameter points under the $10^{-6}$ relative test with exact agreement required at zero. The 5,420 additional certificate comparisons tested such details as optimal actions, probability mass and the derivatives of the cash transform. The H08 wording review repeated an identical list of formula checks. Count its 37 families and 291 points once.
