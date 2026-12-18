@@ -2562,6 +2562,68 @@ At $p=3/4$ the draw takes with probability $57139/92400$ up to $u_*=216268800/32
 
 **Verification.** The [shared matcher](profile.py) settled 28,688 weighted outcomes for 1,342 report and action combinations at 22 reach values. At 886 combinations of reach and erasure, we compared all pure orders and every binary draw equalizing the two endpoint losses. Independently we maximized the minimum loss for a fixed denial share over the interval endpoints and every crossing of order losses. Both calculations gave the table. A separate enumeration of hidden signs, depth and charges checked 125 combinations. At nominal reach the two ledgers also agreed exactly on cash and score for 14 cases after matching the opening distance and selecting the same pure order on a score tie.
 
+### Why would better demand on A2 make H03 accept less?
+
+On [Costly delay](../hard/H03-completing-a-client-inventory-across-independent-fifo-queues.md#4-policy), a dealer who accepts two lots must give priority to finishing both. Increasing the chance of an early A2 sweep can make the dealer split the order to improve completion by an arbitrarily small amount. Paying for the extra instructions and restoring two wallets then makes one lot more attractive at intake. Stronger demand still can pay for the split.
+
+Let $z=h_2$ range from zero to one. The probability of that sweep is $rz$, or $z/4$ here. Keep independent draws, the other inputs, 900 of capital and both operating lines. Recompute the policy before the client arrives. The following are the maker candidates that win somewhere. Completion conditions on a paid intake. Scores and cash means include missed intakes.
+
+| Intake | First posts on A1 and A2 | Completion | Opening score | Mean cash per visit |
+|---|---|---:|---:|---:|
+| Two | $(2,0)$ | $55/256$ | $281503/65536$ | $171329/32768$ |
+| One | $(1,0)$ | $43/64$ | $55687/16384$ | $29261/8192$ |
+| Two | $(1,1)$ | $43/256+129z/1024$ | $(372596+161565z)/131072$ | $(515156+131595z)/131072$ |
+
+An A1 post for one succeeds with probability $1/8+(7/8)(1/2+(1/2)/4)=43/64$. For two on A1, both early and review sweeps suffice. Exactly one of them requires any final sweep. With neither, only a large final sweep works. This gives $1/16+(1/2)/4+(7/16)/16=55/256$.
+
+For the split, an early A2 fill leaves the A1 post to earn its $43/64$ chance of completion. Otherwise request cancellation of every surviving child. The A2 review sweep cannot get past its two earlier lots. A1 trades by review with probability $9/16$, counting a fill before cancel effect. Retry on A1 for the balance. Conditional on that early A2 miss the chance of finishing is $(9/16)/4+(7/16)/16=43/256$.
+
+For the cash calculation let $d_i$ be disposals by the deadline and put $u=n-d_1$, $v=d_2$, $R=u-v$. Count each A1 instruction once and each A2 instruction twice. Through the last allocation, including intake, this count $K$ is two with A1 alone and four on a split with an early A2 hit. After an early A2 miss on the split it is seven if A1 already filled before review and eight otherwise. The paid cash on intake success is
+$$
+G=5n+d_1+d_2+R(3j-4)
+-\frac{n+d_1+2d_2+u+2v+K+\mathbf1_{u>0}+2\mathbf1_{v>0}}8 .
+$$
+Average over the fair news sign $j$ and these fill cases with weight $15/16$, adding the missed tender's $-1/8$ with weight $1/16$. Deduct $9E[R^2]/16$ from the mean to obtain the score, taking zero residual on a miss.
+
+At $z=16/43$ the two allocations of two lots tie on completion. Keeping both on A1 gives the higher score. Immediately above that point the split becomes compulsory for two lots. Its score catches up with one lot at $z=4860/10771$, where the smaller tender wins the tie. Thus maker takes **one lot precisely for $16/43<z\le4860/10771$**. Its Sharpe rate is .076397 per square-root second there, up from .062088 on the left. The right limit at the second threshold is .051235.
+
+#### Which mode gains from an earlier A2 sweep?
+
+The table gives every change in first allocation or in the Sharpe leader. A change shown with a strict inequality retains the earlier choice at equality. Each first allocation follows a paid intake.
+
+| Market | Allocation | Highest continuing Sharpe |
+|---|---|---|
+| Busy second queue | Maker moves from both on A1 to one post per site for $z>3824/7975$. Mixed does so for $z>496/935$. | Maker through $496/935$, then mixed |
+| Durable bids | Maker moves from both on A1 to one per site for $z>48/139$, then to both on A2 for $z>152/167$. | Taker throughout |
+| Costly delay | Maker follows the three rows above. Mixed posts one on A1 and crosses for one on A2 until $z=1$, where it posts on both. Taker acquires one and offsets on A1. | Maker on the one-lot interval, mixed elsewhere |
+
+For example, on Costly delay mixed the first post and IOC give completion $301/1024$ throughout. At $z=1$ the two posts match that probability and win on score, $624881/131072$ against $(617201+1890)/131072$. The execution roles matter even at equal probabilities.
+
+To check the table, fix the quantity and first allocation. After observing the two queues, all later probabilities given those queues are independent of $z$. Evaluate the [backward recursion](../hard/H03-completing-a-client-inventory-across-independent-fifo-queues.md#verification-of-the-controller) at zero and one for each first action. Interpolate its probability and score separately since the early A2 draw occurs once. Intersect the probability lines, breaking ties by score and then menu order. Within each resulting interval intersect the surviving opening scores including abstention. Test endpoints separately. This also checks actions that never win.
+
+On each open interval the law of $G$ is affine for a fixed policy. Use its two endpoint limits in the [four-coefficient comparison](#how-often-must-h02-gain-admission), with the continuing mean and raw second moment of cash. All limiting means and variances are positive. For each of 27 pair comparisons across nine intervals the four differences have the same strict sign, with smallest absolute value above 19.28 in fourth powers of tick-lots. Separate evaluations at each boundary recover the ties in the actions and strict mode rankings.
+
+#### Does the smaller tender lower the risk of a loss?
+
+Compare the two **A1-only** maker choices on opposite sides of the first Costly delay threshold. Both lose cash on $443/2048$ of visits. A missed tender or no disposal followed by adverse news accounts for every cash loss. The two-visit wealth comparison also includes revaluation of the four shares already owned.
+
+For one lot the counts for zero and one disposal are $(84,172)$ out of 256 conditional on intake. For two they are $(84,117,55)$ for zero, one and two. Combine the cash formula above with both nomination signs $e$ and the same news sign in $X=e(3j-4)$. With starting displacement $a$, sum
+$$
+\sum_{g,y,x}\Pr(G_1=g)\Pr(G_2=y,X_2=x)\mathbf1_{g+y+4(x-a)<0}.
+$$
+The first revaluation cancels. The final price and the last cash payment can depend on the same shock.
+
+| Starting mark | Loss with two lots | Loss with one lot |
+|---|---:|---:|
+| 100 | $2272969/8388608$ (27.10%) | $38881/131072$ (29.66%) |
+| 107 | $13471531/16777216$ (80.30%) | $6459353/8388608$ (77.00%) |
+
+From par, a final move of $-7$ always gives a loss. At $-1$ the contribution to loss probability rises from $155657/8388608$ to $6113/131072$ on cutting size. This outweighs eliminating the $315/131072$ contribution at $+1$. Starting seven ticks above par, only a final move of $+7$ can avoid a loss. There the second lot increases the chance that the two cash payments together are negative. The recommendation from continuing Sharpe alone misses this change in ranking.
+
+**Checks.** Use all listed boundaries for each market including zero and one, their adjacent offsets of $10^{-6}$ within the domain, each interval midpoint and the preset. Remove duplicates. An independent queue of individual outside and dealer lots agreed on 10,336 decisions and both value columns across 123 policies. The joint cash and residual laws agreed across 20,960 signed histories. Four continuing cumulants agreed after conversion to binary64 on the recurring states. Keep the initial par state for finite returns.
+
+Simulate two visits starting at 100 and 107. Use the markets in table order, increasing $z$, then maker, taker and mixed. Number these policies $i$ from zero. Start 131,072 paths with seed $85300000+4i$ at par and add two for the higher mark. Test the wealth mean, wealth tilts $\pm k/500$ for $k=1,2,3,4$, all four sign combinations of wealth and price tilts of magnitudes .006 and .024, and strict loss. Three of 246 runs exceeded three standard errors. Seeds 85300040, 85300268 and 85300470 reached 3.140, 3.188 and 3.433 respectively, rounded up. Repeating each with the next seed and 524,288 paths gave maxima below 2.550, 1.612 and 1.754. All 3,444 accepted comparisons were within 2.912 standard errors.
+
 ### Where should H03 put the initial cash?
 
 On [Durable bids taker](../hard/H03-completing-a-client-inventory-across-independent-fifo-queues.md#10-limits-and-failure-modes) the two original wallets can guarantee only nine consecutive visits. Yet the probability of an actual order exceeding the funds available during the first day is about .756%. To decide whether to enroll, distinguish two events.
