@@ -17950,6 +17950,7 @@ class PremiumWindow(NamedTuple):
     amount: int
     pending: tuple = ()
     secured: bool = False
+    settlement: tuple = ()  # On the last release only, (prior volume, early ticket, unit debit in 32nds).
 
 
 class PremiumVisit(NamedTuple):
@@ -18027,10 +18028,10 @@ class PremiumRound(_ScheduledRound):
         a, v = env.informed_move, env.news_move
 
         @lru_cache(None)
-        def send(stage, d, q, volume, amount, mark=8192):
+        def send(stage, d, q, volume, amount, mark=8192, settlement=()):
             src = law.dates[stage]
             view = PremiumWindow(src, src+12, d, mark, law.touch(stage, d, mark),
-                                 d*q, volume, amount, secured=True)
+                                 d*q, volume, amount, secured=True, settlement=settlement)
             action = self._order(env, mode, stage, view, decision(view, env, mode))
             if trace is not None:
                 trace(view, action)
@@ -18055,10 +18056,11 @@ class PremiumRound(_ScheduledRound):
                             continue
                         left = y-e
                         bill = law.bill(env, law.sample(n, i, y, j, e))
+                        settlement = (n, j, int(32*bill))
                         tickets = bool(z)+(j >= 0)+bool(left)
                         for sign in (-1, 1):
                             move = d*(-a+sign*v)
-                            role = send(2, d, left, 0, 0, 8192+move)
+                            role = send(2, d, left, 0, 0, 8192+move, settlement)
                             cash = ((i-Fraction(3, 2))*y-j*e-role*left, -2*fee*y,
                                     (law.gap+Fraction(3, 2))*y-law.exit_gap*e,
                                     -a*left, sign*v*left, -bill*left, 0, -cost*tickets)

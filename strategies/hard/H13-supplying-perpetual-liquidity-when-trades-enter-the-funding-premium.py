@@ -117,28 +117,44 @@ def _dispatch(state, env, mode, *, expected, estimates, clip, opening, early):
         return ()
     stage = law.dates.index(state.source % PERIOD)
     d, volume, amount = state.side, state.volume, state.amount
-    y = d*state.position
-    if (not 0 <= y <= clip or stage != 2 and state.mark != PAR
+    lots = d*state.position
+    if (not 0 <= lots <= clip or stage != 2 and state.mark != PAR
+            or type(state.settlement) is not tuple or stage != 2 and state.settlement
             or state.touch != law.touch(stage, d, state.mark)):
         return ()
+    if stage == 2:
+        if (not lots or volume or amount or abs(state.mark-PAR+d*env.informed_move) != env.news_move
+                or len(state.settlement) != 3
+                or any(type(k) is not int or k.bit_length() > 8 for k in state.settlement)):
+            return ()
+        n, j, unit32 = state.settlement
+    else:
+        n = volume-lots
+    if n not in (1, 8) or law.thin == (0 if n == 1 else 1):
+        return ()
+    i, z = opening.get(n, (0, 0))
     if stage == 0:
-        if y or volume not in opening or amount != 96*volume:
+        if lots or amount != 96*n:
             return ()
-        i, qty = opening[volume]
-        side, limit = d, PAR-d*(law.gap+i)
+        side, qty, limit = d, z, PAR-d*(law.gap+i)
+    elif not z or not law.activity or (i and not law.contact):
+        return ()
     elif stage == 1:
-        n = volume-y
-        i, committed = opening.get(n, (0, 0))
-        if not y or y != committed or amount != 96*n-(law.gap+i)*y:
+        if (volume, amount, lots) != _report(law, n, i, z):
             return ()
-        j = early.get((volume, amount, y), -1)
+        j = early.get((volume, amount, lots), -1)
         if j < 0:
             return ()
         side, qty, limit = -d, 1, PAR-d*(law.exit_gap+j)
     else:
-        if volume or amount or abs(state.mark-PAR+d*env.informed_move) != env.news_move:
+        # A positive residual proves the all-or-none opening filled. A verified
+        # local omission leaves every lot exposed and the second sample empty.
+        e = z-lots
+        if e not in (0, 1) or j not in (-1, early.get(_report(law, n, i, z), -1)):
             return ()
-        side, qty, limit = -d, y, state.mark-d*int(mode == "taker")
+        if law.reduction(j) == 1-e or unit32 != 32*law.bill(env, law.sample(n, i, z, j, e)):
+            return ()
+        side, qty, limit = -d, lots, state.mark-d*int(mode == "taker")
     if not qty:
         return ()
     return (fw.QuoteIntent(side, limit+side*env.maker_fee, qty, reduce_only=bool(stage),
@@ -212,16 +228,18 @@ def _loadings(rows):
 
 
 def supplement(env, mode, algorithm, profile):
-    cells = {"Time per event": "one report, ≤1 ticket and one decision lookup",
-             "Memory": "two opening and ≤12 reduction decisions, one pending ticket",
-             "Offline cost": "≤12 filled openings × ≤3 reductions × ≤2 outcomes"}
+    cells = {}
     law = env.customer_demand
     if not isinstance(law, fw.PremiumSession):
         cells.update({k: "No premium service, zero edge, undefined elasticity"
                       for k in fw.PROFILE_METRICS[15:21]})
-        cells["Latency class"] = "none"
+        cells.update({"Latency class": "none", "Time per event": "1 eligibility check, 0 orders",
+                      "Memory": "0 premium tables or live orders", "Offline cost": "0 premium solves"})
         return cells
     plan = algorithm(law, env, mode)
+    cells.update({"Time per event": "≤2 decision lookups, ≤1 unit bill, ≤1 order",
+                  "Memory": f"2 openings, {len(plan.keywords['early'])} reductions, 1 settlement receipt",
+                  "Offline cost": "≤12 filled openings × ≤3 reductions × ≤2 outcomes"})
     small = policy(law, env, mode, clip=1, estimates=plan.keywords["estimates"])
     one = _summary(_rows(env, mode, small))[0]
     rows = _rows(env, mode, plan)
@@ -483,6 +501,24 @@ def verification_cases():
                     for invalid in (True, 1., 0, 3):
                         if policy(view, env, mode, clip=invalid):
                             raise ArithmeticError("invalid customer limit")
+                if view.settlement:
+                    n, j, unit32 = view.settlement
+                    for receipt in ((), (n, j, unit32+1), (n, True, unit32), (n, j, float(unit32))):
+                        bad = view._replace(settlement=receipt)
+                        if policy(bad, env, mode):
+                            raise ArithmeticError("unauthorized funding receipt")
+                        timing[mode].append((bad, env))
+                    if name == "Early buyer" and mode == "taker":
+                        # Both openings take one. A submitted early IOC leaves nothing.
+                        law = env.customer_demand
+                        charge = int(32*law.bill(env, law.sample(n, 0, 1, -1, 0)))
+                        omitted = view._replace(position=view.side, settlement=(n, -1, charge))
+                        if not policy(omitted, env, mode):
+                            raise ArithmeticError("missed early send needs a final close")
+                        impossible = omitted._replace(settlement=(n, 1, charge))
+                        if policy(impossible, env, mode):
+                            raise ArithmeticError("residual after certain full reduction")
+                        timing[mode].extend(((omitted, env), (impossible, env)))
             obj = evaluations[mode][name] = experiment(env, mode, trace=record)
             if name not in extra:
                 timing[mode].append((obj["model"].observe(0, env), env))
@@ -540,8 +576,8 @@ def definitions():
                                      "E zero between jumps, rate +Θ(M/Δ) for large Δ.", "exact"),
             "Latency class": ("Supremum of opening intervals with positive cash rate.",
                               "Unbounded for profitable plans, min.", "exact"),
-            "Time per event": ("Validate dated report and read one ticket.", "Positive Θ(1).", "exact"),
-            "Memory": ("Two opening and up to twelve continuation entries.", "Positive Θ(1).", "exact"),
+            "Time per event": ("Check the report and any unit debit against the selected orders.", "Positive Θ(1).", "exact"),
+            "Memory": ("Opening and continuation decisions, settlement and one pending ticket.", "Positive Θ(1).", "exact"),
             "Offline cost": ("Compare every opening and feasible reduction.",
                              "Positive Θ(1) on bounded input grids.", "exact")}
     return table
