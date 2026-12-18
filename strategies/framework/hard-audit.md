@@ -2454,6 +2454,67 @@ The adaptive ranges were checked through 10,800 visits. They are conditional on 
 
 **Verification.** Rebuild the two payment rows with the [calculator](profile.py), removing the bounded stock revaluation. Independently compare all 174 local sale maps across sizes, modes and markets without shipment. Exact rational signs and a separate recursion conditional on the age of a pending shipment agreed on both sides of the 36 switches. Direct cycle moments recovered the original two-state derivatives and the variance increments. For the finite problem all coefficients in the displayed recursion are positive. Evaluate twice with coefficients converted from fractions and all operations rounded down or up at 48 significant digits. The two runs separated every decision and fixed-rule comparison through 10,800 visits, with final relative interval widths below $10^{-38}$. For the three adaptive examples, a second implementation compared all four dispatch maps, pricing completion at age $k$ using $\Pr(K=k\mid K\ge k)$. It rounded the loss relative to holding outward on a $2^{-224}$ grid. It agreed on the switching dates, including all five reversals in the one-day Fading comparison.
 
+### What if the size of the H06 hedge predicts the next move?
+
+Consider Exposed hedge taker. Two shares bought on spot followed by only one perpetual sale leave the dealer long one share through an 18-tick shock. If a small hedge fill predicts a fall, the short can be least available precisely when it is most useful. At the adverse endpoint below, the installed two-lot taker still earns 2.48517 tick-lots per hour on average but its expected exponential loss reaches 1.06048. Retaining cash costs one on that scale.
+
+Keep [H06's release sequence and contact rates](environment.md#conditional-executions). Conditional on contact at the P1 opening, the outside quantity $Z$ is one or two equiprobably. In this stress replace independence of $Z$ and the first post-funding news sign $j$ by
+$$
+\Pr(j=t\mid Z)=\tfrac12[1+\rho\,t(2Z-3)],\qquad t=\pm1,\qquad -1\le\rho\le1.
+$$
+Equivalently draw the fair sign first and draw the potential quantity conditional on it. A contact still has its original probability independent of the sign. All other draws retain their laws, including early eligibility for funding. For a rival opening a long P1 position, mirror the customer's side and reverse the sign in the bracket. Implement this with separate potential sizes conditional on the common sign. The dealer learns neither the sign nor the size before submission.
+
+For a two-lot short request with positive fill $k$, multiply the old path probability by $1+\rho j(2k-3)$. On a miss or a one-lot request retain the old weight. An executed single on a one-lot limit pools both potential quantities. The [calibration test](../hard/H06-matched-spot-perpetual-carry-with-leg-execution-risk.md#9-calibration-interface) can use the average of $j(2k-3)$ on completed two-lot requests with contact, including the partials. A feed that shows only one-lot requests cannot identify this parameter from executions. A mark observed only after both news moves can still identify $j$ here because the second move has half the magnitude. Remove the initial pressure move first.
+
+For any installed H06 plan let $s$ denote the spot quantity. The first news contribution is $jv(s-k)$. On $s=k=2$ it cancels, and on $s=2,k=1$ it has expectation $-\rho v$. The remaining cash law given the fills does not depend on $j$ because the approved cover depends only on $s,k,b$. Thus the mean has slope $-v\Pr(s=2,k=1)$. On the same partial-fill histories, higher $\rho$ replaces a positive move by a negative one. Expected exponential loss is nondecreasing. All entries below use the [actual paid legs](../hard/H06-matched-spot-perpetual-carry-with-leg-execution-risk.md#from-executions-to-the-cash-law) on the illustrative two-lot controls, in endpoint order $-1,+1$. Interpolate means, **raw** second moments and loss factors. Recover the variance after interpolation.
+
+| Service | Mode | Mean per hour | Variance per hour | Expected loss factor |
+|---|---|---:|---:|---:|
+| Wide | Maker | 11.25494 / 8.95806 | 343.66825 / 298.22000 | .799492 / .866449 |
+| Wide | Taker | 6.46204 / 4.52844 | 208.82452 / 187.53658 | .878481 / .977626 |
+| Wide | Mixed | 11.20760 / 8.74666 | 342.88575 / 303.39819 | .759406 / .840738 |
+| Thin | Maker | 3.09959 / 2.65465 | 138.05486 / 117.09365 | .984031 / .990648 |
+| Thin | Taker | 7.60699 / 5.96637 | 225.45853 / 198.50858 | .949373 / .998282 |
+| Thin | Mixed | 6.48068 / 5.42600 | 218.80037 / 184.04094 | .900771 / .920930 |
+| Exposed | Maker | 5.35073 / 3.41274 | 161.67050 / 114.70039 | .962695 / 1.025911 |
+| Exposed | Taker | 6.36115 / 2.48517 | 95.53918 / 87.19154 | .808357 / 1.060477 |
+| Exposed | Mixed | 9.02037 / 5.14439 | 160.86950 / 118.87235 | .739258 / .901759 |
+
+#### Which quantity should be enrolled?
+
+The [one-lot mixed advantage](#can-a-smaller-enrollment-change-which-mode-wins) survives the whole stress on Sharpe for the installed policies. Its mean $m_*$ and raw second moment $r_*$ are constant. Against each rival's $m,r$, test $m_*^2 r-m^2r_*$ after confirming positive means and variances. The expression is concave in $\rho$. The smallest endpoint differences exceed 2091.43 on Wide, 536.43 on Thin and 23.90 on Exposed in hourly units. The expected loss comparison changes on Exposed. With the original orders two-lot mixed has lower loss than one-lot mixed below $-.60057661$ and ties at the exact root. At $-1$ their losses are .739258 and .771711 while their Sharpe rates are .0118532 and .0123747 per square-root second.
+
+**When dependence is known**, leave the stage-two cover unchanged. In the [short-order calculation](../hard/H06-matched-spot-perpetual-carry-with-leg-execution-risk.md#4-policy), average the two news signs with their conditional weights above. Each candidate yields an affine loss in $\rho$. Find the intersections attaining the minimum. Between successive intersections use those minimizing short orders to form the four or fewer opening loss lines at each basis. Split again where the cheapest line changes. At each endpoint use the specified order of precedence. The following changes affect reachable histories. Thresholds are rounded.
+
+* On Wide, maker adds a two-lot spot bid one tick below par at basis nine below $-.59423488$. Mixed adds the same bid below $-.29574045$. At basis 25, with two spot shares and payment $-12$ per eligible short, mixed replaces the immediate short by a post at the mark above $.33373657$. At equality the post wins.
+* On Thin the executed plans retain their original actions. On Exposed, maker and taker give up the last two-lot opening at $.18024604$ and $.52025401$ respectively. At equality silence wins. Their Sharpe then becomes undefined.
+* Comparing all six optimized mode and quantity choices, the only additional change of winner is on Wide. Two-lot mixed now beats one-lot mixed on loss below $-.80627174$ and on Sharpe below $-.79938391$. At $-1$ it earns 14.86280 on average with variance 378.27776, loss .714260 and Sharpe .0127363. One-lot mixed leads above the corresponding boundaries. Each equality gives a tie on its own criterion.
+
+For the new Sharpe comparison, use the two-lot mixed plan with the extra spot bid, keeping its orders fixed over the interval where they are optimal. Against one-lot mixed the concave comparison above changes from negative to positive between $-.799383908245624$ and $-.799383908245623$ and stays positive through the bid withdrawal. Against the new two-lot maker plan use $P=m_{\rm mixed}^2r_{\rm maker}-m_{\rm maker}^2r_{\rm mixed}$. Put $t=(\rho+1)/.41$. Expanding the cubic in $(1-t)^3,3t(1-t)^2,3t^2(1-t),t^3$ gives coefficients above 2856, 2426, 2033 and 1674 respectively. They certify positivity through $-.59$, covering both bids' joint activity. Against the remaining plans the endpoint check applies on each piece. The changed mixed short on Wide at positive $\rho$ also trails one-lot mixed throughout its piece.
+
+**If only an interval is known**, optimize the loss at its upper end. That selected H06 plan has worst loss there by the partial-fill argument. No other rule can beat the known-law optimum at that endpoint, so this solves the worst-case problem. For the full interval and flexible enrollment choose one-lot mixed in all three services.
+
+#### Which rights let a rival reverse the comparison?
+
+Use Exposed hedge with the two-lot mandate. Keep the [enlarged rival menus](metrics.md#how-much-is-the-first-basis-observation-worth) and compare expected loss on the same two funded accounts. The independent first ticket must ignore the opening basis but can choose its size. H06 always pays for both exits when needed. The intervals below give where H06 mixed wins strictly at the preset $e=3/4,u_1=63/64$. Round only after comparing. An open endpoint denotes equality at the exact crossing.
+
+| Alternative | Free final mark for rival | Rival pays ordinary mixed exit |
+|---|---:|---:|
+| P1 alone | $[-1,.41794406)$ | $[-1,.43839315)$ |
+| Independent first ticket, unrestricted P1 | $(-.79008334,.25380350)$ | $(-.83253205,.41536600)$ |
+| Same, but at most one contract after buying exactly one spot share | $[-1,.31942375)$ | $[-1,.43839315)$ |
+| Same independent first ticket, P1 quantity always bounded by spot fill | $[-1,.98374117)$ | $[-1,1]$ |
+
+At $-1$ the enlarged rival buys at most one share at par. After that purchase it can request two contracts. A single fill leaves zero common exposure, while a double fill leaves it short one just before the certain fall. This pays even with a charged close. Restricting that one choice removes the reversal at negative dependence, even if an uncovered perpetual trade remains legal after missing the spot order. At the other extreme the dealer can avoid the partial hedge by trading a single contract alone. With both the spot cap on P1 and an ordinary paid close, the smallest gap in H06's favour is above .0188139.
+
+**Uniform comparison.** For $125/128\le u_1\le1$ and $0\le e\le1$, H06 mixed still beats the independent first ticket with unrestricted P1 and free marking for
+$$
+\rho_-<\rho<\rho_+,\qquad \rho_-\simeq-.74046624,\quad \rho_+\simeq.01530922.
+$$
+The two exact endpoints solve the equality against that rival at $(u_1,e)=(125/128,0)$ on its respective first-ticket pieces. At all four corners the H06 plan ignores the low basis, bids at par for two at the high basis and immediately shorts the confirmed amount. The sole positive early reduction is a one-tick favourable post with $s=k=1,b=1$. Those actions are optimal throughout the sign range at the corners. For any fixed rival tree the loss difference is affine separately in $e,u_1,\rho$ because each draw occurs once. Interpolating the four corner gaps at fixed $\rho$ proves the interval claim against every rival. Outside the interval the weakest corner supplies a tie or a reversal. On the closed subinterval $[-.74,.015]$ the eight corner differences all exceed .00001525.
+
+**Checks.** Reweighting 3,872 [calculator](profile.py) histories across the eighteen installed plans reproduced the original losses at zero, the mean slopes and the unchanged one-lot cash histograms. A second solve assigning quantity before clipping agreed with the contingent losses, including the actions at the exact breakpoints. For the Exposed comparison, replaying debits, funding, collateral and both leg settlements for 287 plan evaluations gave the same endpoint losses across 91,952 weighted paths. The 5,104 distinct account calculations included 864 with a hedge larger than spot. The quantity restrictions and paid exits used another 50 evaluations on 19,072 paths, counting reuse. The smallest uncommitted spot cash across the two tests was 49,151.5. Initial margin slack exceeded 62,178 and final maintenance slack exceeded 63,822.
+
 ## Individual checks before the tier audit
 
 The following historical counts cover one completed draft check for each of H01–H10, including the last wording review when available. These are historical results. The tier check below tests the edited implementations. The draft checks covered 338 distinct formula families within entries at 2,908 parameter points under the $10^{-6}$ relative test with exact agreement required at zero. The 5,420 additional certificate comparisons tested such details as optimal actions, probability mass and the derivatives of the cash transform. The H08 wording review repeated an identical list of formula checks. Count its 37 families and 291 points once.
