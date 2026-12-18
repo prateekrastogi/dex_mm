@@ -2392,6 +2392,47 @@ At each of these values check both $\alpha$ endpoints and both laws. The 203 pla
 
 **Checking the settlement.** For each of 309 report and action cases across the nine baseline menus, enumerate the possible depth columns and both nominations, adverse states and news signs. The [shared matcher and funded account](profile.py) charged and settled 6,408 paths back to flat. To check the first bound independently, put the adverse mass in the three depth columns subject to each column capacity and their fixed total. If two columns are strictly inside their bounds, move mass between them in whichever direction does not raise the linear objective until one reaches a bound. Hence checking assignments with at most one interior column suffices. All 1,027 such allocations, counting the separate menus, confirmed the minima. For the second bound use prior mass one half and then multiply by each report likelihood. The 749 extreme allocations for Selective, Occasional and the Deep no-test actions confirmed those minima. Compare all 2,313 complete plans under both constructions. Across the 44 intervals of optimality in $\alpha$ at the ordinary presets, 43,242 score comparisons at endpoints and midpoints confirmed the winning plans and ties.
 
+#### What if the dealer knows it is flat but loses the reason?
+
+On [Selective demand](../hard/H02-buying-information-with-a-small-firm-quote.md#4-policy), an admitted miss tells the dealer something about the seller. A denial says nothing about willingness to sell. Even when the dealer cannot always tell these apart, **the initial one-lot post at distance two remains optimal**. At nominal reach, losing half the labels cuts the guaranteed mixed score from 2.238862 to 1.932070 tick-lots per visit with a private random choice, or to 1.832368 with a deterministic response.
+
+Keep 100 cash units funded, mixed execution, the original independent late supply and $1/2\le p\le7/8$. Suppose an authenticated final report proves zero execution, no outstanding order and the correct charge. On a fraction $u$ of these nonfills, neither the reason nor the timing that distinguishes the reasons survives. Hits and the remaining reports are accurate. After seeing the first order, the reporting process can select different erasure rates for denials and misses. Within each reason erasure is independent of type, future outcomes and any private draw. Maximize the worst expected [score](../hard/H02-buying-information-with-a-small-firm-quote.md#3-formal-problem) under those rates. This information experiment differs from [reversing a label](metrics.md#how-accurate-must-a-final-report-be). The published dispatcher still stops on incomplete records. An uncertain fill requires reconciliation.
+
+For $d=2$ put $w_D=1/4$, $w_M=2859/8192$ and $E=u(w_D+w_M)$. With $E>0$ the fraction $r_e$ of erased cases that were denials can be anywhere in
+$$
+I_E=\left[\max(0,1-w_M/E),\ \min(1,w_D/E)\right].
+$$
+Indeed erase $Er_e/w_D$ of denials and $E(1-r_e)/w_M$ of misses. With the reason known, post one at $a=1$ on denial and take up to two on a miss. After a hit stop opening. Write $T$ for taking up to two and $P$ for posting two at $a=1$. Subtract their conditional order scores $B_y$ from those of the orders with an intact report. Writing the loss on denial first and the loss on a miss second gives
+$$
+T:(b_T,0),\quad P:(b_P,c_P),\qquad
+b_T=\frac{15(44p+189)}{2048},\quad b_P=\frac{135p}{2048},\quad
+c_P=\frac{105(291069-321565p)}{1951744}.
+$$
+Both the opportunity cost and the score include the inventory charge. For example, the second near lot on denial costs $3xp/4$ times $3/32$, giving $b_P$. Here $0<b_P<\min(b_T,c_P)$. The two order losses cross at $r_*=c_P/(b_T-b_P+c_P)$. A private draw taking with probability $\eta_T=(c_P-b_P)/(b_T-b_P+c_P)$ and posting otherwise costs exactly $b_T r_*$ under either reason.
+
+| Possible denial shares | Action on an erased label | Worst score loss per visit |
+|---|---|---:|
+| $r_*\in I_E$ | Use the draw | $E b_T r_*$ |
+| $\max I_E<r_*$ | Take | $w_D b_T$ |
+| $\min I_E>r_*$ | Post | $(E-w_M)b_P+w_M c_P$ |
+
+At $E=0$ there is no loss. Put $r_0=w_D/(w_D+w_M)=2048/4907$. The draw applies up to $u_*=\min(r_0/r_*,(1-r_0)/(1-r_*))$. At that boundary any mixture of the draw and the adjacent pure action ties. Above it take if $p<817911/974935$ and post if $p$ is larger. At equality $u_*=1$ and all mixtures of $T,P$ tie at full erasure. At $p=7/8$ the switch is $950400/1231657$. The loss then continues to rise because posting two still costs $b_P$ on each extra erased denial.
+
+**Why no other ticket helps.** Take the feasible share closest to $r_*$. It lies between $r_0$ and $r_*$ since $r_0$ is always feasible. At that share the orders in the table minimize loss and achieve their worst case. To verify this for all seven orders, write $(b_i,c_i)$ for any of the five other pairs from $B_y$. At $r_0$ each costs at least $6(1-r_0)$ since $c_i>6$ at both endpoints and varies affinely. Even $T$ costs less than $2r_0$. At $r_*$ multiply the difference from $T$ by $b_T-b_P+c_P$ to obtain
+$$
+F_i(p)=c_P(b_i-b_T)+(b_T-b_P)c_i.
+$$
+These are quadratics or simpler. With $p_-=1/2$, $p_+=7/8$, evaluate $F_i(p_-),\,2F_i((p_-+p_+)/2)-(F_i(p_-)+F_i(p_+))/2,\,F_i(p_+)$. The smallest of all fifteen numbers is $35083125/7806976$. Their weights at $p=p_-+\xi(p_+-p_-)$ are $(1-\xi)^2,2\xi(1-\xi),\xi^2$. Positivity follows throughout. Interpolate in the denial share against the same better ticket from $r_0$ to the crossing. That gives the lower bound even against randomized orders. For deterministic orders the other five lose at least $6\min(E,w_M)$ under maximal miss erasure. The best deterministic guarantee therefore has loss
+$$
+\min\{b_T\min(E,w_D),\ c_P\min(E,w_M)+b_P\max(0,E-w_M)\}.
+$$
+
+The score with intact labels is $(1351680p+36548111)/16777216$. Even subtracting $w_D b_T$ leaves $30742031/16777216$. With $d=0,3$ each fixed plan scores below .36 at both endpoints even with intact labels. Each score is affine in $p$, so the same bound holds throughout. Choosing $d=1$ gives identical nonfill probabilities and losses but earns one tick less on each first hit, costing $3285/8192$. These comparisons also rule out a gain from randomizing the first order when the reporting process sees that order.
+
+At $p=3/4$ the draw takes with probability $57139/92400$ up to $u_*=216268800/326447989$. The worst loss is $\min(36235726779u/59055800320,1665/4096)$. The best deterministic response to erasure is $T$. Its loss stops growing at $u=r_0$, where the advantage of the draw peaks at $4337103/28835840$. At $u_*$ both choices guarantee the same score. To compare actual cash drop the inventory charge from each fixed order. Against expected cash with intact labels of $5662627/2097152$, the conditional cash losses of $T$ are $(495/512,0)$ and those of the draw are $(2819127,6977127)/6307840$. Taking the worse endpoint of $I_E$ for each gives minimum expected cash gains of 2.458452 for $T$ and 2.292744 for the draw. A score tie can matter to the cash account.
+
+**Verification.** The [shared matcher](profile.py) settled 28,688 weighted outcomes for 1,342 report and action combinations at 22 reach values. At 886 combinations of reach and erasure, we compared all pure orders and every binary draw equalizing the two endpoint losses. Independently we maximized the minimum loss for a fixed denial share over the interval endpoints and every crossing of order losses. Both calculations gave the table. A separate enumeration of hidden signs, depth and charges checked 125 combinations. At nominal reach the two ledgers also agreed exactly on cash and score for 14 cases after matching the opening distance and selecting the same pure order on a score tie.
+
 ### Where should H03 put the initial cash?
 
 On [Durable bids taker](../hard/H03-completing-a-client-inventory-across-independent-fifo-queues.md#10-limits-and-failure-modes) the two original wallets can guarantee only nine consecutive visits. Yet the probability of an actual order exceeding the funds available during the first day is about .756%. To decide whether to enroll, distinguish two events.
