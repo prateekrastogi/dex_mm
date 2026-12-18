@@ -4718,6 +4718,111 @@ Both directions, all 76 post histories and 68 immediate histories matched the [s
 
 The full individual check passed 491,280 timed decisions with a maximum of 3.098 ms rounded up, 279 formula comparisons and 864 simulation comparisons. The baseline and robustness tables reproduced unchanged.
 
+### What is the earlier volume report worth to H13?
+
+In [H13](../hard/H13-supplying-perpetual-liquidity-when-trades-enter-the-funding-premium.md#11-neighbours-and-when-to-choose-it), keep the price of the first outside trade fixed. One dealer knows its size before bidding. The other must sign the opening first. Both receive the actual report in time to choose the reduction. For each report $n$ let $A_n(t)$ be the score from opening $t$ followed by the best permitted continuation, with $m_n=\max_t A_n(t)$. Include silence. The opening information premium in tick-lots per visit is
+$$
+\Delta(u)=\min_t\{u[m_1-A_1(t)]+(1-u)[m_8-A_8(t)]\}.
+$$
+Randomizing gives a weighted average of these regrets and cannot lower their minimum. The premium is concave and piecewise linear in $u$. At interior probabilities it is positive exactly when the two maximizing sets are disjoint. Two different chosen orders can still have a common maximizer at a tie.
+
+To check the entire permitted price range take opening gaps $g=5,6,7,8$ and early discounts $b=1,\ldots,8$, holding the [other inputs of each service](environment.md#a-traded-premium-with-two-customer-opportunities) fixed. For each role and limit, the table counts the settings with a strict premium out of 32. The last column gives the actual premium at the published gaps, in maker, taker and mixed order.
+
+| Service | Limit | Maker | Taker | Mixed | Premium at published gaps |
+|---|---:|---:|---:|---:|---|
+| Thin sample | 1 | 8 | 5 | 6 | $0,101/512,5565/65536$ |
+| Thin sample | 2 | 10 | 4 | 5 | $0,109/512,106491/262144$ |
+| Early buyer | 1 | 8 | 2 | 10 | $0,0,0$ |
+| Early buyer | 2 | 15 | 4 | 11 | $91/512,0,21/256$ |
+| Wide concession | 1 | 9 | 3 | 5 | $0,73/512,0$ |
+| Wide concession | 2 | 24 | 6 | 8 | $0,151/512,0$ |
+
+Of 576 comparisons, 143 have a strict premium. On moving to the larger print the informed dealer declines in 61, changes price at the same size in 69 and reduces size in thirteen. Four other changes in the chosen order are ties. At fixed opening and reduction, the sample $(96n-(g+i)y)/(n+y)$ increases with $n$ when $y>0$. Capping and rounding preserve the weak ordering of the debit. The larger print cannot improve the optimized conditional score. It can still lead to a more aggressive order. In Early buyer mixed at two lots with $(g,b)=(5,2)$ the dealer moves from a near two to an immediate one, then reduces immediately. The premium is $77/1024$.
+
+**A common opening can be a third choice.** At Early buyer maker, limit one, $(g,b)=(6,7)$, near one scores $(83/512,-11/32)$ for the two volumes and far one scores $(5179/32768,-81/2048)$. The informed choices are near and silence. At equal probabilities, far earns $3883/65536$ in score against $83/1024$ informed. Equating the pooled lines gives silence through $1296/6475$, then far until $1424/1443$, then near from equality onward. In seven settings the best pooled ticket at the preset probability is optimal under neither report. Across the full interval there are 433 settings with one winning segment, 123 with two and twenty with three. Replaying all 163 interior crossings in [the calculator](profile.py) checked equality of the winning values.
+
+**More information can reduce cash.** Of the 143 strict improvements, 103 raise expected cash and forty lower it. On the published Early buyer maker with two permitted, near two scores $(311/256,45/256)$ and near one $(803/1024,17/32)$. All post for an early sale. Replacing the pooled pair by a single after eight raises the score from $89/128$ to $447/512$. Expected cash drops $161/512$, but the exposure charge falls $63/128$.
+
+The largest premium at the published probabilities is $71/128$. Take Thin sample taker, two permitted, $g=5$ and $6\le b\le8$. Buy two and wait for scores $(33/16,-71/64)$. A single gives $(101/256,-9/16)$. At $u=71/203$ the pair and silence tie in the pooled problem and the single trails both. It also trails the winner at zero and one. Hence $\Delta=\min(33u/16,71(1-u)/64)$, peaking at $2343/3248$. Comparing all pooled crossings and endpoints makes this the maximum over all 576 settings and all priors. The independent calculation checked 4,608 conditional openings and 8,640 conditional reductions, then 2,880 policies on 44,484 paid histories.
+
+### Does the H13 preference survive an unreliable early buyer?
+
+Yes throughout the Thin sample comparison box with the early execution probability widened to $0\le w\le1$. Keep $1/4\le u\le3/4$, $3/4\le x\le1$, $15/32\le h\le17/32$ and $23/32\le r\le25/32$. The mixed dealer takes the full permitted size and waits on the smaller print. On the larger it posts that size far. A single waits. A pair waits through $w=4/29$ and posts one for early reduction above it. In particular, at the published $x,h,r$, waiting and posting after the far pair score $12353/8192$ and $6005/4096+9947w/32768$ including the opening, which gives the stated switch. Changing the opening reach scales the difference by the ratio of fill probabilities.
+
+Fix those decisions separately on either side of the switch. Compare to every volume-independent opening with either conditional continuation, granting the same menu as in [the neighbour comparison](../hard/H13-supplying-perpetual-liquidity-when-trades-enter-the-funding-premium.md#11-neighbours-and-when-to-choose-it). For fixed complete policies each coordinate enters each path probability at most once. Thus the score difference is separately affine. At a corner it suffices to test each pooled opening with its best continuation there, since this bounds the score of every fixed response. Interpolating differences against fixed responses extends the result throughout each box. At the shared boundary either tied action gives the same score.
+
+The 32 one-lot corners and 48 distinct two-lot corners gave 464 pooled comparisons and 7,392 paid histories including the informed choices. Minimum gaps before division by 73,728 are $7497/524288$ and $24519/524288$ respectively. The two-lot minimum occurs at $(u,x,h,r,w)=(3/4,3/4,15/32,23/32,1)$. Even the smaller observed mean cash among the one-lot corners is at least $91061/131072$ and the two-lot minimum is $240011/131072$. These are attainable policies with an advantage over M08, M17 and H10 under the same restriction on the opening information.
+
+At the published $x,h,r$ one can also free $u$ over the whole unit interval. Call the immediate and far full-size openings $A,B$. Write $p=A_1(A)-A_1(B)$ and $q=A_8(B)-A_8(A)$. The exact loss is $\min(up,(1-u)q)$ with
+$$
+(p,q)=\begin{cases}
+(5565/32768,819/2048)&K=1,\\
+(8589/8192,7105/8192-(16037/32768)\max(0,w-4/29))&K=2.
+\end{cases}
+$$
+To rule out a third ticket $C$, test the pooling crossover $u=q/(p+q)$. After clearing $p+q$, the difference is $q[A_1(B)-A_1(C)]+p[A_8(B)-A_8(C)]$. The first-volume values and $p$ are constant. The eight-volume values are affine between their continuation switches. Evaluating at $0,4/29,1$ gave strictly positive differences for every other opening. At either extreme prior the corresponding informed order is optimal. Linear interpolation in $u$ on each side completes the check.
+
+### Can better early liquidity make H13 open less?
+
+For fixed opening code, size and reduction instruction, the score is affine in $w$. A passive sale either misses or fills one lot, giving the two endpoint scores. Waiting and immediate sale have constant scores. Keep the highest line and break ties by the order in [the policy](../hard/H13-supplying-perpetual-liquidity-when-trades-enter-the-funding-premium.md#4-policy). At the published terms of Early buyer mixed, limit two and eight earlier lots, posting near for two and immediately reducing one gives $187/128$. Buying a single immediately and offering it passively gives $-99/64+119w/32$. Checking all nineteen lines at zero, $55/68$ and one proves that these two suffice. The single wins at the crossing and at one, where a second immediate lot followed by a post would tie. At the crossing this change cuts the conditional mean from $125/64$ to $7177/4352$ and the chance of a loss from $25/32$ to $227/1088$. With one prior lot instead, keep the immediate pair but switch from taking to posting the reduction at $134/165$.
+
+The same comparison on Wide concession, eight earlier lots and a near pair gives scores
+$$
+1143/1024,\quad 5937/4096,\quad 597/1024+3185w/2048
+$$
+for waiting, reducing immediately and posting. Maker waits through $12/35$, mixed takes until $39/70$. At $39/70$ both post and the modes agree thereafter. Other opening choices trail at both ends of the respective intervals.
+
+**Sharpe over the full range.** Hold the other published inputs fixed. With a two-lot limit the leaders stay mixed on Thin sample, taker on Early buyer and maker on Wide concession, including the tie just described. With one lot, mixed leads on Thin sample and maker ties mixed throughout Wide concession. Early buyer at one lot gives the exception below. Sharpe here uses a visit as the time unit. Divide by $\sqrt{7200}$ for the catalogue rate.
+
+* Through values strictly below $17/25$, mixed and taker buy one immediately and reduce immediately on a fill. The mean is $83/64$ and the raw second moment is $1009/512$.
+* At $17/25$, mixed changes the thin report to a passive reduction. Its mean jumps to $2327/1600$ and raw second moment to $20277/2560$. The Sharpe ratio falls from 2.413158 to .603610, leaving taker ahead. At $13/17$ mixed also posts the reduction on the large report.
+* From $13/17$ the mixed mean interpolates in $w$ between $-9/128$ and $139/64$ and the raw second moment between $32545/1024$ and $2801/512$. These are the zero and one values of the fixed plan. Substitute them and the taker moments into $M_T^2 S_X-M_X^2 S_T$, with $X$ for mixed. The result is
+$$
+\frac7{8388608}(64046183-52286880w-11872903w^2).
+$$
+It vanishes once between .998505556985508 and .998505556985509. Give the tie to taker. Above the root mixed leads.
+
+For a check over the whole interval split at all maximizing line crossings. Check the selected orders at each endpoint and at the midpoint, retaining ties separately. For each pair of roles the moment comparison is a cubic or lower on a fixed segment. Express its means and second moments as $a(1-s)+bs$ with $s$ the fractional distance along that segment. When the coefficients on $(1-s)^3,s(1-s)^2,s^2(1-s),s^3$ have one sign, that sign holds inside. With a single change, divide by $(1-s)^3$ and set $x=s/(1-s)$. Divide again by the power of $x$ at the change. The negative powers and positive powers now move the difference in the same direction, giving at most one crossing. Subdivide if needed and test the boundaries as well. The comparison across both sizes, all services and roles checked 2,518 affine scores, 980 continuations and 266 chosen triples on 2,240 paid histories.
+
+### When does an H13 break-even day change the mode choice?
+
+Take Wide concession at $g=7,b=3$, limit one. Both immediate and near opening orders reduce immediately on a fill. Let $K_N$ be the number filled in $N$ visits. Taker cash is $2K_N-3N/4$ at hit probability $13/16$. Mixed cash is $3K_N-3N/4$ at hit probability $91/128$. Each failed attempt loses the same ticket. The successful passive opening earns one additional tick.
+
+At twelve visits taker loses through four hits, mixed through two. Three mixed hits give exactly zero. Summing the corresponding binomial masses gives strict daily loss probabilities .00036577957 and .00014625492. Counting zero as a loss would raise the second to .00126014603 and reverse their ordering. At 360 visits the strict cutoffs are 134 and 89, with losses $3.34631\times10^{-75}$ and $8.50287\times10^{-74}$ respectively. The preferred mode on strict loss changes with the horizon even with the definition held fixed.
+
+Compare only settings with two or more positive-mean roles and count a disagreement when the maximizing sets are disjoint. There are 182 such comparisons in the price grid. Per-visit score and Sharpe disagree in forty, Sharpe and daily loss in nine, Sharpe and monthly loss in ten, daily loss and monthly loss in five, daily loss and signed bottom-five-percent mean in 24. Including zero reverses three daily choices. For another example, on Early buyer at $g=5,b=6$, limit two, neither role bids after eight lots. After one both post two far. Maker offers one passively, mixed reduces one immediately. Maker has the higher Sharpe but loses on .602109 of days against .595472 for mixed. The monthly loss comparison favors maker, .018832 against .033091. Taker is inactive.
+
+**Numerical checks.** Reconstruct execution prices on both signs, round the signed bill once per contract and charge it only to the funded residual. Of 506 trading plans, 426 carry exposure through funding. The other eighty always complete before it and have zero curvature. The cap applies to a positive residual on 228 plans. Compared with leaving the capped bill unrounded at fixed orders, rounding raises cash in 186 settings and lowers it in 191. Its mean effect ranges from $-343/23040$ to $91/5760$ per visit. Across 9,284 histories the payment identity, calendar inventory, four cumulants and curvature matched the shared calculation.
+
+Group identical ordered lists of probabilities, eight cash components and endpoint moves on the same state grid. This leaves 331 cases, with 321 distinct marginal cash laws. Apply the [integer recurrence](metrics.md#checking-the-premium-return-distribution) to the cash grid in thirty-seconds after factoring out the greatest common divisor of differences from the lowest payment. Compare after one, three, twelve and 360 visits. All 6,620 quantiles agreed. Relative errors against rational targets were below $1.92\times10^{-12}$ for positive loss probabilities and $4.64\times10^{-10}$ for nonzero signed shortfalls. Even the smallest positive loss, about $4.455\times10^{-313}$, remained distinguishable from zero.
+
+For independent fixed-start verification write $M(a,b)=E\exp(aG+bX)$ for cash and the endpoint. With initial displacement $x$, the joint transform over $N$ visits is $e^{-bx}M(a,0)^{N-1}M(a,b)$. The price change telescopes. The last cash and endpoint stay paired. Check one visit from par and three from the largest endpoint. Compare mean cash, the eight cash tilts $\pm(1,2,3,4)/1024$ and all four sign pairs at magnitudes .002 and .012. Include strict loss on one visit. For zero-based index $i$ in the table order of services, limits one then two, maker then taker then mixed, increasing $g$ then $b$, use the first representative. Start with 131,072 paths and seeds $88000000+4i$ and $88000002+4i$. Eight trials required the next seed at four times the size. All 8,937 comparisons passed, with largest accepted deviation below 2.996 standard errors. The direct and matrix targets differed by less than $2.01\times10^{-15}$.
+
+### How much free cash does the H13 account need?
+
+Use the [margin and settlement schedule](../hard/H13-supplying-perpetual-liquidity-when-trades-enter-the-funding-premium.md#3-formal-problem) with $h_m=1664$ assigned per contract. For a chosen positive opening of $z$ lots and reduction code $j$, the peak initial cash required across the supported outcomes of that report is
+$$
+H_{zj}=z(h_m+f)+f\begin{cases}1&j=1,\\z&j=-1,0\end{cases}
++(2+\mathbf1_{j=0})c.
+$$
+Take zero for silence. Reserve the margin, first fee and message before any customer payment. If waiting, cover the final fees and ticket before releasing margin. A posted reduction may miss, leaving all margin tied up and an additional message spent. For an immediate reduction cover one exit fee and the second message. Its confirmed execution releases enough assigned margin to fund any residual exit. Within the price grid even the worst early concession leaves more than the last ticket and fee from that release. With all legal choices allowed the maximum is $K(h_m+2f)+(3-t)c$, where $t$ indicates taker. The smallest per-contract surplus over maintenance across 64,512 possible histories is 836.9.
+
+Let $H$ be the larger requirement at the two volume reports and $D$ the largest loss of settled cash in a visit. With no replenishment, 360 visits require $H+359D$. Earlier visits can consume at most $359D$. The sequence of those losses followed by an outcome needing $H$ is possible. At the prescribed gaps the requirements for limit two are as follows.
+
+| Service | Maker | Taker | Mixed |
+|---|---:|---:|---:|
+| Thin sample | 3373.75 | 3732.625 | 3373.75 |
+| Early buyer | 5886.75 | 1709.375 | 4181.25 |
+| Wide concession | 5484 | 5573.75 | 4451.875 |
+
+The maximum across all chosen plans is 6515. In Early buyer maker with $(g,b)=(7,1)$ and two permitted, take the eight-lot report, a near pair filled, a missed early sale and adverse news. The mass including both directions is $7/128$. The peak is 3328.875 and the loss is $2(9+3-8+1/4)+3/8=71/8$. Reducing the computed requirement by $1/32$ after allowing for 359 losses blocks the last order. The same test failed as required on all 506 trading plans, 169 at the early order and 337 at the last. Across all choices the maximum monthly requirement rises to 9342. These tests leave the committed profile capital at 73,728.
+
+**One confirmed interruption.** Suppose the second order can be withheld locally, the position then receives the authorized final disposal and further visits require successful reconciliation. Let $H',D'$ be the maxima including that event. A single possible interruption raises the requirement to
+$$
+\max(H'+359D,\ H+358D+D').
+$$
+The first term covers an interrupted final visit, the second a prior interruption. At the published Early buyer mixed with two permitted, $(H,D)=(3328.625,19/8)$ and $(H',D')=(3328.75,43/4)$. One possible miss requires 4189.625. Allowing the same failure every visit requires 7188. Even if it first occurs on the final visit, the ordinary 4181.25 can fall short by $1/8$. Including 2,416 additional omission histories increases monthly requirements in 205 settings if interruptions can recur. The maximum is 7906. These are funding stress calculations conditional on permission to continue after reconciliation.
+
 ### What if an unrelated H13 trade prints at the mark?
 
 A print at the mark can **reduce** the payment when the second pricing window would have been empty and **increase** it when the dealer traded in that window. The same event can eliminate the benefit of knowing how many contracts traded before the dealer entered.
