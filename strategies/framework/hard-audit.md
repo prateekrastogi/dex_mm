@@ -3721,6 +3721,118 @@ Give the [neighbours](../hard/H08-two-sided-quotes-against-one-adverse-joint-law
 
 **Settlement checks.** For each of the 159 menu rows across modes and markets, take each endpoint law, the independent sizes, both extremes and the halfway adverse assignment. Reweight [PairRound](profile.py) visits by the new conditional allocation mass divided by the original one. Recomputing signed principal, fees, messages, net close and news charge on 39,832 positive histories matched all 1,272 scores. At the physical mixture, 960 contact products and 360 double-fill contrasts matched the identification equations. Another 42 evaluations of original and repriced policies around the switches used 3,056 positive records across 80 row and law evaluations, counting reuse across parameter points.
 
+### When does remembering the first H09 exit change the order?
+
+Vary only the [second-lot retreat](environment.md#a-public-score-for-the-second-exit-lot) $h$ from 1 to 32 ticks on each market. Keep 4,096 tick-lots per dealer. Count dates locally in one stream, so dates 3 and 4 are the two funded opportunities. A record $2b+y$ contains the cue and the validated outcome. The comparisons use the [cash score after charging for news risk](../hard/H09-online-insurance-against-a-changing-exit-depth-predictor.md#price-the-whole-ticket) with a cap of two lots. Every submitted ticket pays the same fixed charge. Before that charge they scale with activity $x$. The [one-lot bound](metrics.md#which-forecasted-exit-cost-justifies-immediacy) is independent of $h$, so nobody withdraws for $5/8\le x\le7/8$.
+
+Give the [three rivals](../hard/H09-online-insurance-against-a-changing-exit-depth-predictor.md#11-neighbours-and-when-to-choose-it) the mixed menu and every public cue. Omit the first outcome and everything encoding it. This leaves 16 possible groups at date 3 and 64 at date 4. At each group choose the best ticket **after** pooling the expected scores of its two possible first outcomes. Both have positive conditional probability. Only public records determine tomorrow's opportunity. Once the third label is given, a third order based on the reduced information, its allocation, news and wallet changes provide no further evidence about the first outcome or the final label. Such records can only randomize a choice within a group. Thus the sum of the two separate maxima is attainable and optimal for the restricted dealer with operating credit.
+
+For mixed against mixed there is a short test. Plot the upper envelope of the ticket lines against $h\rho$. The value of the omitted outcome is strictly positive exactly when one of the switches $T$ lies strictly between the two values of $h\rho$ in some group. Otherwise a common maximizing ticket exists in every group. With a strict interior switch the pooled maximum must forgo a strictly better ticket on at least one branch. Enumerate prefixes by [their word probabilities](metrics.md#certifying-the-disposal-return-distribution). Eight of the 16 and 24 of the 64 groups have identical forecasts on both branches. The remaining open intervals between forecasts overlap to cover $(25/104,79/104)$ and $(589/2528,1939/2528)$ respectively. For interval $(l,u)$ take the union of $(T/u,T/l)$ over these switches.
+
+| Market | Mixed switches in ticks of expected retreat | Strict gain on date 3 | Strict gain on date 4 | Best whole $h$ over both dates | Gain per stream there at $x=3/4$ |
+|---|---|---|---|---:|---:|
+| Shallow retreat | $3949/1272,\ 1591/360$ | 5–18 | 5–18 | 9 | .081346348 |
+| Noisy disposal | $89413/25920$ | 5–14 | 5–14 | 7 | .050302169 |
+| Costly second lot | $84835/32016,\ 296861/54000$ | 4–22 | 4–23 | 11 | .092853030 |
+
+Over both dates mixed wins strictly in 44 of 96 settings. Returning the bit before date 4 cuts this to 43. At Costly second lot with $h=23$ all third orders take one. At date 4 only records 000 with cue 0 and 222 with cue 1 lead the informed desk to post two. Their total mass is $553/16384$. They forecast $589/2528$ against a pooled $25/104$. Their expected costs straddle the second switch. Keeping the bit earns $24841173/17179869184$ per stream at $x=3/4$.
+
+The full-history maker beats the restricted **mixed** menu over both dates only on Noisy disposal at 5–14 ticks, under either return rule. Taker never wins. Evaluate the maker and taker maxima separately on each refined group before subtracting the pooled mixed maximum. At 14 ticks and $x=3/4$, maker's two differences when the bit stays hidden are $5073615/4294967296$ and $-12940695/68719476736$. Their sum is positive. Returning the bit before date 4 leaves $4662855/17179869184$ overall. These comparisons price the information restriction. With equal information mixed can reproduce every maker opening and its passive reductions.
+
+The independent calculation summed the 256 hidden paths on each of 256 public words and priced 1,152 separate date scores. The shared implementation also verified 480 two-date policies across the grid, including both information restrictions, with 326,400 opening and 76,800 reduction checks. No maximum tied between distinct tickets on the whole-tick grid.
+
+#### How much history can the dispatcher discard?
+
+Distinguish the state needed to reproduce the **tickets** from the records required by the score, order journal and margin checks. Given $t$ settled records $w$, let $A(w)$ be the pair of current tickets for cues zero and one, both silent if $t<2$. Make $L_4$ constant. Work backwards with
+$$
+L_t(w)=(A(w),L_{t+1}(w0),L_{t+1}(w1),L_{t+1}(w2),L_{t+1}(w3)).
+$$
+Two equal tuples prescribe the same action now and after every continuation. A difference either changes a current ticket or gives a child where the test repeats. Every distinguishing suffix has positive probability. Thus the number of distinct tuples is the least number of states possible **at that date**. Once the cue $b$ has arrived and the ticket is sent, only the two children for records $2b$ and $2b+1$ matter for later tickets.
+
+Of 288 two-lot maps, 177 have constant choices on both dates, 104 need more states at $t=2$ than the current ticket pair reveals, and seven adapt without that extra requirement. For Shallow mixed at eight ticks there are nine current pairs, fifteen necessary states and sixteen different pairs of children while the third outcome is outstanding. Retaining the issued ticket with the children requires 26 distinct combinations. To reproduce both possible **forecasts** exactly one needs all 4, 16 and 64 prefixes after one, two and three validations. The check matched 184,320 funded decisions and 11,520 observation-only decisions.
+
+* Prefixes 01 and 11 agree for either current cue. Append record 0 and give cue 0. The forecasts are $1261/3872$ and $373/800$. The first dealer takes two and the second posts two at code 2.
+* Even the precise forecast for the observed cue can be insufficient. After 00 or 10 with cue 1 it is $1/2$. Append record 2 and give cue 0. Now $127/416$ and $511/1184$ induce the same split between immediate and passive execution.
+
+In both examples price the last decision again, granting the entire third record and final cue. Group by the retained statistic and maximize the weighted sum of ticket scores within each group. Compared with complete recall, retaining the previous **pair** of tickets costs $2316465/1073741824$ in expected score per stream. Retaining only the forecast for the previous cue costs $239760225/4294967296$. Retaining only the chosen ticket costs $249033465/4294967296$. These are at $x=3/4$. Direct fill sums at $5/8,6/8,7/8$ confirmed the same proportional scaling.
+
+### Can H09 lose less often when the second buyer pays less?
+
+Take $x=3/4$. Couple two adjacent whole-tick retreats using the same cues, labels, fills and news. With unchanged openings each realized expensive second lot costs one extra tick-lot. Strict loss cannot become less likely. With repricing, the **mean** still never increases here, but the probability of loss can move in either direction.
+
+To see the mean result, use the [ticket lines](../hard/H09-online-insurance-against-a-changing-exit-depth-predictor.md#price-the-whole-ticket). The maximum of nonincreasing scores is nonincreasing. Let $p_{\rm hit}(i)$ denote contact probability at code $i$. To obtain expected cash add back $\eta v^2p_{\rm hit}(i)s_n$. Over the 160 funded histories per setting the only switches as $h$ increases are
+$$
+ (2,2)\to(2,1),\quad (2,2)\to(0,1),\quad
+ (0,2)\to(0,1),\quad (0,2)\to(2,2).
+$$
+There are 480, 480, 386 and 320 such changes respectively, counting each history once at a switch. All reduce the amount added back since $13p_{\rm hit}(2)/4>p_{\rm hit}(0)>p_{\rm hit}(2)$ on each market. The word probabilities are unchanged. This proof depends on the actual switches. It does not assume that optimizing a risk-adjusted score maximizes cash.
+
+At cap one all 279 one-tick changes leave the cash law unchanged. At cap two mean cash falls in 148 of 279 steps and stays fixed in 131. Hourly standard deviation falls in 128 and rises in 20. In 110 steps the opening map changes. Repricing improves the score in all 110 relative to keeping the old map at the new price. It reduces hourly loss probability in 104 of these comparisons. In 30 of the 104, the extra disposal cost still leaves the dealer losing more often than at the original price.
+
+**Noisy disposal mixed, four to five ticks.** Thirty histories change from a passive order for two at code 2 to immediate execution for one. Their expected frequency is $3693/4096$ per hour. Modify only these histories. Cash, standard deviation and score are hourly tick-lots.
+
+| Retreat and order for those histories | Cash mean | SD | Score | Strict loss probability |
+|---|---:|---:|---:|---:|
+| 4, post two | 9.279549 | 12.950173 | 7.396638 | .442534667 |
+| 5, retain post for two | 8.723366 | 12.853495 | 6.840455 | .442671697 |
+| 5, post one | 8.481572 | 11.995709 | 6.892486 | .442056131 |
+| 5, take two | 8.107103 | 13.664005 | 5.843792 | .400111623 |
+| 5, take one | 8.599508 | 12.165516 | 6.893376 | .374950527 |
+
+Reducing size first barely moves loss frequency. Moving the remaining unit to the touch then cuts it substantially while **raising** SD. The reoptimized daily loss probability rises from .0000309108 to .0000473948. At five ticks maker loses more often after one and three hours than mixed, but less often after a day at .0000365519. The average daily gain on the worst five percent of outcomes is 88.73956 for maker and 89.40285 for mixed. A higher signed tail mean is better.
+
+Across all two-lot increments the comparison with the **original** retreat gives these counts. Use zero as a nonloss and split a quantile atom when only part belongs to the worst five percent.
+
+| Hours | Loss probability falls | Unchanged | Rises | Falls while the lower tail mean deteriorates |
+|---:|---:|---:|---:|---:|
+| 1 | 74 | 148 | 57 | 28 |
+| 3 | 55 | 141 | 83 | 8 |
+| 24 | 52 | 133 | 94 | 20 |
+
+**Choice of mode.** On Noisy disposal with cap two, taker minimizes hourly loss at 1–4 ticks and mixed at 5–32. After three hours maker and mixed tie through 4, mixed leads at 5–11 and maker from 12. After a day maker and mixed tie through 4 and maker leads thereafter. On Costly second lot taker minimizes daily loss at 15–23 ticks and mixed everywhere else. Mixed has the best daily lower tail mean throughout that market. Compare these operating-credit distributions with the service guarantees below.
+
+#### Which withdrawals can occur together?
+
+Use the [four chronological maxima](metrics.md#when-can-the-disposal-account-stop) to compute the maximum required opening balance $H$ and worst completed loss $D$ in one hour. Before rounding, a guarantee of $N$ hours requires $H+(N-1)D$. For each of the 576 plans there is a path attaining $H$ at the first reduction of global date 8. The realized requirement can be lower. Round $H$ up to the next eighth to admit an hour. Checking 35,708 ordered pairs of attainable stream sequences recovered the same requirements. At caps one and two respectively, 288 and 276 of 288 guarantee a full day on 4,096. The corresponding counts at 720 hours are 224 and 114. Taking separate worst outcomes on the two funded dates overstates both $H$ and $D$ in 57 two-lot cases. In 45 it would incorrectly reject a full day.
+
+For Shallow maker the second lot requires $\rho<47/(8h)$. For both paid dates to incur a second-lot retreat, the third label must be one. The minimum of $\max(\rho_3,\rho_4)$ over such words is $8203/22400$, attained on 0213 with $\rho_3=175/512$. Enumerate the 128 words using the conditional probability of label one from each prefix and the next cue. This minimum lies below $47/128$ and above $47/136$.
+
+* At 16 ticks both dates can lose 10.875 each. The mass of public words permitting both expensive second lots is $8203/2097152$ per stream, before contact and news draws. Here $H=3305.925$ and $D=43.5$. A day needs 4306.425 before rounding. The account guarantees 19 hours.
+* At 17 ticks either date can lose 11.875. If one does, the other can lose at most .125. Now $H=3285.425$ and $D=24$. A day needs 3837.425, and the account guarantees 34 hours. Keeping the 16-tick tickets instead gives $H=3308.925$, $D=47.5$ and 17 hours.
+
+The single-hour admission thresholds in these two cases are 3306 and 3285.5. The full-day guarantee holds at 1–13, 17–22 and 26–32 ticks in this example. Assuming operating credit even for paths requiring more than 4,096, the change from 16 to 17 **increases** daily loss probability from $3.040\cdot10^{-9}$ to $5.101\cdot10^{-9}$. Over all markets and modes at cap two there are 22 increases in the number of guaranteed hours. Thirteen retain some two-lot openings.
+
+#### How often would the disposal account stop before the day ends?
+
+In the twelve remaining cases compute two first-stop probabilities. The operating rule declines a new hour whenever the balance does not cover the largest possible prefix requirement. For a diagnostic, remove this advance check and count the first reservation the actual path could not meet. The second calculation describes exposure to a failed instruction. It does not authorize risking an unfunded reduction.
+
+Use eighths throughout this calculation. Round required amounts **up** and keep the realized gains signed. Write $r_*$ for the largest hourly requirement and $d$ for the worst hourly loss in these units. For each pair of public words interleave the funded visits. Combine gain and requirement pairs by
+$$
+(g,r)\circ(g',r')=(g+g',\max(r,r'-g)).
+$$
+This adjusts the second balance for the first payment. Rounding commutes with shifting by an integer gain. Mix the results over the words to obtain $p(g,r)$. Replacing $r$ by $r_*$ on every atom implements the advance check. After $t$ successful hours an account at balance $b$ has excess $e=b-8(4096)+td$ over the worst path. Its next excess is $e+g+d\ge e$. If $e\ge r_*+23d-8(4096)$ it can complete the day even on the worst continuation. Drop this mass from the calculation.
+
+Start at excess zero. At each hour send the weight of every remaining state times $p(g,r)$ to first refusal when $b<r$, or to the new excess otherwise. For a reverse check let $V_j(b)$ be the chance of refusal over the next $j$ hours. With $V_0=0$ use
+$$
+V_j(b)=\sum_{g,r}p(g,r)\big(\mathbf1_{r>b}+\mathbf1_{r\le b}V_{j-1}(b+g)\big).
+$$
+For the advance check a second construction sums two independent stream gains at each hour and applies the fixed threshold only before the first stream. The forward and backward probabilities agreed exactly in all twelve cases for each rule. The other 564 have zero probability for either rule by the support test.
+
+| Market and mode | $h$ | Guaranteed hours | Decline before opening an hour | Actual reservation failure without the check |
+|---|---:|---:|---:|---:|
+| Shallow retreat maker | 16 | 19 | $2.26568\cdot10^{-128}$ | $9.11881\cdot10^{-136}$ |
+| Shallow retreat maker | 24 | 22 | $7.92316\cdot10^{-99}$ | $5.45900\cdot10^{-103}$ |
+| Shallow retreat maker | 25 | 21 | $1.06048\cdot10^{-120}$ | $2.26612\cdot10^{-126}$ |
+| Noisy disposal mixed | 14 | 23 | $6.09451\cdot10^{-128}$ | $1.12966\cdot10^{-133}$ |
+
+The earliest possible refusal is hour 20, while both largest probabilities occur at 24 ticks on Shallow maker. Raising that retreat to 25 reduces the guarantee by another hour yet cuts the decline probability by a factor above $7\cdot10^{21}$. The per-stream chance of the worst loss falls from .00362540 to .00071441. These small probabilities depend on the entire assumed support and independence across hours.
+
+**Numerical checks.** For all 576 plans the reconstructed one-hour cash law matched every one of 27,967 positive gain atoms counted across plans. The joint calculation also matched 22,436 single-stream gain and mark atoms. Raise the [integer stream polynomial](metrics.md#certifying-the-disposal-return-distribution) to powers 2, 6 and 48. Packing coefficients with base strictly above the total numerator mass after powering prevents carries. Checking mass and the first two moments after unpacking gives 1,728 laws, 459 distinct combinations of stream cash law and horizon. Against the shared calculator all 8,640 quantiles agreed. Maximum relative loss error was below $5.81\cdot10^{-14}$ and maximum absolute lower tail mean error below $1.36\cdot10^{-10}$ tick-lots.
+
+For one hour start at par. For three hours start from the largest old positive displacement $s$. If $M(u,v)$ is the single-stream transform of cash and the final displacement, the joint transform at $t$ hours is $e^{-vs}M(u,0)^{2t-1}M(u,v)$ since only the last mark survives. Check mean cash, eight cash tilts $\pm\{1,2,3,4\}/1536$, all four pairs $(\pm.002,\pm.015)$ and strict loss after one hour. The largest absolute discrepancy for the mean or transform before simulation was below $2.54\cdot10^{-14}$.
+
+Use 131,072 paths and seed $86400000+4j+2k$, with zero-based $j$ in market, cap, maker/taker/mixed and increasing retreat order, $k=0,1$ for one and three hours. Of 1,152 trials nine had a first miss, 34 individual comparisons in total. Repeat those trials at the next seed with 524,288 paths. All 15,552 comparisons passed, the largest accepted difference below 2.954 standard errors and the largest on a repeat below 2.625.
+
 ### What if H09 loses a validation during a reduction?
 
 The [public validation](environment.md#a-public-score-for-the-second-exit-lot) for window $k$ is due at second 480 from its start. This is second 120 of window $k+1$. Any first reduction has resolved by 114, but its second image has yet to arrive. A stop applied indiscriminately at this instant can prevent a required sale or cover.
