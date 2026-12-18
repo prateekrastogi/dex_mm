@@ -6731,6 +6731,154 @@ On 221 valid tickets move each reservation by a sixteenth of a tick in either di
 
 H19 passed 313,648 timed decisions with a maximum of 0.235 ms rounded up, 389 formula comparisons and 864 fixed-start comparisons. The largest discrepancy was below 1.420 standard errors. Both generated sections reproduced without a change.
 
+### When does a better second price make H20 give up income?
+
+Vary the [second concession](../hard/H20-absorbing-sales-triggered-by-gross-turnover.md#4-policy) $j=1,\ldots,16$. At fixed instructions, a one-tick increase adds exactly $K$ to cash. The first bid may change even though the public transfer count, the first seller and the first book have the same law. To distinguish the value of improved terms from the dealer’s response, settle the old quantities and price distances at the **new** second price, then settle the new plan there too.
+
+Across three schedules, two inventory limits and three modes, 109 of the 270 adjacent price comparisons change some entry in the complete decision table. Only 74 change the orders on a reachable path. All 74 raise mean and expected second purchases compared with the previous price. Against retaining the old orders at the new price, all 74 raise expected second purchases and reduce the exponential loss. Exactly 37 lower both mean and variance and 37 raise both.
+
+**A more expensive opening.** On Balanced transfers mixed with two shares, for $10\le j\le13$ buy two at distance $i$ with probability $p_i=r^i$. After an opening miss, skip disposal. At the fixing at second 2040, take one if $B=1$ and otherwise do nothing. After an opening fill sell two by IOC at the disposal appointment and take $1+B$ at the last fixing. Conditional on a miss the expected gain is $j/2-15/8$. Conditional on a fill it is $3j/2+2i-31/8$. Only a miss with no transfers loses money, by the opening ticket. Thus
+$$
+ E[Y]=j/2-15/8+p_i(j+2i-2),\quad
+ \Pr(Y<0)=(1-p_i)/2,\quad
+ E[K]=E[q]=1/2+p_i,\quad E[D]=5/2-p_i.
+$$
+Use $x=(127/128)^{8j}$, $H_n=[\ell(3n)+\ell(-3n)]/2$. After removing the opening ticket and any initial purchase, the conditional factors are
+$$
+ W_0=[1+\ell(-2c-2f-3)H_1 x]/2,\qquad
+ W_2=[\ell(-3c-2d-2f-1)H_1 x+\ell(-3c-2d-4f-4)H_2 x^2]/2.
+$$
+Here $W_0$ averages silence and a single late purchase. In $W_2$ the sale and the last bid both use tickets, as does the closing sale. The complete factor is
+$$
+ L_i=\ell(-c)[(1-p_i)W_0+p_i\ell(2(g+i-2f))W_2].
+$$
+The minimum changes from $i=2$ to one at $j\simeq10.37864313$ and from one to zero at $12.36999580$. Smaller distance wins equality. Every continuation stays fixed throughout this comparison. The third choice trails by .01355241 and .01001542 respectively at the two switches. At 11 the new order gives up .374222 of mean, cuts variance by 14.80767 and reduces loss probability by .053215. At 13 the corresponding changes are $-.425781,-15.66130,-.060547$. Holding these continuations fixed, the two pairs of means would tie at $450/31$ and $512/31$. The latter exceeds the 16-tick limit.
+
+**An increased chance of loss.** On Deep passive reach mixed with cap two at six and seven, the dealer keeps the far opening for two. When both are acquired without the transfer pair, change the disposal from far to near. With transfers change it from near to immediate. After selling both with transfers, change the far second bid from one to two. The new two-share intake followed by bad news loses $1.5$ with probability $ur^4/2$. Fewer missed disposals remove probability $r^2[(1-u)(r-r^2)+u(1-r)]/2$ from losses. Net loss probability rises by .11939249 to .26194391. Expected sector pressure falls from 1.58023 to 1.52813 while the dealer’s expected stock at the news rises from .91131 to 1.14388.
+
+**Checking every price.** Count the powers of $x$ in the exponential loss factor of the last bid at each reachable or hypothetical node. Each ticket has degree at most two since $K\le2$. Split at the last bid’s optimal changes, then compare disposal polynomials on each resulting interval, then openings. A fixed earlier action multiplies by factors independent of $j$ and averages over its uncertain outcomes, preserving the degree. Use integer discriminants and adjacent multiples of $2^{-165}$ bracketing their square roots to separate unequal irrational roots. Of 5,839 pair tests there were 540 intersections interior to the corresponding pieces. The 18 settings gave 183 changes to the full table and 201 pieces. At 97 changes the orders on the support change. Of these 15 have irrational roots in $x$. The tie rule chooses the lower-$j$ side 36 times and the other side 61 times. No isolated policy is required. At actual whole ticks the calculator agreed on 1,152 opening scores, 3,296 intermediate scores and 6,336 last scores. None tied at the optimum.
+
+### Can H20 afford the ticket that releases the cash?
+
+Before sending any order, take the **signed** cumulative debit of the visit. Add the new ticket and all fees on the requested quantity, and for a purchase add the maximum principal. Never subtract sale proceeds until ownership has changed. Let $H$ be the largest of these requirements and zero over reachable decisions, $D_-$ the largest of zero and the negative of settled hourly gain. A balance $H+719D_-$ suffices. With a possible loss, repeat its worst history 719 times before encountering the maximum requirement. With no possible loss the first visit already requires $H$.
+
+In 288 settings, 20 stay silent. The maximum occurs only at disposal in 75, only at final restoration in 161 and at both in 32. The highest required reserve is 29,950. A settled sale can leave a credit. Ignoring the ability to reuse its principal through the close increases the requirement in 232 settings, by up to $131013/8$. Checking 5,267 dated views and 2,959 orders identified 750 maximum reservations, each unfunded by reducing the initial balance by one eighth. The external reserve test keeps the standard dispatcher’s order selection unchanged.
+
+On Deep passive reach mixed, cap two, after buying two and seeing no transfers, compare selling both immediately with posting one tick higher. Put $U_j=W_3(2,0,2)$ and $G=W_3(2,0,0)$ using the [last decision](../hard/H20-absorbing-sales-triggered-by-gross-turnover.md#4-policy). The two loss factors, apart from the common disposal ticket, are $\ell(-2)U_j$ and $rU_j+(1-r)G$. They are the best two at eight and nine. Sell immediately if
+$$
+ U_j\le(1-r)G/(\ell(-2)-r)\simeq.69747521.
+$$
+Here $G=2.21325155$, $U_8=.72147754$ and $U_9=.68490942$. At eight a failed posted sale and negative news can cost $135/8$. At nine the worst case instead misses the opening, sees transfers and buys one late at 8181 to sell at 8180. Two fees and three tickets bring the loss to $13/8$. The 720-hour requirement falls from 28,512 to $140377/8$.
+
+**A one-visit constraint.** At eight, recompute the optimum for a smaller balance, rejecting any order with even one reachable unfunded successor. A full opening consumes $131027/8$. With $131031/8$ initially, a missed passive sale leaves the three eighths required to close both shares. With one eighth less, that sale can be sent but a miss would strand the close. Choose the immediate sale. Remove a further eighth and the opening falls to one share. The respective loss factors are .62135000, .62320550 and .70936408. A system that tests only the next debit would miss the middle change.
+
+### Does the previous transfer report change the first H20 purchase?
+
+Stress the renewal assumption using the [retain or redraw rule](#what-if-h16-opens-at-the-previous-spread) on transfer reports. With probability $\rho$ repeat the previous value of $B$, otherwise draw a fresh indicator with probability $u$. Only the report persists. Every purchase still faces new customer orders, reaches and news. Begin with no prior report and the original marginal $u$. After observing $b$ in a completed hour use $p_b=\rho b+(1-\rho)u$ for the next probability. Averaging over the stationary report gives $u$ again. The baseline profiles keep independent hours.
+
+For opening ticket $o$ let $C_b(o)$ be the conditional exponential loss, given current transfers $b$, using the best subsequent disposal and second bid. These actions are already chosen after $b$ becomes known. Since their future multiplier is positive and independent of them, keep the original continuation tables. Set $V_0(0)=V_0(1)=1$. With $n$ visits remaining and previous report $b$ minimize
+$$
+ V_n(b)=\min_o\{(1-p_b)C_0(o)V_{n-1}(0)+p_bC_1(o)V_{n-1}(1)\}.
+$$
+Use $u$ in place of $p_b$ for the first visit only. Conditioning on the next report and multiplying the paid loss factors proves the recursion. The opening depends on the ratio $z=V_{n-1}(1)/V_{n-1}(0)$. Replacing it by one at every date solves just the current hour. The published independence policy also fixes the prior at $u$ every time.
+
+**Why the first order disappears.** Use Balanced transfers taker with cap one, $j=5$ and $\rho=15/16$. After a zero report buy immediately next hour, after a one refrain from the initial purchase. These two conditional decisions hold for every remaining horizon through 720. At the first visit the report is unknown. The paid gains conditional on the current report are below, in eighths. Each pair of gains has equal sign probabilities.
+
+| Opening | $B=0$ | $B=1$ | $C_0$ | $C_1$ |
+|---|---|---|---:|---:|
+| Silent | 0 | $-20,28$ | 1 | .986334324 |
+| Buy one | $-16,32$ | $-24,24$ | .955870705 | 1.017768819 |
+
+After silence the dealer can still take the second sale when transfers occur. Buying now wins when $z<(1-.955870705)/(1.017768819-.986334324)$, using unrounded factors for the cutoff 1.403849348. The ratio is 1.400183621 with 21 visits remaining and 1.410710835 with 22. Open with one through 21 hours. From 22 through 720 wait for the next sale.
+
+| Policy on 24 visits | Mean cash | Strict loss probability | Exponential loss |
+|---|---:|---:|---:|
+| Original independent-hour orders | 12 | .22326498 | .85374497 |
+| Use the latest report and optimize one hour | 17.2109375 | .13900357 | .54007676 |
+| Optimize all 24 | 16.9609375 | .11569768 | .53989376 |
+
+To reproduce these comparisons start with all probability on zero cash and no preceding report. At each visit send mass at cash $y$ to $(B,y+Y)$ with weight given by the report transition and the chosen row’s conditional cash probabilities. The horizon optimizer reduces daily loss probability despite lower mean. At 44 hours the mean remains a quarter tick-lot lower, 31.4921875 against 31.7421875, but the ranking by strict loss probability reverses. The horizon optimizer has slightly **higher** probability of a cash loss than the one-hour optimizer, .066321 against .066064, and lower exponential loss, .326832 against .327340.
+
+**Two switches with the same initial information.** Use the same schedule, cap and persistence in mixed mode at $j=12$. As the first horizon grows, post two ticks back for 1 visit, one tick back for 2–43, and take immediately for 44–720. All orders are for one. The first two lines cross at $z=.966766196$ and the second and third at $.607196802$. At 43 and 44 visits the ratios are $.607642059$ and $.606725619$. Once the preceding report is known, always take after zero and post two ticks back after one. Optimizing one hour at a time raises the 720-visit loss factor by 1.0113% relative to the horizon optimum. This is a relative change in a small positive factor.
+
+**Verification.** Bind each opening to the original subsequent orders. Split 11,518 calculator histories by $B$ and divide by its probability. All 1,152 pairs of conditional factors, recombined at $u$, matched the opening scores. For every one of 288 settings use $\rho=1/4,1/2,3/4,15/16$. In 130 of the resulting 1,152 cases at least one prior report changes the one-hour order relative to independence. Extending the horizon changes a report-conditioned order in 18 cases and the first order without a report in 26.
+
+For each probability $p$ enclose the coefficients $(1-p)C_0,pC_1$ and the current ratio between outward integer multiples of $2^{-144}$. Nonnegativity gives lower and upper values of each affine line on the ratio interval. Require the winning upper value strictly below every competing lower value. On that interval the new ratio is a quotient of two positive affine functions. Its derivative has constant sign since the linear terms cancel in the numerator. Evaluate both endpoints, using the same argument for both functions, then divide outwards. The widest enclosure was $228\cdot2^{-144}$. Independently clear the common denominator across both transition rows and the initial prior. Accumulate integer products without rounding through at least three visits and one beyond each last switch, and all 720 for both examples. All 5,026 sets of three decisions agreed.
+
+### Can a preview of the buyer replace H20’s transfer report?
+
+Keep the [common-sale comparison](metrics.md#how-much-does-distinguishing-a-transfer-from-a-sale-buy). The mixed rival knows its intake but cannot observe $B$ at disposal. It pays the same charges, may sell without the guard, and sees the full record for the last bid. Give it a free hypothetical binary report on the end buyer’s price tolerance $T=0,1,2$ with masses $h=(1-r,r-r^2,r^2)$. The rival can choose what the bit measures. It is independently flipped with probability $\epsilon\le1/2$. It never reports transfers.
+
+For a fixed opening and two possible sales $A,D$, let $C_A(t)$ be the complete loss given $T=t$, using the optimal last bids. Include the opening miss, which leaves nothing to sell. Average over transfers, reaches and news. Reporting the cheaper sale for each $t$ gives loss $l+\epsilon s$ with
+$$
+ l=\sum_t h_t\min(C_A(t),C_D(t)),\qquad
+ s=\sum_t h_t\lvert C_A(t)-C_D(t)\rvert.
+$$
+The opposite message increases conditional cost by $1-2\epsilon$ times the absolute difference. Include repeated actions. There are $1+3(10)+3(28)=115$ choices of opening and unordered response pair. For H20 loss $L$, the rival can improve on it when some line is below $L$. If the best uninformed response is strictly worse, H20 wins above the maximum of $(L-l)/s$ over $s>0$. Constant lines then lie strictly above $L$.
+
+| Schedule | Second prices $j$ | Critical errors in that order |
+|---|---|---|
+| Deep passive reach | 5–8 | .483359, .487839, .476309, .473443 |
+| Balanced transfers | 3–8 | .453702, .443161, .427166, .419839, .416523, .410196 |
+
+At the other prices on these two schedules a sufficiently noisy report still permits a tie. At $j=5$ on Balanced transfers H20 gives .668070387192 and the best common sale gives .674077675368. The critical line is $.599235310540+.161143542051\epsilon$. Open far for two. After a fill sell both far on a report of tolerance two, immediately otherwise.
+
+**Uniform guarantee.** On the Balanced transfers §11 box at five the sharp error for weak preference throughout is about .436626384689. Compute it as $(L-l)/s$ at $r=227/256,u=3/4$ for that same pair. To prove sufficiency, expand reach into six separate pass probabilities, two for each of the three customer appointments. For disposal probabilities $p,q$ the tolerance masses become $1-p,p(1-q),pq$. At each of 128 vertices verify H20, reoptimize the last bids and let each rival pair choose its best encoder there. Fix the §11 H20 plan and the rival’s opening, two responses, bit rule and all later bids. The rival’s excess loss over H20 is separately affine in the probabilities. Optimizing the rival’s bit rule and later bids at a corner can only lower this gap there.
+
+For a fixed pair and transfer endpoint, average these lower bounds over the corners with $k$ high probabilities. At common reach, weight group $k$ by $\binom6k z^k(1-z)^{6-k}$ with $z=(256r-223)/4$. Only after averaging may the pair be minimized. The smallest averages across pairs are below, in millionths of the loss factor.
+
+| $u$ | 0 high | 1 | 2 | 3 | 4 | 5 | 6 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| $1/4$ | 549.286 | 804.744 | 748.310 | 691.921 | 635.602 | 579.380 | 523.284 |
+| $3/4$ | 349.235 | 300.144 | 251.253 | 202.588 | 154.178 | 106.049 | 0 |
+
+The weights are nonnegative and sum to one. Linear interpolation in $u$ completes the bound. Above the cutoff the strictly positive uninformed gap and nonnegative slopes give strict preference. Minimizing separately at each corner before grouping would give negative lower bounds that do not settle the comparison for four and five high probabilities at $u=3/4$. If all six pass probabilities actually vary independently, the required error rises to .452895233260.
+
+**Who can sell?** On Costly disposal the unguarded rival wins at all sixteen prices without any report. At twelve the factors are .32090217 for that rival and .55284460 for H20. Requiring the rival’s sale to pass the guard for every compatible $B$ reverses the conclusion. With $B=0$ the largest possible left side is $n[2(2+0)-6+2]=0<1/8$. Even perfect buyer information cannot authorize a positive order. The rival then opens immediately for two at prices 1–12 and one at 13–16. Its factor is .70000717 at twelve. H20 wins throughout, by at least .05824844.
+
+For the 48 original comparisons, 1,680 plans gave 18,426 paid histories. Split a history by compatible tolerance values in proportion to their probabilities given its sale receipt. The original loss returns on summing the pieces. The box calculation checked 4,480 replays with 61,952 reweighted histories. The matched-guard comparison added 112 plans and 742 histories.
+
+### Which H20 prices make breaking even matter?
+
+Keep the original independent hours. For each of the three markets, two caps and sixteen second concessions, compare the modes with positive variance. In 76 of these settings all three trade. In 20 only two trade. Count a change in the best mode only when the two sets of winners are disjoint.
+
+| Two criteria on the same orders | Changes among 96 settings |
+|---|---:|
+| Minimum hourly exponential loss and maximum Sharpe | 23 |
+| Maximum Sharpe and minimum daily probability of loss | 16 |
+| Minimum probability of loss after one hour and one day | 32 |
+| Minimum probability of loss after one day and one month | 0 |
+| Minimum daily probability of loss and best signed daily shortfall | 42 |
+| Best signed shortfall after one day and one month | 12 |
+
+Two settings change the choice if a flat result counts as failure. Both have a one-share cap. On Balanced transfers at $j=8$ the taker buys, sells and buys again every time. The last move gives four equally likely net gains in eighths of a tick-lot, $0,8,48,56$. Indeed the first purchase and sale cancel before charges. The second purchase contributes eight ticks. Four fees and four tickets consume one tick and the closing buyer takes one. With $R=1$, pressure is $2+B$. Hence gain in ticks is $4-B+3\xi$. No sum can be negative. The chance of exactly zero after $h$ visits is $4^{-h}$.
+
+The mixed dealer can miss both purchases and lose two tickets. Its chance of losing after a day is about $8.504\cdot10^{-19}$, so taker wins under strict loss. Adding the probability of breaking even gives about $8.642\cdot10^{-19}$ for mixed versus $3.553\cdot10^{-15}$ for taker. Maker exceeds $4\cdot10^{-11}$ under the inclusive test. Mixed wins that test. At 720 hours the inclusive values for mixed and taker are about $1.109\cdot10^{-517}$ and $3.287\cdot10^{-434}$. Rounding both to machine zero hides the ranking.
+
+On Deep passive reach at $j=14$ the taker instead earns $0,8,144,152$ eighths with respective probabilities $3/16,5/16,3/16,5/16$. Its probability of a flat result is $(3/16)^h$. Again taker minimizes strict loss and mixed minimizes the chance of failing to earn a positive amount at both horizons. The ranking by [signed shortfall](metrics.md#finite-horizon-distribution-inventory-and-convexity) also changes over time here. On a day mixed beats maker by about 190.713 against 187.906 tick-lots in the worst five percent. Over a month maker beats mixed by 8,135.477 against 8,077.063.
+
+**Distribution check.** The 288 plans give 214 distinct joint laws of cash and closing price movement, with 213 cash marginals. For each joint law start with the cash probabilities at their actual signed eighths. Shift by the smallest exponent and divide the powers by the lattice spacing. Clear the common denominator. With hourly polynomial $A(x)$ and $P(x)=A(x)^h$, equating coefficients in $A P'=h A' P$ gives
+$$
+ P_0=A_0^h,\qquad jA_0P_j=\sum_{0<k\le j}((h+1)k-j)A_kP_{j-k}.
+$$
+Here $j$ indexes coefficients. Restore the location shift $h$ times, apply the spacing once and divide by the denominator raised to $h$. At 1, 4, 24 and 720 hours every division was integral, masses were nonnegative and total mass, mean and variance agreed exactly. The [calculator](metrics.md#verifying-the-participation-return-distribution) matched all 4,280 quantiles. Signed shortfall differed by less than $9.122\cdot10^{-14}$ of capital. Of 214 monthly calculations 30 had zero strict loss probability and 53 had a positive probability below the floating-point range. The smallest positive probability had base-ten logarithm about $-845.52417$. Absolute errors of the natural logarithms stayed below $4.55\cdot10^{-13}$.
+
+**Independent starts.** Take one hour from the par mark and four hours from the lowest possible previous mark. For initial displacement $x$, final displacement $X$ from par and one-hour gain $Y$, independence across hours gives the joint transform
+$$
+ e^{-b x}\big(E e^{aY}\big)^{h-1}E e^{aY+bX}.
+$$
+Use cash tilts $\pm(1,2,3,4)/1024$ separately and all four combinations $a=\pm.002,b=\pm.012$ jointly. Include the mean at both starts and strict loss at one hour. For joint law number $i$ use the zero-based index of its first occurrence in market, cap, mode and price order, with prices changing fastest and markets in [§2 order](../hard/H20-absorbing-sales-triggered-by-gross-turnover.md#2-environment-and-assumptions). Seeds are $95000000+4i$ and two higher. At four hours on Deep passive reach mixed, cap one, $j=14$, seed 95000182 gave discrepancies of 3.2134 and −3.1965 standard errors on the opposite-sign joint tilts. Repeat the whole trial with the next seed and 524,288 paths instead of 131,072. All 5,778 accepted comparisons were within 2.952 standard errors. Total paths including the original trial were 56,623,104.
+
+### Which H20 forecast changes can admit a losing purchase?
+
+For each plan vary one of reach slope, news standard deviation or adverse pressure per lot by 50% in either direction. Use the [forecast policy](../hard/H20-absorbing-sales-triggered-by-gross-turnover.md#10-limits-and-failure-modes) to choose orders and the original physical distribution to settle them. Of 1,728 changes, 812 alter the decision table and 702 alter an instruction at a reached state. The check covered 64,640 action comparisons and 17,658 paid histories.
+
+Only one plan earns negative mean. On Balanced transfers taker at $j=4$ with cap one, halving the adverse response replaces silence with three immediate instructions and the compulsory close. Substitute four for eight in the one-share calculation above. Actual gain is $-B+3\xi$, averaging $-1/2$. The forecast instead prices the pressure at half of $2+B$, adding $5/4$ to expected gain. The actual expected exponential loss is 1.050722.
+
+In ten cases the expected loss factor exceeds one, including the negative-mean case. Six follow a low volatility estimate and four a low adverse estimate. A positive mean can still expose the desk to more risk than it accepts. For example, on Deep passive reach taker at $j=6$ with cap one, the low volatility estimate induces gains $-7,11,-8,10$ with masses $5/16,5/16,3/16,3/16$. Their mean is $13/8$ but their loss factor is 1.051411. The correctly informed order is silence.
+
+Seventy forecasts improve the achieved exponential loss on paper. Every one is a high adverse estimate on Costly disposal. In all seventy the policy uses at least one sale that fails the [physical sale guard](../hard/H20-absorbing-sales-triggered-by-gross-turnover.md#4-policy). The better score comes with different trading permissions. It cannot establish that estimating the pressure incorrectly improves the choice within the original feasible set.
+
 ### What if a settled sale misses the H20 volume fixing?
 
 On Balanced transfers a two-share sale to the end buyer can clear the dealer sector's entire overhang. In the original [participation schedule](environment.md#a-seller-responding-to-gross-volume), that sale always releases another share. Suppose instead that the dealer receives cash and gives up stock as before, while the seller counts the sale only if its public print reaches the final fixing. Announce the counted quantity at 2040 with no subsequent adjustment. This stress changes neither the dealer's actual sale nor the customer's earlier commitment. A [missing disposal instruction](metrics.md#what-if-the-disposal-instruction-never-leaves) changes both the cash and the shares.
