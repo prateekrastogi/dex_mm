@@ -5922,6 +5922,165 @@ For the horizon comparison, combine all paths of each policy by $j=8Y$. Choose a
 
 The full H16 repeat on the same code passed 461,680 timed decisions including the four additional restoration inputs. The maximum elapsed time was 2.419 ms rounded up. The check reproduced both generated tables and passed 340 formula comparisons and 864 fixed-start comparisons. The largest discrepancy was below 2.503 standard errors. The earlier late sale remains in the timing record.
 
+### When does a better second customer make H17 earn less?
+
+Vary the later concession $b$ from one to sixteen ticks on each [open interest schedule](environment.md#initial-margin-after-a-change-in-open-interest), holding the first customer and other inputs fixed. Reliable later income can make it worthwhile to decline the first trade. On Volatile close maker at the two-lot cap, a change from ten to eleven raises the objective but lowers expected gain. Only the dealer that observes ten initial contracts changes its opening.
+
+Given a first receipt, relative direction $e$ and refreshed account, retain the feasible tickets in the [H17 policy](../hard/H17-reserving-initial-margin-for-changes-in-open-interest.md#4-policy). A second fill adds $b$ to cash independently of level. The dealer must reserve before the trade, so the later concession cannot authorize its own use. With an entire policy fixed, gain has form $Y=Y_0+bk$ for second receipt $k$. The score has slope $E[k]$ because the news exposure is fixed. Maximizing these lines cannot lower the score or the expected number of second fills. At a change of policy compare both choices at the crossing. With $q$ the final direction-relative position, $\Delta E[Y]=(v^2/32)\Delta E[q^2]$. A policy can accept lower mean cash for less exposure.
+
+**The lost opening.** On Volatile close maker with eight contracts, post far for one throughout $10\le b\le11$. With ten, compare no submission and posting far for two. In both cases post near at the second date whenever eligible. With $K=2$ in mixed mode use $11\le b\le12$. The only difference to the later pricing is to take the reduction after filling two. Averaging the resulting continuation over first receipts gives the following scores at ten initial contracts.
+
+| Mode | First action | Constant | Slope in $b$ |
+|---|---|---:|---:|
+| Maker or mixed | Wait | $-7549/8192$ | $225/256$ |
+| Maker | Far two | $623449661/2^{28}$ | $4892175/2^{23}$ |
+| Mixed | Far two | $286835893/2^{27}$ | $2528775/2^{22}$ |
+
+The larger slope wins at equality by the abstention rule. The crossings are $870815293/79380000$ for maker and $410518709/37044000$ for mixed. At the endpoints and crossing the other openings trail by at least $85562191/2^{30}$ and $116598983/2^{30}$ respectively. With eight initial contracts the minimum advantage of the far single exceeds .391. The smallest later margins over feasible alternatives are $204075/524288$ and $165/8192$. Each test extends between endpoints because the relevant differences are affine.
+
+With the initial count drawn fairly, these are the only two drops in mean in the whole price sweep.
+
+| Mode | $b$ | Hourly mean | Hourly variance | $E[q^2]$ | Score | Strict hourly loss |
+|---|---|---|---|---|---|---|
+| Maker | 10 to 11 | 11.53516 to 11.34185 | 112.8626 to 78.4346 | 1.82190 to 1.21536 | 8.74537 to 9.48083 | .22821 to .10072 |
+| Mixed | 11 to 12 | 12.23664 to 12.22076 | 112.8564 to 81.0380 | 1.79233 to 1.21536 | 9.49213 to 10.35973 | .14935 to .10072 |
+
+**Fewer first lots, more frequent fills.** On Rising margin mixed at two lots and eight initial contracts, compare a far double and a near single. Take each eligible second customer. The scores are respectively $7636781/2^{21}+(35735/65536)b$ and $3673/4096+(7/8)b$. The single wins from $274105/32928$ upward within $[8,9]$. The remaining first actions trail by at least $903/2^{18}$ at the endpoints and the crossing. With ten contracts the far double wins throughout. A single after a low start preserves capacity for either direction. Its probability of a first purchase is $21/32$, greater than $1029/2048$ on the far double. Expected first lots fall from $1029/1024$ to $21/32$.
+
+With fresh opening counts each hour, measure gains in eighths. At eight ticks the only loss is $-2$ with probability $u_8=1019/16384$ and the smallest gain is 25. At nine ticks the same miss costs two with probability $u_9=1723/32768$. A low opening, near fill, later miss and adverse news now give three eighths with mass $s=(1/2)(21/32)(1/8)(1/2)=21/1024$. Other gains are at least 25. The better concession lowers strict loss for one and two hours. At three hours it raises it because $u_9^3+3su_9^2=.0003154832$ exceeds $u_8^3=.0002405818$. For the first day, exact powers favor nine only at hours one, two and fifteen through twenty-one. At hour 24 the loss probabilities are $1.80391\,10^{-27}$ at eight and $2.54681\,10^{-27}$ at nine.
+
+**Checking all prices.** Intersect the eligible second-order score lines, then intersect the first-order scores on each resulting interval. Interpolation locates a switch. The service only accepts whole ticks. The 36 choices of schedule, mode, cap and initial count gave 198 intervals. At their endpoints 3,672 second-order and 1,388 first-order comparisons verified the winners. Of 162 interior boundaries, 22 affect no reached decision, 108 change just the later orders and 32 change the opening. None falls on a whole tick. Among 540 adjacent comparisons of grid prices, 32 change the first action and 102 others change a reached second action. Each of the 32 lowers expected first volume and raises expected second volume.
+
+### When does a larger H17 allocation expose the desk to loss?
+
+Use Volatile close taker with $K=2$. The first order takes one at either count when $b=6$ or 7. On a fill it leaves $E_0+11/4$. To add another lot on the same side, reserve an additional quarter before crediting the concession. The [initial margin test](metrics.md#which-interest-report-governs-the-order) therefore requires
+$$
+ E_0\ge 2P I(Z_1P)-5/2.
+$$
+Here $I$ denotes the initial fraction at the reported notional. For $Z_1\le10$ the cash threshold is $32743/10$, or $26195/8$ rounded up to the wallet grid. For eleven it is $32753/6$, or $43671/8$ rounded up. The standard active allocation of 4,096 sits between them.
+
+The incremental score of a permitted repeat is $-1/8+(15/16)(b-219/32)$. In the intercept charge the fee on the second trade, the extra lot of closing fees and concession, one markdown and $(49/32)(4-1)$ additional risk. Accept just above $3349/480$. At seven ticks a high starting count, first fill, creation and repeat occur with probability $(1/2)(15/16)(7/8)(1/2)=105/512$. The margin test excludes a ticket worth $11/512$ conditional on that history. Its contribution to the unconditional score would be $1155/262144$.
+
+At seven ticks, increasing the opening allocation by one eighth from $26194/8$ to $26195/8$ admits the repeat at low counts. Both first bids are unchanged. The largest hourly loss increases from $53/8$ to $71/8$. At a negative first direction sell at 8195 and 8199, then buy both at 8201 after the oracle reaches 8200. The prices lose eight, the four lot fees cost one half and three tickets cost three eighths. Both mirrors together have mass $(9/16)(15/16)^2(1/2)^2=2025/16384$. At the higher allocation threshold the loss size stays fixed but its mass rises to $225/1024$.
+
+At the ordinary allocation the [full restoration requirement](metrics.md#how-much-can-the-interest-service-lose) is $4096+720D$ for maximum loss $D$. The wallet must be restored even after the last closing trade. The requirement is 8,866 at six, 10,486 at seven and 9,766 at eight. At eight the high-count opening is withheld, reducing expected net creation from $195/512$ to $195/1024$. The seven-tick case has the highest requirement among the 288 settings. Independently solving at the smallest initial allocation preserving the ordinary actions reproduced all 288 maps. Reducing each allocation by an eighth changed the policy. These allocation comparisons leave both the quoted capital and hourly allocation of the published profiles unchanged.
+
+### Can H17 switch the sign of its curvature while signed inventory averages zero?
+
+Yes. Let $p$ be the probability of the second customer repeating the first direction. Write $R=E[q]$ in units of that first direction. The [regression derivation](../hard/H17-reserving-initial-margin-for-changes-in-open-interest.md#8-derivations) gives zero slope by reflection. The curvature has the sign of $-R$, since the covariance with the squared price move is $-2av^2R$ and the denominator is positive.
+
+On Rising margin maker with one lot and $b=8$, both starting counts give the same order. At the second appointment post near whenever eligible. Write $h_1=21/32$ for its fill chance and $s$ for the first fill chance. An opposing request can trade after any first receipt. A repeat can trade only after a miss. Thus
+$$
+ R=(1-p)(s-h_1)+p\{s+(1-s)h_1\}=s-h_1+p h_1(2-s).
+$$
+
+| Opening | $s$ | Score at $p=0$ | Slope in $p$ |
+|---|---:|---:|---:|
+| Near | $21/32$ | $139817/16384$ | $-158949/32768$ |
+| Far | $1029/2048$ | $8823401/1048576$ | $-8433621/2097152$ |
+| Wait | $0$ | $6151/1024$ | $-21/16$ |
+
+Average the [two second-date values](../hard/H17-reserving-initial-margin-for-changes-in-open-interest.md#4-policy) separately over opposing and repeating requests to obtain each intercept and slope. Near wins through $11894/82815$. Far then wins up to but excluding $5049554/5681109$. Wait from there on. At the first switch $R$ falls from $1790047/14133760$ to $-11453057/904560640$ on the far side. With the far order, $R=-315/2048+(64407/65536)p$ crosses zero at $480/3067$. Thus the positive curvature interval is exactly
+$$
+ 11894/82815<p<480/3067 .
+$$
+At the lower boundary the dealer keeps the near order. At the upper boundary the far order is unchanged and the regression is flat. At high $p$ the waiting policy has $R=(21/32)(2p-1)>0$. In every case the unconditional signed position has mean zero.
+
+**The full probability sweep.** The direction becomes known before the second order, so at a fixed first action both continuation decisions are independent of $p$. Compute the gain, squared gain, score and $R$ conditional on each direction. For each initial count compare the resulting score lines on $[0,1]$. Split the interval at every change on either upper envelope and at a tie use the first maximizing action in the published menu. At 1,768 probabilities counting each setting separately, 101,280 settled histories verified both boundaries and an interior point of each piece. The 288 settings produced 740 intervals and 452 interior changes of opening policy. At 133 ties the action from below was retained and at 319 the action from above was used.
+
+Within every piece $R$ is nondecreasing. The later filled change is nonnegative for a repeat and nonpositive otherwise, with the first receipt fixed in law. At all 452 switches the expected first volume and $R$ fell. At 103 of these $R$ jumped from positive to negative. Within 127 open intervals $R$ passed continuously through zero. A test using only one sign at each endpoint can miss two reversals.
+
+**The mode decision.** For $M=E[Y]$ and $B=E[Y^2]$ the [Sharpe comparison](metrics.md#when-the-initial-count-changes-the-mode) uses $M_i^2 B_j-M_j^2 B_i$ when means and variances are positive. Here both moments are affine within each common piece, so the comparison is at most cubic. Verify positive mean and variance at the endpoints or handle an idle endpoint directly. A mixture containing a positive weight of a law with positive variance has positive variance. For Volatile close taker at either size, the score for a single at $b=1$ is $(24581-32565p)/8192$. The policy goes idle at $24581/32565$ and above. At two ticks the corresponding cutoff is $31781/39765$. At three and four the policy is idle only at one. Exclude idle policies from a Sharpe ranking.
+
+Isolate the real roots of the product of all nonzero comparison polynomials between adjacent order boundaries with rational brackets of width at most $10^{-13}$. Test the signs between roots, include joint winners at equality and evaluate each order boundary with its own action. Of 151 interior polynomial roots, 112 changed the winning set. There were another 110 changes at order boundaries and six at $p=1$, over 96 settings. A count includes each market, cap and concession separately.
+
+On Volatile close with $K=2,b=16$, taker starts ahead. The table gives all seven changes. At the first crossing and the crossing following $71696/363825$, the shown values are rounded.
+
+| Repeat probability | Winner at the change | Winner just above |
+|---|---|---|
+| .18686069 | Taker and mixed | Mixed |
+| $71696/363825$ | Mixed | Taker |
+| .19834943 | Taker and mixed | Mixed |
+| $256528/944355$ | Taker | Taker |
+| $612088784/1623442275$ | Maker | Maker |
+| $646486784/1657840275$ | Mixed | Mixed |
+| $16033/30600$ | Taker | Taker |
+
+For instance the first switch in orders in the table is the mixed bid at eight contracts moving from a near single to a far single, keeping the far double at ten. At equality the near single wins. Later the taker ceases buying at ten contracts and eventually at eight. No crossing of equal Sharpe is necessary at either withdrawal.
+
+### Can a forecast be worth more to H17’s rival than the opening count?
+
+Give the alternative a preview $F$ of the later relative direction $e$. Its accuracy is $t\in[1/2,1]$ on either sign. Conditional on $e$ the forecast is independent of interest and receipts. After seeing it the alternative can request the true opening count on at most half the visits in expectation. H17 sees the count every hour but receives no preview. Both see the actual report and side at the second appointment. Keep the two-lot limit, balances and legal orders identical.
+
+For a preview $y$, let $M_y=\Pr(F=y)$ and let $Q_z(o\mid e)$ be the score of opening $o$ given starting count $z$ and direction $e$, with optimal later decisions. At the fair initial count prior put
+$$
+ C_y(o,z)=\sum_e\Pr(z,e)\Pr(F=y\mid e)Q_z(o\mid e),\qquad
+ U_y=\max_o\sum_z C_y(o,z),\qquad V_y=\sum_z\max_o C_y(o,z).
+$$
+The gain per request is $(V_y-U_y)/M_y$. Spend the quota on the higher value first. Here $M_+\ge1/2$. If the plus report has priority, buy the count on a fraction $1/(2M_+)$ of those reports. Otherwise learn the count on every minus report and leave half of all visits uninformed from the plus group. The best score is
+$$
+ W=\max\{U_-+U_++d,\ V_-+V_+-d\},\qquad d=(V_+-U_+)/(2M_+).
+$$
+
+This is also sharp for any extra count signal depending only on the preview and true count, with overall count classification accuracy at most $3/4$. Given each preview the two counts are still equally likely. At conditional overlap $r_y$ between their signal laws, [the common part of the two distributions](#how-much-about-the-count-can-the-collateral-display-reveal) must incur at least $r_y(V_y-U_y)$ of weighted regret. The best classification accuracy is $1-r_y/2$ within that preview. Exact revelation with probability $1-r_y$ and a common blank otherwise attains the bound. Averaging the accuracy constraint gives the same half-visit quota.
+
+**Comparisons in mixed mode.** An entry lists the integer concessions with strictly higher H17 score. A dash means none.
+
+| Preview accuracy | Rising margin | Reliable contact | Volatile close |
+|---|---|---|---|
+| $1/2$ | 9–16 | 10–16 | 6–16 |
+| $3/4$ | 10–13 and 16 | 12–16 | — |
+| $7/8$ | — | 13 | — |
+| $1$ | — | — | — |
+
+On the published three concessions the accuracy at equality is respectively .8128769250, .9009922203 and .5190633549. H17 wins below and loses above. A better forecast can always be degraded by randomly flipping its sign, so $W$ cannot fall. For a direct check, intersect the fixed preview scores as lines in $t$. On each resulting piece multiply the two comparisons with $W$ by $2M_+>0$. The resulting expressions have degree at most two. The equality conditions on the pieces containing the thresholds are, in order,
+$$
+ -1394442t^2+699973t+352412=0,\quad
+ -470690t^2+235345t+170056=0,\quad
+ t=3877151347/7469514675.
+$$
+
+On Rising margin at $t=7/8$, $M_+=11/16$. Randomly learning the count on half the visits leaves H17 ahead by .035429. Targeting $8/11$ of the plus reports puts the alternative ahead by .046759. At $t=3/4$, even targeted requests leave H17 ahead by .046572. A comparison using random disclosure alone would overstate the value of the opening count.
+
+For verification, settle each common opening and the count-dependent optimum on the shared calendar. Keeping actual second reports, reweight the paid outcomes by the preview likelihood and the probability of requesting the count. At the 144 two-lot settings across modes the 720 common openings gave 53,436 histories and the informed plans 11,204. Independent signed prices and both news signs reproduced 21,408 continuation evaluations and 2,880 opening values conditional on count and side. The 740 preview tests compared 40,584 scores, including both sides of 82 strict thresholds bracketed to widths below $2^{-128}$.
+
+### When does counting zero change the preferred H17 mode?
+
+On Reliable contact with two lots and $b=9$, taker has the lowest probability of a strictly negative day. Including flat days switches the choice to maker and mixed. This is the only disjoint daily choice under the two definitions across the 96 comparisons at the stated probability inputs.
+
+Shift the hourly gain in eighths by four, the loss on a double miss. For maker and mixed the two gain laws coincide. A miss costs four with probability $m=462241/16777216$. Every nonempty hour earns at least 48 eighths. Two such hours cover 22 misses. With exactly one nonempty hour, the gain has to be below 92 to lose. Let $r$ be the total probability of gains 48, 54, 56, 64 and 80. Then $m^{24}+24m^{23}r$ is the strict loss probability and no outcome breaks even.
+
+In taker mode $8Y$ can be as low as $-4$ and a nonempty hour can pay exactly zero. To reproduce the boundary, the terms of $E[z^{8Y+4}]$ up to degree 96 have the following coefficients multiplied by 4096.
+
+| Degree | 0 | 4 | 10 | 12 | 36 | 42 | 52 | 68 | 74 | 76 | 84 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Numerator | 16 | 60 | 15 | 720 | 150 | 675 | 30 | 90 | 15 | 720 | 30 |
+
+Multiply 24 times and drop terms above degree 96 after each multiplication since no negative degrees remain. Sum the 46 positive coefficients below 96 and retain the coefficient at 96 separately. The strict probabilities are $1.45315\,10^{-35}$ for taker and $1.52264\,10^{-35}$ for maker and mixed. Taker also puts $3.50819\,10^{-35}$ on zero. All three have extremely small losses in this illustrative law. The switch tests the strict inequality in the standard.
+
+**A daily tie need not persist.** On Rising margin at cap one for $b=9,\ldots,16$, taker and mixed decline the first customer and take the second. A miss costs one eighth. The smallest taker gain at nine is 28 eighths, so only 24 misses lose over a day. Mixed saves eight eighths on every close. Let $d=28+8(b-9)$ and consider $j=\lceil720/(d+9)\rceil$ hits at the smallest gain, with all other hours missed. For each of these eight costs $j(d+1)<720\le j(d+9)$. Taker loses and mixed does not. Coupling the fills makes mixed weakly better on every other path, proving the strict monthly advantage. Across the whole grid each daily and monthly comparison has at least one common winner, while Sharpe and daily strict loss have disjoint winners in 21 of 96 cases.
+
+#### How the H17 price and return comparisons were checked
+
+At all 288 settings check the actual opening, updated interest, fees, active allocation and final signed settlement against independent prices. The calculator agreed on 2,304 opening and 22,656 later scores, 19,028 histories, 1,140 time-weighted inventory entries, both regression coefficients and the four cash cumulants. For the regression pair each closing displacement with an independent old displacement including both first directions and both signs of news.
+
+Reoptimize under separate errors of 50% up and down, then price each decision at physical truth. In each row the first choice changes if either starting count leads to a different action. The score can fall even with unchanged first actions because a second quote may change.
+
+| Estimate relative to truth | First choice changes | Lower score | $R<0$ | $R=0$ |
+|---|---:|---:|---:|---:|
+| Reach slope × .5 | 20 | 117 | 1 | 20 |
+| Reach slope × 1.5 | 24 | 60 | 1 | 22 |
+| News scale × .5 | 20 | 49 | 2 | 22 |
+| News scale × 1.5 | 59 | 113 | 0 | 24 |
+| Markout × .5 | 20 | 55 | 0 | 21 |
+| Markout × 1.5 | 52 | 72 | 1 | 33 |
+
+All 1,728 perturbed plans had positive mean and score. The checks included 169,528 comparisons of forecast values and choices and 114,348 physical histories.
+
+For each of 221 distinct cash laws use [integer powers in eighths](metrics.md#checking-the-interest-return-distribution) for 1, 4, 24 and 720 visits. All 4,420 quantiles agreed exactly. Absolute log loss discrepancies were below $6.83\,10^{-13}$. The signed shortfall errors were below $8.49\,10^{-14}$ of capital. All monthly loss probabilities are positive, though 153 round to zero in binary64. The smallest has base-ten logarithm about $-1057.1643$ on Reliable contact taker at two lots and six ticks. Equality has positive mass in 141 daily and 204 monthly laws.
+
+At one and four hours use the [fixed-start comparison](#how-the-h14-tariff-checks-were-reproduced), with the opening reference at par and at displacement $-a-v$ respectively. Price the one-hour strict loss separately. In the schedule order above, use increasing cap, maker then taker then mixed, and increasing second concession. At the first occurrence with zero-based index $k$ in the full grid, use seeds $92000000+4k$ and two higher. Four of 442 trials required the next seed at 524,288 paths after the initial 131,072. All 5,967 accepted comparisons were within 2.955 standard errors. Independent means and transforms agreed with the analytical kernel within $2.45\,10^{-15}$ in absolute value.
+
 ### What if another trade changes H17 open interest?
 
 A single outside trade can restore a second expansion the dealer thought it had lost. On Rising margin mixed, a dealer seeing ten contracts can prefer *one* far lot or *two* far lots at the same first price, even if it knows both the frequency of customer creation and the frequency of outside retirement. The choice can depend on how often they happen together.
