@@ -2907,6 +2907,77 @@ If $\delta$ is known, the first orders stay the same. For positive $\delta$, on 
 
 **Verification.** At eight values of $\delta$, including the exact bid crossing and offsets of $10^{-7}$ on each side, the [shared matcher](profile.py) agreed with an independent sign, news and closing-price calculation on all 40 conditional choices. Of 3,072 histories, 1,792 had the required first miss. The fixed and optimized full plans settled 10,960 histories. To verify the whole interval, price each selected tree at both endpoints. When two endpoint optima differ, solve again at the intersection of their loss lines. If a third tree wins there, split and repeat. Once the same line is optimal at both ends it is optimal throughout by affinity. After combining equal lines, the five pieces agreed at both ends and the midpoint in 15 further settlement checks covering 10,304 histories. Changes to unused continuations after a first trade the dealer declined do not add switches on a live path.
 
+### When should H05 send stock away from the first buyer?
+
+On Dear late stock, the second bid pays two ticks more than the first. If the next buyer almost always switches sites, a taker can prefer to give up the local bid and ship the bundle away. The opposite decision is optimal at the published persistence. Between those cases the dealer keeps stock where it is, regardless of the request.
+
+Vary only $p$, the probability that the next buyer wants the first site. Keep the [delivery and order laws](../hard/H05-restocking-a-depleted-trading-location-by-delivery.md#two-local-sale-decisions) independent of that choice. This changes the service prospects of stock already held as well as shipments. A [change in what an early receipt predicts](#does-an-early-delivery-change-the-first-price) is a different experiment.
+
+**Dispatch rule.** For a confirmed bundle already at the requested site, send only in the two Dear taker cases, strictly below .064848858397 for one lot and .065531290651 for two. For a bundle at the other site, send strictly above the boundary in the table. Hold at equality. All displayed boundaries are rounded. A pending shipment must await its receipt.
+
+| Market | Lots | Maker | Taker | Mixed |
+|---|---:|---:|---:|---:|
+| Dear late stock | 1 | .237589736855 | .440219643420 | .263596341195 |
+| Dear late stock | 2 | .253652658231 | .440098653875 | .266890385290 |
+| Durable first bid | 1 | .352087257092 | .351724129160 | .336496216925 |
+| Durable first bid | 2 | .355420661237 | .346919790222 | .333394188992 |
+| Fading premium | 1 or 2 | Always send | Always send | Always send |
+
+The first offer can change too. As $p$ increases, the one-lot Dear maker and mixed dealers move from improving to joining strictly above .907194206287 and .840392172173 respectively. Durable mixed moves from taking to improving **at** .689567609124 for one lot and .910284902318 for two. These are the only first-sale changes. The second action has no remaining customer to consider and stays fixed.
+
+**Why the test works on both sides of one half.** Use [H05's shipment factors](../hard/H05-restocking-a-depleted-trading-location-by-delivery.md#the-cost-of-stock-in-transit). Write $E=E_1$, $N=N_1$, $L=(E+O)/2$, $K=z^{-2-n}$ and $u=w^8$. The [hold policy](metrics.md#when-does-delivery-become-too-slow) has relative pending value
+$$
+h_0=1+\frac{w^2(N-E)+w^4(2-N-O)}{2(L-u)}.
+$$
+Here $L>u$ throughout, and skipping the first sale gives $E\le N\le1$. Also $O\le1$. Hence $h_0\ge1$, $B_s(h_0)\ge E$ and $D_s(h_0)\ge O$. Test the two gains
+$$
+d_0=E-KD_s(h_0),\qquad d_1=O-KB_s(h_0).
+$$
+Since $K>1$, a positive $d_0$ requires $E>O$, and a positive $d_1$ requires $O>E$. At most one is positive. When neither is positive, the hold column satisfies both minima. Otherwise ship on the positive case alone. Applied to $(1,h_0)$, the new matrix improves the ready row strictly and leaves the pending row unchanged. Both rows can reach ready in one visit. Applying the matrix twice gives a strict improvement in both components over $L^2(1,h_0)$, so its growth factor $\rho$ is below $L$. Its pending value $P/(\rho-u)$ therefore rises. This can only make the unused shipment more expensive. The selected shipment still wins because the average ready cost has fallen and the other contribution is unchanged. This verifies the [two optimality equations](../hard/H05-restocking-a-depleted-trading-location-by-delivery.md#the-cost-of-stock-in-transit) even where $O<E$.
+
+On each interval with a fixed first order, $E,N,O$ are affine in $p$. Form the intervals for the first sale by intersecting the lines $Q_1(a,N)$ and taking their lower envelope. The minimum of $L-u$ on each occurs at an endpoint. Multiply each $d_i$ by $2(L-u)$ to get a quadratic. Over all 22 intervals the derivatives at both ends were negative for the match test and positive for the mismatch test. The derivatives are affine and the tests continuous across a sale switch. Exact rational signs isolated all 14 dispatch roots to intervals of width at most $2^{-90}$. None has a rational square root of its discriminant. Use the signs at the actual input to decide.
+
+#### Which mode wins after the route changes?
+
+Rank the three policies by continuing Sharpe per square root second, with the same capital at each size. The policies themselves optimize exponential loss. All six changes of leader are jumps in the controls.
+
+* On Dear late stock maker leads except **above the maker dispatch boundary through the mixed boundary inclusive**, where mixed leads. Taker is third throughout. For one lot, as maker starts sending on a mismatch its Sharpe falls from .04319773 to .04087534 while mixed is at .04225031. When mixed also starts sending, maker takes the lead again.
+* On Durable first bid mixed leads until its first order switches to improving. From equality onward taker leads. Maker is third. With one lot the switch takes mixed from .06061562 to .05217612 against taker's .05691494.
+* On Fading premium mixed leads throughout. Taker outranks maker below .892101016371 for one lot and .929384948796 for two. The two tie at the respective roots, then maker ranks second.
+
+For fixed controls the receipt transitions are constant in $p$. The conditional means of operating gain $G$ are affine. The [two-state variance calculation](metrics.md#checking-the-delivery-decision-independently) gives an affine mean $m$ and quadratic variance rate per visit $V$. In the centered square, the second moment of $G$ is affine, each conditional first moment multiplies an affine correction, and each squared correction multiplies a constant transition probability. Compare $m_i^2V_j-m_j^2V_i$ after checking that all means and variances are positive.
+
+The union of the three modes' boundaries gives 24 open intervals across the six market and size choices. To verify a degree-$d$ sign on a rescaled interval $0\le t\le1$, replace each power $t^j$ by $t^j(t+1-t)^{d-j}$ and collect $t^k(1-t)^{d-k}$. These terms are nonnegative and at least one is positive. This certifies positivity of the means and variances and a strict sign for 70 of the 72 comparisons, using the outer rational endpoints of the root brackets. In the other two, maker against taker on Fading, the derivative has positive coefficients and the endpoint signs differ. At a dispatch boundary reduce the comparison modulo the defining quadratic and check the remaining line at both bracket ends. At rational sale ties evaluate the selected order directly. The [calculator](profile.py) reproduced all three modes at 132 joint settings including both sides of each change.
+
+#### What does it cost to keep shipping toward the first request?
+
+Set $p=1/16$ on Dear late stock and take at both sales when eligible. Compare three fixed rules in the [same two-site market](metrics.md#moving-one-bundle-between-two-books). All start with the same bundle and funding for their size. The loss factor is per visit and smaller is better. Mean is in tick-lots per visit. The last two columns give the probability of a **strict loss of marked wealth over three visits**, starting ready with the previous displacement $X_-$ shown.
+
+| Lots | Ship when | Loss factor | Mean | Sharpe | $X_-=-5$ | $X_-=7$ |
+|---|---|---:|---:|---:|---:|---:|
+| 1 | Mismatch | .93404104 | 1.46249 | .026019 | .100669 | .683885 |
+| 1 | Never | .89271621 | 2.29802 | .035771 | .075096 | .599150 |
+| 1 | Match | .89248292 | 2.34394 | .034786 | .073861 | .618745 |
+| 2 | Mismatch | .91454612 | 2.30144 | .025478 | .093253 | .759935 |
+| 2 | Never | .86076963 | 3.53564 | .034064 | .070477 | .675321 |
+| 2 | Match | .86037705 | 3.62914 | .033287 | .073679 | .686774 |
+
+Sending on a match means a ready dealer **never sells to the first buyer**. It sends away when local and stays put when remote. A shipment pending from an earlier visit can still arrive in time for the new first bid. The stationary pending probability is $\pi=(w^7/2)/(1-w^8+w^7/2)$, from balancing departures and receipts. Thus the first-sale probability is $\pi(1-w^2)xs_1/2=841995/8591054336$. The half is the chance the old destination matches the new buyer. This small probability matters when deciding which branches can be removed.
+
+Over $0\le p\le.1$ compare sending on matches with always holding. The sending rule loses its Sharpe advantage at .01763561 and .02379723 for one and two lots respectively. Its advantage under exponential loss lasts to .06484886 and .06553129, and its mean advantage lasts to .08444324 and .09165927. For each size the Sharpe quartic has opposite signs at the endpoints. Its derivative has strictly negative coefficients in the nonnegative basis above. The last thresholds solve the affine mean differences. In both sizes, summing the negative operating payments under the stationary receipt weights gives an excess probability of a losing visit of
+$$
+\frac{18956137833+544545133194p}{2199309910016}>0.
+$$
+Thus a manager choosing by the frequency of operating losses alone would reject the shipment even when it raises Sharpe.
+
+**Why the previous mark matters.** Use the [receipt matrix](metrics.md#what-if-the-next-visit-starts-before-a-shipment-arrives) $M(y)$ for trading cash in eighths. For either starting receipt state $i$, form $b_i(y)=E_i[y^{8(G+nX)}]$. For three visits the coefficients of $M(y)^2 b(y)$ describe $8(G_1+G_2+G_3+nX_3)$. Sum only powers strictly below $8nX_-$. Interim marks cancel and the last mark must stay paired with the last sale. A pending start includes a shipment whose bill was paid earlier. Under a rule that never ships, that start describes inherited stock only. Use the class reachable from ready for continuing rates.
+
+Among the four possible preceding marks $-5,-3,1,7$ and either receipt state, sending on matches beats holding on three-visit loss only for one ready lot at $-5$. The first reversal can be traced to a single mass. At a hypothetical starting mark of $-39/8$, holding minus sending gives .00123481 more probability of loss. Move the cutoff just above that mark. The shipping rule adds mass .00198129 at power $-39$ while the hold rule adds none. All that mass has $X_3=-3$, with the first two payments together and the third payment, in eighths, equal to $(-11,-4)$ or $(-14,-1)$. The difference falls to $-.00074648$. At actual startup the previous mark is zero. With two ready lots sending then gives .19134944 against holding's .20168122, reversing both extreme-mark rankings in the table.
+
+**Verification.** Independently enumerate request, receipt, signed price, customer size, sale, miss and repurchase. All 29,080 settlement records across 178 optimized configurations gave the same 356 weighted rows and the same optimum against all four maps. For the six comparisons at $p=1/16$, a recursion keeping both sites and every previous mark agreed exactly with the two-row reduction on 62,527 coefficients in 306 distributions through visits one, two and three.
+
+The 178 configurations include the presets, endpoints, intervals between switches, both sides of every dispatch root and exact sale ties. Add the four alternative rules in the table. Test both extreme preceding marks from ready and pending at A1 in every case. All four continuing cumulants agreed by the characteristic equation and independent differentiation of the eigenvector equation. At 720 seconds the mean and twelve transforms agreed with integer convolution within $2.1\cdot10^{-15}$ in absolute value. Use wealth tilts $\pm(.002,.004,.006,.008)$ and the four joint pairs $(\pm.007,\pm.014)$, plus mean and strict loss. The 728 simulations began with 131,072 paths each and consecutive even seeds from 85,500,000. Seeds 85,500,114, 85,500,168, 85,500,380, 85,500,502 and 85,500,700 missed on the first attempt. Each passed at the next seed with 524,288 paths. All 10,192 accepted comparisons were within 2.894 standard errors.
+
 ### Can H05 trust a route with the right mean delay?
 
 Even a route with the right mean **and** the right probability of meeting each deadline in the first visit can reverse the shipment decision. In Durable first bid mixed, one lot, the following change leaves the long-run mean at 3.886858 tick-lots per visit and raises variance from 21.675486 to only 21.702705. Yet it raises the exponential loss factor from .815957 to .894831. Holding the stock at one site costs .865736 on that scale. A lower factor is better.
