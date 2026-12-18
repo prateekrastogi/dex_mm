@@ -2608,6 +2608,49 @@ Thus even the joint law of $(w,o,v,y)$ agrees. The hidden busy probabilities can
 
 **Verification.** The nine full and three mixed prints-only envelopes have 49 pieces in total. Solving again at both ends and the midpoint of each piece gave identical values and tie-resolved instructions in 147 comparisons. For each piece's interior tree and each of the twelve solutions taken directly at one, apply the [shared matcher](profile.py) at both endpoint laws. All 122 gain distributions matched a separate 32-bin integration and cash replay over 65,040 paid histories. The alternative dependence calculation matched every public and hidden-sign cell at $\alpha=.01,.12,.25$ on each market. Each of the 18 optimal maker losses at those points agreed with the matcher.
 
+#### Would knowing the passive fill rate settle the question?
+
+Even with the same fill rates at every reported history, a second H04 bid can turn from optimal to undesirable. What matters here is the sign distribution **among fills**. The closing report identifies that sign on this market.
+
+Use [Thin immediate depth maker](../hard/H04-inferring-a-hidden-temporary-component-of-a-spot-price.md#the-posterior-and-the-fair-price), with $450U$ funded and the full-symbol copying probability $\alpha=3/25$ above. Keep the one-print law conditional on $(y,g)$ at each date and the two joint laws of $(w,o,v,y)$ and $(w,o,v,g)$. Thus even knowing the true sign frequencies for each public history and the busy frequencies separately is allowed. Keep the earlier rounding, private customer and closing laws. Require the print pair to remain independent of the rounding variables given $(y,g)$. Allow different dependence in the two directions.
+
+**All compatible laws.** Write $L_{yg}(o,v)$ for the conditional copying law. The full family is
+$$
+L_{yg}^{\delta}(o,v)=L_{yg}(o,v)+\delta\, y(2g-1)ov,\qquad
+-33/640\le\delta\le33/640.
+$$
+A busy market admits no silence. Holding the joint law with each sign therefore fixes the quiet cells with silence too. In the remaining two-by-two sign table the changes in every row and column must sum to zero. They are consequently a multiple of $ov$. The two required joint laws force opposite multiples across activities and across signs, since the hidden pairs have equal prior mass. In the busy table the smallest nonzero cell is $17/200$. In the quiet table each opposite-sign pair has mass $(22/25)(5/16)(3/16)=33/640$, less than either diagonal. Requiring nonnegative cells gives exactly the displayed interval. Imposing simultaneous sign reversal symmetry would set $\delta=0$.
+
+**Which bid to send.** Take $w=0$, two successive positive prints and a missed first midpoint bid. The first miss has no sign or activity content. The four conditional likelihoods of the prints at $\delta=0$, for positive busy, negative busy, positive quiet, negative quiet, are $(117/200,17/200,79/640,171/3200)$. Their sum is $271/320$. Define
+$$
+P_y=\frac{2267}{2710},\qquad P_g=\frac{1072}{1355},\qquad
+T_{yg}=\frac{117/200+\delta}{271/320}.
+$$
+These are respectively the probabilities of a positive sign, a busy market, and both. From [the fill rule](../hard/H04-inferring-a-hidden-temporary-component-of-a-spot-price.md#4-policy), a midpoint bid fills with probability $h=3(1+P_g)/16=7281/21680$. Busy paths have twice the fill probability of quiet paths. Conditional on a passive fill the positive fraction is therefore
+$$
+\theta=\frac{P_y+T_{yg}}{1+P_g}\ \in\ [1987/2427,2152/2427].
+$$
+The other cell-specific fill probabilities also stay fixed since they use only the activity marginal.
+
+Remove the sunk first ticket. For side $s'=+1$ on a buy and $-1$ on a sale, set $k=0$ at midpoint and $k=1$ on joining the old queue. The fill chance is $h_k=h/4^k$. A miss costs $1/8$. On a fill pay two execution fees and two tickets in total, and incur the two-tick adverse move. The [cash gain](../hard/H04-inferring-a-hidden-temporary-component-of-a-spot-price.md#3-formal-problem) is $k-5/2+s'[y(5+I)+4j]$, where $\Pr(I=1)=3/8$ here. With $\phi(a)=(127/128)^{8a}$ put
+$$
+A_{\pm}=\phi(-5/2\pm5)(5+3\phi(\pm1))(\phi(4)+\phi(-4))/16.
+$$
+The bid loss is $(1-h_k)\phi(-1/8)+h_k\phi(k)[\theta A_++(1-\theta)A_-]$. Exchange the two weights for a sale. Silence costs one. The midpoint bid beats silence exactly for
+$$
+\theta>\frac{(1-h)\phi(-1/8)+hA_- -1}{h(A_- -A_+)}
+\approx .8522157139.
+$$
+Against the better of those two actions, both sales and the joining bid lose at the two endpoints and the crossing. Each loss is affine in $\theta$, which proves the rule. Decline at equality. With $\delta=0$ bid, with $\delta=-.001$ abstain. Across the full interval the bid's conditional expected cash gain stays positive, from $4943/21680$ to $41057/86720$. Its loss factor nevertheless ranges from 1.00934024 down to .99039046.
+
+**An observable check after settlement.** On a second passive fill the customer side in the price law equals $s'$. For the reported closing midpoint $100+M$, the sign of $M+2s'=y(5+I)+4j$ is exactly $y$ since the news amplitude is only four. For bids, count the share of comparable fills followed by a closing midpoint above 98. This estimates $\theta$ on the stated law. Count every comparable fill including loss-making ones. The test requires complete linked closing reports and the specified shock bounds. It cannot supply the hidden sign in advance.
+
+**Value of learning the dependence.** If one unknown $\delta$ governs the whole visit, the maker optimized at $\delta=0$ minimizes worst-case loss. Its decisions reverse with all the signs. Under that reflection the law at $\delta$ becomes the law at $-\delta$ and the cash payment is unchanged. Its loss is both even and affine, hence constant at .9971117431. Every other dealer, including one using private randomization, faces at least this loss at zero. Allowing the adverse law to change separately after seeing each reported pair would invalidate the argument.
+
+If $\delta$ is known, the first orders stay the same. For positive $\delta$, on the reachable history $(w,o,v,q)=(0,-1,-1,0)$ stop selling at .00073278893. At $(-1,1,1,0)$ start bidding above .04601620405. For negative $\delta$ reflect all signs. The boundaries are rounded. Use silence on a tie. The optimized loss falls to .9961489991 at either extreme.
+
+**Verification.** At eight values of $\delta$, including the exact bid crossing and offsets of $10^{-7}$ on each side, the [shared matcher](profile.py) agreed with an independent sign, news and closing-price calculation on all 40 conditional choices. Of 3,072 histories, 1,792 had the required first miss. The fixed and optimized full plans settled 10,960 histories. To verify the whole interval, price each selected tree at both endpoints. When two endpoint optima differ, solve again at the intersection of their loss lines. If a third tree wins there, split and repeat. Once the same line is optimal at both ends it is optimal throughout by affinity. After combining equal lines, the five pieces agreed at both ends and the midpoint in 15 further settlement checks covering 10,304 histories. Changes to unused continuations after a first trade the dealer declined do not add switches on a live path.
+
 ### Can H05 trust a route with the right mean delay?
 
 Even a route with the right mean **and** the right probability of meeting each deadline in the first visit can reverse the shipment decision. In Durable first bid mixed, one lot, the following change leaves the long-run mean at 3.886858 tick-lots per visit and raises variance from 21.675486 to only 21.702705. Yet it raises the exponential loss factor from .815957 to .894831. Holding the stock at one site costs .865736 on that scale. A lower factor is better.
