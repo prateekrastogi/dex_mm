@@ -2092,6 +2092,102 @@ With mark one initially and committed capital $C$, a negative final price is equ
 
 To reproduce the probability use the [sine integral and error bounds](metrics.md#what-does-the-cash-allocator-hold-without-a-resale-appointment). At this horizon the standard deviations of the price move are .57549482 and .41513413 for two streams and one respectively. Evaluate the standardized CDF at minus the reciprocal of each. With cutoff $12/\sqrt{\eta}$, where $\eta$ is the fraction of variance from diffusion, the two probabilities round to .04113756524 and .00800121812 at both 131,072 and 262,144 equal subintervals. At the finer resolution the quadrature errors are below $5.64\cdot10^{-12}$ and $1.11\cdot10^{-12}$ respectively. The common truncation bound is below $1.19\cdot10^{-34}$, excluding roundoff. Across the 240 funded return entries with shares, direct inversion differed from the 1,200 published quantiles by less than .000182 standard deviations and from the 240 signed shortfalls by less than .000160.
 
+## Failure tests on the operating account
+
+### How long can H01 stay within nine tick-lots?
+
+On Thin passive follow-up the [H01 taker](../hard/H01-inventory-under-a-running-drawdown-service-budget.md#6-modes) has only a .06532% chance of ending the day down. Its chance of **ever** falling more than nine tick-lots below a prior statement during that day exceeds 99.9999995%. Both calculations start flat with the same orders. The terminal return can recover after a breach.
+
+The dealer scores each [three-appointment window](environment.md#three-appointments-on-a-continuing-perpetual-account) separately. A new window resets the score and the high used in the decision. Inventory and wealth carry over. Keep the original policy and ordinary estimates throughout. Observe its gains on three clocks.
+
+* **Window** records every 720-second close.
+* **Statement** records every 240-second mark. The contractual test restarts the high at each window opening. An account owner may instead retain the highest statement seen since inception.
+* **Payment** also records each ticket debit and the execution gain net of its fee before the next mark. Consecutive charges can be grouped because they only lower wealth. Each fill at the old mark improves wealth here. All the payments on a side can likewise be grouped before the shock.
+
+Include opening wealth on each clock. The following table uses 120 windows. The first two probability columns give strict losses at day end and breaches of nine at statements in the **first** window. The next three give the probability of **no breach all day**. Reset uses contractual statements, retained uses all statements without resetting, and payment retains the high across all payments and marks. The median is the first window by which at least half the paths have breached nine under retained statement monitoring.
+
+| Market | Mode | Terminal loss | First breach by 720 s | Reset survival | Retained survival | Payment survival | Median window |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Persistent | Maker | 3.73344e-06 | 0.083799 | 5.35332e-12 | 2.09616e-16 | 2.04053e-32 | 4 |
+| Persistent | Taker | 0.000563417 | 0.087461 | 5.80619e-07 | 1.47954e-13 | 2.93392e-24 | 4 |
+| Persistent | Mixed | 0.000324377 | 0.075518 | 5.18155e-10 | 7.89497e-18 | 1.14602e-32 | 3 |
+| Thin | Maker | 0.0856374 | 0.014099 | 5.75676e-14 | 8.57702e-21 | 2.71366e-26 | 3 |
+| Thin | Taker | 0.000653201 | 0.032227 | 0.00128615 | 4.85155e-09 | 4.72161e-12 | 6 |
+| Thin | Mixed | 0.00106229 | 0.067726 | 3.15662e-08 | 2.47387e-15 | 1.93469e-25 | 4 |
+| Sparse | Maker | 0.175356 | 0.018219 | 8.94252e-10 | 7.64419e-16 | 7.48722e-19 | 4 |
+| Sparse | Taker | 0.204537 | 0.000000 | 0.00019481 | 1.41798e-09 | 1.11002e-10 | 6 |
+| Sparse | Mixed | 0.168852 | 0.000000 | 2.35104e-07 | 6.24814e-14 | 4.09714e-17 | 5 |
+
+On Sparse mixed the first window is safe at every statement. It can still end with inventory. Even with contractual resets, the chance of lasting the day without a breach is only $2.35104\cdot10^{-7}$. Raising the frequency of observation also changes the comparison between markets. Thin taker has the largest retained statement survival, while Sparse taker leads at payment times. Within each market taker survives best on both clocks. Its long-run Sharpe leads only on Thin.
+
+**Calculation.** On a window path let $y$ be the closing gain and $\ell,h$ the smallest and largest gains including zero. Let $r$ be the maximum earlier gain minus a subsequent gain within the window. Use each clock's own sequence. With opening wealth $d$ below the previous high, a peak before the window can contribute at most $d-\ell$ to the drop, attained at the window low. A peak inside contributes at most $r$. The path avoids a strict breach of $B$ precisely when
+$$
+r\le B,\qquad d\le B+\ell.
+$$
+The next deficit is $\max(d,h)-y$. Even after changing the monitoring rule, the dealer still uses the contractual deficit for its order. Sum the surviving path probabilities into a matrix on ending inventory and next monitoring deficit. For the reset comparison send every surviving path to deficit zero with its actual inventory. Start from flat and zero deficit, multiply 120 times and sum the remaining mass. Multiplying the flat first-window survival probabilities would discard the incoming holdings.
+
+**A larger limit.** Take $B=40$, equal in size to opening margin. Keep the peak throughout the day. These entries are **breach probabilities**. Every window observation is also on the payment clock. Of the Thin taker paths that breach at payment times, $1-.1622751/.2549108$ or 36.34% escape detection at window closes.
+
+| Market | Mode | Window | Statement | Payment |
+|---|---|---:|---:|---:|
+| Persistent | Maker | 0.5883652 | 0.7748054 | 0.8187150 |
+| Persistent | Taker | 0.5635768 | 0.7086363 | 0.7487681 |
+| Persistent | Mixed | 0.6663852 | 0.8143897 | 0.8532312 |
+| Thin | Maker | 0.9495015 | 0.9832674 | 0.9859192 |
+| Thin | Taker | 0.1622751 | 0.2269297 | 0.2549108 |
+| Thin | Mixed | 0.5986581 | 0.7406971 | 0.7814293 |
+| Sparse | Maker | 0.9476668 | 0.9798704 | 0.9818879 |
+| Sparse | Taker | 0.6315531 | 0.7078871 | 0.7179578 |
+| Sparse | Mixed | 0.8761321 | 0.9325242 | 0.9389793 |
+
+The [drawdown convention](metrics.md#edge-risk-and-tails) distinguishes these finite maximum drops from the adjustment exponent. A drop of 40 from a gain of 60 still leaves a gain of 20. Conversely, a dealer can fail to reserve a ticket before losing 40. All day-long calculations above assume operating credit and the signed price grid. [arXiv:2411.18374 pp. 2–6, 9–12]
+
+**Numerical checks.** The [calculator](profile.py) produced 20,420 window paths over the nine policies and five signed opening positions. The final inventory, wealth gain and price change agree jointly with the window kernel. The first-window mean gains and breach probabilities agree with the [mandate calculation](../hard/H01-inventory-under-a-running-drawdown-service-budget.py). A second enumeration used the two signs, depth, follow-up and news directly. It reproduced the dated paths and all nine one-day terminal loss probabilities to the published precision. Reflection preserves the joint law of absolute ending position and all three gain summaries. At nine, forward integer counts with signed holdings and backward integer counts with absolute holdings agreed at the displayed precision on all three clocks, with and without resetting.
+
+At forty, measure gain in sixteenths. There are $3(640+1)$ combinations of absolute position and deficit. Start with survival one in every state and round each backward step down to a multiple of $2^{-54}$. Nonnegative row sums at most one imply a total error at most $120\cdot2^{-54}$. To implement the product, write the survival numerator in base $2^{27}$ as $a2^{27}+b$. The integer row weights have sum at most their denominator $D\le2^{35}$. For weighted sums $A$ of $a$ and $F$ of $b$, the next numerator is
+$$
+2^{27}\lfloor A/D\rfloor+
+\left\lfloor ((A\bmod D)2^{27}+F)/D\right\rfloor.
+$$
+Both sums fit in signed 64-bit integers and the last dividend is strictly below $2^{63}$. Both ends of each probability interval give the printed value. All 27 results differed by less than $2\cdot10^{-14}$ from forward propagation without deliberate rounding.
+
+**Positive prices.** Carry mass at mark 100 through all 360 slots, branching over the first sign, its opposite and an independent last sign in each window. In a slot with dealer sign $e$ the moves $\pm4$ each have probability $(1-x)/2$ and $\pm4-e$ each have probability $x/2$. Discard destinations at or below zero. The day loses .187136276 of mass on Persistent and Thin and .185763866 on Sparse. Summing instead by each window's minimum and closing change gives the same result. Also requiring a positive outside bid at every slot opening discards paths with $M-3e-1\le0$ in the first two slots or $M-4\le0$ in the last. Total excluded mass then reaches .200484821 and .199321277 respectively. Thus even conditional on positive marks and outside bids, retained statement survival at nine is at most $4.85155\cdot10^{-9}/.799515179<6.07\cdot10^{-9}$. This uses only the bound on the intersection by unconditional survival. Price validity and survival depend on the same news.
+
+### Can H01 fund the next window?
+
+Start with 40 and no further deposits. Require every ticket the original dealer intended to send to be admissible, and maintenance to hold through the last statement. Over **two** windows the mark stays at least 70. This isolates funding from the signed-price problem. Stop counting a path at its first failure. The two cause columns partition failures through 1,440 seconds. The “still owed” column gives the unconditional probability of failure before the current window's first admitted service ticket. It overlaps the cause columns. A legally admitted IOC counts even if unfilled.
+
+| Market | Mode | Failure by 720 s | Failure by 1,440 s | Admission | Maintenance | Still owed | 99% balance |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Persistent | Maker | 0.2702980 | 0.4498345 | 0.4493547 | 0.0004797 | 0.1018448 | 66.425 |
+| Persistent | Taker | 0.2871094 | 0.4240034 | 0.4232937 | 0.0007097 | 0.0723886 | 64.1 |
+| Persistent | Mixed | 0.3145752 | 0.4938232 | 0.4927718 | 0.0010514 | 0.1108124 | 67.7 |
+| Thin | Maker | 0.0732422 | 0.3734943 | 0.3716211 | 0.0018733 | 0.1530033 | 67.825 |
+| Thin | Taker | 0.0000000 | 0.0008240 | 0.0008240 | 0.0000000 | 0.0008240 | 33.9125 |
+| Thin | Mixed | 0.2622070 | 0.4084531 | 0.4076806 | 0.0007725 | 0.0831669 | 65.3 |
+| Sparse | Maker | 0.0673828 | 0.2908167 | 0.2904512 | 0.0003655 | 0.0552682 | 61.825 |
+| Sparse | Taker | 0.0000000 | 0.0000000 | 0.0000000 | 0.0000000 | 0.0000000 | 33.05 |
+| Sparse | Mixed | 0.0292969 | 0.2438235 | 0.2434883 | 0.0003353 | 0.0531038 | 60.5625 |
+
+The last column is the smallest opening balance covering at least 99% of the intended two-window order paths. It measures the operating requirement. If enrollment requires the entire two-lot allocation at inception, use the larger of this column and 40. Round up to the wallet quantum. The [support calculation](../hard/H01-inventory-under-a-running-drawdown-service-budget.md#10-limits-and-failure-modes) asks for enough collateral on every path. Neither calculation establishes the return of a modified policy that trades through rejections.
+
+**Why a reduction can be rejected.** Thin taker fails on exactly one sequence of invitations, orders, fills and statement marks. Sell one at 102, miss the next buy, hold through the close, then pass on another sell invitation. The marks are $100,105,109,114,119$. The loss is $69/4$. The mandatory buy must pay $1/16$ and reserve even for **zero** fill, leaving the short outstanding at initial margin. It needs opening funds of
+$$
+69/4+1/16+119/5=3289/80>40.
+$$
+The three independent signs selecting the first sale, hidden sale and next window's sale contribute $2^{-3}$. All four news draws must be positive. Activity occurs in the first, third and fourth slots only. The failing mass is $2^{-3}2^{-4}(3/4)^3(1/4)=27/32768$. The apparent safety of the first window misses this rejection.
+
+**Reserve calculation.** Let $Y$ be cumulative gain just before submitting $k>0$ tickets with total bid and ask sizes $u,v$ at mark $M$ and position $q$. Write $g=23/8$ for an early passive fill and $15/8$ otherwise. Apply the [opening ticket test](environment.md#funding-the-opening-tickets) to the whole cohort, including the position already held. The opening cash must be at least
+$$
+k/16-Y+\max_{0\le i\le u,\ 0\le j\le v}
+\{M\lvert q+i-j\rvert/5-g(i+j)\}.
+$$
+Here $i,j$ count filled lots. Reservation covers all permitted subsets even though only one direction actually fills in a slot. The empty subset covers both debits on a two-sided submission. Every earlier prefix costs weakly less and has a subset of the same fill possibilities. At the old mark the reserve covers maintenance on every such position. At each settled mark require opening cash at least $M\lvert q\rvert/10-Y$, using updated holdings and gain. Check maintenance even on a pass.
+
+For a given path the greatest of these requirements is the maximum of affine functions of the window's opening mark. Keep the largest intercept at each slope $0,.1,.2,.4$. The operating policy uses wealth differences, so these functions can be evaluated at the actual mark carried from the first window. For starting cash $c$ retain first-window paths with requirement at most $c$. Multiply each mass by the second-window probability of requiring at most $c+Y_{\rm close}$ conditional on the carried position and mark. Sum, then invert this nondecreasing coverage on the $1/80$ lattice. The probabilities at each reported cutoff and one step below straddle .99.
+
+**Verification.** A separate forward sum carried signed position, integer mark, wealth and dated statement history through all six appointments. It agreed within $2\cdot10^{-15}$ at 40 and on both sides of each coverage threshold. The [account methods](profile.py) matched the maximum over subsets in 3,643 nonempty order tests. Charging in submission order, every cohort passed at the first multiple of $1/1024$ covering its requirement and failed one unit of that grid lower. After each possible one-sided fill and residual release, the test applied all six mark changes. All 66,162 maintenance comparisons matched, with equality admitted.
+
 ## Individual checks before the tier audit
 
 The following historical counts cover one completed draft check for each of H01–H10, including the last wording review when available. These are historical results. The tier check below tests the edited implementations. The draft checks covered 338 distinct formula families within entries at 2,908 parameter points under the $10^{-6}$ relative test with exact agreement required at zero. The 5,420 additional certificate comparisons tested such details as optimal actions, probability mass and the derivatives of the cash transform. The H08 wording review repeated an identical list of formula checks. Count its 37 families and 291 points once.
