@@ -2158,6 +2158,62 @@ To reproduce the probability use the [sine integral and error bounds](metrics.md
 
 ## Failure tests on the operating account
 
+### Can H01 promise a maximum breach probability?
+
+The [H01 mandate](../hard/H01-inventory-under-a-running-drawdown-service-budget.md#3-formal-problem) charges the dealer 16 tick-lots in the objective for exceeding a dated drawdown of nine. This shadow cost never changes the cash ledger. It reduces risk in all 45 operating cases compared with maximizing expected marked gain alone. Only 16 reach the least possible breach probability. A customer who specifies a probability ceiling needs a separate test.
+
+Fix one market, one mode and one opening inventory. Write $P$ for the probability of a strict breach at any of the three statements and $G$ for expected marked gain in tick-lots over those 720 seconds, including execution and message costs. The dealer has the same credit, appointments and service obligation as H01. The additional experiment allows a lottery **before the first sign** over complete feasible plans in the chosen mode. A dealer without that authority can use the deterministic endpoints. Linear interpolation between them then gives only an upper bound on attainable gain.
+
+The table starts flat. The first probability uses the published policy. The middle columns maximize gain subject to $P\le\alpha$. The last two columns give the least risk among plans attaining the unconstrained maximum and that maximum. All three Persistent policies at charge 16 would violate a 5% ceiling. Their customers could still be served profitably at a zero ceiling for this one window.
+
+| Market | Mode | $P$ at charge 16 | $G$ at $\alpha=0$ | $G$ at $\alpha=.05$ | $P$ at maximum gain | Maximum gain |
+|---|---|---:|---:|---:|---:|---:|
+| Persistent | Maker | 0.083799 | 1.949638 | 4.792233 | 0.136233 | 5.878876 |
+| Persistent | Taker | 0.087461 | 0.593750 | 2.285088 | 0.141540 | 3.185547 |
+| Persistent | Mixed | 0.075518 | 1.339417 | 3.316276 | 0.129721 | 3.998052 |
+| Thin | Maker | 0.014099 | 1.129944 | 1.873935 | 0.073507 | 1.988795 |
+| Thin | Taker | 0.032227 | 0.593750 | 2.167531 | 0.123585 | 2.804688 |
+| Thin | Mixed | 0.067726 | 1.256104 | 3.081655 | 0.121250 | 3.528735 |
+| Sparse | Maker | 0.018219 | 0.598824 | 1.239761 | 0.055590 | 1.249173 |
+| Sparse | Taker | 0.000000 | 0.265625 | 0.808718 | 0.091973 | 0.983154 |
+| Sparse | Mixed | 0.000000 | 0.553848 | 1.119084 | 0.090975 | 1.261525 |
+
+**Where the mode changes.** On Persistent offers maker leads throughout $0\le\alpha\le1$ by at least $79983/131072$ tick-lots. On Thin passive follow-up mixed leads throughout by at least $2067/16384$. On Sparse invitations the decision changes at
+$$
+\alpha_*=\frac{1156583139}{14159970304}=.08167977\ldots .
+$$
+Maker leads below it, mixed above it, and the two tie there. Taker never leads. This comparison selects a mode before observing the sign. The [operating Sharpe comparison](../hard/H01-inventory-under-a-running-drawdown-service-budget.md#6-modes) uses the actual repeated policy and carries holdings into later windows.
+
+To see the switch, Sparse maker has attained its maximum $5365159013/4294967296$ at risk $466323/8388608$. The mixed endpoints straddling the crossing have probability numerators $2007315,2775315$ over $33554432$ and gain numerators $1263915701,1344939701$ over $1073741824$. Their slope is $211/64$. Choosing the higher-risk plan with probability $103165403/108032000$ gives exactly the maker maximum. This lottery limits the unconditional probability. The higher-risk plan alone exceeds the ceiling at the crossing. A requirement conditional on the selected plan is stricter.
+
+**Why zero is possible from flat.** In each of the nine market and mode combinations the dealer must pass the first invitation. Otherwise a one-lot fill with an adverse five-tick move, followed by two inactive customers and two further four-tick moves against the position, loses more than nine even at the best concession. Every positive first size permits that fill. At the second invitation service is compulsory. Offering two permits a full fill against an adverse move and another four ticks against both lots on an inactive close, also exceeding nine. Hence the second size must be one.
+
+Let $a=xp$ for maker and $a=x$ otherwise, with the activity $x$, follow-up $p$ and second-lot reach $R$ of [H01 §2](../hard/H01-inventory-under-a-running-drawdown-service-budget.md#2-environment-and-assumptions). The early concession $b$ is three ticks for maker and two otherwise. At the hidden close a one-lot post earns $g_1=(7x-1)/16$ in expectation and a two-lot post earns $g_2=(7x(1+R)-1)/16$. Each side is selected half the time. Each filled lot earns two less the fee of $1/8$ and adverse mark of one. Each post costs $1/16$. Old inventory has zero expected move at this appointment. Both post values are positive at these presets and $g_2>g_1$.
+
+Taker cannot post. Where posting is allowed, after an unfilled second ticket quote two each way. After a fill, quote two against the position and add one in its direction only after favourable news. To check safety, an unfilled early ticket costs $1/16$ and the worst two-lot closing loss from flat is $6+3/8$. With one lot held, the largest prior deficit is $3+3/16$. With only the reducing side posted, the greatest further drop is $5+1/16$ if the customer trades the other way. A reducing fill leaves either zero exposure or one reversed lot with two concessions. Adding a same-side ticket allows a loss of $8+1/4$ on a full same-side fill. This is safe from a fresh peak. After adverse news the earlier deficit is at least $2+3/16$, so even omitting the opposite ticket to save $1/16$ cannot make that fill safe. The maximum safe gain is therefore
+$$
+a(b-9/8)-1/16+
+\mathbf1_{\{\text{posting allowed}\}}\left[(2-a)g_2+\tfrac12 a g_1\right].
+$$
+
+**Why the guarantee expires.** With one lot already held, three inactive slots and three moves against it force $P\ge((1-x)/2)^3$. With two lots, two such slots suffice. A disjoint event is an opening invitation to increase the capped position, positive customer depth and adverse news. The dealer cannot fill and loses ten on the existing lots. Thus $P\ge((1-x)/2)^2+x/4$. These bounds are positive for every nonzero holding in the three presets. Resetting the running high cannot remove the exposure.
+
+#### How to reproduce the probability ceiling
+
+Use [H01’s signed lot and deficit recursion](../hard/H01-inventory-under-a-running-drawdown-service-budget.md#4-policy), retaining the absorbing breach flag. Delete an order if it leaves service owed after the second appointment or has even one positive-probability successor without a legal continuation. After the last settlement the attainable pair is $(\mathbf1_{\{\text{breached}\}},0)$. For each feasible size pair take a continuation $(P_j,G_j)$ after each observed branch $j$ with probability $w_j$ and paid gain $y_j$. The resulting point is
+$$
+\left(\sum_j w_jP_j,\ \sum_j w_j(y_j+G_j)\right).
+$$
+Branches that share an observable successor use the same continuation when optimizing at a common charge. At the opening, average the two sign-specific decisions in the same way, with weights $1/2$ and no immediate gain.
+
+At each state keep the upper boundary in increasing risk order, starting at the highest gain of any minimum-risk plan. Discard points dominated by lower risk and at least as much gain. The remaining boundary ends at the lowest risk attaining maximum gain. Between consecutive vertices the slopes decrease strictly after removing collinear points. To combine branches, start at each left endpoint. Merge all their segments by decreasing slope, multiplying both coordinate increments by their branch probability and taking equal slopes together. Then take the upper concave boundary across offered sizes.
+
+To prove the construction, fix a nonnegative charge $h'$ per breach. Conditional on any size pair the maximum of $G-h'P$ is the weighted sum of the successor maxima plus expected immediate gain. Each successor moves to its next vertex when $h'$ decreases past that segment’s slope. Weights preserve slopes. Taking the best size then gives the supporting line across all choices. Induction gives an upper bound even for policies remembering every earlier observation. A charge strictly between successive slopes selects a deterministic maximizing plan at their shared vertex. At a boundary charge either endpoint attains the same score, so a lottery between those complete plans attains the whole segment. This also proves the comparison at a ceiling where the best plan leaves some risk allowance unused.
+
+Using exact fractions in the shared appointment law gave 322 vertices and 277 segments over 45 openings. At each intervening charge the original Bellman calculation with all gains scaled by the charge denominator and the breach cost replaced by its numerator gave the same point on replay. At every segment slope it gave the common endpoint score. All 45 scores at 16 matched the published control. The minimum-risk cases at 16 are both two-lot signs for taker and mixed in every market, both two-lot signs for Thin maker, and flat Sparse taker and mixed.
+
+A separate tree updated transaction cash and revalued inventory at each statement, testing all six ordered differences between the four balances. It agreed on all 45 cases at charges zero and 16 and at minimum risk, and on 1,392 distinct decisions at 16. Given the 41 flat slopes, the separate tree chose both the least and greatest risk among tied optima at each charge. This recovered all 50 flat vertices. The mode comparisons evaluated every pair of gains at the combined breakpoints including zero and one, with 16, 17 and 14 points respectively. Differences are linear between consecutive points. The only other crossing, Thin maker against taker near .02712741, lies below mixed.
+
 ### How long can H01 stay within nine tick-lots?
 
 On Thin passive follow-up the [H01 taker](../hard/H01-inventory-under-a-running-drawdown-service-budget.md#6-modes) has only a .06532% chance of ending the day down. Its chance of **ever** falling more than nine tick-lots below a prior statement during that day exceeds 99.9999995%. Both calculations start flat with the same orders. The terminal return can recover after a breach.
