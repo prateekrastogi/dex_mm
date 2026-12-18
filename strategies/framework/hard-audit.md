@@ -3309,6 +3309,63 @@ The roots remain .0126719563 and .0391382422 per cash unit respectively. The min
 
 The [shared calculator](profile.py) recomputed these kernels from 1,458 paid branches. At zero, half and full retention, direct moment updates checked stationary variances at 1, 2, 24 and 720 visits. Two complex contours checked the four long-run derivatives. At half and full retention, simulations of six visits from each fixed prior close tested the mean, eight cash tilts $\pm(1,2,3,4)/1024$ and two joint cash and price tilts $\pm(1/512,-1/64)$. In schedule, mode, retention and prior-close order $(0,-1,1)$ the 54 groups used 131,072 paths each and seeds $716310+10i+2j$, where $i$ indexes the first three choices and $j$ the close, both from zero. All 594 checks passed within 2.519 standard errors without a retry.
 
+### What if another trade changes H17 open interest?
+
+A single outside trade can restore a second expansion the dealer thought it had lost. On Rising margin mixed, a dealer seeing ten contracts can prefer *one* far lot or *two* far lots at the same first price, even if it knows both the frequency of customer creation and the frequency of outside retirement. The choice can depend on how often they happen together.
+
+Keep the [dated margin and equity tests](environment.md#initial-margin-after-a-change-in-open-interest). After the first expiry and before the second report, allow one unrelated lot to retire a contract, transfer it or create one. Call its contribution $B_o=-1,0,1$ respectively, including on a miss or on abstention. Write $C_o=1$ for an opening counterparty that would create contracts and zero for a transfer. Draw the pair independently of initial count, order, access, direction and news, allowing dependence **within** the pair. The dealer sees the new total, without the bilateral labels. With first fill $y$ and second fill $k$ the reported counts are
+$$
+ Z_1=Z_0+C_o y+B_o,qquad
+ Z_2=Z_1-\mathbf1_{y>0,\ e=-1,\ k=1}.
+$$
+The extra trade pays the dealer nothing. This stress replaces the assumption of no outside net change in [H17](../hard/H17-reserving-initial-margin-for-changes-in-open-interest.md#2-environment-and-assumptions). The bilateral accounting follows the [change in both absolute positions](metrics.md#which-interest-report-governs-the-order).
+
+#### Which probability belongs in the opening score?
+
+After a miss the highest possible count is eleven. The deposit for one lot is then $8192/3$, affordable even after the first message. After two lots only a reduction is possible, irrespective of the count. After one lot at eight, $Z_1\le10$ and another lot fits. After one at ten the second expansion fits precisely when $C_o+B_o\le0$. A move to eleven already requires $2(8192)/3$ for both lots, more than even the best first receipt can fund. Maintenance and the [funded final close](metrics.md#how-much-can-the-interest-service-lose) are unchanged.
+
+Set $w=\Pr(C_o+B_o\ge1)$. For opening level $i$ and size $n$, the difference between the conditional scores is
+$$
+ Q_8(i,n)-Q_{10}(i,n)=\mathbf1_{n=1} H_i p w D_+,
+$$
+where $D_+$ is the [value of a permitted second expansion](../hard/H17-reserving-initial-margin-for-changes-in-open-interest.md#why-the-finite-decision-rule-is-optimal). Every other choice and payment depends on the new count only through the same permission. Thus using $w$ in place of $\omega$ in the original calculation reproduces the distribution of orders, holdings and paid gains after optimizing under the changed rule. It does **not** reproduce the reports that authorize the orders.
+
+In particular, suppose an independent outside retirement occurs with probability $r_o$ and otherwise interest is unchanged by outsiders. Then $w=\omega(1-r_o)$. At the Rising margin center use $w$ for the high report, zero for the low report and $w/2$ for a dealer that cannot see the first count. The [two switches](metrics.md#what-is-the-value-of-the-opening-count) occur at effective probabilities $597/1963$ and $344/88335$ in descending order. The low opening stays one near lot. As retirement becomes more likely the other openings change as follows, choosing the smaller size or nearer price at equality.
+
+| Opening information | Two far to one far at $r_o$ | One far to one near at $r_o$ |
+|---|---:|---:|
+| Ten contracts | $1167/1963$ | $263629/265005$ |
+| Count hidden | $371/1963$ | $262253/265005$ |
+
+Across the [entire preference box](../hard/H17-reserving-initial-margin-for-changes-in-open-interest.md#11-neighbours-and-when-to-choose-it) the optimized count advantage stays strictly positive exactly when $(5/8)(1-r_o)>5643/13741$, or $r_o<23561/68705$. The [repetition thresholds](#when-does-the-contract-count-change-the-first-order) give necessity at $p=7/8,\omega=5/8$ and sufficiency throughout. Keeping the original near single at eight and far double at ten gives a smaller range. This pair's score is constant in $r_o$. Each difference against a common opening is separately affine in $u,p,\omega,r_o$. Intersecting the seven inequalities at each of eight corners gives the first tie at $r_o=1050041/3366545$, against one far lot at $(u,p,\omega)=(1/4,7/8,5/8)$. Changing the low order to one far lot still earns $1071/65536$ more than the best common order there. An independent settlement calculation checked 1,302 opening scores on 46,536 paths with the first direction normalized.
+
+#### Can the dealer identify the lost permission?
+
+Write $a_o=\Pr(B_o=-1)$ and $b_o=\Pr(B_o=1)$. An outside creation always blocks the second expansion after one lot at ten. An outside transfer blocks it only alongside customer creation. Hence
+$$
+ w=b_o+\Pr(C_o=1,B_o=0),\qquad
+ \max(b_o,\omega-a_o)\le w\le \min(1-a_o,\omega+b_o).
+$$
+To attain the lower endpoint allocate the $\omega$ creation mass first to the two nonzero outside outcomes, then to transfers. Reverse the allocation for the upper endpoint. Mixing the two assignments attains every intermediate value.
+
+The actual change $Z_1-Z_0$ on one-lot fills identifies $w$ directly by the frequency of strictly positive changes. Even if there are only two-lot fills and misses, denote the change frequencies by $d_j$ after two and $m_j$ after zero. Then
+$$
+ w=m_1+d_2,\qquad \omega=m_{-1}-d_{-1}+d_2+d_3.
+$$
+The miss identifies the outside law. A change of two after two requires creation and an outside transfer. A change of minus one requires no creation and an outside retirement. A change of three requires both creations. The ambiguous change of one can be omitted. This inference requires the common joint law across sizes and misses, sufficient observations at each size used and correct dating of the reports. With only two-lot fills, $w$ can lie anywhere from $d_2+d_3$ to $d_1+d_2+d_3$ in the absence of other information. All of $d_1$ can come from creation with retirement, or from transfer with outside creation. The first assignment contributes nothing to $w$, the second contributes the full mass. On the probability grid of twelfths, 6,188 joint laws gave both identities and attained both marginal bounds for all 1,183 marginal triples.
+
+For example, at the Rising margin center set $a_o=1/2,b_o=0$. Now $1/4\le w\le1/2$. At ten the optimal order switches from one far lot to two at $597/1963$. If the desk is allowed to randomize and wants the smallest worst loss against a dealer knowing the joint law, it can send one far lot with probability $425/1963$ and two otherwise. Keep the realization private until submission and require identical customer and outside laws for each size. The result concerns **regret** conditional on ten. The [ordinary calibration rule](../hard/H17-reserving-initial-margin-for-changes-in-open-interest.md#9-calibration-interface) requires support for a common optimum before proceeding.
+
+To see this, sending two instead of one loses $L=1311975/8388608$ at the low endpoint. Sending one instead of two loses $R=2373903/4194304$ at the high endpoint. A probability $h=L/(L+R)$ of one equalizes the losses at $hR$, about .12254 tick-lots. The optimum is a maximum of affine scores, so the loss against this mixture is convex in $w$ and cannot exceed the larger endpoint loss. Conversely, weight the low and high laws by $1-h,h$. Their average $w$ is exactly the indifference point. No opening can beat the two tied orders on this average, so none can reduce the worst loss below $hR$. Without private randomization two far lots minimize the worst loss at $L$. Each other order loses more at one or both endpoints by the [seven scores](#when-does-the-contract-count-change-the-first-order).
+
+#### Which reports require a new authorization?
+
+In the changed model build the second receipt set from each possible first execution and every positive joint mass. Combine probabilities of equal reports. Generate the final keys from the actual second decisions, using the original signed variation and fee debits. Counts can now range from seven through thirteen at the second report and six through thirteen at the last. A transfer of two at eight followed by an outside retirement and a successful reduction leaves one lot to close at six. Two newly created contracts at ten with another outside creation can require closing two at thirteen. Merely widening the count check cannot establish that the first action, direction, wallet and settlement agree.
+
+Hold fixed the two mixed openings in the Rising margin example and consider outside retirement alone. At ten, every retirement yields a second count outside the original support for the reported fill. At eight, only a filled near single with customer creation leaves a supported report after retirement. It looks like a transfer. The unsupported second mass is therefore $r_o[1-(1/2)(21/32)(3/4)]=193r_o/256$. The part with a position is $r_o[(21/32)(1/4)+1029/2048]/2=1365r_o/4096$. With the second policy rebuilt, the corresponding test of the **old** final table rejects nonzero closes of mass $22393r_o/32768$. This last comparison assumes the new second instructions were available. It cannot be added to the probability of suspension at the preceding appointment.
+
+A separate test expanded the first receipts and priced every subsequent order through the [shared matcher](profile.py), including reductions at the two new endpoints. Across the three services and three modes, five independent outside laws and four additional dependent cases on Rising margin mixed gave 506 opening scores and 36,640 settlement histories. Summing over the actual reports reproduced the joint order, inventory and cash law under the effective probability in every case. The published implementation accepts only the original calendar. Suspend and reconcile if unrelated trades can change interest. A refusal leaves all outstanding exposure on the account.
+
 ## Individual checks before the tier audit
 
 The following historical counts cover one completed draft check for each of H01–H10, including the last wording review when available. These are historical results. The tier check below tests the edited implementations. The draft checks covered 338 distinct formula families within entries at 2,908 parameter points under the $10^{-6}$ relative test with exact agreement required at zero. The 5,420 additional certificate comparisons tested such details as optimal actions, probability mass and the derivatives of the cash transform. The H08 wording review repeated an identical list of formula checks. Count its 37 families and 291 points once.
