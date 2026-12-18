@@ -99,26 +99,24 @@ def _values(env, mode, estimates, clip):
     return start, complete, exercise, held, last
 
 
-@lru_cache(maxsize=128)
-def _receipts(law):
-    """Allowed whole receipts for each instruction, including certain fills and certain misses."""
-    support = {ZERO: (0,)}
-    for level in range(3):
-        p = law.hit(level, law.reach)
-        for n in (1, 2):
-            support[level, n] = (0,) if not p else (n,) if p == 1 else (0, n)
-    return MappingProxyType(support)
+def _bind(env, mode, **plan):
+    """Attach the physical receipt sets to a new or frozen plan before dispatch."""
+    law = env.customer_demand
+    tickets = (ZERO, *product(range(3), (1, 2)))
+    entries = MappingProxyType({ticket: tuple(law.fills(ticket)) for ticket in tickets})
+    u = law.exit_chance(mode)
+    reversals = tuple(tuple(law.whole_fills(n, u)) for n in range(3))
+    plan.update(expected=(env, mode), receipts=(entries, reversals))
+    return fw.bind_policy(_dispatch, **plan)
 
 
 @lru_cache(maxsize=256)
 def _solve(env, mode, estimates, clip):
     fw.ResidualRound().states(env)
-    _receipts(env.customer_demand)
     tables = _values(env, mode, estimates, clip)
     opening, sale, early = (MappingProxyType({k: max(row, key=row.get) for k, row in table.items()})
                             for table in tables[:3])
-    return fw.bind_policy(_dispatch, expected=(env, mode), estimates=estimates, clip=clip,
-                          opening=opening, sale=sale, early=early)
+    return _bind(env, mode, estimates=estimates, clip=clip, opening=opening, sale=sale, early=early)
 
 
 def policy(state, env, mode, *, clip=2, estimates=None):
@@ -133,7 +131,7 @@ def policy(state, env, mode, *, clip=2, estimates=None):
     return plan if state is law else plan(state, env, mode)
 
 
-def _dispatch(state, env, mode, *, expected, estimates, clip, opening, sale, early):
+def _dispatch(state, env, mode, *, expected, estimates, clip, opening, sale, early, receipts):
     if expected != (env, mode):
         return ()
     law = env.customer_demand
@@ -160,27 +158,25 @@ def _dispatch(state, env, mode, *, expected, estimates, clip, opening, sale, ear
             or stage == 3 and not m or k > n+m or k and stage < (2 if n else 4)):
         return ()
     q = n+m
+    y, j = state.reversed
+    if state.stock != (2+q-y, 2-k+j):
+        return ()
     shift = state.marks[0]-law.par-law.distance*state.levels[-1]
     if (state.marks != law.marks(state.levels[-1], shift)
             or abs(shift+env.informed_move*bool(q)) != (env.news_move if stage == 4 else 0)
             or state.books != law.touches(stage, state.marks, n)):
         return ()
 
-    confirmed = _receipts(law)
-
+    confirmed, reductions = receipts
     if (stage and n not in confirmed[opening[0, z]]
             or stage >= 3 and not n and m not in confirmed[opening[1, w]]
             or q and stage >= (2 if n else 4) and k not in confirmed[sale[int(not n), z if n else w, q]]):
         return ()
-    y, j = state.reversed
     if stage == 4 and n:
-        u = law.exit_chance(mode)
         for done, size in zip(state.reversed, early[w, n, k]):
-            if done not in (0, size) or done and not u or not done and size and u == 1:
+            if done not in reductions[size]:
                 return ()
     elif state.reversed != ZERO:
-        return ()
-    if state.stock != (2+q-y, 2-k+j):
         return ()
 
     closing = stage == 4 or stage == 2 and n > 0
@@ -278,7 +274,7 @@ def _intervene(env, mode, plan, *, activity=None, da=0, dv=0, df=0):
         law = replace(law, activity=activity)
     trial = fw.residual_preset(env.name, adverse=env.informed_move+da, news=env.news_move+dv,
                                fee=float(num(env.maker_fee)+df), cost=env.new_cost, **vars(law))
-    fixed = fw.bind_policy(_dispatch, **dict(plan.keywords, expected=(trial, mode)))
+    fixed = _bind(trial, mode, **plan.keywords)
     return sum(r.weight*sum(r.cash) for r in _rows(trial, mode, fixed))
 
 
@@ -324,15 +320,17 @@ def _breakpoint(coef):
 
 
 def supplement(env, mode, algorithm, profile):
-    cells = {"Time per event": "≤4 plan and 3 receipt lookups, ≤2 tickets",
-             "Memory": "6 opening, 12 completion, 15 exercise, 7 receipt sets, ≤2 pending",
-             "Offline cost": "≤42 opening, 66 completion and 72 exercise alternatives"}
     law = env.customer_demand
     if not isinstance(law, fw.ResidualSession):
+        cells = {"Time per event": "1 eligibility check, 0 orders",
+                 "Memory": "0 pair tables or live orders", "Offline cost": "0 pair solves"}
         cells.update({k: "No pair service, zero edge, undefined elasticity"
                       for k in fw.PROFILE_METRICS[15:21]})
         cells["Latency class"] = "none"
         return cells
+    cells = {"Time per event": "≤4 plan and 5 receipt lookups, ≤2 tickets",
+             "Memory": "6 opening, 12 completion, 15 exercise, 10 receipt sets, ≤2 pending",
+             "Offline cost": "10 receipt sets, ≤42 opening, 66 completion and 72 exercise alternatives"}
     plan = algorithm(law, env, mode)
     small = policy(law, env, mode, clip=1, estimates=plan.keywords["estimates"])
     one = _summary(_rows(env, mode, small))[0]
@@ -525,8 +523,8 @@ def _verify(name, mode):
     return tests
 
 
-def _rival(env):
-    """Upper value with either entry receipt first and one early size fixed before the report."""
+def _rival(env, *, simultaneous=False):
+    """Sequential entry with one exit committed, or simultaneous entry with both exits free."""
     law = env.customer_demand
     if law.immediate != law.passive:
         raise ValueError("bound needs identical reversal reach")
@@ -556,9 +554,27 @@ def _rival(env):
 
     def intake(table):
         a, b = law.buy+env.informed_move, law.sell
+        if simultaneous:
+            # Both levels and quantities are fixed before either receipt.
+            orders = (ZERO, *product(range(3), (1, 2)))
+            def pair(bid, ask):
+                paid = c*(bool(bid[1])+bool(ask[1]))
+                return sum(p*q*(table[n, k]-n*(a+f-bid[0])-k*(b+f-ask[0]))
+                           for n, p in law.fills(bid).items()
+                           for k, q in law.fills(ask).items())-paid
+            return max(pair(bid, ask) for bid, ask in product(orders, repeat=2))
         first = one(a, [one(b, [table[n, k] for k in range(3)]) for n in range(3)])
         other = one(b, [one(a, [table[n, k] for n in range(3)]) for k in range(3)])
         return max(first, other)
+
+    # In either case the second reduction may even use the first receipt.
+    # The first reduction can use w only with simultaneous entry.
+    def reductions(n, k, states):
+        choices = [(size, fixed, flip) for flip, size in enumerate(((n, k), (k, n)))
+                   for fixed in range(size[0]+1)]
+        if simultaneous:
+            return sum(p*max(adapt(w, *choice) for choice in choices) for w, p in states)
+        return max(sum(p*adapt(w, *choice) for w, p in states) for choice in choices)
 
     amounts = tuple(product(range(3), repeat=2))
     delayed = {w: intake({s: last[(w,)+s] for s in amounts}) for w in law.levels}
@@ -568,9 +584,7 @@ def _rival(env):
         table = {ZERO: sum(p*delayed[w] for w, p in states)}
         for n, k in amounts[1:]:
             drift = law.distance*(law.signed-1)*z*(n+k)
-            table[n, k] = drift+max(sum(p*adapt(w, size, fixed, flip) for w, p in states)
-                                    for flip, size in enumerate(((n, k), (k, n)))
-                                    for fixed in range(size[0]+1))
+            table[n, k] = drift+reductions(n, k, states)
         score += mass*intake(table)
     return score
 
@@ -585,7 +599,7 @@ def _preference(j):
         env = replace(source, customer_demand=law)
         origin = replace(env, customer_demand=replace(law, persistence=0))
         template = policy(origin.customer_demand, origin, "mixed")
-        fixed = fw.bind_policy(_dispatch, **dict(template.keywords, expected=(env, "mixed")))
+        fixed = _bind(env, "mixed", **template.keywords)
         live = policy(law, env, "mixed")
         scores = _values(env, "mixed", truth(env), 2)
         tests[f"value{b}"] = _objective(env, scores[0]), _score(_rows(env, "mixed", live), env.news_move)
@@ -594,6 +608,15 @@ def _preference(j):
                       if b == 2 else
                       (Fraction(1248875557049, 17592186044416), Fraction(17884499563051, 35184372088832)))
         tests[f"gap{b}"] = start+(end-start)*j/3, gap
+        # Independent branch ledger, H16 §8. Simultaneous entry may change
+        # its preferred price within the interval, so test each margin directly.
+        margins = ((Fraction(3242359, 33554432), Fraction(5388651, 67108864),
+                    Fraction(536573, 8388608), Fraction(3196517, 67108864))
+                   if b == 2 else
+                   (Fraction(8751270399, 68719476736), Fraction(20892594003, 137438953472),
+                    Fraction(642086111, 4294967296), Fraction(4597386327, 34359738368)))
+        actual = tests[f"value{b}"][1]-_rival(env, simultaneous=True)
+        tests[f"parallel{b}"] = margins[j], actual
         if b == 5:
             held = scores[3]
             tests["crossing"] = (Fraction(2983, 512)+rho*Fraction(1013, 256),
@@ -623,6 +646,15 @@ def verification_cases():
         for mode in fw.MODE_NAMES:
             def record(view, action):
                 timing[mode].append((view, env))
+                if view.source == env.customer_demand.dates[0] and action[1]:
+                    ticket, _ = policy(view, env, mode)
+                    for rate in (False, 0., None):
+                        bad = (replace(ticket, priority_rate=rate), None)
+                        try:
+                            fw.ResidualRound._orders(env, mode, 0, view, bad)
+                        except ValueError:
+                            continue
+                        raise ArithmeticError("noninteger priority on a pair ticket")
                 qty = view.stock
                 faults = (view._replace(secured=False), view._replace(pending=(1,)),
                           view._replace(time=view.time+1), view._replace(stock=(qty[0]+1, qty[1])),

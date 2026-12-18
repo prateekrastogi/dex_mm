@@ -12280,7 +12280,10 @@ def lot_capacity(edge_at_lots, lots, lot_size):
 
 
 def time_decisions(decide, inputs, repeats=16):
-    """Time warmed decisions. Indices into the input sequence and repetitions start at zero."""
+    """Time warmed decisions. Report each miss as (input, repeat, elapsed ms, thread ms).
+
+    Indices start at zero. Extract misses from the recorded arrays after all calls.
+    """
     cases = tuple(inputs)
     if not cases or repeats<1:
         raise ValueError("provide at least one decision state and repetition")
@@ -12299,10 +12302,12 @@ def time_decisions(decide, inputs, repeats=16):
             times[i] = elapsed
             i+=1
     slowest = int(times.argmax())
+    late = tuple((int(j)%len(cases), int(j)//len(cases), int(times[j])*1e-6, int(cpu[j])*1e-6)
+                 for j in np.flatnonzero(times > 10_000_000))
     return dict(calls=len(times),median_ms=float(np.median(times))*1e-6,
                 p99_ms=float(np.quantile(times,.99))*1e-6,max_ms=int(times[slowest])*1e-6,
                 slowest_input=slowest%len(cases),slowest_repeat=slowest//len(cases),
-                late_calls=int(np.count_nonzero(times > 10_000_000)),
+                late_calls=len(late), late=late,
                 cpu_at_max_ms=int(cpu[slowest])*1e-6,max_cpu_ms=int(cpu.max())*1e-6)
 
 
@@ -17012,8 +17017,26 @@ class InterestRound(_ScheduledRound):
         return options
 
 
+class _TwoLevelCustomer(_ScheduledFIFO):
+    """Whole fills at the contra touch or one or two ticks inside the spread."""
+
+    def hit(self, level, reach):
+        return self.activity*(1, self.contact, self.contact*reach)[level]
+
+    @staticmethod
+    def whole_fills(size, p):
+        """Physical probabilities by confirmed quantity, omitting impossible reports."""
+        if not size:
+            return {0: 1}
+        return {q: mass for q, mass in ((0, 1-p), (size, p)) if mass}
+
+    def fills(self, order):
+        level, size = order[:2]
+        return self.whole_fills(size, self.hit(level, self.reach))
+
+
 @dataclass(frozen=True)
-class ResidualSession(_ScheduledFIFO):
+class ResidualSession(_TwoLevelCustomer):
     """Two funded spots and a stationary three-level price difference within a session."""
     distance: int
     buy: int
@@ -17050,9 +17073,6 @@ class ResidualSession(_ScheduledFIFO):
     def transition(self, z):
         q = (1+self.persistence*(2*z*z-1))/2
         return (q-self.signed*z)/2, 1-q, (q+self.signed*z)/2
-
-    def hit(self, level, reach):
-        return self.activity*(1, self.contact, self.contact*reach)[level]
 
     def exit_chance(self, mode):
         return self.immediate if mode == "taker" else self.passive
@@ -17149,7 +17169,8 @@ class ResidualRound(_ScheduledRound):
             if (type(intent) is not QuoteIntent or type(intent.side) is not int or intent.side != side
                     or type(intent.size) is not int or not 1 <= intent.size <= caps[i]
                     or not _band_input(intent.reservation) or intent.reduce_only is not False
-                    or intent.expiry_clock != "time" or intent.priority_rate
+                    or intent.expiry_clock != "time"
+                    or type(intent.priority_rate) is not int or intent.priority_rate != 0
                     or not _integer(intent.good_through) or intent.good_through != view.source+55):
                 raise ValueError("invalid pair order")
             book = view.books[i]
@@ -17191,43 +17212,30 @@ class ResidualRound(_ScheduledRound):
                 trace(view, action)
             return action
 
-        def fill(n, p):
-            if not n:
-                yield 0, 1
-            else:
-                if p < 1:
-                    yield 0, 1-p
-                if p:
-                    yield n, p
-
-        def admission(order):
-            i, n = order
-            return fill(n, law.hit(i, law.reach))
-
         def entries(z, w, n):
             if n:
                 sell = send(1, (z,), n)
-                for k, p in admission(sell):
+                for k, p in law.fills(sell).items():
                     yield zero, 0, sell, k, send(2, (z, w), n, 0, k), p
             else:
                 later = send(2, (z, w))
-                for m, p in admission(later):
+                for m, p in law.fills(later).items():
                     sell = send(3, (z, w), 0, m) if m else zero
-                    for k, q in admission(sell):
+                    for k, q in law.fills(sell).items():
                         yield later, m, sell, k, zero, p*q
 
         rows = []
         u = law.exit_chance(mode)
         for z, pz in zip(law.levels, law.initial):
             first = send(0, (z,))
-            for n, pn in admission(first):
+            for n, pn in law.fills(first).items():
                 for w, pw in zip(law.levels, law.transition(z)):
                     for later, m, sell, k, attempts, ps in entries(z, w, n):
                         buy = first if n else later
                         q = n+m
                         tickets = sum(bool(j) for j in (first[1], later[1], sell[1], *attempts))
-                        for y, py in fill(attempts[0], u):
-                            for j, pj in fill(attempts[1], u):
+                        for y, py in law.whole_fills(attempts[0], u).items():
+                            for j, pj in law.whole_fills(attempts[1], u).items():
                                 for b, pb in zip(law.levels, law.transition(w)):
                                     for shock in (-v, v):
                                         final = send(4, (z, w, b), n, m, k, (y, j), shock)
@@ -17322,21 +17330,8 @@ class ResidualRound(_ScheduledRound):
         return options
 
 
-class _TwoLevelSeller(_ScheduledFIFO):
-    """Whole customer fills at the ask or one or two ticks below it."""
-
-    def hit(self, level, reach):
-        return self.activity*(1, self.contact, self.contact*reach)[level]
-
-    def fills(self, bid):
-        """Physical probabilities by confirmed quantity, omitting impossible reports."""
-        level, size = bid[:2]
-        p = self.hit(level, self.reach) if size else 0
-        return {q: mass for q, mass in ((0, 1-p), (size, p)) if mass}
-
-
 @dataclass(frozen=True)
-class SaleLimitSession(_TwoLevelSeller):
+class SaleLimitSession(_TwoLevelCustomer):
     """Two client books, a desk-wide program allowance, and separate closing orders."""
     first_gap: int
     second_gap: int
@@ -17596,7 +17591,7 @@ class SaleLimitRound(_ScheduledRound):
 
 
 @dataclass(frozen=True)
-class FeeWalletSession(_TwoLevelSeller):
+class FeeWalletSession(_TwoLevelCustomer):
     """Two customers pay for a stock bid. A separate order can replace a spent fee unit."""
     first_gap: int
     last_gap: int

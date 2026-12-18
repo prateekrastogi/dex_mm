@@ -1,8 +1,8 @@
 # Hard strategies compared in pairs
 
-The expanded [catalogue](../catalogue.md#strategies) calls for 20 Hard strategies. Its Hard audit covers 190 pairs within Hard and 800 against earlier tiers. The tables below cover H01–H15, with 130 internal pairs and 600 against Easy and Medium. The [Easy audit](easy-audit.md#structural-comparisons) covers 190 more and the [Medium audit](medium-audit.md#pairs) covers 590.
+The expanded [catalogue](../catalogue.md#strategies) calls for 20 Hard strategies. Its Hard audit covers 190 pairs within Hard and 800 against earlier tiers. The tables below cover H01–H16, with 144 internal pairs and 640 against Easy and Medium. The [Easy audit](easy-audit.md#structural-comparisons) covers 190 more and the [Medium audit](medium-audit.md#pairs) covers 590.
 
-The [pair tables](#pairs) separate two questions. Could one dealer reproduce the other's policy by fixing parameters, taking a limit or simplifying the calculation? On which funded opportunity would a dealer choose one over its closest alternatives? Of the 730 pairs, 18 have a listed preference in both directions, 26 in one direction and 686 in neither. The 62 comparisons consist of 45 choices by Hard strategies and 17 earlier choices tested again with the implemented Hard controls. A pair with two preferences uses two different experiments.
+The [pair tables](#pairs) separate two questions. Could one dealer reproduce the other's policy by fixing parameters, taking a limit or simplifying the calculation? On which funded opportunity would a dealer choose one over its closest alternatives? Of the 784 pairs, 18 have a listed preference in both directions, 29 in one direction and 737 in neither. The 65 comparisons consist of 48 choices by Hard strategies and 17 earlier choices tested again with the implemented Hard controls. A pair with two preferences uses two different experiments.
 
 ## What distinguishes the decisions
 
@@ -35,6 +35,7 @@ The **Common** table answers a different question. It includes the risk of holdi
 | [H13](../hard/H13-supplying-perpetual-liquidity-when-trades-enter-the-funding-premium.md#11-neighbours-and-when-to-choose-it) | One two-hour Thin sample visit, 73,728 each. Maximize expected cash less the residual news charge, divided by capital. | Over the stated box, mixed beats any opening independent of the earlier volume (M08, M17, H10) by at least $491517/4194304$ before division. Even at one lot the gap is at least $7497/524288$. A [noisy subtotal](#how-reliable-must-the-volume-report-be) can recover part of the gain. |
 | [H14](../hard/H14-paying-trading-fees-from-a-scarce-second-currency.md#11-neighbours-and-when-to-choose-it) | One Scarce refill visit, 65,536 each including two fee units. Maximize expected gain less the stock news variance charge. | Mixed beats M12, M13 and H05 by at least $69915/2097152$ on the stated rectangle. The [two decisions](#when-do-both-fee-wallet-decisions-pay) are how to buy a replacement at the observed price and how much stock to request after settlement. |
 | [H15](../hard/H15-quoting-two-client-books-against-a-shared-future-disposal-limit.md#11-neighbours-and-when-to-choose-it) | One Expensive residue visit, two accounts of 65,536 each. Maximize gain less the conditional news variance charge. | Mixed beats advance assignment of the remaining sales by M11, H03 or H07 for either initial allowance. Even [occasional permission to revise](#when-is-a-chance-to-reassign-a-sale-worth-paying-for) leaves a strict gap. |
+| [H16](../hard/H16-quoting-entry-and-exit-for-a-stationary-spread-between-nonconvertible-assets.md#11-neighbours-and-when-to-choose-it) | One Responsive pair hour, 262,144 each. Maximize paid gain less the common news variance charge on the final mismatch. | For B costs two or five and $0\le\rho\le3/4$, mixed beats either one scheduled reduction (E13, H06) or [simultaneous opening choices](#when-can-both-reversals-respond-to-the-price) with both reductions flexible (H07). |
 
 Two examples make the information tests reproducible from the policies. The codes and histories use the individual entries’ notation.
 
@@ -257,6 +258,73 @@ For an interval where M11 still wins against both roles, let $p_A,p_B$ be the ch
 
 **A second lot on [E19](metrics.md#releasing-inventory-against-cumulative-turnover).** Restore Large opening flow with 40 each. Condition on two acquired lots and eight balanced outside lots. Allow the rival at most one early sale in that name but grant both roles and a final offer of two even through flat. Use $E[(17-Y)^+]$. With displacement $d=2,3$ let $Z=2(d+3/8)-1/16$ be the common opening gain. Oriented news is zero or $-J$ equally. All gains remain below 17. The early customer reaches zero, one or two dealer lots with probabilities $1/4,1/4,1/2$. E19 sells both if possible and carries $3/4$ lot on average. After subtracting $Z$, expected gain is $21/32-3J/8$. The rival's corresponding gains are $11/16-J$ for waiting, $29/32-5J/8$ for posting one and $-1/8-J/2$ for taking one. Each includes the last passive sale of two whenever permitted by the enlarged comparison. The rival's excess shortfall is therefore $\min((J-1)/4,25/32+J/8)$, positive above one and exactly one at $J=5$. At the same shock with two outside lots the parties tie, while at four the rival wins by $9/32$. This conditional comparison used 1,056 paid paths.
 
+### When can both reversals respond to the price?
+
+On [the two spot books](environment.md#two-spot-books-with-a-stationary-price-difference), H16 buys A and only then offers B. A customer dealer such as [H07](../hard/H07-internalizing-one-clients-risk-with-another-assets-customer.md#4-policy) chooses two opening orders before either customer answers. It could receive B business alone. A reduction costly at today's mark can still improve expected wealth if waiting is worse. The [two scheduled reductions](metrics.md#what-is-the-second-flexible-reversal-worth) illustrate the cost of fixing both amounts early. They cannot bound the value of two discretionary customer trades.
+
+Keep the simultaneous opening choice on both dates. Grant any of the 49 order pairs and a retry if neither trades. Allow both reductions to use the first new price, even letting the second use the first receipt. Among the two possible sequences choose the better at each price and holding. All strategies value the B sale against the mark after any A purchase and pay to restore the actual deficits. The [entry sum](../hard/H16-quoting-entry-and-exit-for-a-stationary-spread-between-nonconvertible-assets.md#when-both-customer-orders-must-be-chosen-together) uses the product of the two fill probabilities. Sequential information on the reductions changes their maximization order alone.
+
+| B cost | Persistence | H16 | Joint entry, simultaneous reductions | Joint entry, first reduction receipt revealed | Gap to stronger rival |
+|---|---:|---:|---:|---:|---:|
+| 2 | 0 | 3.36335632 | 3.26509094 | 3.26672649 | .09662983 |
+| 2 | 1/2 | 3.72208178 | 3.65484619 | 3.65811729 | .06396449 |
+| 2 | 3/4 | 3.90144451 | 3.84972382 | 3.85381269 | .04763182 |
+| 5 | 0 | 1.78016588 | 1.65159147 | 1.65281814 | .12734774 |
+| 5 | 1/2 | 2.20270121 | 2.04993279 | 2.05320389 | .14949732 |
+| 5 | 3/4 | 2.41812785 | 2.28023742 | 2.28432630 | .13380155 |
+
+For two ticks the smallest margin is $3196517/67108864$ at $3/4$. For five, the H16 two-lot B offer changes from a near post to an immediate sale at $\rho=89/2026$. Its conditional advantage before charges is $D=2983/512+(1013/256)\rho$ for a certain two-lot sale at the touch. With fill probability $x$ the difference between IOC and near is $x[D-h(D+2)]$. At $h=3/4$ this vanishes at six. The preceding A receipt and negative price have joint mass $7/32$. At a distance $1/10000$ on either side of the switch, the hourly difference therefore has magnitude $49637/2621440000$. At the switch the optimal gap to joint entry is $1086182685139/8701603741696$, about .124826. It is the minimum. Freeze a maximizing H16 policy on each side as in §8 and lower-bound every fixed competitor's affine difference by interpolation between that interval's endpoint gaps. This permits the rival to change its negative-opening B order at its own threshold $607274659/1911563838$.
+
+The independent optimizer summed both final signs at actual prices. In eight comparisons including $\rho=1/4$, two reversal conventions, two opening dates and three levels, it tested $8\cdot2\cdot2\cdot3\cdot49=4704$ opening pairs. Settlement of 3,456 rival histories and 1,296 H16 histories reproduced the objectives. The separate switch test included 7,614 histories in 47 plans. Offering both opening information orders **and** flexible exits would change the ranking. At two ticks and $\rho=1/2$ that dealer scores 3.89303229 even without the extra reversal receipt. Granting both discretionary reductions only at the positive level already gives 3.79702167.
+
+### How binding must a scheduled reduction be?
+
+[E13](../easy/E13-providing-liquidity-against-reversion-of-the-marked-asset.md#4-policy) can stop a single position. Allow either asset first, the other on a miss, and a second opening after two misses. Enumerate each single holding's reduction sizes after the report. The best single position scores 1.58636777 at two ticks and $\rho=1/2$. Comparing the H16 policy frozen at zero with each plan at both endpoints gives a uniform gap of at least $1887137570221/2199023255552$ over both costs. For [H06](../hard/H06-matched-spot-perpetual-carry-with-leg-execution-risk.md#4-policy) a contract reduction is optional and the spot sale is scheduled. The [stronger bound](metrics.md#what-is-the-second-flexible-reversal-worth) gives both entry information orders, two independent quantities and a choice of the bound book after intake. Its smallest guaranteed gap is .07099035.
+
+That commitment must name **both** the book and the size before $w$. Otherwise the rival could announce two amounts and choose which one to honor on seeing the price. At two matched units it can announce $(0,2)$, keep A's zero when $w\le0$ and keep B's two otherwise. The following table checks the other positions. Each optimal pair agrees with at least one declaration. After intake, $b$ is sunk and the remaining level's mean is $w/4$ independent of $\rho$, so the construction applies everywhere in the comparison.
+
+| Intake | Declare | Negative report | Zero | Positive |
+|---|---|---|---|---|
+| (0,1) | (0,0) | (0,0) | (0,1) | (0,1) |
+| (0,2) | (0,0) | (0,1) | (0,2) | (0,2) |
+| (1,0) | (0,0) | (0,0) | (1,0) | (1,0) |
+| (1,1) | (0,1) | (0,0) | (0,0) | (1,1) |
+| (1,2) | (0,2) | (0,0) | (0,1) | (1,2) |
+| (2,0) | (0,0) | (1,0) | (2,0) | (2,0) |
+| (2,1) | (2,0) | (0,0) | (1,0) | (2,1) |
+| (2,2) | (0,2) | (0,0) | (0,0) | (2,2) |
+
+Now release the binding commitment with independent probability $\alpha$. Let $L$ be the expected score if bound, with the additional receipt, and $U$ the score if released. Each common entry plan earns $L+\alpha(U-L)$. At five ticks and zero persistence the same opening maximizes both branches. At a negative level learn the allocation on a far two-lot B offer first. Take two A after a fill or post two A far after a miss. Wait at the other levels. In units of $2^{-44}$ this gives $L=30068133809991$ and H16 earns $31317009367040$. Released simultaneous reductions give $U=33897450524487$. With the extra receipt $U=33913972477767$. The exact release probabilities at which the rival ties H16 are therefore
+
+$$
+ \frac{1248875557049}{3829316714496}=.32613535\ldots,\qquad
+ \frac{1248875557049}{3845838667776}=.32473425\ldots .
+$$
+
+Both are sharp uniform cutoffs. To see sufficiency, allow separate entry policies even before the release draw by telling the dealer its outcome in advance. Compare H16 frozen at zero with the two independently optimized branches. At the corresponding cutoff the margins at two ticks are .07297764 and .47341931 at the two persistence endpoints. At five ticks they are zero and .28902756 for simultaneous reductions or zero and .28864180 with the receipt. Each fixed pair of branch policies gives an affine difference in $\rho$ at fixed $\alpha$. At zero release all endpoint gaps are strict. Interpolate first in $\rho$, then in $\alpha$ to prove strict dominance below the cutoff. The common optimizer at five ticks and zero persistence proves necessity. At five ticks and $\rho=1/2$ the advance knowledge does have value. With half the commitments released and simultaneous reductions it raises the score from 1.97148006 to 1.99249791. Testing 104 plans against 21,480 settlement histories gave 576 declaration checks and 24 exact ties.
+
+### Can a second spot price reveal a contract anchor?
+
+Use [E13's two-visit test](../easy/E13-providing-liquidity-against-reversion-of-the-marked-asset.md#11-neighbours-and-when-to-choose-it) from flat with 20 of operating credit. At an opening mark of 100 the equally likely anchors are 95 and 105. Give the rival all 438 contract menus and the true anchor from the second visit. Include in its initial report both spot prices and every additional clue such as collateral terms. Conditional on width and anchor the report contains no information about future customers or switches. The criterion is expected $\exp(-.08\sum Y)$, lower preferred.
+
+At half-width $b=1,4$ let $R_b,K_b$ be the best losses with the anchor hidden or known at the opening. Put $D_b=R_b-K_b$. The [posterior bound](metrics.md#testing-the-earlier-preferences-against-h04) gives best possible loss $R_b-\delta_bD_b$ at total variation $\delta_b$ between the two report laws. Reveal the exact anchor with this probability, otherwise give the same report for both. Since width has the same distribution at both anchors, total variation for the complete opening observation is $\delta=x\delta_1+(1-x)\delta_4$. An average limit allows more information on narrow books.
+
+On the parameter box in E13, $D_1\ge .14005773$ and $D_4\le .13034819$. For a lower bound take the smallest informed continuation at the eight corners separately per holding. For the upper bound choose the menu minimizing worst corner loss at each holding and width, then maximize over the width weights. Repeat at the opening with the blind and informed menus. This encloses the optima because all exponential weights are positive and the [fixed-menu cost](metrics.md#what-can-a-dealer-learn-about-the-anchor) is affine in each parameter separately with continuation held fixed. Subtract upper known from lower blind for the narrow bound and lower known from upper blind for the wide bound. Thus up to $\delta=x$ allocate all disclosure to narrow openings. The best rival loss is $R-\delta D_1$, with $R=xR_1+(1-x)R_4$.
+
+For E13 loss $S$ take the smallest $(R-S)/D_1$. At a proposed cutoff below .93 the opening masses for revealed narrow, hidden narrow and hidden wide are $\delta,x-\delta,1-x$. Give the visits distinct triples of parameters. Each fixed tree is affine separately in these six coordinates. At each of 64 ordered pairs of corners optimize the rival, bounding every fixed tree below, and evaluate E13 whose orders stay fixed. On setting the two triples equal again, pairs with the same numbers of upper endpoints for each coordinate have equal interpolation weight. Group into $3^3=27$ classes. For each class divide the **sum** of differences by the sum of narrow savings. The minimum in each mode occurs in a singleton with both visits at the same corner. Hence the bound is attained.
+
+| Mode | Sharp uniform cutoff, rounded | Corner $(x,p,u)$ | Cutoff at $(.95,.48,.45)$ |
+|---|---:|---|---:|
+| Maker | .09556044808 | (.93,.46,.46) | .17992174859 |
+| Taker | .61856752144 | (.93,.50,.46) | .66880302740 |
+| Mixed | .62975794820 | (.93,.50,.46) | .67376751255 |
+
+At $(.93,.50,.46)$, revealing on 63% of openings independent of width gives .71678386 against mixed E13 at .71353554. Revealing on a fraction $.63/.93$ of narrow openings gives .71349538 and wins with the same overall disclosure. The independent account matched 1,752 menu and 648 E13 settlements. All 324 transforms agreed within $6.67\cdot10^{-16}$ relatively. The order-49 exponential enclosures gave cutoff intervals narrower than $3.181\cdot10^{-51}$.
+
+**When additional prices cannot replace contract income.** Keep [the earlier H06 and H07 markets](metrics.md#retaining-the-earlier-mandates). On Exposed hedge the A1 customer alone gives minimum loss .97638305 even allowing a free sale at the first report. Later fair shocks cannot improve that earlier convex loss and paid disposal costs more. Allowing zero through eight endowed A1 in the same wallet did not lower it. Six H06 experiments reproduced 1,312 paid histories. The same reachable mixed orders skip low basis, enter at high basis and cover early only with one of each and low interim basis. At the two availability endpoints and midpoint the advantages exceed .13877387. The score is affine in immediate availability since the plan uses that opening test at most once, with no exposure to the passive eligibility draw.
+
+On H07's client schedule A1 is indicative. Grant any B1 trade through two lots, both roles and free liquidation. For the 15 possible initial portfolios with zero to two A and zero to four B, initial A adds zero expected gain and a nonnegative exposure charge at nonnegative correlation and B stock. Zero A therefore suffices. The best B-only value is independent of correlation. Check H07's policy frozen at zero correlation against it at zero and the limit one. The score difference is affine and the smaller endpoint gaps are $41991/131072$, $340075/32768$ and $39291/8192$ on Overlapping risks, Reliable immediate depth and Patient spot customers. A replay of 30,464 histories checked the full stock charges and the gains of the initial holdings. These bounds require the earlier restriction to one tradable spot.
+
 ## Implementation checks
 
 The event review followed each entry from a fresh account through a missed order, a fill, the last possible trade and the next boundary. A market observation is an input to a decision. The surrounding journal must authenticate it, consume its release once, keep unconfirmed quantities reserved and check the clock again before transmission. An empty tuple is a possible valid decision. It cannot tell the caller that an input was valid. A late or contradictory report needs reconciliation even when the previous order would now be undesirable.
@@ -278,6 +346,7 @@ The event review followed each entry from a fresh account through a missed order
 | [H13](../hard/H13-supplying-perpetual-liquidity-when-trades-enter-the-funding-premium.md#5-algorithm) | Keep the prior volume, actual reduction instruction and settled unit debit separate from the next empty sample. A verified local omission leaves the entire intake exposed. A submitted immediate sale removes one. A missing acknowledgment establishes neither outcome. |
 | [H14](../hard/H14-paying-trading-fees-from-a-scarce-second-currency.md#5-algorithm) | Check every released receipt against the actual order and physical probabilities. Even a correct stock and token total can imply a missed purchase that was certain to execute. Reserve D only for a fee election on a customer order. |
 | [H15](../hard/H15-quoting-two-client-books-against-a-shared-future-disposal-limit.md#5-algorithm) | Test both holdings and remaining authority before reading the sale tables. Check the actual initial allowance and both sellers' fills. The second turnover pair stays on the last statement, where the outside buyer takes all remaining stock without using program authority. |
+| [H16](../hard/H16-quoting-entry-and-exit-for-a-stationary-spread-between-nonconvertible-assets.md#5-algorithm) | Before pricing B require a confirmed A purchase on the corresponding date. Reconcile the stocks, reconstruct prior requests and test each receipt against the physical support. An early A sale and B purchase are committed together. Independently restore each deficit or excess that remains. |
 
 ### Replaying prepared decisions
 
@@ -387,6 +456,22 @@ With one permission both bids remain far posts, two A and one B. After both fill
 | $d_3<d\le1$ | Post far for two A and one B | One of each | $(671036309-49144725d)/67108864$ |
 
 At all three ties taking A comes first in the opening order. Taking A reappears because the desk can now sell both names early after both bids trade. In the first and third ranges the same opening pair leads to different holdings through news. A single price adjustment proportional to the chance of losing the window would miss the return to the immediate bid.
+
+### Which executions can leave a pair open?
+
+With H16 on [Costly deadline](environment.md#two-spot-books-with-a-stationary-price-difference), start at the negative level, acquire two A, sell two B and observe zero at the next report. The maker and mixed policies try to reverse one unit of each. A single full-size success would leave two unmatched shares through final news. The best sizes depend on whether the two customers tend to arrive together.
+
+For a conditional stress keep both fill probabilities at $u=1/2$ and vary the probability $t$ of two successes between zero and $1/2$. The other three probabilities are $u-t,u-t,t$ for the single fills and double miss. At fixed requests $y,j$, paid mean is unchanged. Each leg has the same marginal probability of avoiding its last ticket. The remaining signed difference has second moment $u(y^2+j^2)-2tyj$. Relative to waiting, saved execution costs, saved final messages, new messages and residual common risk give
+$$
+ y+j+\frac{\mathbf1_{y=2}+\mathbf1_{j=2}}{16}
+ -\frac{\mathbf1_{y>0}+\mathbf1_{j>0}}8
+ -\frac{25}{16}\left[\frac{y^2+j^2}2-2tyj\right].
+$$
+One per side gives $3/16+25t/8$, two per side $-19/8+25t/2$. They cross at $41/150$ where both earn $25/24$ more than waiting. All seven alternatives are lower there and at the outer endpoints. Each difference is affine on each side, proving optimality of one through the tie and two above it. At independence the gains are $31/32$ and $3/4$. With perfectly common fills, insisting on one sacrifices $17/8$ in the conditional objective.
+
+The calculator replay used 150 paid branches per mode across the nine requests. For positive requests on both books multiply the independent weights by $4t$ for matched results and $4(u-t)$ for the other results. For a silent leg keep the original weights. At zero, independence, the switch and $1/2$ each request retained the same paid mean and every conditional objective agreed. The original conditioning events have masses $307546875/8589934592$ for maker and $455625/8388608$ for mixed. These are conditional failure tests. Changing the joint law throughout the visit would also require pricing entry again.
+
+**Dispatch.** Before the repair 14,382 of 21,573 malformed priorities passed. The matcher now insists on integer zero, including on a later repurchase. All mutations of the 2,397 tickets were rejected. Opening and early reversal receipts now use the same physical fill support as the matcher. Testing the support at zero, interior and unit availability and contact gave 162 agreements. Replaying both size limits and all forecast settings gave the same actions on 22,803 calls. The [earlier statement tests](metrics.md#checking-the-spread-dispatcher) reproduced 137,484 rejected reports, 59,283 malformed orders, 18,684 impossible reversal histories and 5,436 omitted restorations. These checks still require an authenticated record of which valid path actually occurred.
 
 ## What the numerical checks cover
 
@@ -660,6 +745,24 @@ The first run had one late maker call among 14,240. It took 14.9412 ms with .103
 The completed 66 groups passed all 307,744 decisions. The maxima were 6.51675 ms elapsed and .327875 ms thread time. Preparation took at most .754112 seconds and reported memory peaked at 237,305,856 bytes. All 291 formula checks passed and 864 fixed-start comparisons were within 1.638 standard errors. A fresh H14 check after sharing the seller rule also passed all 488,496 decisions with a 4.33204 ms maximum.
 
 The [independent calculation](metrics.md#checking-the-shared-sale-limit-distribution) matched 15,981 scores, 6,804 actions, 53,120 cash components and 587 occupation weights in 126 plans. All 1,260 day and month quantiles agreed at the two size caps. Across active laws the largest relative errors against the integer enclosures were below $4.429\,10^{-13}$ for the drawdown root and $1.019\,10^{-16}$ for the loss rate. Absolute log loss probability error stayed below $4.275\,10^{-13}$ and shortfall error below $2.257\,10^{-13}$ of capital. The opening tick fraction is one third of the spread. The regenerated tables update computing entries only.
+
+### H16 after checking the two exit instructions
+
+The first full rerun passed 461,616 calls, peaking at 8.13542 ms. Five subsequent runs stopped on a deadline violation. The first reported two misses and retained the slowest input alone. The timing routine now returns every late input index, repetition, elapsed time and thread time from the recorded arrays after measurement. The limit remains 10 ms. Deterministic clock checks included calls exactly at the limit and one nanosecond over it.
+
+| Market and estimate | Input, repeat | Elapsed and thread ms | Intent at that report |
+|---|---|---|---|
+| Fleeting exits maker, $1.5\kappa$ | 58, 13 | 20.904375, .052667 | Levels $(-1,0,0)$, negative news, no entry. Both tickets empty. The other late input is unknown. |
+| Costly deadline maker, control | 187, 10 | 11.045791, .066458 | Reject a claim of five A after buying two. Four would permit posting two at 8199. |
+| Costly deadline maker, $1.5v$ | 242, 11 | 10.540333, .079500 | Only the A reduction filled. Post to replace two B at 8188. |
+| Costly deadline mixed, $1.5v$ | 392, 15 | 13.437541, .086917 | The late opening filled on both books. Post to sell two A at 8202 and buy two B at 8188. |
+| Fleeting exits taker, control | 886, 12 | 11.2141, .182291 | After selling A, take two B at 8206. |
+
+The three final purchase histories have physical masses $922640625/1099511627776$, $1366875/536870912$ and $3375/4194304$ respectively. Missing either required restoration prevents renewal with two of each asset. In the first row the actual empty history has mass $83/4096$. Keeping the levels and news fixed while varying customer receipts gives seven histories altogether with total mass $1/32$. One of them requires both a two-lot A sale at 8182 and a two-lot B purchase at 8192. The prices alone cannot reconstruct a missed order. None of these probabilities estimates scheduler reliability.
+
+The balance equation now precedes price lookups. Receipt checks use ten precomputed sets. The last two misses above occurred even with that change. The completed run with numerical libraries restricted to one thread passed 461,616 decisions across 66 groups, with maxima of 1.81196 ms elapsed and .120167 ms of thread time. Preparation peaked at 1.09644 seconds and memory at 224,362,496 bytes. The observations do not identify the cause of the misses or establish a real-time guarantee. All 340 formula checks passed. The 864 fixed-start comparisons were within 2.503 standard errors. After sharing the fill support, H14 and H15 also passed their 488,496 and 307,744 decisions, with maxima of 8.41496 and 2.33825 ms.
+
+An [independent account](metrics.md#checking-the-stationary-spread-distribution) reproduced 126 plans, 20,124 histories, 160,992 payments, 574 calendar weights and 252 regression coefficients. All 1,260 quantiles agreed with the integer bounds across both clips. Maximum relative errors were below $1.013\cdot10^{-16}$ for the terminal loss rate and $3.872\cdot10^{-13}$ for the drawdown exponent. Absolute errors were below $3.251\cdot10^{-13}$ for log loss probability and $6.529\cdot10^{-14}$ for shortfall in capital units. The regenerated profile and forecast tables changed only computing costs.
 
 ## Pairs
 
@@ -1469,3 +1572,62 @@ The final column links to each dealer's preferred region in §11. A dash means n
 | H15 / H18 | H18 can place competing bids for the same seller whose trade on one route reduces demand on the other. H15 can receive both customers in full and only then has to ration its sales. | — |
 | H15 / H19 | H19 can buy from the original seller who elected to wait and post. H15 can wait to sell a confirmed position until a new turnover report identifies which program can take it. | — |
 | H15 / H20 | H20 can sell to make room for another purchase when gross turnover releases a new child. H15 cannot buy again, and each program sale reduces the authority left for the other book. | — |
+
+### H16 against the remaining entries
+
+| Pair | Decision that separates the mechanisms | Preferred region in §11 |
+|---|---|---|
+| H16 / E01 | E01 lets one buyer reach successive prices in the same book. H16 can offer B only after A fills and can later buy back B even if its simultaneous A sale misses. | — |
+| H16 / E02 | E02 can demand a higher resale price on a costlier invoice. H16 can halve an A sale at the same purchase price and age because its sale of B succeeded. | — |
+| H16 / E03 | E03 can change which side a customer takes by moving the two inside prices. H16 can post to buy A and then cross to sell B only after a confirmed purchase. | — |
+| H16 / E04 | E04 can sell through flat by increasing its offer. H16 can sell two B from its endowment after buying two A and later restore each holding separately. | — |
+| H16 / E05 | E05 can bar a purchase until inventory returns through a second threshold. H16 can retry A after a miss but a purchase replaces that opportunity with a choice of two reductions. | — |
+| H16 / E06 | E06 can cut the opening clip when losing one depth level would strand the exit. H16 can halve both early exits despite firm terminal depth because only one early order might fill. | — |
+| H16 / E07 | E07 can cancel an exposed quote after an outside sweep. H16 commits both reductions before either receipt and must later replace any B still missing even if A has been sold. | — |
+| H16 / E08 | E08 can withhold the extra lot reached only by larger customers. H16 can sell two A early on a B miss but just one on a B fill even though each customer takes its whole clip. | — |
+| H16 / E09 | E09 can move both quotes when the last outside trade changes sign. H16 can sell one A on a B miss while keeping both A on a B fill at the same negative relative price. | — |
+| H16 / E10 | E10 can spend one tick to lead a sufficiently deep queue. H16 can cross for two A and withhold both early reductions after selling two B, despite ample depth on both books. | — |
+| H16 / E11 | E11 can replace a price deleted by cancellation and refuse the same gap after a trade. H16 can offer B after a confirmed A purchase has lowered both marks, without any outside cancellation. | — |
+| H16 / E12 | E12 can move its reservations as a delivered drift signal ages. H16 can change the B sale with the same signed forecast and clock because the opportunity to reverse both positions changes. | — |
+| H16 / E13 | E13 can buy or sell at the same contract mark according to its public anchor. H16 can halve an A sale when B has filled and simultaneously try to repurchase one B. | [H16](../hard/H16-quoting-entry-and-exit-for-a-stationary-spread-between-nonconvertible-assets.md#11-neighbours-and-when-to-choose-it) |
+| H16 / E14 | E14 takes direction from signed volume that predicts a later trade. H16 can delay both reductions on a negative relative price and attempt both in full on a positive one without another volume signal. | — |
+| H16 / E15 | E15 can reject a favorable opposite price when the spread around it widens. H16 can switch from posting to taking the same B bid at unchanged width and unchanged conditional mean. | — |
+| H16 / E16 | E16 can reduce both clips after a larger intervening price move. H16 can cut an early A sale from two to one on an unchanged A price path because B also traded. | — |
+| H16 / E17 | E17 can reverse the next opening side when an earlier opposite trade came late. H16 can first buy A at the later report, sell B after that receipt and restore both holdings at the deadline. | — |
+| H16 / E18 | E18 buys or sells against the displacement left by a reported sweep. H16 can hold a matched pair through the next mark change yet sell two unmatched A at the same current marks. | — |
+| H16 / E19 | E19 can release a second lot as outside turnover accumulates. H16 can try to sell one A and repurchase one B together, then restore different quantities on the two books if only one trades. | — |
+| H16 / E20 | E20 can buy less now to preserve room for a later whole purchase. H16 gives up the later purchase on any earlier A fill and can then choose how many B to sell against that receipt. | — |
+| H16 / M01 | M01 charges for the last unit of signed capacity on a perpetual. H16 can have two extra A and two fewer B, zero common risk at that instant and still pay for two distinct reversals. | — |
+| H16 / M02 | M02 infers the share of forced orders among customers who reach a price. H16 changes its B offer as the persistence of the absolute price difference changes, keeping the A markdown fixed. | — |
+| H16 / M03 | M03 can preserve a resting order's earned place. H16 receives the final A count before pricing B, so a missed A has no surviving priority to protect at the next report. | — |
+| H16 / M04 | M04 can intercept the tail of a sweep behind the best bid. H16 can improve the best A bid and sell B only up to the number of A actually bought. | — |
+| H16 / M05 | M05 can offset a local purchase by selling the same deliverable elsewhere. A sale of B in H16 leaves both a buyback due in B and an excess of A to sell. | — |
+| H16 / M06 | M06 allocates one commitment to one venue for a single asset. H16 can deal with both customers in sequence and must then restore two different stocks. | — |
+| H16 / M07 | M07 revises a follower quote on news from a book it never trades. H16 can switch from posting to crossing on B with both signed price forecasts unchanged. | — |
+| H16 / M08 | M08 can favor an early fill to qualify for a dated payment. H16 can delay reversing a matched pair because the price difference may narrow further while the remaining common exposure is zero. | — |
+| H16 / M09 | M09 limits a trade that could trigger liquidation at the maintenance mark. H16 can have ample cash to close both books yet reduce each by only one lot to limit the risk of a single successful reversal. | — |
+| H16 / M10 | M10 pays for a whole-lot hedge in a second contract. H16 can sell two owned B against two new A and gain from convergence even with equal exposure to the common shock on both sides. | — |
+| H16 / M11 | M11 divides a fixed cash tranche between two concurrent bids. H16 must wait for the A receipt before offering B even though its wallet can fund the reversal of all four lots. | — |
+| H16 / M12 | M12 may buy an extra lot to reduce the next period's fee. H16 can cross for the second leg as the chance of another large price difference grows with the same charges on every trade. | — |
+| H16 / M13 | M13 values an extra execution by its share of a fixed reward pool. H16 may pay to reverse just one of two paired lots on each book because either order can fail independently. | — |
+| H16 / M14 | M14 saves the last message for a later opportunity. A missed H16 bid can be followed by a new bid, while a filled bid makes that retry unavailable even with enough messages. | — |
+| H16 / M15 | M15 can extend a quote through a later match. Every H16 bid expires on schedule and a later A bid requires a fresh decision after confirming no earlier purchase. | — |
+| H16 / M16 | M16 waits on evidence that executable depth may vanish. H16 can defer both reductions after observing a negative relative price with unchanged early execution probabilities. | — |
+| H16 / M17 | M17 sets one reservation for an entire block using its disposal schedule. H16 can change the B sale after buying A and then resize the A sale and B purchase together on the next price report. | — |
+| H16 / M18 | M18 can use displayed supply to change external refill. H16's two early orders have independent chances of execution even when requesting both at once changes the risk of an unmatched position. | — |
+| H16 / M19 | M19 can pay to move ahead of eligible recent arrivals. H16 can cross for B to improve execution after a confirmed A purchase but cannot change the priority of a resting offer for a fee. | — |
+| H16 / M20 | M20 sizes a replacement before knowing the old fill. H16 needs a confirmed zero A receipt to bid again and a confirmed positive one to authorize a B sale. | — |
+| H16 / H01 | H01 can reduce an offer after a loss from an earlier equity peak while still owing service. H16 can pass twice or sell B against a confirmed A purchase without carrying a service obligation. | — |
+| H16 / H02 | H02 distinguishes a denied bid from an eligible miss before setting the next price. H16 can try again after either silence or a miss, and a fill gives it the separate right to sell B. | — |
+| H16 / H03 | H03 can use a sale on either queue to complete the same customer assignment. H16 must sell acquired A and replace sold B separately, even when the two price exposures cancel. | — |
+| H16 / H04 | H04 can change a trade on evidence of temporary pressure from earlier local prints. H16 sees both marks and can sell a second asset after the purchase, then choose how far to reverse each leg. | — |
+| H16 / H05 | H05 can ship a share to a customer elsewhere and loses local use until delivery. H16 sells B from stock without moving A and must buy B back on its own book. | — |
+| H16 / H06 | H06 can collect funding on an eligible short and reduce the contract before its scheduled spot sale. H16 can sell some A before restoring B or restore B first when the relative price changes. | [H16](../hard/H16-quoting-entry-and-exit-for-a-stationary-spread-between-nonconvertible-assets.md#11-neighbours-and-when-to-choose-it) |
+| H16 / H07 | H07 commits both customer orders before either receipt and can buy a perpetual independently. H16 prices the B sale after learning how much A arrived, then chooses both reductions on a later report. | [H16](../hard/H16-quoting-entry-and-exit-for-a-stationary-spread-between-nonconvertible-assets.md#11-neighbours-and-when-to-choose-it) |
+| H16 / H08 | H08 can draw two opening orders privately and close only the net contract position. H16 observes a purchase before setting the sale and must reverse even matched quantities on separate spot books. | — |
+| H16 / H09 | H09 can cut a bid after earlier public reports of costly exits even when it made no trade. H16 can vary a sale after a purchase with the same expected price move but different chances of an early exit. | — |
+| H16 / H10 | H10 may pay for another hedge after the effect of its first purchase fades. H16 can buy again only after no purchase and can restore a sold asset even if its companion position remains open. | — |
+| H16 / H17 | H17 can expand its perpetual holding when the first trade transfers an existing contract and leaves enough margin. H16 can sell an owned asset after a purchase but cannot add to that purchase. | — |
+| H16 / H18 | H18 can bid on two routes where winning a share on one reduces the seller's remaining quantity. H16 can sell the second asset to a different customer only after a successful purchase. | — |
+| H16 / H19 | H19 may buy later from the same seller who chose to wait and post. H16 receives another entry opportunity after any miss, with the new relative price determining the purchase and subsequent sale. | — |
+| H16 / H20 | H20 can buy again when a sale frees capacity and advances a customer's turnover count. H16 can close either side of a completed pair without reopening the purchase opportunity. | — |
