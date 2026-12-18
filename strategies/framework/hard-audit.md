@@ -2272,6 +2272,73 @@ At each of these values check both $\alpha$ endpoints and both laws. The 203 pla
 
 **Checking the settlement.** For each of 309 report and action cases across the nine baseline menus, enumerate the possible depth columns and both nominations, adverse states and news signs. The [shared matcher and funded account](profile.py) charged and settled 6,408 paths back to flat. To check the first bound independently, put the adverse mass in the three depth columns subject to each column capacity and their fixed total. If two columns are strictly inside their bounds, move mass between them in whichever direction does not raise the linear objective until one reaches a bound. Hence checking assignments with at most one interior column suffices. All 1,027 such allocations, counting the separate menus, confirmed the minima. For the second bound use prior mass one half and then multiply by each report likelihood. The 749 extreme allocations for Selective, Occasional and the Deep no-test actions confirmed those minima. Compare all 2,313 complete plans under both constructions. Across the 44 intervals of optimality in $\alpha$ at the ordinary presets, 43,242 score comparisons at endpoints and midpoints confirmed the winning plans and ties.
 
+### Where should H03 put the initial cash?
+
+On [Durable bids taker](../hard/H03-completing-a-client-inventory-across-independent-fifo-queues.md#10-limits-and-failure-modes) the two original wallets can guarantee only nine consecutive visits. Yet the probability of an actual order exceeding the funds available during the first day is about .756%. To decide whether to enroll, distinguish two events.
+
+* **Advance check.** At the start of a visit, before the nomination, one site cannot cover every possible instruction path for that visit. H03 requires this check without an operating line.
+* **Order refusal.** If allowed to proceed, an actual order, including its message cost and pending obligations, would be unaffordable. This measures how much the advance check can exclude. It gives no permission to take on a client obligation without funding.
+
+Start at par with two shares and 250 cash on each book. Keep the [two queues and five appointments](environment.md#two-funded-queues-for-one-signed-assignment), ordinary forecasts and independent new visits. Restore the same number of shares at each location, carrying its cash. No transfers, outside credit or other receipts. The event is failure at either site through the specified visit, with no test for the next one. A day has 360 visits and 30 days have 10,800.
+
+| Market and mode | Advance check, day | Order refusal, day | Advance check, 30 days | Order refusal, 30 days |
+|---|---:|---:|---:|---:|
+| Busy second queue, taker | .00000562335 | .00000486287 | .01118705 | .01087974 |
+| Durable bids, taker | .01154098 | .00755999 | .01154193 | .00756086 |
+| Each of the other seven cases | Below .000023 | Below .000011 | Below .000023 | Below .000011 |
+
+A 1% refusal limit would admit both taker policies for a day. The advance check excludes Durable bids even at that horizon. On Busy second queue taker, mean cash rises by 5.060546875 per visit on A1 and only .064453125 on A2. Operating profit in A1 cannot prevent a refusal in A2. At 30 days, A2 alone contributes more than .01087973 probability of a refusal.
+
+**Choosing one split before the mandate is known.** Keep all four shares and 500 total cash. Choose the initial cash on A1 in eighths, committing the rest to A2. Use that split on any one of the nine active market and mode combinations. Minimize the largest failure probability over those nine. The range column gives **every** A1 amount on that grid that holds all nine below 1%, inclusive. The brackets bound the maximum probability at the best split. The last column bounds the maximum from below for every other grid choice.
+
+| Horizon | Event | A1 range | Best A1 / A2 | Binding case | Probability bracket | Other splits exceed |
+|---|---|---:|---:|---|---:|---:|
+| Day | Advance check | 205.875–248.25 | 215.5 / 284.5 | Durable taker | [.00083611, .00083650] | .00083770 |
+| Day | Order refusal | 202.875–253 | 215.5 / 284.5 | Durable taker | [.00054143, .00054183] | .00054249 |
+| 30 days | Advance check | 205.875–246.25 | 209.25 / 290.75 | Busy taker | [.00339917, .00340024] | .00341250 |
+| 30 days | Order refusal | 202.875–247 | 206.25 / 293.75 | Busy taker | [.00314753, .00315069] | .00316623 |
+
+The extra cash on A2 has a cost. At the best 30-day split for refusals, Costly delay maker's refusal probability exceeds .003105 even though it was below .000000015 with equal balances. The table optimizes a common precaution across mandates. A dealer who already knows its assignment can use its own pair of cash laws. The continuing ROI rows assume credit, and cannot be used to value a service stopped at a funding failure.
+
+#### How to bound a failure on either book
+
+Use the [one-visit reserve calculation](metrics.md#how-many-assignments-can-two-cash-balances-guarantee). In this calculation measure all cash in eighths. For each realized visit record the local change $g_i$, the largest initial balance needed along that path $b_i$ and the maximum of $b_i$ over supported paths $B_i$. Specifically, maximize pending purchase costs less cumulative net cash change at each order event. Count each ticket, including cancellations, while retaining the reserve on an older child until finality. Shares restored after the last trade cannot pay an earlier charge. The [signed cash identity](../hard/H03-completing-a-client-inventory-across-independent-fifo-queues.md#which-payments-recur) and the FIFO replay agree on local payments and on both final holdings.
+
+Let $F_n(c)$ be the probability of failure in the next $n$ visits at one site, starting with $c$ there and credit at the other. Start at zero for $n=0$. Put $l=B_i$ on every path for the advance check or $l=b_i$ for the pathwise test. Apply
+$$
+F_{n+1}(c)=\sum_{g,l}p_i(g,l)
+\left[\mathbf1_{\{c<l\}}+\mathbf1_{\{c\ge l\}}F_n(c+g)\right].
+$$
+Keep the joint mass of bill and increment. Every allowed successor has $c+g\ge0$. The control does not react to the two cash balances before the first funding stop. Thus drawing the continuing assignments in advance and marking each site's first failure separately gives exactly the same **first failure on either site**. One cannot multiply the two survival probabilities. Both sites acted on the same client, allocation and price shock.
+
+**Joint bound.** Choose $0<z_i<1$ satisfying
+$$
+E[z_1^{g_1}]\le1,\qquad E[z_2^{g_2}]\le1,\qquad E[z_1^{g_1}z_2^{g_2}]\le1.
+$$
+Each failure requires the location to start some visit below $B_i$. At each location follow the factor $z_i^{c_i-B_i+1}$ until the first such start, then freeze that factor forever. While both balances are still above or at the thresholds, the expected product after one step is at most the current product by the joint moment test. With just one moving factor the corresponding marginal test suffices. Once both have crossed, the product is at least one, even if they crossed at different dates. Iteration bounds the probability of two failures by the **initial** product $J_0$. For either event, writing $F_i$ for that site's result,
+$$
+\max(F_1,F_2,F_1+F_2-J_0)\le \Pr(\text{either fails})\le\min(1,F_1+F_2).
+$$
+This argument uses no independence across sites. The joint moment test is essential to this particular product bound.
+
+| Market | Mode | $z_1$ | $z_2$ | Joint moment less than |
+|---|---|---:|---:|---:|
+| Busy | Maker | 681/1024 | 7969/8192 | .80877 |
+| Busy | Taker | 975/1024 | 16323/16384 | .96222 |
+| Busy | Mixed | 1541/2048 | 15281/16384 | .83473 |
+| Durable | Maker | 14667/16384 | 7881/8192 | .80585 |
+| Durable | Taker | 989/1024 | 8103/8192 | .61112 |
+| Durable | Mixed | 6691/8192 | 7977/8192 | .42352 |
+| Costly | Maker | 15809/16384 | 1995/2048 | .97653 |
+| Costly | Taker | 2027/2048 | — | No second-site bill |
+| Costly | Mixed | 15699/16384 | 15137/16384 | .81018 |
+
+Costly delay taker needs no second wallet cash. Its one-lot mandate uses A1 throughout. Set $F_2=0$ and use the single-wallet recursion. In the remaining cases the product correction matters even near the best split. For example at 215.5 / 284.5 on Durable taker it is below $3.88\cdot10^{-7}$. This is small enough to separate the best daily split from all the alternatives.
+
+**Verification and numerical error.** The [calculator](profile.py) and a replay that reserved buys and held shares on sales agreed on all 1,588 signed visit histories. Sum the probability of each pair of local increments for the moment tests, and of each local increment and reserve for the recursions. Test the three moments by rational arithmetic. For a local denominator $2^d$ in lowest common terms use the probability grid $2^{-p}$ with $p=62-d$. The largest $d$ here is 22. Each backward step has a nonnegative integer numerator at most $2^{62}$ before dividing by $2^d$ and rounding down. This loses at most $n2^{-p}$ after $n$ visits since the continuation probabilities sum to at most one. If two successive arrays agree exactly on this grid, further applications to that array are identical. Keep the error bound for the entire horizon.
+
+Use zero failure probability at and above a cash cutoff $U\ge4001$ with $z_i^{U-B_i+1}<2^{-60}$. At the first exit across this cutoff the conditional probability of a later failure is below $2^{-60}$ by the marginal moment test. This error applies once. The largest cutoff used was 11,958 eighths. Apply the joint inequality to the resulting lower and upper probabilities, rounding the subtracted product up to the next multiple of $2^{-60}$. For any split already below a required starting balance, use the larger marginal as the lower bound. For each split take the largest lower and largest upper bound across mandates. The winning upper bound lies below every competing lower bound in all four tests. None of the 144,036 cases needed an assumption of independent account outcomes. An independent forward count on Durable taker A2 using quarter units and the two actual disposal attempts recovered the day probabilities .011540960697 and .007559979309 at 250. The small additional chance of A1 failing is included in the first table.
+
 ## Individual checks before the tier audit
 
 The following historical counts cover one completed draft check for each of H01–H10, including the last wording review when available. These are historical results. The tier check below tests the edited implementations. The draft checks covered 338 distinct formula families within entries at 2,908 parameter points under the $10^{-6}$ relative test with exact agreement required at zero. The 5,420 additional certificate comparisons tested such details as optimal actions, probability mass and the derivatives of the cash transform. The H08 wording review repeated an identical list of formula checks. Count its 37 families and 291 points once.
