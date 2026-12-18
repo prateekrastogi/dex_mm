@@ -3054,6 +3054,82 @@ Both denominators are positive. The derivative numerators are $2480$ and $2866$,
 
 At the illustrative Thin sample inputs these thresholds are $234/379$ and $1015/1753$. For example at cap two, comparing every common order with separate reductions after each report gives a score advantage of $106491/262144$ at zero and $506891/1540096$ at $13/94$, falling to zero at $1015/1753$. Divide by the common capital of 73,728 to compare mandates. Even though mixed continues to lead the three modes, sufficiently frequent outside trading removes the reason to pay for earlier volume on this service.
 
+### What if H14 owns a fee unit it cannot spend yet?
+
+Separate **owned D** from **spendable D**. On Scarce refill mixed, if just over $37/1200$ of successful interim purchases are locked through the next customer, the preferred opening changes from taking one for D to posting two for cash. The extra unit can still save a terminal purchase. Its invoice and ownership survive the lock.
+
+Change one settlement condition of the [fee wallet](environment.md#two-customer-bids-with-a-fee-wallet). Charge the actual conversion price on a match as before. Independently with probability $\delta$ the acquired unit is unavailable to the stock pool until second 1400. A confirmed receipt reports this restriction before the second bid. Release the unit with certainty after that order's expiry at 1315 and final report by 1327, before the stock sale statement at 1860. There is no extra submission or fee. This hypothetical contract isolates delayed use from uncertain execution. The published [H14 policy](../hard/H14-paying-trading-fees-from-a-scarce-second-currency.md#5-algorithm) requires spendable settlement. An unexplained restriction still calls for a freeze.
+
+#### What the next bid and both exits must remember
+
+Let $D=2-k_1 y+e$ count owned units, $l$ count locked units and $d=D-l$ be spendable. Require $0\le l\le e$ and $k_2 n_2\le d$. On a fill $z$, deduct $k_2 z$ once from both balances. At unlock add $l$ to spendable only and clear the restriction. The last purchase is for $2-D+k_2 z$. Treating a locked match as a miss overstates this amount by one.
+
+For the revised service bind the lock receipt to the actual conversion order. At the second bid verify the price, role, match count, ownership and spendable amount separately. Preserve the selected ticket including its fee choice for both later statements. Check the release receipt and require the recorded $z$ to have positive probability **under that ticket**. Reconcile owned D, stock sale and final restoration in order. Never infer a release from a balance change alone. The [original cash bound](metrics.md#cash-and-fee-units-needed-before-the-next-order) for the full menu still suffices. Every allowed sequence of paid orders was already in that menu. A locked unit only removes second bids.
+
+Use the baseline opening and conversion at cap two. The first probability column is the chance of requesting too much D, divided by $\delta$. On such a history the deficit is one. The next two columns use the best legal replacement bid. The loss is conditional on reaching the locked history, measured against timely use. The last column is the probability divided by $\delta$ that a repaired bid fills and the old closing checks reject the resulting size.
+
+| Market and mode | Overcommit | Original bid → legal bid | Conditional score lost | Rejected size |
+|---|---:|---|---:|---:|
+| Balanced fees maker | $75/1024$ | Near one D → far two cash | $8925/8192$ | $46875/4194304$ |
+| Balanced fees taker | $5/32$ | Immediate one D → skip | $7/64$ | 0 |
+| Scarce refill maker | $6615/32768$ | Near one D → far two cash | $2115/2048$ | $4862025/67108864$ |
+| Scarce refill taker | $15/16$ | Immediate two D → immediate one D | $45/32$ | $225/256$ |
+| Scarce refill mixed | $225/256$ | Immediate two D → immediate one D | $105/32$ | $3375/4096$ |
+
+Multiply opening fill probability by conversion success averaged over the two prices. For Scarce refill mixed this is $(15/16)(3/4+(1/4)(3/4))=225/256$. Multiply again by $15/16$ for the repaired one-lot fill. With both D owned and one locked, this fill leaves two shares and one D. The [original callback](../hard/H14-paying-trading-fees-from-a-scarce-second-currency.py) expects zero or two shares from the second bid. It rejects both the stock sale statement and, tested separately after a confirmed sale, the token purchase statement. These are tests of the same history. The probabilities cannot be added. Costly second fee taker buys a replacement with probability $15/32$ but already skips that later bid. The three remaining cases make no interim purchase.
+
+The independent account reproduced 146 baseline histories. Thirty included a conversion fill and 28 of those would overcommit on a lock. Sending the callback only the free balance with a positive purchase count fails reconciliation. Falsely recording a missed immediate order also fails. A missed post can look plausible. For example on Scarce refill mixed a locked expensive post and a withdrawal by the second seller occur together with probability $(15/16)(1/4)(3/4)\delta(1/16)=45\delta/4096$. The wallet is full after release. Carrying a fictitious miss through to the end requests a third D. The [matcher](profile.py) rejects that purchase against the true balance.
+
+#### Why the price can change at the same spendable balance
+
+Take Scarce refill maker at cap one. Halve the estimated reach slope and adverse revision together while keeping volatility correct. This gives $\hat r=7/8$, $\hat a=3/2$, $v=4$. The first bid posts one far for D. After a fill, post for a replacement only on the cheap book. Its forecast incremental value before purchase and submission is $4247/1024$ for either release time. Comparing all five openings gives $25182823/4194304$ for this choice against $3125921/524288$ for the nearest competitor, posting one near for D.
+
+A missed conversion leaves one spendable unit. A locked purchase also leaves one spendable unit. In either case a D-funded second purchase incurs four in replacement cash, $3/2$ in forecast markout and $3v^2/32=3/2$ in additional risk. After a miss the final purchase message is due already. Conditional margins at the near and far bids are $14-4-3=7$ and $15-4-3=8$. The forecast ties because $(7/8)8=7$. Choose near. With two owned, a second fill now causes a new final message costing $1/4$. The far bid wins by
+$$
+ (15/32)\{(7/8)(31/4)-27/4\}=15/1024
+$$
+in forecast score. Both beat silence and the cash bids. The price distinction comes from the last message, even though the same one D is available to pay today's fee.
+
+#### Which choices survive a known lock probability?
+
+Use the [H14 customer bid recursion](../hard/H14-paying-trading-fees-from-a-scarce-second-currency.md#4-policy) with $F_l(y,D)$ equal to the best second bid value including silence, subject to $k_2n_2\le D-l$. Use the owned balance in the terminal value. Before the conversion, replace the incremental value of one D by
+$$
+ h_D(\delta)=(1-\delta)F_0(y,D+1)+\delta F_1(y,D+1)-F_0(y,D).
+$$
+An authorized post adds $b(h_D(\delta)-\ell)-c$, a cross adds $h_D(\delta)-\ell-1-c$ and skipping adds zero. These give the exact backward solution because the release status is observed only after buying. For fixed first ticket and conversion roles the score is affine and nonincreasing in $\delta$. The successful but locked unit reduces the second menu and leaves all cash flows for surviving tickets unchanged.
+
+Compare all such lines with the [original tie rules](../hard/H14-paying-trading-fees-from-a-scarce-second-currency.md#4-policy). For example, with two authorized lots and both roles, seven opening choices leave D intact and six permit three roles at each price on a fill. This gives $7+6\cdot9=61$ lines. At cap two only the following opening and conversion changes occur.
+
+* **Balanced fees maker** changes the near pair from D to cash at $\delta\ge21191/26775$. Compare $(38682223-669375\delta)/8388608$ with $149033/32768$. The cash election removes the conversion.
+* **Scarce refill taker** takes one for D and replaces it at either price below $11/90$, then only at the cheap quote until $1151/4050$. At that second boundary it skips the opening, retaining the second opportunity. The three scores are $(5353-1350\delta)/1024$, $(21247-4050\delta)/4096$ and $157/32$ in that order.
+* **Scarce refill mixed** takes one for D through $37/1200$, then posts two far for cash. The derivation below also gives the comparison with its neighbours.
+
+For each first ticket and pair of roles, bind the best legal later bids and run the [calculator](profile.py) twice, once with each release rule. Keep the same opening and conversion in both runs. Condition only on the restriction after a purchase. Across both caps and all three schedules and modes, 846 evaluations agreed with a separate account on 14,520 weighted histories. Compare each line with the proposed maximum at both ends of each stated interval.
+
+For Sharpe, interpolate the first and raw second paid moments of each fixed plan over the same intervals. The [four cubic coefficients](metrics.md#when-the-fee-election-switches-the-leading-mode) comparing the leader with either alternative all exceed 30 in the given cash units. Means and variances are positive. Test the actual tied orders separately. On Balanced fees maker leads below $21191/26775$ and mixed leads from equality. Costly second fee retains taker and Scarce refill retains mixed throughout.
+
+#### When does the advantage over a fixed conversion role vanish?
+
+Use the [Scarce refill comparison](../hard/H14-paying-trading-fees-from-a-scarce-second-currency.md#11-neighbours-and-when-to-choose-it) over $47/64\le u\le7/8$, $23/32\le b\le25/32$. The two-lot cash opening at the far bid has constant score $B=1301009/131072$. Call the plan taking one for D, crossing cheap and posting dear $T$. After an opening fill, one D left gives $F_0(1,1)=-129/32$. A replacement gives $F_0(1,2)=209/64$ when free and $F_1(1,2)=-1/64$ when locked. Hence $h_D(\delta)=(467-210\delta)/64$.
+
+At the cheap price the [original conditional score](metrics.md#the-value-of-choosing-when-to-buy-the-fee-unit) is $10873/1024$. At the expensive price every unit increase in $b$ adds $(15/16)(467/64-5)=2205/1024$ at zero lock probability. Each successful conversion loses $105/32$ on a lock. Thus
+$$
+ T=T_0-L\delta,\qquad
+ T_0=\frac{10873u+(1-u)(6748+2205b)}{1024},\qquad
+ L=\frac{15}{16}\frac{105}{32}[u+(1-u)b].
+$$
+The exact boundary for strict preference over a dealer choosing its conversion role before the midpoint is
+$$
+ \delta<\frac{T_0-B}{L}.
+$$
+At equality the dealer still selects the immediate one-lot opening, but a rival with the cash bid can match its score. Above it both can use the cash bid. At $u=b=3/4$ the initial gap $11655/131072$ is consumed at rate $23625/8192$ per unit of lock probability, giving $37/1200$.
+
+To exclude a third winner over the whole rectangle, write each of the other 59 lines as $P_0-Q\delta$, $Q\ge0$. The four inputs $T_0,L,P_0,Q$ are each separately affine in $u,b$. At every corner $T_0$ is strictly largest. At the proposed boundary the rival falls below $B$ precisely when $(T_0-B)Q-(P_0-B)L>0$. For all 16 **ordered** corner pairs $i,j$ and all 59 competitors, the least value of
+$$
+ (T_{0,i}-B)Q_j-(P_{0,i}-B)L_j
+$$
+was $1315931376375/35184372088832>0$. Multiply by the products of the two corner interpolation weights and sum. This gives the desired inequality at any interior point, including the products that a single interpolation would miss. Interpolate in $\delta$ up to the meeting of $T$ and $B$, then use $Q\ge0$ thereafter. The four corners required 488 calculator evaluations on 8,896 histories. The ratio defining the boundary is a weighted mean of its corner values with weights proportional to the original corner weights times $L_j$. Its range is $[4661/397950,6973/52290]$. The lower endpoint is the sharp cutoff for a strict advantage everywhere in this rectangle.
+
 ## Individual checks before the tier audit
 
 The following historical counts cover one completed draft check for each of H01–H10, including the last wording review when available. These are historical results. The tier check below tests the edited implementations. The draft checks covered 338 distinct formula families within entries at 2,908 parameter points under the $10^{-6}$ relative test with exact agreement required at zero. The 5,420 additional certificate comparisons tested such details as optimal actions, probability mass and the derivatives of the cash transform. The H08 wording review repeated an identical list of formula checks. Count its 37 families and 291 points once.
