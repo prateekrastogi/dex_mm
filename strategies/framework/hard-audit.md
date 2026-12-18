@@ -6454,6 +6454,130 @@ The following individual checks used the revised controllers. H01 through H06 us
 
 H01 and H09 use the full repeats after the recorded misses. Each entry reproduced 33 ordinary profiles and the three Common headlines. Each also checked nine active controls and 54 shocks, with 25 values per shock. Compared with the preceding draft, 117 generated rows changed, all for time, memory or offline work. The changes include zero preparation for services that are unavailable, the cost of binding valid orders before use and the work of checking reports against their mandate. None of these revisions changed an ordinary or stressed financial result on the published inputs.
 
+### What failed on the fourth run over all twenty entries?
+
+The run on December 18 from 19:45:10 to 21:49:37 IST reproduced all 180 Common rows. Twelve complete checks passed with 4,991,680 timed calls in 792 groups and maximum elapsed time 9.89158 ms. Eight stopped at the 10 ms deadline after a further 1,553,936 calls in 138 groups. Each had one late decision. The source digests of the shared calculator, two checking scripts, catalogue, twenty articles and twenty controllers agreed before and after the run. The tier command exited with a failure.
+
+Each of the eight groups passed a separate unchanged replay. Each replay uses all sixteen traversals of the group. Thread time was under .2 ms on each late decision. These measurements leave the cause of the elapsed delays unresolved. Keep the 10 ms limit and the earlier transmission cutoff. Confirm omission before relying on any unspent balance. A delayed refusal also fails the timing test.
+
+The full H03 repeat passed 375,712 decisions with maximum at most .393 ms. H04 also missed a deadline on its first individual repeat. The next complete H04 check passed 726,240 decisions with maximum at most .941 ms. Together those two successful checks covered 577 formula comparisons and 1,728 simulation comparisons. The other affected entries require their own full checks.
+
+#### Does a completed H03 assignment still need both books?
+
+In [Busy second queue](../hard/H03-completing-a-client-inventory-across-independent-fifo-queues.md#10-limits-and-failure-modes) taker at 150% of actual markout, input 398 in repetition two took 17.190917 ms elapsed and .052875 ms on the thread. The separate replay of all 7,360 calls peaked at .100500 ms. The delayed call was due at second 162 on a visit with six seconds of lag booked throughout. Timing inputs include this limiting lag even though an aligned initial visit would deliver the same quantities at 156.
+
+Take two from the positive nomination. Both first disposal orders trade. Two outside lots on A1 require neither early nor review sweep there. One on A2 requires either an early sweep or a review sweep after an early miss. Given the booked lag the report therefore has probability
+$$
+(1/2)(3/4)(1/2)(1/4)(7/16)(1/2)\{9/32+(23/32)(1/2)\}=861/131072.
+$$
+The service has no free quantity and neither book has a resting ticket. The only action is silence. Omitting it still requires reconciliation. With the close confirmed, all 328 settlement records agree exactly with normal dispatch.
+
+After the first two sales the cash balances are 161.375 and 349.50 with stock $(3,1)$. The estimated markout of 4.5 does not change the physical displacement of $-7$ or $+1$. At 210 send a sale on A1 to execute at 222 and a purchase on A2 to execute at 228. A2 has no slack before expiry. At mark 93 trade at 92 and 94. At 101 trade at 100 and 102. Relative to the start, cash gains are $(3.125,5)$ or $(11.125,-3)$. Total trading cash is $65/8$ either way. With the four original shares marked from par the gains are $-159/8$ and $97/8$.
+
+More generally, on completion let $v$ be the quantity disposed on A2. If $v>0$ each book must restore $v$ shares in opposite directions. Withholding both closes would improve the immediate marked result by $3(v+1)/8+2v\mathbf1_{\rm taker}$ from saved fees, messages and crossings, but violates the two stock requirements. Do not renew. Across 10,556 paid histories in the 63 market, role and forecast combinations, 61 combinations accept work, 50 can complete while requiring both closes and 18 can owe two shares on each. The probability of needing both given completion is $5/9$ for the delayed plan, from masses $45/256$ and $81/256$. It is one under all three ordinary Durable bids policies.
+
+#### Did either delayed H04 input authorize an order?
+
+Both inputs reported a zero lag with time 138.001 on a statement dated 120. [H04](../hard/H04-inferring-a-hidden-temporary-component-of-a-spot-price.md#5-algorithm) requires 132 for zero lag or 138 for six seconds of prearranged lag. Both stale statements gave silence and both exceeded the elapsed limit, even though the histories with corrected clocks lead to different actions.
+
+| Run and market | Role | Input / repetition | Elapsed / thread ms | Group calls | Replay maximum ms |
+|---|---|---:|---:|---:|---:|
+| Tier, Strong public signal | Maker control | 34 / 13 | 11.109417 / .065917 | 10,848 | .054542 |
+| Individual, Thin immediate depth | Mixed ordinary | 336 / 14 | 10.553208 / .147542 | 32,880 | .121084 |
+
+**Strong public signal.** Earlier centre 99, then a negative print and a confirmed silence leave two shares. In the [likelihood calculation](../hard/H04-inferring-a-hidden-temporary-component-of-a-spot-price.md#the-posterior-and-the-fair-price), silence excludes busy flow. The two remaining signs have masses $5/1024,3/1024$ in negative then positive order. The first sale at the midpoint misses with probability $3/4$ under either sign. The valid history therefore has probability $3/512$. The conditional mean closing centre is $100+(-4\cdot5+3\cdot3)/8=98.625$. Conditional on a second sale filling, the side effect raises the expected centre to 100.625. In order of silence, joining bid, improving bid, joining offer and improving offer, incremental expected cash is $0,-27/128,-19/32,-1/8,-1/4$. The exponential loss factors relative to silence are approximately $1,1.014926,1.046068,1.008870,1.020273$. The timely decision also declines. The first ticket cost stays sunk. Withholding that second decision gave the same 832 weighted histories.
+
+**Thin immediate depth.** The earlier centre was 100 and both prints positive. The first decision waited. The weights for negative quiet, negative busy, positive quiet and positive busy are $(27,48,75,432)/4096$. The history has probability $291/2048$. Mean hidden sign is $72/97$. Mean closing midpoint displacement is $(5+3/8)(72/97)=387/97$ before either customer side is known. The timely decision buys one immediately with fee-inclusive cap 101.125 through 165. With probability $1/4$ this creates a mandatory sale at the new midpoint. Subtract the opening message on every attempt and the crossing, both executions and closing message on a hit. Conditional cash gain is
+$$
+-1/8+(387/97-11/8)/4=1641/3104.
+$$
+The conditional loss factor is .985152 against one for abstention. From par both policies lose marked wealth with probability $25/194$. The two endowed shares dominate the sign under both. Discarding the stale ticket protects the time constraint on sending. It cannot be credited with the earnings of a timely buy.
+
+For every reachable second decision under the nine ordinary plans and 54 forecast changes, compare the decision with confirmed omission and restoration of actual stock. Apply the unchanged closing rule to the corresponding confirmed balance. The 327 ordinary histories include 76 with a second ticket. All 76 improve expected exponential loss under the true model. Of 1,968 histories under changed forecasts, 444 send and 414 improve that criterion. These counts give each history one vote. Reconstructing paid amounts on the 46,272 ordinary and stressed paths and 36,848 omission paths gave the same cash as the calculator. For each history also test lags zero, .001 and six seconds. All 6,885 valid views gave the prescribed actions. Moving the time to either adjacent floating-point number or to 138.001 with the recorded lag unchanged rejected all 20,655 views.
+
+#### When can H07 leave both books untouched?
+
+At second 132 in [Overlapping risks](../hard/H07-internalizing-one-clients-risk-with-another-assets-customer.md#5-algorithm), taker at half volatility, input 46 in repetition two took 16.131000 ms elapsed and .027458 ms on the thread. Repeating all 16,080 decisions gave a maximum of .106416 ms.
+
+Only one of 4,096 histories produces the statement. The two changes from par are $(-8,16)$. Each window must have two sell directions and news signs $(-1,+1)$ under the [physical law](environment.md#customers-in-two-correlated-assets). Both immediate sales must miss each time to leave holdings $(0,2)$. The bids are $(8197,8197)$ and then $(8193,8205)$. Each window has probability $(1/4)(1/32)(1/8)^2=1/8192$, giving $1/67108864$ jointly. Each book spends a quarter on submissions. The perpetual has 131071.75 in collateral. The spot account has 114687.75 in cash and two shares at 8208. Gain from par is 31.5 on the statement and $-1/2$ after the marks reset. No restoration is due. Suppressing the decision left every settlement and weight unchanged. Stop and reconcile both accounts even here.
+
+A misleading shortcut tests whether the two deviations from $(0,2)$ sum to zero. On this same plan that event has probability $8387/32768$. Opposite deviations of magnitude one account for $49/2048$ and of magnitude two for $2401/32768$. Thus $3185/8387$ of the apparent clearances actually need two orders. The correct probability of no orders is $2601/16384$. Even in this last group, a fraction $2597/2601$ had changed position after the first window.
+
+Across the 63 plans, check each reachable closing statement against the two stock differences individually. Require exactly the books with a difference, in dispatch order, the absolute difference in lots and reduce-only on P1. This checked 39,609 statements across 198,768 weighted paths. The shortcut can fail on 61 plans, including 52 with opposing two-lot restorations. Conditional on zero summed deviation, the largest false clearance fraction is $737253/1227638$ in Overlapping risks, mixed with the reach slope at 150% of truth.
+
+#### Which balances can the delayed H09 bid put into loss?
+
+At 2532 in [Shallow retreat](../hard/H09-online-insurance-against-a-changing-exit-depth-predictor.md#forecast-before-acting), maker at half the reach slope, input 227 in repetition three took 20.144500 ms elapsed and .040250 ms on the thread. Repeating all 14,976 calls gave a maximum of .093500 ms.
+
+The public record $(0,1,1)$ leaves predictor weights $(66304,292096,66304,292096)$. With cue one the two possible labels have equal mass $175/65536$ each before the direction draw. The bid decision therefore occurs with probability $175/65536$. Both forecasts post two at 8184 with cap 8184.125 through second 2562. The desk expects contact with probability $225/512$ against $3375/8192$ physically. The [two-lot payoff](#what-happened-at-the-missed-deadlines-in-the-expanded-tier) applies with retreat probability one half. Expected cash and score are $(59827,53977)/16384$ in the forecast and $(895357,807607)/262144$ in the physical law. The next best order, two at 8185, scores $2767/1024$ under either forecast.
+
+The bid loses $1/8$ on a miss and $23/8$ on two fills followed by negative news and a retreat. In the latter case the sales at 8187 and 8179 lose two before the four execution fees and three tickets. The probabilities of those losses are $4817/8192$ and $10125/131072$. The other cash outcomes are $5/2,21/2$ with a single fill and $41/8,105/8,169/8$ with two.
+
+Condition on the public input before reading accumulated cash. Date six in the same stream posted two at 8184 and its realized label was one. Convolve its law at that known label with the other stream's joint payments for dates five and seven. The 36 possible earlier gains run from $-69/8$ to $443/8$. Only $17/8$ and $9/4$ can turn negative, both on the larger loss. This has probability .00652044. For each positive ticket outcome $y$, multiply its probability by the mass of earlier gains in $[-y,0)$. Summing gives .10715472. Thus the bid reduces the conditional chance of a losing hour from .34123063 to .24059635, even though it loses on $87197/131072$ of its own attempts.
+
+The direct payment calculation matched all 61 masses of the unchanged hourly law in [the calculator](profile.py). Suppressing just this input on confirmed omission raises unconditional hourly loss probability from .20475569 to .20502442. Keep the public validation at 3000 even without a bid. If transmission is uncertain, reserve both possible fills and reconcile before reducing.
+
+#### What does the empty H14 stock account establish?
+
+At 1872 in [Balanced fees](../hard/H14-paying-trading-fees-from-a-scarce-second-currency.md#5-algorithm), mixed at 150% of volatility, input 50 in repetition five took 12.917583 ms elapsed and .132375 ms on the thread. The replay maximum was .071833 ms over 6,896 calls.
+
+The dealer posts for two A at 8182 and elects to pay in D. The opening misses. The interim D price is two, but the wallet already holds both units. Skip it. The immediate second bid for two at 8183 also misses. Positive news cancels the two-tick adverse revision. The [statement](environment.md#two-customer-bids-with-a-fee-wallet) has mass $(39/64)(1/4)(3/8)(1/2)=117/4096$. There is no stock to sell and no fee balance to restore. Cash is 65527.75, D is worth eight and the two tickets cost a quarter. The ordinary opening elects cash at the same bid. Both elections give the same history here. Suppressing this dispatch left all sixteen paid rows unchanged in each case.
+
+The timing of the zero stock observation matters. Before the sale, zero implies neither bid filled, so no D was spent. After a successful sale every account has zero stock. The probability of needing D then is $395/512$ under the changed forecast and $5/8$ under the ordinary policy. The difference $75/512$ equals the ordinary probability of a first fill and second miss. With the changed election a first fill spends two D and the interim trade can replace at most one.
+
+Across all 63 plans, reconstruct stock purchases, conversion, sale and final repurchase separately. The 986 paid rows matched the calculator. All 1,972 sale and replacement reports gave the required quantities, sides, limits and expiries. Changing the D count alone by one in either direction never released a ticket on the 3,944 altered statements. Thirty plans sometimes need the stock sale alone. Sixty-two sometimes need both orders.
+
+If the final order for $m>0$ units never leaves, the bank statement exceeds settled cash by $(4+j)m+c$, with $j=1$ for taker and zero otherwise. Deduct the missing $4m$ at the mark. The remaining difference $jm+c$ still omits the cost of valid restoration. This can turn a negative settled result nonnegative in cash on sixteen plans and in marked wealth on eleven. With ordinary Scarce refill taker the two probabilities are $15/32$ and $735/2048$. Freeze renewal until the holdings themselves reconcile.
+
+#### Can H15 confuse a refusal with a valid decision to wait?
+
+At 1872 in [Early A sale](../hard/H15-quoting-two-client-books-against-a-shared-future-disposal-limit.md#5-algorithm), maker with volatility at 150% of truth, input 202 in repetition six took 15.495125 ms elapsed and .191417 ms on the thread. The maximum on replay was .065500 ms over 5,248 calls.
+
+With two permissions, the ordinary controller bids for two on each book at 8180 and 8183. The changed forecast cuts the B bid to one. The supplied report of two B and no A came from the ordinary timing set. Two B could never have filled against the changed bid. Even if the dealer had acquired both, the new forecast would have sold one B before news, scoring $-61/8$ against $-35/4$ for waiting. The report lists neither sale. The dispatcher refuses it with an empty tuple.
+
+The same statement is reachable under the ordinary policy. Waiting scores $-25/4$ against $-7$ for an early B sale. The corresponding valid statement under the higher forecast has one B and no early sale. Waiting there scores $-27/8$ against $-17/4$. With turnover $(4,1)$ only A can use the second program and neither dealer has A. Both valid calls return a pair of absent orders. The subsequent outside sale at 2772 must still post at 8177, net 8176.5, through 2815. The purchase at 8183 costs 8183.5 per lot including the fee. Deduct three quarter-unit submissions, including the missed A bid, for total gains $-59/4$ and $-31/4$. Each valid history has probability
+$$
+(3/4)(4817/8192)(3375/8192)(1/4)(1/4)=48772125/2^{32}
+$$
+from budget, the two allocations, turnover and the two signs.
+
+**When does the report cease to be possible?** Write $T=\hat v^2$ and $h=3375/8192$ for contact on a far bid. Hold the two permissions fixed. From $T=16$ to 36 compare the two far pairs with two A and either one or two B. On each inventory subtract the early sale concessions, tickets and $T/32$ times the sum of squared residuals. Add the expected last sale value at the two turnover probabilities. For $(0,2)$ the values for waiting and selling one B are $-17/4-T/8$ and $-13/2-T/32$, equal at 24. For all nine inventories, the best first sale at the midpoint of each interval $[16,24]$ and $[24,36]$ maximizes at both endpoints. Hence all 25 bid pair scores are affine on each interval. Average the continuation differences over the independent fills. The score of taking the extra B on the far bid less that of bidding for one is
+$$
+h\begin{cases}
+3-5h/4-3(1+h)T/32 & T\le24,\\
+3/4+h(1-3T/16) & T\ge24.
+\end{cases}
+$$
+At $16,217144/11567,24,36$ the better of these two pairs exceeds every other pair by at least $65562705/189513728$. The extra B disappears at $T=217144/11567$, including the tie, well before the hypothetical sale would change. The reference calculation matched all 25 opening scores and nine continuation menus at eight additional or boundary estimates.
+
+**Keep the admitted plan until settlement.** Feed the ordinary sale reports into each of the six other controllers for the same market and role. At each date test membership against that controller's own reachable reports. This comparison changes the reader of a report, leaving every earlier action fixed. Of 372 first program reports, 64 were refused and three changed sale. All three changes occur in Expensive residue. Halving maker volatility changes a B sale to waiting on $(2,2)$ with two permissions. Raising volatility changes waiting to an A sale on $(2,1)$ with one permission, for maker and mixed. At the next program and at the outside sale, 536 of 2,976 reports at each date were refused. All remaining actions agreed.
+
+In 23 of 54 comparisons a refusal could suppress a required outside sale. For the delayed forecast, total refusal probability at the outside sale is $3375/8192$ under the ordinary paths. The joint probability of refusal and an actual obligation is $61819875/268435456$. The largest such joint probability, $203/256$, occurs in Expensive residue taker at high volatility. A new estimate may guide the next admission. It cannot discharge a sale already incurred.
+
+#### Does delaying H17 reduce losses over a day?
+
+At second 1572 in [Volatile close](../hard/H17-reserving-initial-margin-for-changes-in-open-interest.md#5-algorithm), ordinary taker input 2186 in repetition nine took 17.981833 ms elapsed and .115375 ms on the thread. The replay maximum was 3.790291 ms over 36,416 calls.
+
+At ten contracts the opening scores for waiting, one lot and two are $3821/512,798877/131072,58349/16384$. Waiting preserves 4096. This [second appointment](environment.md#initial-margin-after-a-change-in-open-interest) has probability $1/8$ from the high opening, buy direction and repeat. Bid for one immediately at 8181 with cap 8181.125 through 1615. At effect time 1584, reserving both charges leaves 4095.75 against initial margin $8192/5$. A miss costs $1/8$. A hit transfers one existing contract. The account rises to 32854 eighths and then 32790 or 32902 at marks 8184 or 8198. A reduce-only sale one tick below the mark costs ten eighths including submission and fee. The two gains are $3/2,31/2$. With probabilities $(1/16,15/32,15/32)$ for miss and the two settlements, expected gain is $1019/128$. Deduct $(15/16)49/32$ to score $3341/512$.
+
+With confirmed omission the account is flat and unchanged. Comparing the 64 ordinary payments with 62 after this one suppression, mean hourly cash falls from $79509/8192$ to $71357/8192$. Variance rises from $5263286599/2^{26}$ to $5539589239/2^{26}$ even though strict loss probability falls from $323/2048$ to $307/2048$. The suppressed branch adds no second moment. Its lost contribution to the square of the mean is larger than its lost contribution to the second moment.
+
+**Last visit only.** Let $B$ be gain in eighths from all earlier visits. The increase in strict loss probability from suppressing just this input on the last visit is
+$$
+\frac{15}{256}\{\Pr(-12\le B<0)+\Pr(-124\le B<0)\}-\frac1{128}\Pr(B=0).
+$$
+A missed bid can only push a zero balance into loss. Each of the other outcomes can rescue a range of earlier losses. Multiply the integer weights of the 15 ordinary cash outcomes, each with common denominator 2048, and apply the indicated last-visit change. Direct convolution of the altered final law agreed exactly with the formula at every horizon from one to 24 hours. The difference is already positive at two hours, .01118660. At one day the ordinary law has 5,448 attainable balances. Strict loss probability rises from $2.33482759\times10^{-8}$ to $2.62587446\times10^{-8}$ with this omission. No renewal after a failed deadline is assumed.
+
+#### Is the H19 stock sale still authorized one second later?
+
+No. In [Changing access](../hard/H19-pricing-customer-choice-between-waiting-and-crossing.md#5-algorithm), ordinary mixed input 913 in repetition fourteen took 12.540292 ms elapsed and .066042 ms on the thread. The maximum on replay was .269167 ms over 15,088 calls. The source at 2700 must be read at 2712. The input says 2713. Its refusal is correct regardless of processor delay.
+
+The timely input 910 has access $7/8$. After a two-lot bid at 8185 a patient type-zero seller prefers waiting, $27/8>3$. Even the best waiting value for type one is $55/8<7$. The bid expires at 655 and releases at 667. The later immediate purchase of two at 8186, confirmed at 1596, needs attendance, type zero, patience, access and priority. Including the high public level and positive news, the report has mass $(1/2)(15/16)(1/2)(7/8)^3(1/2)=5145/65536$. The debit of 130980 eighths includes two submissions. The two shares at 8196 leave marked gain 19.5 alongside 147467.5 in cash. A timely sale posts at 8196 with net floor 8195.875 through 2755. Confirmation at 2766 gives realized gain 19.125.
+
+A confirmed omission leaves both shares. If a transmitted sale instead expires unfilled, keep the additional ticket charge and await the 2767 report. That case breaches the committed buyer assumption and leaves marked gain 19.375. Valuing the unresolved position at par would give 11.5 or 11.375 respectively. Neither valuation establishes a sale. Suspend renewal.
+
+For all 63 plans reconstruct the closing debit from filled shares and charged messages before reading each scheduled sale. Across 1,606 paths there are 1,288 distinct closing views counted within plans. All 3,864 substitutions of 2711, 2713 or a floating-point 2712 for the required integer release refused dispatch. With $q>0$ shares, replacing a timely sale with an unsent one adds $c+q(f+\mathbf1_{\rm taker})$ to marked gain. A charged but expired sale adds only $q(f+\mathbf1_{\rm taker})$. Either comparison can disguise a negative realized result on seven plans. The largest probability of that sign change is $1575/32768$ on Brief opportunity taker. On ordinary Changing access mixed, a charged but expired sale would leave the dealer exposed to a fall on a return to par with probability $3359235/16777216$. The reset is a valuation stress alone.
+
 ## Pairs
 
 The final column links to each dealer's preferred region in §11. A dash means neither lists the other among its three nearest neighbours. A link in just one direction gives no claim about the reverse market.
