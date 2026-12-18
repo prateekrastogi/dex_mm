@@ -2623,6 +2623,47 @@ The joint replay agreed on [all 18,162 scores and 5,436 histories](metrics.md#ve
 
 Replaying each damaged input and its valid counterpart 16,384 times gave respective elapsed maxima of .076500 and .060208 ms in the first case and .034167 and .048250 ms in the second. The exact cause of the long elapsed times remains unresolved. The unchanged complete run passed 329,008 decisions in 66 groups, reaching .092959 ms elapsed and .106541 ms thread time, .469324 s preparation and 231,751,680 bytes of resident memory. All 612 formula tests passed and all 864 finite comparisons were within 1.574 standard errors. A final run after linking the comparisons reproduced those results and the same number of decisions. Its maxima were .067375 ms elapsed, .056500 ms thread time, .421853 s preparation and 225,624,064 bytes of resident memory.
 
+## What happened at the missed deadlines in the expanded tier?
+
+The first run over all twenty Hard entries reproduced the 180 Common rows. Fourteen entries passed their complete checks, including 6,431,232 timed calls in 924 groups, with a maximum of 6.85662 ms. Six stopped at the 10 ms elapsed limit after 1,671,376 calls across 126 groups. Each of the six had one late decision. The table identifies each one by zero-based input and repetition within its group. The last column gives the maximum elapsed time on a separate replay of that group. A successful replay leaves the original miss in the record. The enclosing thread times cannot establish why the calls ran late.
+
+| Mode and illustrative market | Estimate | Input / repetition | Elapsed / thread ms | Calls in group | Replay max ms |
+|---|---|---:|---:|---:|---:|
+| H01 maker, Sparse invitations | Volatility ×.5 | 565 / 10 | 16.794500 / .101292 | 10,384 | .123167 |
+| H06 maker, Wide funding | Ordinary | 8 / 1 | 11.388250 / .288375 | 27,488 | .050000 |
+| H07 mixed, Patient spot customers | Reach slope ×1.5 | 863 / 9 | 15.891458 / .099916 | 15,136 | 4.800083 |
+| H09 maker, Shallow retreat | Markout ×1.5 | 553 / 9 | 14.235292 / .054708 | 14,976 | 1.501291 |
+| H13 maker, Wide concession | Ordinary | 850 / 4 | 21.975833 / .069250 | 17,792 | 1.152958 |
+| H15 mixed, Early A sale | Ordinary | 441 / 12 | 15.419958 / .328792 | 14,240 | .593000 |
+
+Each comparison below assumes a confirmed discard before sending anything at that release. Keep every prior debit. If a ticket might have gone out, reconciliation must cover it before applying any of these balances. The probabilities describe histories in the model. No distribution for processor delays is assumed.
+
+**H01 has already served.** At second 300 the dealer is flat with equity $8091/16$ from 500 and mark 95. This relative history needs a two-lot short at the opening. A buy invitation, activity, two-lot reach, negative news and the subsequent sale invitation have probability $(1/2)(3/8)(25/64)(1/2)(1/2)=75/4096$ given that opening. The first purchase at 97 has met the obligation. The timely response offers two at 98 with net floor $775/8$ through second 420. Withhold it and [stop through the last appointment](../hard/H01-inventory-under-a-running-drawdown-service-budget.md#10-limits-and-failure-modes). The window ends up $91/16$ without further risk.
+
+For timely dispatch, enumerate both subsequent customer and news draws, updating the last order using the confirmed second position. From inception the conditional expected gain is $421117/65536$. A strict drawdown beyond nine has probability $1551/65536$ on statements and $8397/65536$ on payments and marks. For example, a sale of two at 98 puts equity at 511.375 before a five-tick rise and 501.375 after it. Payment drawdown is ten and statement drawdown only 4.3125. Withholding costs $48381/65536$ in expected gain and $23565/65536$ in score after the sixteen-unit charge for a statement breach. The paid account and both [calculator transitions](profile.py) agreed on the joint law of terminal inventory, gain and mark move.
+
+**H06 declines the opening.** The first [Wide funding](../hard/H06-matched-spot-perpetual-carry-with-leg-execution-risk.md#4-policy) statement at second 12 has basis nine, no spot and no short. This basis has probability one half. Maker sends nothing. With all 32 subsequent outcomes flat there is no fee, funding transfer or replacement. The elapsed miss still fails the timing check.
+
+**H07 would buy on both books.** At second 72 both marks are 8184 and holdings are $(0,2)$. A simultaneous fall of eight on both books require the initial positive directions and two negative news signs. The initial P1 order alone missed. Including the new positive directions gives probability $(1/4)(1/16)(13/32)(1/4)=13/8192$. Buy one P1 immediately at 8176 and post one B1 at 8177, both with fee .125 and expiry 102. Withholding leaves the endowed pair, with no restoration due. The initial ticket cost $1/8$ is already sunk.
+
+With [the two-customer law](environment.md#customers-in-two-correlated-assets) let $I,J$ indicate the two hits with independent probabilities $15/16,11/16$ and $j_A,j_B$ be the next fair signs with correlation $5/8$. From this statement the timely trading increment through restoration is
+$$
+-\tfrac14+I(45/8+6j_A)+J(37/8+6j_B).
+$$
+This deducts both order costs and the actual replacement bills. Add $2(-2+6j_B)$ for the change in value of the original stock on either path. The marked means are $269/64$ timely and $-4$ stopped. The worst outcomes are $-18,-16$ respectively and both lose with probability one half. Timely restoration is needed with probability $251/256$. Average the news risk $36[I^2+(2+J)^2+5I(2+J)/4]$ to obtain $106209/256$ timely versus 144 stopped. The score advantage of acting is $525/64-(106209/256-144)/64=65055/16384$. The 3,584 timely and 3,572 modified visit histories agreed with the conditional change in all 1,227 pooled cells of holdings before restoration, final B displacement and trading gain.
+
+**H09 loses a two-lot bid.** At second 2172 the [validated stream](../hard/H09-online-insurance-against-a-changing-exit-depth-predictor.md#forecast-before-acting) is $(2,1,0)$ with current cue zero. Summing its two possible fourth labels and multiplying by the half probability of the buy direction gives $37/16384$. The conditional probability of a bad second exit is $121/296$. The order joins at 8184, capped at 8184.125 including fees, through second 2202. The actual probabilities of zero, one and two lots are $(19268,3375,10125)/32768$. For fill $z$, bad-exit bit $y$ and independent fair news sign $k$, gain through both reductions is
+$$
+z(7+4k)-(1+3z)/8-8y\,{\bf1}_{z=2}.
+$$
+Summing the seven paid outcomes gives expected cash $35315209/9699328$ and score $32068459/9699328$ after the charge $z^2/4$. The shared stream calculation gave the same law. Omission earns zero and keeps the account flat. Retain the public label when validated even with no bid.
+
+**H13 refuses an uncleared close.** The supplied report at 3672 has clearance false. [H13](../hard/H13-supplying-perpetual-liquidity-when-trades-enter-the-funding-premium.md#5-algorithm) must reject it. The adjacent valid input differs only in clearance. It has a two-lot short, no earlier reduction, a debit of $35/32$ per lot and mark 8200. This valid path has probability $(1/4)(13/16)(7/8)/4=91/2048$. With clearance, buy two reduce-only at 8200 with cap 8200.125 through second 3715. A confirmed omission on that different input would leave marked gain $-19/16$ instead of the settled $-35/16$. Saving one unit in fees and submission leaves the two shorts outstanding. The recorded late decision itself denied permission.
+
+**H15 loses the last authorized sale.** The [two purchased quantities](../hard/H15-quoting-two-client-books-against-a-shared-future-disposal-limit.md#5-algorithm) are $(2,1)$, both first sales are zero, turnover is $(1,4)$ and one sale remains. The allowance, two order fills, turnover and signs give probability $(1/4)(3375/8192)^2(3/4)(1/4)=34171875/4294967296$. At second 1872 post one B at 8185 with net floor 8184.5 and expiry 1915. The ordinary last step then sells two A at 8187. Settled wallet gains are $(23/2,1/2)$.
+
+If the B order never went out, the last statement at 2772 still has one permission and three shares. The callback rejects that history even with clearance. Freeze, preserve commitments and reconcile both accounts. The marked gain is 26 with both holdings still open. As a separate recovery test, grant authority to sell to both fallback buyers after confirming omission, at prices 8187 and 8177. This gives gains $(23/2,-15/2)$. The settled scores after the same $5/2$ news charge are $19/2$ timely and $3/2$ under that recovery. The two 64-outcome calculations differ only on this event, giving an unconditional difference of $34171875/536870912$ in both cash and score. The frozen account has no such settlement.
+
 ## Pairs
 
 The final column links to each dealer's preferred region in §11. A dash means neither lists the other among its three nearest neighbours. A link in just one direction gives no claim about the reverse market.
