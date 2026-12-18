@@ -852,7 +852,7 @@ class Market:
         if isinstance(self.customer_demand, (DeliverySession, CarrySession, ClientSession,
                                              PairSession, ExitScoreSession, ImpactSession,
                                              CompetitionSession, RaceSession, PremiumSession,
-                                             FeeWalletSession, SaleLimitSession)):
+                                             _TwoLevelCustomer)):
             # A replacement market is a cache key too. Enforce the physical grid
             # before a Boolean or float can compare equal to an admitted count.
             news, adverse = _count(self.news_move), _count(self.informed_move)
@@ -860,7 +860,7 @@ class Market:
                 if news % 2 or 3*news+2*adverse > 32:
                     raise ValueError("the repurchase mark must be on the bounded tick grid")
             elif isinstance(self.customer_demand, (ImpactSession, RaceSession, PremiumSession,
-                                                   FeeWalletSession, SaleLimitSession)):
+                                                   _TwoLevelCustomer)):
                 if not 1 <= news <= 32 or not 1 <= adverse <= 32:
                     raise ValueError("expected whole-tick revisions between one and 32")
             elif isinstance(self.customer_demand, (PairSession, ExitScoreSession, CompetitionSession)):
@@ -6859,6 +6859,9 @@ class _BoundPolicy:
     keywords: Mapping
 
     def __call__(self, state, env, mode):
+        # Array equality can accept a single element or fail on multiple elements.
+        if not isinstance(env, Market) or not isinstance(mode, str):
+            return ()
         return self.decide(state, env, mode, **self.keywords)
 
 
@@ -17142,6 +17145,20 @@ class _TwoLevelCustomer(_ScheduledFIFO):
         return self.whole_fills(size, self.hit(level, self.reach))
 
 
+def _two_level_market(law, name, news, adverse, fee, cost, *, limit):
+    """One-hour physical terms for the two inside price levels and a protected touch."""
+    if (not _reported_number(fee) or not 0 <= fee <= 16 or (8*_band_number(fee)) % 1
+            or not _reported_number(cost) or not 0 < cost <= 1 or (8*_band_number(cost)) % 1):
+        raise ValueError("expected a bounded fee and positive message cost in eighths")
+    base = _inventory_service_market(maker=fee, taker=fee, message=cost, decision=3600.)
+    return replace(base, name=name, customer_demand=law, capital_mark=float(law.par),
+                   half_spread=1.5, size_benchmark=2., size_at_depth=2, size_law=((2, 1.),),
+                   kappa=-log(float(law.reach)), news_move=news, informed_move=adverse,
+                   informed_probability=1., signal_rate=0., reversion=0., dislocation=0.,
+                   snapshot_interval=60., message_window=60., observation_delay=12., effect_delay=12.,
+                   max_orders=limit, max_messages=limit)
+
+
 @dataclass(frozen=True)
 class ResidualSession(_TwoLevelCustomer):
     """Two funded spots and a stationary three-level price difference within a session."""
@@ -17196,19 +17213,7 @@ class ResidualSession(_TwoLevelCustomer):
 
 
 def residual_preset(name, *, news, adverse, fee=.5, cost=.125, **inputs):
-    law = ResidualSession(**inputs)
-    news, adverse = _count(news), _count(adverse)
-    if (not 1 <= min(news, adverse) <= max(news, adverse) <= 32
-            or not _reported_number(fee) or not 0 <= fee <= 16 or (8*_band_number(fee)) % 1
-            or not _reported_number(cost) or not 0 < cost <= 1 or (8*_band_number(cost)) % 1):
-        raise ValueError("unsupported pair charge or price move")
-    base = _inventory_service_market(maker=fee, taker=fee, message=cost, decision=3600.)
-    return replace(base, name=name, customer_demand=law, capital_mark=float(law.par),
-                   half_spread=1.5, size_benchmark=2., size_at_depth=2, size_law=((2, 1.),),
-                   kappa=-log(float(law.reach)), news_move=news, informed_move=adverse,
-                   informed_probability=1., signal_rate=0., reversion=0., dislocation=0.,
-                   snapshot_interval=60., message_window=60., observation_delay=12., effect_delay=12.,
-                   max_orders=2, max_messages=2)
+    return _two_level_market(ResidualSession(**inputs), name, news, adverse, fee, cost, limit=2)
 
 
 class ResidualWindow(NamedTuple):
@@ -17224,6 +17229,7 @@ class ResidualWindow(NamedTuple):
     stock: tuple
     pending: tuple = ()
     secured: bool = False
+    omitted: tuple = ()  # Final report only, (window, mask of confirmed unsent orders).
 
 
 class ResidualVisit(NamedTuple):
@@ -17489,17 +17495,7 @@ class SaleLimitSession(_TwoLevelCustomer):
 
 
 def sale_limit_preset(name, *, news, adverse, fee=.5, cost=.125, **inputs):
-    law = SaleLimitSession(**inputs)
-    if (not _reported_number(fee) or not 0 <= fee <= 16 or (8*_band_number(fee)) % 1
-            or not _reported_number(cost) or not 0 < cost <= 1 or (8*_band_number(cost)) % 1):
-        raise ValueError("unsupported sale program charge")
-    base = _inventory_service_market(maker=fee, taker=fee, message=cost, decision=3600.)
-    return replace(base, name=name, customer_demand=law, capital_mark=float(law.par),
-                   half_spread=1.5, size_benchmark=2., size_at_depth=2, size_law=((2, 1.),),
-                   kappa=-log(float(law.reach)), news_move=news, informed_move=adverse,
-                   informed_probability=1., signal_rate=0., reversion=0., dislocation=0.,
-                   snapshot_interval=60., message_window=60., observation_delay=12., effect_delay=12.,
-                   max_orders=2, max_messages=2)
+    return _two_level_market(SaleLimitSession(**inputs), name, news, adverse, fee, cost, limit=2)
 
 
 class SaleWindow(NamedTuple):
@@ -17748,17 +17744,7 @@ class FeeWalletSession(_TwoLevelCustomer):
 
 
 def fee_wallet_preset(name, *, news, adverse, fee=5., cost=.125, **inputs):
-    law = FeeWalletSession(**inputs)
-    if (not _reported_number(fee) or not 0 <= fee <= 16 or (8*_band_number(fee)) % 1
-            or not _reported_number(cost) or not 0 < cost <= 1 or (8*_band_number(cost)) % 1):
-        raise ValueError("unsupported fee wallet charges")
-    base = _inventory_service_market(maker=fee, taker=fee, message=cost, decision=3600.)
-    return replace(base, name=name, customer_demand=law, capital_mark=float(law.par),
-                   half_spread=1.5, size_benchmark=2., size_at_depth=2, size_law=((2, 1.),),
-                   kappa=-log(float(law.reach)), news_move=news, informed_move=adverse,
-                   informed_probability=1., signal_rate=0., reversion=0., dislocation=0.,
-                   snapshot_interval=60., message_window=60., observation_delay=12., effect_delay=12.,
-                   max_orders=1, max_messages=1)
+    return _two_level_market(FeeWalletSession(**inputs), name, news, adverse, fee, cost, limit=1)
 
 
 class WalletWindow(NamedTuple):

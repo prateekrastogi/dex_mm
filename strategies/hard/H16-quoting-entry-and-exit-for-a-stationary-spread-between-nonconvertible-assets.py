@@ -39,14 +39,10 @@ def truth(env):
 
 
 def _forecast(env, estimates):
-    slope, v, a = estimates
-    r = env.customer_demand.reach
-    if slope != env.kappa:
-        root = Fraction(math.isqrt(r.numerator), math.isqrt(r.denominator))
-        if root**2 != r or slope not in (env.kappa/2, env.kappa*1.5):
-            raise ValueError("require exact half or three-halves slope")
-        r = root if slope < env.kappa else root*r
-    return r, num(v), num(a)
+    slope, v, a = fw.execution_estimates(estimates)
+    if min(slope, v, a) <= 0:
+        raise ValueError("positive slope, innovation and selection estimates required")
+    return fw.forecast_reach(env.customer_demand.reach, env.kappa, slope), v, a
 
 
 def _values(env, mode, estimates, clip):
@@ -121,13 +117,14 @@ def _solve(env, mode, estimates, clip):
 
 def policy(state, env, mode, *, clip=2, estimates=None):
     law = env.customer_demand
-    if (not isinstance(law, fw.ResidualSession) or mode not in fw.MODE_NAMES
-            or type(clip) is not int or clip not in (1, 2)):
+    if (not isinstance(law, fw.ResidualSession) or not isinstance(mode, str)
+            or mode not in fw.MODE_NAMES or type(clip) is not int or clip not in (1, 2)):
         return ()
-    estimates = truth(env) if estimates is None else tuple(estimates)
-    if len(estimates) != 3 or any(not fw._band_input(x) or x <= 0 for x in estimates):
-        raise ValueError("invalid slope, common deviation or adverse estimate")
-    plan = _solve(env, mode, estimates, clip)
+    try:
+        belief = fw.execution_estimates(truth(env) if estimates is None else estimates)
+        plan = _solve(env, mode, belief, clip)
+    except ValueError:
+        return ()
     return plan if state is law else plan(state, env, mode)
 
 
@@ -169,12 +166,32 @@ def _dispatch(state, env, mode, *, expected, estimates, clip, opening, sale, ear
 
     confirmed, reductions = receipts
     if (stage and n not in confirmed[opening[0, z]]
-            or stage >= 3 and not n and m not in confirmed[opening[1, w]]
-            or q and stage >= (2 if n else 4) and k not in confirmed[sale[int(not n), z if n else w, q]]):
+            or stage >= 3 and not n and m not in confirmed[opening[1, w]]):
         return ()
-    if stage == 4 and n:
-        for done, size in zip(state.reversed, early[w, n, k]):
-            if done not in reductions[size]:
+    stop, mask = 0, 0
+    if type(state.omitted) is not tuple:
+        return ()
+    if state.omitted:
+        if (stage != 4 or not q or len(state.omitted) != 2
+                or any(type(x) is not int for x in state.omitted)):
+            return ()
+        stop, mask = state.omitted
+        if stop not in (1, 2, 3) or mask not in (1, 2, 3) or stop == 2 and not n:
+            return ()
+    if q and stage >= (2 if n else 4):
+        ticket = sale[int(not n), z if n else w, q]
+        if stop in (1, 3):
+            # No discretionary trades followed the verified unsent B sale.
+            if stop != (1 if n else 3) or mask != 2 or not ticket[1] or k or state.reversed != ZERO:
+                return ()
+        elif k not in confirmed[ticket]:
+            return ()
+    if stage == 4 and n and stop != 1:
+        for i, (done, size) in enumerate(zip(state.reversed, early[w, n, k])):
+            if mask & (1 << i):
+                if not size or done:
+                    return ()
+            elif done not in reductions[size]:
                 return ()
     elif state.reversed != ZERO:
         return ()
@@ -674,6 +691,41 @@ def verification_cases():
             obj = evaluations[mode][name] = experiment(env, mode, trace=record)
             if name not in extra:
                 timing[mode].append((obj["model"].observe(0, env), env))
+    base = extra["Responsive pair"]
+    law = base.customer_demand
+    marks = law.marks(-1, -1)
+    early = fw.ResidualWindow(1260, 1272, (-1, -1), marks, law.touches(2, marks, 2),
+                              2, 0, 0, ZERO, (4, 2), secured=True)
+    short = np.float32(5.7238016)
+    for mode in fw.MODE_NAMES:
+        for v, size in ((short, 0), (float(short), 1), (short, 0)):
+            orders = policy(early, base, mode, estimates=(base.kappa, v, 1))
+            if fw.ResidualRound._orders(base, mode, 2, early, orders) != (size, 0):
+                raise ArithmeticError("wrong reversal at the common risk switch")
+    # At certainty a confirmed unsent order cannot be treated as an ordinary miss.
+    certain = replace(law, activity=1, passive=1)
+    env = replace(base, customer_demand=certain)
+    marks = certain.marks(0, 5)
+    for label, k, done, need in (((1, 2), 0, ZERO, (2, 0)),
+                                ((2, 1), 2, (0, 2), (2, 0)),
+                                ((2, 2), 2, (2, 0), (0, 2)),
+                                ((2, 3), 2, ZERO, (2, 2))):
+        view = fw.ResidualWindow(2460, 2472, (-1, 1, 0), marks, certain.touches(4, marks, 2),
+                                 2, 0, k, done, (2+need[0], 2-need[1]), secured=True, omitted=label)
+        dispatch = policy(certain, env, "mixed")
+        for count in (1, 2):
+            if (dispatch(view, env, np.array(["mixed"]*count))
+                    or dispatch(view, np.array([env]*count, dtype=object), "mixed")):
+                raise ArithmeticError("nonscalar dispatch context")
+        result = dispatch(view, env, "mixed")
+        timing["mixed"].append((view, env))
+        if fw.ResidualRound._orders(env, "mixed", 4, view, result) != need:
+            raise ArithmeticError("unrestored pair after a local omission")
+        for bad in (view._replace(omitted=()), view._replace(omitted=(2, True)),
+                    view._replace(omitted=(3, 2)), view._replace(pending=(1,)),
+                    view._replace(secured=False)):
+            if policy(bad, env, "mixed"):
+                raise ArithmeticError("unconfirmed restoration history")
     return dict(definitions=definitions(), additional_markets=extra, unavailable={},
                 evaluations=evaluations, timing=timing, claims=claims(), prepare=gc.collect)
 

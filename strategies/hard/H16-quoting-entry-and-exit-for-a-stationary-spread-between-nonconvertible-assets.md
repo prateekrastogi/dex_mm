@@ -61,7 +61,7 @@ Require the dates, feed, expiry, depth, final demand, cost and funding condition
 | $y,j,I,O$ | $0\le I\le y\le n$, $0\le O\le j\le k$ whole lots | Chosen early A sale and B buy, then amounts actually reversed |
 | $t,\lambda$ | Zero or one and $1/16$ per tick-lot | Taker-only reversal indicator and price of unmatched innovation risk |
 
-The physical state includes the two books and marks, outstanding placements and expiries, actual and reported holdings, reserved cash and shares, last close, current clock, relative levels already drawn and outstanding notices. The decision state has only the public prefix of levels, both delivered marks and touches, source and receipt times, first and later A fills separately, B fill, early reductions, current stock, pending identifiers and the custodian's authorization. The implementation uses `ResidualWindow`. Future market variables, missing notices and unobserved customer intentions cannot enter the plan. The forecaster's inputs are fixed before enrollment. A forecast error never changes the amounts the custodian reports.
+The physical state includes the two books and marks, outstanding placements and expiries, actual and reported holdings, reserved cash and shares, last close, current clock, relative levels already drawn and outstanding notices. The decision state has only the public prefix of levels, both delivered marks and touches, source and receipt times, first and later A fills separately, B fill, early reductions, current stock, pending identifiers, confirmed local omissions and the custodian's authorization. The implementation uses `ResidualWindow`. Future market variables, missing notices and unobserved customer intentions cannot enter the plan. The forecaster's inputs are fixed before enrollment. A forecast error never changes the amounts the custodian reports.
 
 Choose whether to start, price and size the A bid, decide on the B offer after the receipt and choose the first reversal sizes. A nonzero entry order has an eligible price level and an integer amount. Refusing B leaves A subject to the same reversal opportunities as a matched purchase. In particular there is no cancellation of a settled first leg. Define $Q_A=n-I,Q_B=k-O$ as the deviations still to settle at the last date. After late entry both early quantities are zero. For net gain $Y=W_L-W_0$ maximize
 $$
@@ -122,6 +122,9 @@ Build an immutable plan keyed by market, mode, estimates and cap. On an opportun
 prepare
     reject enrollment without the scheduled pair service
     validate market terms and fund cash and gross shares through the horizon
+    require physical news and markdown in whole ticks from 1 through 32
+    normalize positive estimates from exact ratios or published decimals before lookup
+    require the stated slope or its supported half or three-halves value
     store supported fill quantities for each entry ticket and reduction size under the physical law
     for each w compute G on the full square and maximize B on k ≤ n
     for s in [1,0] and each public level
@@ -155,10 +158,12 @@ at each applicable source
     check the source and prefix, then reconcile each stock against reported trades
     validate both prices and touches
     reconstruct earlier orders, keeping a skipped window distinct from a miss
-    check entry receipts against the stored sets for those orders
+    allow confirmed omissions only on the final report
+    check entry receipts against the stored sets for transmitted orders
     at the final report after an early entry
         recover both attempted reductions from Z1 and the actual intake
-        require each reported reversal to have positive physical probability
+        require zero on each withheld order and after interruption
+        require each sent order to support its reported quantity
     otherwise require zero early reversal receipts
     read the prescribed sizes and prices, or return the rejection signal
     require integer priority zero and reserve both commitments before dispatch
@@ -167,6 +172,8 @@ at each applicable source
 ```
 
 The event adapter owns authentication, release deduplication, order identity and the lock on balances. Replaying a valid statement to a stateless function gives the same proposed action. It cannot authorize another transmission. Raw order reports may arrive in parts. Aggregate them by order and compare only after confirmation of all fills or final expiry. On this law silence permits only zero. A positive order of size $s$ with physical execution probability $p$ admits $s$ only if $p>0$ and zero only if $p<1$. Use the selected level at the actual physical reach, including when the forecast is wrong. At early exercise apply the same check independently to each requested amount using the mode's $u$. At final restoration both quantities must fill in full. Preserve any real partial allocation outside the law, stop new admissions and invoke the venue's reconciled risk procedure. The reference has no replacement policy for that venue. No funding callbacks exist.
+
+**Interrupted dispatch.** Normally `omitted=()`. If an A bid never leaves, stop opening and reconcile the unchanged holdings. If a planned B sale or early reversal is proved unsent, freeze discretionary trading. On the final report alone provide `omitted=(window, mask)` as integers. Use window 1 or 3 for the B sale following the first or second purchase, respectively, with mask 2. Window 2 requires the first purchase and denotes early reductions. Mask 1 identifies A, 2 B, 3 both. Each flagged order must have positive planned size and no submission, charge or execution. Reconcile any sent leg normally. Require zero later discretionary trades and restore only confirmed deviations. Unknown transmission status blocks both books. [Closing authority and cash](../framework/hard-audit.md#how-can-h16-close-after-an-unsent-order)
 
 The dispatcher checks the source modulo the hour, exact delivery time, both whole-tick marks, book sizes, initial and renewed purchases, contingent sale, the requested reductions implied by the earlier policy and the remaining actual stocks. It rejects a claimed reversal on a leg that had no such request. There are at most four plan lookups, three entry receipt lookups, two early reversal checks and two tickets. An ineligible market returns before building a plan or storing receipt sets. At admission store seven sets of possible entry receipts for abstention and the six price and size combinations. Also store the possible early receipts for each of zero, one and two requested lots. Bind these ten sets to the physical inputs, refreshing them even when replaying a frozen price plan on a different market. A sure fill rules out zero, a sure miss rules out the order quantity. Both event time and storage are constant on the stated grid. A dispatch starts with zero unresolved orders. A B sale never exceeds the A receipt or initial B stock. Each simultaneous reduction reserves only the corresponding current deviation and each fill reduces the same deviation. Releases reinstate only the unexecuted part. Induction over the dated releases therefore bounds A by two through four shares and B by zero through two, including pending tickets. Successful final fills restore both to two.
 
@@ -444,7 +451,9 @@ An installed plan loses money at activity below the break in §7. It also loses 
 
 A permanent repricing can move the center itself. Check for a changed index composition, different contractual exposure or a broken common factor before interpreting a cheap share as a liquidity event. A new source of interest, distributions on the underlying or fees in either asset changes the inventory and cash recursion. The common reset and independent opening are especially consequential for the month. If either fails, keep the current positions and common level in the next state and withhold these renewal figures. [H17 pp. 367–368, 373–375]
 
-Withhold an overdue order. Keep earlier reservations until reconciled even on a feed interruption. If a terminal receipt is missing, stop the next visit and retain the outstanding asset risk and tickets. An unsold lot cannot be carried forward as freely available cash. On a venue without guaranteed terminal restoration this strategy needs a separately solved continuing inventory problem.
+Keep the forecast precision fixed through settlement. A change can switch the [one-lot reversal](../framework/hard-audit.md#when-does-h16-sell-a-single-lot-of-an-unmatched-pair) or the [late bid](../framework/hard-audit.md#can-a-late-h16-bid-raise-hourly-loss-risk-and-lower-daily-loss-risk) with unchanged marks.
+
+Withhold an [overdue order](../framework/hard-audit.md#which-h16-order-ran-late). Keep earlier reservations until reconciled even on a feed interruption. If a terminal receipt is missing, stop the next visit and retain the outstanding asset risk and tickets. An unsold lot cannot be carried forward as freely available cash. On a venue without guaranteed terminal restoration this strategy needs a separately solved continuing inventory problem.
 
 **Forecast experiment.** Multiply one estimate by the displayed factor, solve both dates again, then run on the original customer law and physical reports. For the slope use $\sqrt r$ and $r\sqrt r$ exactly. The altered volatility changes the weight on mismatched amounts. The altered response changes the initial purchase valuation. The reported adverse and common moves remain actual in the ledger. On Costly deadline halving the reach slope makes mixed choose the same realized policy as maker. Halving volatility instead raises the mixed mean from 2.47239 to 2.85488 but lowers the true penalized value from 2.03257 to 1.98049. On Fleeting exits overestimating the markout changes mixed entry and raises its Sharpe despite a fall in mean. These are tests of policy sensitivity, with no re-estimation from observations.
 

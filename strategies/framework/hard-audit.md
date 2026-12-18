@@ -4052,6 +4052,85 @@ The roots remain .0126719563 and .0391382422 per cash unit respectively. The min
 
 The [shared calculator](profile.py) recomputed these kernels from 1,458 paid branches. At zero, half and full retention, direct moment updates checked stationary variances at 1, 2, 24 and 720 visits. Two complex contours checked the four long-run derivatives. At half and full retention, simulations of six visits from each fixed prior close tested the mean, eight cash tilts $\pm(1,2,3,4)/1024$ and two joint cash and price tilts $\pm(1/512,-1/64)$. In schedule, mode, retention and prior-close order $(0,-1,1)$ the 54 groups used 131,072 paths each and seeds $716310+10i+2j$, where $i$ indexes the first three choices and $j$ the close, both from zero. All 594 checks passed within 2.519 standard errors without a retry.
 
+### How can H16 close after an unsent order?
+
+An absent fill and an absent order can leave the same shares. They imply different message charges. They can also imply different rights to trade again. Keep the [transmission log and current holdings](../hard/H16-quoting-entry-and-exit-for-a-stationary-spread-between-nonconvertible-assets.md#5-algorithm) together. Accept a confirmed local omission only at the final compulsory restoration. A missing reply to a dispatched order leaves a reservation outstanding.
+
+**Both entries filled.** On Responsive pair mixed take the two opening lots on each book at $Z_0=-1$ and observe $Z_1=1$. This has mass $(1/4)(7/8)^2(1/4)=49/1024$. The dealer wants both early reversals. Suppose exactly $r_s$ of the two requests leave, chosen before either outcome. Let $I_A,I_B$ indicate full execution. Each sent order succeeds independently with probability $7/8$. An unsent one has indicator zero. The final level $b'$ takes values $-1,0,1$ with probabilities $1/4,1/4,1/2$. The news sign $\xi$ is independent and fair.
+
+The [settlement identity](../hard/H16-quoting-entry-and-exit-for-a-stationary-spread-between-nonconvertible-assets.md#from-receipts-to-wealth) gives
+$$
+Y=14+32b'+16(1-b')(I_A+I_B)+12\xi(I_B-I_A)
+  -(4+r_s-I_A-I_B)/8 .
+$$
+Holding all four deviations to the end earns $32(1+b')$ from the relative price and pays 18 in concessions, charges per share and markdown. Each early fill locks in the level 1 on two shares and removes a final ticket. The penalty is $9(I_B-I_A)^2$. Cash is negative only when the level returns to $-1$ and neither early reversal executes. Even one success leaves at least $14-12-5/8>0$.
+
+| Reversals sent | Mean gain | Mean less risk penalty | Strict loss probability |
+|---|---:|---:|---:|
+| Both | $1359/32$ | $81/2$ | $1/256$ |
+| Either alone | $2047/64$ | $1543/64$ | $1/32$ |
+| Neither | $43/2$ | $43/2$ | $1/4$ |
+
+Sending just one limits the chance of a loss but creates more unmatched common exposure on average than either alternative. Its mean risk charge is $9(7/8)$, compared with $18(7/8)(1/8)$ for two attempts. The final orders are always for $2(1-I_A)$ A sales and $2(1-I_B)$ B purchases.
+
+**B sale never sent.** Now condition just on the first A purchase and the same levels, of mass $7/128$. Freeze the optional reductions. The cash from restoring A is $23/4+16b'+12\xi$. Two tickets cost $1/4$ and the common risk charge is 9. The mean is $39/4$, the score $3/4$ and the loss probability $1/4$. A dispatched B sale that missed would still cost $1/8$ and could leave an early A order outstanding. Unknown dispatch status cannot authorize a close.
+
+**Receipt tests.** With three markets, two caps, three modes and seven forecasts there are 126 plans. Also test unit entry availability, certain early executions and both together. These endpoints probe the controller outside the strict probability bounds of the trading examples. At ordinary settings each sent order can miss. At certainty the unmodified receipt test would exclude 18,348 required tickets on 15,828 reports after omissions. There were no exclusions on the ordinary inputs.
+
+Across all four settings the revised controller returned all 50,172 required tickets on 39,840 interruption reports. It rejected 478,080 malformed labels and 199,200 inconsistent statements. Independent settlement from the prices, reserved balances and actual instructions matched 309,612 histories in 2,906 distributions, including uninterrupted trading. Holding the final level at $-1$ and news negative, testing nine omission labels on the full earlier price and quantity grid admitted 6,640 of 1,224,720 combinations. All 86,985 labels before the terminal appointment were rejected. Those counts describe test cases, with repeated histories across forecasts.
+
+### Which H16 order ran late?
+
+On Fleeting exits maker with $1.5\kappa$, input 196 on repetition 1 took 15.307042 ms with .039833 ms of enclosing thread time. The two-lot purchase filled at 8180. The B sale and early A sale missed. With levels $(-1,1,1)$ and negative news, marks were $(8200,8174)$. The final instruction was a passive sale of two A at 8195, net 8194.5 per share. The order history has probability
+$$
+ (1/4)(45/128)(83/128)(1/8)(7/8)(3/8)(1/2)=78435/67108864 .
+$$
+The factors are opening level, A fill, B miss, move to $+1$, failed reversal, unchanged level and news sign. This calculation assigns no probability to a late decision.
+
+On time, the restored gain is $2(8194.5-8180.5)-4/8=55/2$. Before the common reset the original four shares have lost 20, leaving a marked gain of $15/2$. With no final submission the same mark gives $2(8200-8180.5)-3/8-20=149/8$. That apparent improvement includes a sale concession and fees still to be paid to restore the account. The dealer holds four A and two B. It must suspend renewal. A confirmed omission of an earlier optional order cannot repair a lost final appointment.
+
+The prepared controller requires a market object and a string mode before comparing them with the saved plan. In a test with a one-element array, equality alone had authorized an order. Multi-element equality could fail during dispatch. The revised check rejected 279,668 array inputs, preserving the intended sizes on 139,834 calls shifted by one hour or close to the clock limit. Sharing the physical calendar and fee checks left the recorded H14, H15 and H16 markets and settlement paths unchanged.
+
+### When does H16 sell a single lot of an unmatched pair?
+
+Keep Responsive pair at the actual slope and markdown. Let $T=\hat v^2$ be the forecast news variance. The first bid acquires two A, B misses and $Z_0=Z_1=-1$. The level is unchanged, so the decision concerns the size of the remaining common exposure. In all modes put $t=\mathbf 1_{\rm taker}$. The [early reduction recursion](../hard/H16-quoting-entry-and-exit-for-a-stationary-spread-between-nonconvertible-assets.md#4-policy) gives
+
+| A offered | Continuation after marking the two shares |
+|---:|---:|
+| 0 | $71/8-2t-T/4$ |
+| 1 | $7/2-2t-11T/128$ |
+| 2 | $-105/64-2t-T/32$ |
+
+For a retained share the expected relative gain is six, the sale costs $3/2+t$ and a positive remaining position costs one ticket. Offering one advances that sale with probability $7/8$ and costs an extra $1/8$. The remaining squared position averages $(7+4)/8$. Offering two can also save the last ticket. Thus the single sale gains $21T/128-43/8$ over waiting. At $T=688/21$ wait by the size tie rule. Selling two trails by $643/192$ there.
+
+On $32\le T\le37$ this is the only changed order on the reachable tree. To check the interval, fix the two policies on their respective sides and substitute their continuations into every exercise, B sale and A opening score. Each difference is affine on its side. At 32, $688/21$ and 37 the smallest mixed opening margins are $7917/131072$, $8397/131072$ and $11067/131072$, respectively. The smallest taker margin at 37 is $7/1024$. Every sale and exercise margin is nonnegative at its two endpoints. The opening remains a near maker bid or a purchase at the touch. The corresponding B offer uses the same level. The affected path has mass $(1/4)p(1-p)(1/2)$ with $p=21/32$ for maker and $7/8$ otherwise.
+
+At the physical $v=6$, selling one raises the conditional score by $17/32$ while lowering conditional mean by $43/8$. Let $i$ indicate the attempt and $y$ its execution. The actual conditional gain is
+$$
+ 2(\mathbf1_{\rm maker}-t-5)+(2-y)(8(b'+1)+6\xi)-(3+i)/8.
+$$
+For $b'=-1,0,1$ use weights $(1/2,1/4,1/4)$ and average over news and execution. Conditional variance falls from 320 to $1823/16$. Conditional loss probability **increases** in every mode. In maker it rises from $3/8$ to $19/32$, in mixed from $3/8$ to $45/64$ and in taker from $5/8$ to $47/64$. A reduced position can leave too little upside to cover costs. The unconditional daily loss probabilities rise from 8.681% to 9.430% in maker, 8.633% to 8.959% in mixed and 19.508% to 20.154% in taker.
+
+A volatility estimate published as 5.7238016 lies just below the switch. Widening its single-precision representation before publication gives 5.723801612854004, just above it. Scalar equality and the native hashes agree. Reading each published decimal before looking up the plan gives the correct action in both preparation orders. Stay with that plan through restoration. A one-share sale receipt is impossible under the wait decision.
+
+### Can a late H16 bid raise hourly loss risk and lower daily loss risk?
+
+On Responsive pair maker vary only the forecast markdown $\hat a$ from four to five. The first order still bids near for two when $Z_0=-1$. At $w=-1$ without an A purchase, consider a late far bid for one. It fills with probability $p_f=1029/2048$. Its B offer posts near for one with probability of execution $21/32$. Without B, the remaining share has value $6-3/2-1/8-36/16=17/8$. With B the two shares give $2(6-3/2)-2/8$ before entry concession and fee on B. Paying $1/8$ for the offer gives continuation
+$$
+ 17/8-1/8+(21/32)(35/4-3/2-17/8)=1373/256.
+$$
+The late bid wins when $-1/8+p_f(1373/256-1/2-\hat a)>0$, equivalently $\hat a<1215569/263424$. Skip at equality. The best other late bid trails at that boundary. Comparing the affine candidate scores at four, the switch and five leaves all other reachable decisions unchanged. Published estimates 4.614496 and 4.614496231079102 select opposite actions even though the latter widens the former's single-precision representation.
+
+The late opportunity occurs with probability $1/4-(1/4)(21/32)(1/2)=43/256$. On that branch let $n,k$ be the late fills of A and B, $k\le n\le1$. At the actual markdown of one the incremental cash over skipping the late bid is
+$$
+ (n+k)(8(b'+1)-3)+6\xi(n-k)-(1+2n+k)/8 .
+$$
+Each A costs one tick of markdown, one tick to reverse and one in fees. Each B costs the one-tick entry concession in place of the markdown. The tickets are the bid, the B offer and A reversal on an A fill, and the B reversal on a B fill. Keep the original bid charge on both sides of the comparison. On the full hour the expected score increases by $(43/256)p_f(1215569/263424-1)=40942235/134217728$. The strict loss probability rises from 13.428% to 21.345%.
+
+For the horizon comparison, combine all paths of each policy by $j=8Y$. Choose a common power of two $D_p$ for their probability denominator and set $c_j=D_p\Pr(8Y=j)$. Start with $u_0(0)=1$ and update $u_{m+1}(s)=\sum_j c_j u_m(s-j)$. Sum over $s<0$ and divide by $D_p^m$, retaining zero separately. The integer weights summed to $D_p^m$ at every step. The extra bid increases loss probability for each of hours one through six, then decreases it for each of hours seven through 24. At six hours the comparison is 33.610% against 32.086%, at seven 31.272% against 31.560% and at 24 hours 9.253% against 11.822%. This comparison uses fresh independent openings at every visit.
+
+The full H16 repeat on the same code passed 461,680 timed decisions including the four additional restoration inputs. The maximum elapsed time was 2.419 ms rounded up. The check reproduced both generated tables and passed 340 formula comparisons and 864 fixed-start comparisons. The largest discrepancy was below 2.503 standard errors. The earlier late sale remains in the timing record.
+
 ### What if another trade changes H17 open interest?
 
 A single outside trade can restore a second expansion the dealer thought it had lost. On Rising margin mixed, a dealer seeing ten contracts can prefer *one* far lot or *two* far lots at the same first price, even if it knows both the frequency of customer creation and the frequency of outside retirement. The choice can depend on how often they happen together.
