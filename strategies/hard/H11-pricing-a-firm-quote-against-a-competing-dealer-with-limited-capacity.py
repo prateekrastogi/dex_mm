@@ -63,9 +63,22 @@ class Dispatch(NamedTuple):
     estimates: tuple
     clip: int
     choices: tuple
+    receipts: frozenset
 
     def __call__(self, state, env, mode):
         return policy(state, env, mode, prepared=self)
+
+
+def _prepare(env, mode, estimates, clip, choices):
+    """Bind the closing receipts to the opening journal, allowing every legal rival order."""
+    law = env.customer_demand
+    receipts = frozenset(
+        (cap, i, n, y, (1-2*big)*env.informed_move+j*env.news_move)
+        for cap, (i, n) in enumerate(choices, 1)
+        for reply in law.actions("maker", cap)
+        for big, y, _, mass in law.allocations((i, n), reply) if mass
+        for j in (-1, 1))
+    return Dispatch(env, mode, estimates, clip, choices, receipts)
 
 
 @lru_cache(maxsize=256)
@@ -80,12 +93,13 @@ def _solve(env, mode, estimates, clip):
             second = law.rival(cap, first, *belief, f, c)
             return _value(env, mode, belief, first, second)
         choices.append(max(law.actions(mode, clip), key=score))
-    return Dispatch(env, mode, estimates, clip, tuple(choices))
+    return _prepare(env, mode, estimates, clip, tuple(choices))
 
 
 def _valid(view, plan):
     if (type(view) is not fw.CompetitionWindow or type(view.touch) is not fw.Touch
             or view.secured is not True or type(view.pending) is not tuple or view.pending
+            or type(view.opening) is not tuple
             or any(type(x) is not int or x.bit_length() > 53 for x in
                    (*view[:4], view.touch.bid, view.touch.ask, view.touch.bid_lots,
                     view.touch.ask_lots, view.position, view.capacity))
@@ -93,14 +107,20 @@ def _valid(view, plan):
         return False
     e = plan.env
     if view.source % 3600 == 0:
-        ok = (view.side in (-1, 1) and view.mark == e.capital_mark and view.position == 0
-              and view.capacity in (1, 2))
+        cap = view.capacity
+        ok = (not view.opening and view.side in (-1, 1) and view.mark == e.capital_mark
+              and view.position == 0 and cap in (1, 2))
     else:
-        delta = abs(view.mark-e.capital_mark)
+        if len(view.opening) != 4 or any(type(x) is not int or x.bit_length() > 3 for x in view.opening):
+            return False
+        d, cap, i, n = view.opening
         ok = (view.source % 3600 == 60 and not view.side and not view.capacity
+              and d in (-1, 1) and cap in (1, 2) and (i, n) == plan.choices[cap-1]
               and abs(view.position) <= plan.clip
-              and delta in (e.informed_move+e.news_move, abs(e.informed_move-e.news_move)))
-    return ok and view.touch == e.customer_demand.touch(view.mark, view.side)
+              and (cap, i, n, d*view.position, d*(view.mark-e.capital_mark)) in plan.receipts)
+    law = e.customer_demand
+    return (ok and law.narrow != (0 if cap == 1 else 1)
+            and view.touch == law.touch(view.mark, view.side))
 
 
 def policy(state, env, mode, *, estimates=None, clip=None, prepared=None):
@@ -284,15 +304,18 @@ def _intervals(points):
 
 
 def supplement(env, mode, algorithm, profile):
-    cells = {"Time per event": "One lookup and ≤1 order after clock, touch and account checks",
-             "Memory": "2 stored tickets per mode and clip, ≤1 outstanding order",
-             "Offline cost": "2 capacity reports × ≤11 first tickets × ≤9 rival tickets"}
+    cells = {"Time per event": "1 eligibility check, 0 orders",
+             "Memory": "0 stored tickets or receipts",
+             "Offline cost": "0 reply scores, 0 receipt cases"}
     law = env.customer_demand
     if not isinstance(law, fw.CompetitionSession):
         cells.update({k: "Zero edge, undefined E, no positive region" for k in fw.PROFILE_METRICS[15:21]})
         cells["Latency class"] = "none"
         return cells
     plan = algorithm(law, env, mode)
+    cells.update({"Time per event": "≤2 lookups and ≤1 order after clock, touch and account checks",
+                  "Memory": f"2 tickets, {len(plan.receipts)} possible receipts, ≤1 outstanding order",
+                  "Offline cost": f"{14*len(law.actions(mode, plan.clip))} reply scores, ≤560 receipt cases"})
     one = sum(_terms(_smaller(plan))[0])
     cash, qty, risk, adverse, bill = _terms(plan)
     m = sum(cash)
@@ -474,7 +497,7 @@ def _preference(eighths, quarters):
     plan = policy(law, env, "maker")
     actions = {}
     for first in law.actions("mixed", 2):
-        rows = _rows(plan._replace(mode="mixed", choices=(first, first)))
+        rows = _rows(_prepare(env, "mixed", plan.estimates, 2, (first, first)))
         for debit in range(1+bool(first[1])):
             actions[first, debit] = tuple(
                 tuple(2*sum(r.weight*(sum(r.cash)-debit*r.filled)**j
@@ -527,6 +550,18 @@ def verification_cases():
                     for bad in ((), ((-1, 1),)*2, ((0, 900),)*2, ((1, True),)*2):
                         if plan._replace(choices=bad)(view, env, mode):
                             raise ArithmeticError("invalid cached decision")
+                if not view.side and view.position:
+                    d, cap, i, n = view.opening
+                    for wrong in ((), (d, True, i, n), (-d, cap, i, n), (d, cap, i, 0)):
+                        if policy(view._replace(opening=wrong), env, mode):
+                            raise ArithmeticError("closing without a matching opening")
+                    if i and abs(view.position) == 2:
+                        # A small late order cannot supply two. Use the largest favorable move.
+                        mark = int(env.capital_mark)+d*(env.informed_move+env.news_move)
+                        wrong = view._replace(mark=mark, touch=env.customer_demand.touch(mark, 0))
+                        if policy(wrong, env, mode):
+                            raise ArithmeticError("two passive fills against one customer lot")
+                        timing[mode].append((wrong, env))
                 for bad in (view._replace(secured=False), view._replace(pending=(1,)),
                             view._replace(time=view.time+1), view._replace(position=3),
                             view._replace(capacity=3), view._replace(touch=None)):
@@ -585,11 +620,11 @@ def definitions():
                                      "Zero E between steps, rate +Θ(M/Δ) for large Δ.", "exact"),
             "Latency class": ("Supremum of profitable admission spacings.",
                               "Unbounded spacing on active profiles, min. None idle.", "exact"),
-            "Time per event": ("One capacity lookup, clock and position checks, at most one send.",
+            "Time per event": ("Check nomination and at closure the joint receipt, at most one send.",
                                "Positive Θ(1) on bounded keys.", "exact"),
-            "Memory": ("One ticket per public capacity and constant live records.",
+            "Memory": ("One ticket and ≤12 possible receipts per public capacity.",
                        "Positive Θ(K₀) for K₀ capacity reports.", "exact"),
-            "Offline cost": ("Compare each first action with the best of all replies.",
+            "Offline cost": ("Score every reply and enumerate receipts for each winning ticket.",
                              "Positive Θ(K₀ A₁ A₂) with bounded arithmetic.", "exact")}
     return definitions_by_mode
 

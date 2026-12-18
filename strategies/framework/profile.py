@@ -18222,6 +18222,7 @@ class CompetitionWindow(NamedTuple):
     capacity: int
     pending: tuple = ()
     secured: bool = False
+    opening: tuple = ()  # At closure, retain the nominated side, capacity, code and size.
 
 
 class CompetitionVisit(NamedTuple):
@@ -18300,10 +18301,10 @@ class CompetitionRound(_ScheduledRound):
         v, a = env.news_move, env.informed_move
 
         @lru_cache(None)
-        def send(side, mark, q, capacity):
+        def send(side, mark, q, capacity, opening=()):
             source = 0 if side else 60
             view = CompetitionWindow(source, source+12, side, mark, law.touch(mark, side),
-                                     q, capacity, secured=True)
+                                     q, capacity, secured=True, opening=opening)
             action = self._order(view, decision(view, env, mode), env, mode)
             if trace is not None:
                 trace(view, action)
@@ -18321,7 +18322,7 @@ class CompetitionRound(_ScheduledRound):
                     selection = (1-2*big)*a
                     for j in (-1, 1):
                         move = d*(selection+j*v)
-                        send(0, par+move, d*y, 0)
+                        send(0, par+move, d*y, 0, (d, cap, i, z))
                         cash = (y*(i-3-int(mode == "taker")), -2*fee*y, y*(law.gap+3),
                                 y*selection, y*j*v, 0, 0, -cost*(bool(z)+bool(y)))
                         rows.append(CompetitionVisit(chance*p/4, cap, d, first, second, big,
