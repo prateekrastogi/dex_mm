@@ -38,14 +38,10 @@ def truth(env):
 
 
 def _forecast(env, estimates):
-    slope, v, a = estimates
-    r = env.customer_demand.reach
-    if slope != env.kappa:
-        root = Fraction(math.isqrt(r.numerator), math.isqrt(r.denominator))
-        if root**2 != r or slope not in (env.kappa/2, env.kappa*1.5):
-            raise ValueError("require exact half or three-halves slope")
-        r = root if slope < env.kappa else root*r
-    return r, num(v), num(a)
+    slope, v, a = fw.execution_estimates(estimates)
+    if min(slope, v, a) <= 0:
+        raise ValueError("positive slope, innovation and selection estimates required")
+    return fw.forecast_reach(env.customer_demand.reach, env.kappa, slope), v, a
 
 
 def _menu(mode, clip, d):
@@ -108,13 +104,14 @@ def _solve(env, mode, estimates, clip, blind=False):
 
 def policy(state, env, mode, *, clip=2, estimates=None):
     law = env.customer_demand
-    if (not isinstance(law, fw.FeeWalletSession) or mode not in fw.MODE_NAMES
-            or type(clip) is not int or clip not in (1, 2)):
+    if (not isinstance(law, fw.FeeWalletSession) or not isinstance(mode, str)
+            or mode not in fw.MODE_NAMES or type(clip) is not int or clip not in (1, 2)):
         return ()
-    estimates = truth(env) if estimates is None else tuple(estimates)
-    if len(estimates) != 3 or any(not fw._band_input(x) or x <= 0 for x in estimates):
-        raise ValueError("invalid reach, news or adverse estimate")
-    plan = _solve(env, mode, estimates, clip)
+    try:
+        belief = fw.execution_estimates(truth(env) if estimates is None else estimates)
+        plan = _solve(env, mode, belief, clip)
+    except ValueError:
+        return ()
     return plan if state is law else plan(state, env, mode)
 
 
@@ -136,19 +133,32 @@ def _dispatch(state, env, mode, *, expected, estimates, clip, blind, opening, mi
     y, low, e, z = state.first, state.low, state.bought, state.last
     if (stage == 0 and (y or low) or stage > 0 and low not in (2, 5)
             or stage < 2 and e or stage < 3 and z
+            or state.stock != (0 if stage == 4 else y+z)
             or stage < 3 and state.mark != law.par
-            or stage >= 3 and abs(state.mark-law.par+env.informed_move) != env.news_move
-            or state.touch != law.touch(stage, low, state.mark)):
+            or stage >= 3 and abs(state.mark-law.par+env.informed_move) != env.news_move):
         return ()
-    if stage and (law.cheap == (0 if low == 2 else 1) or y not in law.fills(opening)):
+    omitted = state.omitted
+    if type(omitted) is not str or omitted not in ("", "conversion", "second_bid"):
+        return ()
+    if omitted and (stage < 3 or not y or z):
+        return ()
+    if stage and (y not in law.fills(opening) or law.cheap == (0 if low == 2 else 1)):
         return ()
     d = 2-opening[2]*y
     role = mid[y, d, low] if stage else 0
-    if stage >= 2 and (e not in (0, 1) or law.conversion(role) == 1-e):
+    if omitted == "conversion":
+        if not role or e:
+            return ()
+    elif stage >= 2 and (e not in (0, 1) or law.conversion(role) == 1-e):
         return ()
     later = last[y, d+e]
-    if (stage >= 3 and z not in law.fills(later) or state.stock != (0 if stage == 4 else y+z)
-            or state.tokens != d+e-later[2]*z):
+    if omitted:
+        # After a proved local omission the second bid never reached the venue.
+        if omitted == "second_bid" and not later[1]:
+            return ()
+        later = SKIP
+    if (state.tokens != d+e-later[2]*z or stage >= 3 and z not in law.fills(later)
+            or state.touch != law.touch(stage, low, state.mark)):
         return ()
     token = False
     side = -1 if stage == 3 else 1
@@ -528,6 +538,37 @@ def verification_cases():
             obj = evaluations[mode][name] = experiment(env, mode, trace=record)
             if name not in extra:
                 timing[mode].append((obj["model"].observe(0, env), env))
+    # A near two-lot order at the same price can reserve either cash or D.
+    env = extra["Balanced fees"]
+    law = env.customer_demand
+    start = fw.WalletWindow(60, 72, law.par, law.touch(0, 0, law.par), 0, 2, 0, 0, 0, 0, secured=True)
+    short = np.float32(2.001948)
+    for a, k in ((short, 0), (float(short), 1), (Fraction(3083, 1540), 0), (short, 0)):
+        orders = policy(start, env, "mixed", estimates=(env.kappa, 2, a))
+        if fw.FeeWalletRound._order(env, "mixed", 0, start, orders) != (1, 2, k):
+            raise ArithmeticError("wrong fee asset at the markout switch")
+    if policy(start, env, "mixed", estimates=(env.kappa, True, 2)):
+        raise ArithmeticError("Boolean news forecast")
+    # A withheld order cannot be recorded as a miss of a certain fill.
+    for env, low, omission in ((base, 2, "conversion"),
+                               (replace(base, customer_demand=replace(base.customer_demand, activity=1)),
+                                5, "second_bid")):
+        law = env.customer_demand
+        mark = law.par+1
+        for stage in (3, 4):
+            src = law.dates[stage]
+            view = fw.WalletWindow(src, src+12, mark, law.touch(stage, low, mark), int(stage == 3),
+                                   1, 1, low, 0, 0, secured=True, omitted=omission)
+            orders = policy(view, env, "mixed")
+            if fw.FeeWalletRound._order(env, "mixed", stage, view, orders) != 1:
+                raise ArithmeticError("missing wallet restoration")
+            for bad in (view._replace(omitted=""), view._replace(omitted=True),
+                        view._replace(last=1), view._replace(pending=(1,)),
+                        view._replace(tokens=2), view._replace(secured=False)):
+                if policy(bad, env, "mixed"):
+                    raise ArithmeticError("unconfirmed wallet restoration")
+                timing["mixed"].append((bad, env))
+            timing["mixed"].append((view, env))
     return dict(definitions=definitions(), additional_markets=extra, unavailable={},
                 evaluations=evaluations, timing=timing, claims=claims(), prepare=gc.collect)
 

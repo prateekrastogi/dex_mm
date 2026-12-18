@@ -3766,6 +3766,59 @@ $$
 $$
 was $1315931376375/35184372088832>0$. Multiply by the products of the two corner interpolation weights and sum. This gives the desired inequality at any interior point, including the products that a single interpolation would miss. Interpolate in $\delta$ up to the meeting of $T$ and $B$, then use $Q\ge0$ thereafter. The four corners required 488 calculator evaluations on 8,896 histories. The ratio defining the boundary is a weighted mean of its corner values with weights proportional to the original corner weights times $L_j$. Its range is $[4661/397950,6973/52290]$. The lower endpoint is the sharp cutoff for a strict advantage everywhere in this rectangle.
 
+### Can H14 change the fee without changing its bid?
+
+Yes. Take Balanced fees mixed at cap two, ordinary slope and $\hat v=2$. Vary the estimated markout $A=\hat a$. On $671/384<A<17903/7860$ the first bid is two at 8182. The reservation is 8187 with a cash fee and 8186 with D. The dealer must know which asset it reserved.
+
+Here is a check using [H14 §4](../hard/H14-paying-trading-fees-from-a-scarce-second-currency.md#4-policy). At the last customer, with one or two D, take as many shares as D held and pay with D. With no D, post far for two and pay cash. For the six reachable pairs $(y,d)$, namely $(0,2),(1,1),(1,2),(2,0),(2,1),(2,2)$, compare these choices with all eligible bids and silence. At the preceding conversion, post for one at either midpoint when D is short. Otherwise do nothing. These choices maximize at both interval endpoints. Each comparison is affine in $A$ after the subsequent actions are fixed, so backward induction verifies the interior.
+
+Both opening candidates fill with probability $25/64$. Substituting the choices above, their complete scores are
+$$
+ J_{\rm cash}=\frac{36781}{4096}-\frac{65}{32}A,\qquad
+ J_D=\frac{17675747}{2097152}-\frac{920585}{524288}A.
+$$
+For example, the cash election leaves two D regardless of the first outcome. Expected stock through news is $2(25/64+5/8)=65/32$. The D election after an opening fill reduces the expected second size to $(3/4)(5/8)+(1/4)2(625/4096)$. The difference in the slopes is $144375/524288$. The scores cross at $3083/1540$. Comparing all 13 first orders at both endpoints and the crossing proves the stated opening over both subintervals. At the crossing other price and size choices trail by at least $37633/315392$. Cash wins the fee tie.
+
+A short float printed as 2.001948 lies $1/19250000$ below the switch. Its widened decimal 2.001948118209839 lies above. They formerly took the same fee choice, which depended on preparation order. Converting the published forecasts before lookup preserves both elections. At physical markout two, paying D instead of cash changes mean wealth by $-241125/1048576$ and the risk charge by $-481125/2097152$. The resulting score change is only $-1125/2097152$.
+
+**Loss over a day.** Both elections lose exactly $1/4$ on a double miss of mass $117/512$ and have no other losing hours. Let $I=8G+2$ for the gain $G$ over one visit. Twenty-four visits lose when their improvements sum to less than 48. The positive improvements through 48 and their unconditional probabilities are
+
+| First fee | Improvement and mass |
+|---|---|
+| Cash | $(14,195/1024)$, $(15,75/1024)$, $(30,125/1024)$ |
+| D | $(14,195/1024)$, $(21,102025/2097152)$, $(29,230775/2097152)$, $(45,225/16384)$ |
+
+At most three improvements can enter a loss. For each $k=0,\ldots,3$, multiply the total mass of ordered positive $k$-tuples summing below 48 by $\binom{24}{k}(117/512)^{24-k}$ and add. No tuple sums to 48. This agrees with a full integer convolution of the calculator's paid histories, giving loss probabilities $1.58633144\cdot10^{-12}$ in cash and $7.12913973\cdot10^{-13}$ in D. The lower physical score here comes with the lower day loss probability.
+
+**A matching wallet can hide different proceeds.** Suppose both customers sell two, no D is bought between, and the mark falls four. Both records call for selling four shares and buying two D. First cash then D earns $7/2$. First D then cash after a failed replenishment post earns $19/8$. The deeper second bid adds four, the change in fees costs five and the extra message costs $1/8$. Across 54 single forecast changes with cap two, replaying the 840 resulting histories against the nominal plan withheld 168 of 624 stock sales and 128 of 524 D purchases. Among the 456 preserved sales, 132 statements admit different gains and four reverse the sign of profit. These counts hold earlier executions fixed. Keep the journal even if the final quantities agree.
+
+### How can H14 restore the wallet after an unsent order?
+
+A confirmed local omission can leave a quantity impossible for a submitted order. On Scarce refill mixed a one-lot first purchase for D and a cheap conversion midpoint occur together with probability $45/64$. The plan immediately buys one D at three and bids for two more shares. A submitted conversion cannot miss. If the journal instead proves that it never left, freeze the second bid. The remaining share and missing D still have funded appointments.
+
+| Conditional history | Gain and probability | Mean | Score | Probability of loss |
+|---|---|---:|---:|---:|
+| Both sent on time | $0,8$ each with $1/32$, $15/4,111/4$ each with $15/32$ | $961/64$ | $689/64$ | 0 |
+| Conversion never sent, second bid withheld | $-3/4,29/4$ equally likely | $13/4$ | $11/4$ | $1/2$ |
+| Conversion filled, second bid never sent | $1/4,33/4$ equally likely | $17/4$ | $15/4$ | 0 |
+
+In the second row wealth changes by $11-3\pm4-4-3/4$ after the stock sale and the D purchase at four. Buying the D at three instead eliminates the last purchase and keeps the same number of paid tickets. A **sent** second bid that misses costs another $1/4$. If customer activity is certain, the zero second fill is itself impossible for a sent immediate bid. A proved omission still permits restoration. An unresolved order cannot justify either exception.
+
+Across the 126 baseline and single-shock plans at both size caps, 218 histories with a planned conversion, positive first fill and no later submission need both restorations. Ordinary support rejects 78 of each. Set customer survival to one and re-solve all plans. After withholding a positive second bid alone, ordinary support rejects 216 of 516 required sales and 94 of 256 D purchases. Keep the earlier conversion receipt on this branch.
+
+Testing the two journal labels at each of the two closing dates, with survival and conversion reach separately or jointly set to one as well as the original values, gives 504 plans. Cross both midpoints, both marks, three first and three last quantities, both purchase outcomes and three D balances, with the corresponding stock at each date. Of 435,456 statements, 5,540 correspond to valid omissions, requiring 4,620 orders. The other statements, 8,184 premature labels and 83,100 separate corruptions of legitimate records all produced no orders. A separate cash ledger agreed with the shared calculator under each intervention.
+
+### Which H14 decisions missed the deadline?
+
+Both elapsed misses concerned inconsistent reports. A separate, consistent neighbour in each timing group required an order. Indices start at zero.
+
+* On Costly second fee maker with half estimated volatility, input 275 on repetition six took 12.465125 ms elapsed and .113833 ms on its thread. The first pair used cash and the second pair used both D. An extra reported D barred dispatch. Input 270 correctly reported none. Sell four at 8187, then replace two D at four. The customer concessions of 16 and 11 give $2(16-5)+2(11-4)-4(5)-4/8=31/2$. The 6,560-call replay peaked at .048542 ms.
+* On Balanced fees maker with markout estimated 50% high, input 436 on repetition eight took 22.483 ms elapsed and .041916 ms on its thread. It asserted three first fills on a two-lot ticket. Input 430 reported two. With no interim purchase and no second bid, restore two D at four after selling at 8188. Gain is $2(10-4-4)-3/8=29/8$. The 8,000-call replay peaked at .048875 ms.
+
+The revised dispatcher checks stock and fee records before constructing the expected book. The two group replays then peaked at .047666 and .083292 ms. A faster rejection cannot guarantee a deadline on a shared operating system. Withhold a late send and reconcile each outstanding asset.
+
+The full individual check passed 490,512 timed decisions with a maximum of 0.116 ms rounded up, 312 formula comparisons and 864 simulation comparisons. The baseline and robustness tables reproduced unchanged.
+
 ### How much does H15 need to know about joint fills?
 
 On Expensive residue mixed, if both dealers know how the two sellers arrive together, being able to reassign the last permission is worth at least $6919/65536$ per visit. This holds for **every** joint distribution of their limits with the given marginals. Keep only the separate fill rates and let the rival know the joint law. Even with randomized opening bids, the best guaranteed difference at the illustrative $p=3/4$ falls to about $-0.09132$. The sign change concerns the difference in risk-adjusted proceeds. Both dealers still have profitable opportunities.

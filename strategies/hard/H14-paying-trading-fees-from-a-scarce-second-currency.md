@@ -105,12 +105,16 @@ On the conversion book use $h_D$ as fair value, with buy reservation $\ell$ or $
 
 ```text
 prepare(mode, K, published terms, estimates):
+    require physical moves in whole ticks from 1 to 32
+    normalize positive forecast moves as reported decimals or exact ratios
+    validate nominal, half or three-halves slope before preparing the plan
     compute closing values for every q from 0 to 2K and d from 0 to 2
     for each y from 0 to K and d from 0 to 2:
         store second bid or silence from B2 applied to A
     for those same balances and both conversion midpoints:
         store the best permitted role or silence using F
     integrate the two midpoints and store the best first bid from B1
+    retain the plan, fee elections and actual receipts through both restorations
 
 begin visit on the hourly boundary:
     require 0 A, 2 D, full-term cash cover, five booked releases
@@ -133,8 +137,14 @@ on scheduled statement at source + 12:
     require this date unused, correct mark and book, no pending claims
     require secured statement and zeros for every still unreleased field
     from date 2 require possible midpoint low and possible y for opening bid
-    from date 3 require possible e for chosen role at y, 2−k1*y, low
-    from date 4 require possible z for second bid at y, 2−k1*y+e
+    if the journal proves a local omission:
+        require date 4 or 5, y positive and z zero, second bid never sent
+        if conversion omitted: require a planned purchase and e zero
+        if second bid omitted: require possible e and a positive planned bid at actual d
+        reject any other omission label
+    otherwise:
+        from date 3 require possible e for chosen role at y, 2−k1*y, low
+        from date 4 require possible z for second bid at y, 2−k1*y+e
     reconcile both holdings with the confirmed trades, else freeze
     on date 1 select the stored opening
     on date 2 record low and select the conversion for y, d, low
@@ -147,14 +157,17 @@ on scheduled statement at source + 12:
 
 on timeout, block or unexpected funding event:
     withhold late sends, freeze on a changed clock or product
+    after a local omission stop discretionary sends for the rest of the visit
     keep commitments until private settlement and verify both final balances
 ```
 
 A freeze stops the published service. Keep the ledger and any legally required disposal active under the account's separate emergency authority. No future discretionary order is authorized by this policy after an unresolved failure. The price model has no funding or block callback that creates a trade. Use the clock, confirmed custody and the dated dispatch register to produce the affirmative `secured` field once per valid statement. The stateless pricing function does not provide idempotency across repeated network messages.
 
+**Restoration after a confirmed omission.** The field `omitted` defaults to the empty string for an ordinary statement. The adapter may supply `conversion` or `second_bid` only for a positive planned order proved unsent and only at the two closing dates. An omitted conversion also prevents the second bid. An omitted second bid preserves any actual conversion and its charge. A withheld order has no submission cost. After an omitted opening there is nothing to restore. An unresolved order or missing acknowledgment never establishes omission. Verify the sale before the final D purchase. If settlement fails, keep the account frozen and use the separate authority above. See the [restoration calculation](../framework/hard-audit.md#how-can-h14-restore-the-wallet-after-an-unsent-order).
+
 **Invariants.** At the conversion, confirmed D equals $2-k_1y$. At the next customer it is $2-k_1y+e$. At the sale require $q=y+z$ and $d=2-k_1y+e-k_2z$. At final replacement require zero A and that same D. Test every released observation against the physical market using the actual actions of the prepared plan. Silence permits only zero. For a positive customer bid at level $i$ accept zero only if $p_i<1$ and the full quantity only if $p_i>0$, using $r$ in place of $\hat r$. Require $u>0$ for a reported midpoint of two and $u<1$ for five. Let $p_D$ be zero for a skipped purchase, $b$ for a post or one for an immediate purchase. Accept $e=1$ only when $p_D>0$ and $e=0$ only when $p_D<1$. No other count is legal. In particular, at $b=1$ a missed post is inconsistent even if both reported balances agree with a miss.
 
-Positive probability establishes compatibility. Credit only a settled receipt. An authenticated adapter must bind the statement to the original order IDs and sequence of settlements. The callback cannot distinguish a substitution of another possible history with the same balances. A refusal outside the assumed law requires reconciliation even if its balance effect coincides with an ordinary miss.
+Positive probability establishes compatibility. Credit only a settled receipt. An authenticated adapter must bind the statement to the original order IDs and sequence of settlements. The callback cannot distinguish a substitution of another possible history with the same balances. A [forecast precision change](../framework/hard-audit.md#can-h14-change-the-fee-without-changing-its-bid) can change the asset reserved even at the same bid price. A replacement plan takes effect only after both wallets reconcile. A refusal outside the assumed law requires reconciliation even if its balance effect coincides with an ordinary miss.
 
 **Cost.** At $K=2$ the policy keeps one opening, 18 conversion choices and nine late bids. There are at most 13 bids including silence per decision and three interim actions. The offline comparison count is at most $10\cdot13+18\cdot3=184$ before removing infeasible alternatives. No convergence iteration or numerical price search. With these caps and fixed precision inputs, offline cost, working memory and time per event are each $\Theta(1)$. A live statement tests at most two customer fill distributions of at most two outcomes each, checks at most one conversion price and purchase, reads at most two conditional choices and emits at most one order. Without the service, the eligibility check ends the call before any wallet solve or table allocation. Precompute before enrollment. The operational limits are 10 ms per decision, 8 GB of working memory and 30 minutes of offline preparation on eight cores. See the [measured checks](../framework/metrics.md#checking-the-fee-wallet-dispatcher). No accelerator or sub-millisecond reaction is required.
 
@@ -405,7 +418,7 @@ Estimate $u$ from all eligible midpoint reports, including those with no deficit
 
 **Losing regions.** With instructions fixed on Balanced fees mixed, $M=-1/4+(603/64)x+(5/64)x^2$. The root is about .02653. Below it two unsuccessful submissions cost more than the gain from rare fills. At the published activity an increase in the first cash fee to $99/8$ gives negative expected cash with both fees scaled together. On Scarce refill mixed $Q=11295/4096$. The price revision becomes unprofitable at $a=9$ with all instructions unchanged. Fees there are paid in D throughout the baseline, so charging more cash alone cannot repair that exposure. If the verified projection of the chosen rule has nonpositive mean, withhold new enrollments and complete already accepted commitments. Scenarios that deliberately keep an old rule running measure the cost of failing to stop.
 
-**Settlement failures.** In Scarce refill mixed the dealer sometimes has one D and an unfilled order for another at five. Releasing a second bid as if that order had filled would authorize two D. The event has probability $(15/16)(1/4)(1/4)=15/256$ per visit, before any second fill. Require the confirmation even if there is usually room to pay in cash. A new election after a rejection has different timing and costs. If the terminal D purchase fails, a dealer may appear richer in cash solely because it has yet to pay for the missing units. Freeze renewal on a missing price point, a fee increase beyond reserve, unavailable custody, changed minimum, unexpected partial allocation, unresolved request, insufficient cover or loss of the closing commitment. The [funded failure check](../framework/metrics.md#cash-and-fee-units-needed-before-the-next-order) quantifies both the missed order and a changed order of settlement.
+**Settlement failures.** Check the [deadline cases](../framework/hard-audit.md#which-h14-decisions-missed-the-deadline) before treating a late refusal as permission to release funds. In Scarce refill mixed the dealer sometimes has one D and an unfilled order for another at five. Releasing a second bid as if that order had filled would authorize two D. The event has probability $(15/16)(1/4)(1/4)=15/256$ per visit, before any second fill. Require the confirmation even if there is usually room to pay in cash. A new election after a rejection has different timing and costs. If the terminal D purchase fails, a dealer may appear richer in cash solely because it has yet to pay for the missing units. Freeze renewal on a missing price point, a fee increase beyond reserve, unavailable custody, changed minimum, unexpected partial allocation, unresolved request, insufficient cover or loss of the closing commitment. The [funded failure check](../framework/metrics.md#cash-and-fee-units-needed-before-the-next-order) quantifies both the missed order and a changed order of settlement.
 
 **Model risk.** A token price change creates exposure even on a day without customers. The constant D mark is a substantive restriction. If a price change also changes the number of units owed, the eligibility set and the wealth update both change. Similarly, extending the closing schedule across uncertain service delays requires valuing the residual stock and D jointly with credit. The instantaneous booking convention for the cash debit does not confer immediate cross-pool spendability. Do not extrapolate the positive edge to a service lacking these assumptions.
 
